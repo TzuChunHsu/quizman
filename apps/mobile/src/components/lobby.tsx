@@ -11,9 +11,9 @@ import { usePalette, DISPLAY_FONT } from '../theme';
 import { ProgressBar } from './campus';
 
 const modes = {
-  board: require('../../assets/p0/badge-ranked-wins-100.webp'),
+  board: require('../../assets/stage/tile-leaderboard.webp'),
   topics: require('../../assets/p0/mode-topic.webp'),
-  ranked: require('../../assets/battle/state-matchmaking.webp'),
+  ranked: require('../../assets/stage/tile-ranked.webp'),
   room: require('../../assets/p0/mode-friends.webp'),
   duel: require('../../assets/p0/mode-duel.webp'),
   survival: require('../../assets/p0/mode-survival.webp'),

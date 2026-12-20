@@ -1,36 +1,15 @@
-import { Text, View } from 'react-native';
-import { DISPLAY_FONT } from '../theme';
-export function StageMark({ compact = false }: { compact?: boolean }) {
-  const size = compact ? 32 : 48;
+import { Image } from 'expo-image';
+
+/** Choose the ink for the surface behind the mark, independently of system appearance. */
+export function StageMark({ compact = false, darkInk = false }: { compact?: boolean; darkInk?: boolean }) {
   return (
-    <View
-      accessible
+    <Image
+      source={
+        darkInk ? require('../../assets/stage/wordmark-dark.webp') : require('../../assets/stage/wordmark-light.webp')
+      }
+      contentFit="contain"
       accessibilityLabel="考考你"
-      style={{
-        alignSelf: 'center',
-        flexDirection: 'row',
-        alignItems: 'center',
-        transform: [{ rotate: '-4deg' }],
-        paddingVertical: 6,
-      }}
-    >
-      {['考', '考', '你'].map((letter, i) => (
-        <Text
-          key={i}
-          allowFontScaling={false}
-          style={{
-            fontFamily: DISPLAY_FONT,
-            fontSize: size,
-            color: i === 2 ? '#FFD36B' : '#FFF5DA',
-            textShadowColor: '#081931',
-            textShadowRadius: 2,
-            textShadowOffset: { width: 1, height: 4 },
-            transform: [{ rotate: i === 0 ? '-7deg' : i === 1 ? '5deg' : '-2deg' }, { translateY: i === 1 ? -3 : 0 }],
-          }}
-        >
-          {letter}
-        </Text>
-      ))}
-    </View>
+      style={{ width: compact ? 126 : 228, maxWidth: '100%', aspectRatio: 3, alignSelf: 'center' }}
+    />
   );
 }

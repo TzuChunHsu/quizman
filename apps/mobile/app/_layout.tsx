@@ -5,7 +5,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { Image } from 'expo-image';
-import { STATE_ART } from '../src/lib/battle-art';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -283,8 +282,8 @@ function MaintenanceScreen() {
     <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
       <Floor stage={false} style={{ backgroundColor: '#0E1B31' }}>
         <Image
-          source={require('../assets/battle/stage-default.webp')}
-          style={[StyleSheet.absoluteFill, { opacity: 0.78 }]}
+          source={require('../assets/stage/arena-maintenance.webp')}
+          style={[StyleSheet.absoluteFill, { opacity: 1 }]}
           accessible={false}
         />
         <ScrollView
@@ -293,13 +292,17 @@ function MaintenanceScreen() {
           <View style={styles.notice}>
             <Text style={styles.noticeHead}>維護公告</Text>
             <Image
-              source={STATE_ART.offline}
+              source={require('../assets/stage/corgi-stagehand.webp')}
               style={{ width: 160, height: 160 }}
               contentFit="contain"
               accessible={false}
             />
-            <Title>系統維護中</Title>
-            <Body style={{ textAlign: 'center' }}>我們正在調整舞台。稍後再回來，你的戰績和已入帳的獎勵都會保留。</Body>
+            <Text accessibilityRole="header" style={{ fontFamily: DISPLAY_FONT, fontSize: 26, color: '#FFF3D4' }}>
+              系統維護中
+            </Text>
+            <Text style={{ textAlign: 'center', color: '#E6EFFF', fontSize: 16, lineHeight: 24 }}>
+              我們正在調整舞台。稍後再回來，你的戰績和已入帳的獎勵都會保留。
+            </Text>
           </View>
           <TrialEntry />
           <Button
@@ -341,15 +344,13 @@ const useStyles = makeThemedStyles((palette) =>
       alignSelf: 'stretch',
       alignItems: 'center',
       gap: 10,
-      backgroundColor: palette.plaster,
-      borderRadius: 18,
+      backgroundColor: '#0C1B31CA',
+      borderRadius: 22,
       borderWidth: 1,
-      borderColor: palette.line,
-      borderTopWidth: 8,
-      borderTopColor: palette.chalk,
+      borderColor: '#B88A51',
       padding: 24,
     },
-    noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.buzzerDeep, letterSpacing: 8 },
+    noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.chalk, letterSpacing: 5 },
     offline: {
       position: 'absolute',
       alignSelf: 'center',

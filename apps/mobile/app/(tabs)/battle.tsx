@@ -46,12 +46,14 @@ export default function Battle() {
     staleTime: 60000,
   });
   const current = seasons.data?.seasons.find((s) => s.current);
+  const placed = me?.ratings.some((r) => r.games > 0);
   const remaining = seasonRemaining(current?.endsAt, now);
   return (
     <Screen edges={[]}>
       <View
         style={{
-          aspectRatio: 2.35,
+          aspectRatio: 1600 / 680,
+          minHeight: 126,
           borderRadius: 18,
           overflow: 'hidden',
           justifyContent: 'center',
@@ -59,7 +61,11 @@ export default function Battle() {
         }}
       >
         <Image
-          source={require('../../assets/battle/stage-default.webp')}
+          source={
+            placed
+              ? require('../../assets/p0/ranked-season-arena.webp')
+              : require('../../assets/stage/season-placement.webp')
+          }
           style={StyleSheet.absoluteFill}
           accessible={false}
         />
@@ -76,8 +82,18 @@ export default function Battle() {
               {remaining}
             </Text>
           )}
-          {!me?.ratings.some((r) => r.games > 0) ? (
-            <Text style={{ color: '#FFE7B4' }}>尚未定級</Text>
+          {!placed || !me ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Image
+                source={require('../../assets/stage/emblem-unranked.webp')}
+                style={{ width: 32, height: 32 }}
+                contentFit="contain"
+                accessible={false}
+              />
+              <Text adjustsFontSizeToFit numberOfLines={1} style={{ flexShrink: 1, color: '#FFE7B4' }}>
+                尚未定級
+              </Text>
+            </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {me.ratings

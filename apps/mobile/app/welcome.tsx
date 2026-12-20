@@ -28,8 +28,8 @@ function Lockup() {
   return (
     <View style={styles.lockup}>
       <Image
-        source={require('../assets/p0/ranked-season-arena.webp')}
-        style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
+        source={require('../assets/stage/arena-main.webp')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.95 }]}
         accessible={false}
       />
       <StageMark />
@@ -224,7 +224,7 @@ const useStyles = makeThemedStyles((palette) =>
       overflow: 'hidden',
       padding: 20,
       alignItems: 'center',
-      paddingTop: space.xxl,
+      paddingTop: space.lg,
       gap: space.xs,
     },
     appleButton: { height: 48, width: '100%' },

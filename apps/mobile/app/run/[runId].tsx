@@ -12,6 +12,7 @@ import { Dialog } from '../../src/components/game';
 import { Pop } from '../../src/components/play-feedback';
 import { Stack, usePreventRemove, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   ErrorView,
@@ -53,6 +54,21 @@ interface AnswerResult {
   events: { type: string; [k: string]: unknown }[];
   settlement: Settlement | null;
 }
+
+const chestArt = [
+  {
+    closed: require('../../assets/stage/chest-bronze-closed.webp'),
+    open: require('../../assets/stage/chest-bronze-open.webp'),
+  },
+  {
+    closed: require('../../assets/stage/chest-silver-closed.webp'),
+    open: require('../../assets/stage/chest-silver-open.webp'),
+  },
+  {
+    closed: require('../../assets/stage/chest-gold-closed.webp'),
+    open: require('../../assets/stage/chest-gold-open.webp'),
+  },
+] as const;
 
 interface Settlement {
   chestTier?: number;
@@ -458,7 +474,11 @@ function RunScreen({ runId }: { runId: string }) {
 
   const rewards: ResultReward[] = [];
   if (settlement?.chestTier)
-    rewards.push({ label: '速度寶箱', value: ['', '銅級', '銀級', '金級'][settlement.chestTier] ?? '' });
+    rewards.push({
+      label: '速度寶箱',
+      art: chestArt[settlement.chestTier - 1]?.open,
+      value: ['', '銅級', '銀級', '金級'][settlement.chestTier] ?? '',
+    });
   if (settlement?.duplicateCoins)
     rewards.push({ label: '重複外觀補償', value: `+${settlement.duplicateCoins} ${names.coins}`, resource: 'coins' });
   if (totalClassic > 0 && run.mode === 'CLASSIC')
@@ -550,21 +570,36 @@ function RunScreen({ runId }: { runId: string }) {
                 <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
                   <View
                     style={{
+                      flexDirection: 'row',
+                      justifyContent: 'center',
                       alignItems: 'center',
+                      gap: 3,
+                      paddingHorizontal: 3,
                       borderRadius: 9,
                       borderBottomWidth: 3,
                       borderBottomColor: reached ? '#96602F' : '#122038',
-                      paddingVertical: 6,
+                      paddingVertical: 2,
                       backgroundColor: reached ? color : palette.board,
                     }}
                   >
+                    <Image
+                      source={chestArt[i]![reached ? 'open' : 'closed']}
+                      style={{ width: 34, height: 34 }}
+                      contentFit="contain"
+                      accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
+                    />
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      style={{ color: reached ? '#142641' : color, fontWeight: '800', fontVariant: ['tabular-nums'] }}
+                      style={{
+                        flexShrink: 1,
+                        color: reached ? '#142641' : color,
+                        fontWeight: '800',
+                        fontVariant: ['tabular-nums'],
+                      }}
                     >
                       {reached ? '✓ ' : ''}
-                      {['銅', '銀', '金'][i]}箱 {threshold}
+                      {threshold} 分
                     </Text>
                   </View>
                 </Pop>

@@ -21,6 +21,7 @@ export function StageShare({
 }) {
   const card = useRef<ComponentRef<typeof View>>(null);
   const [ready, setReady] = useState(false);
+  const [logoReady, setLogoReady] = useState(false);
   const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -71,15 +72,23 @@ export function StageShare({
       >
         <View ref={card} collapsable={false} style={s.card}>
           <Image
-            source={require('../../assets/p0/ranked-season-arena.webp')}
+            source={
+              profile
+                ? require('../../assets/stage/share-player.webp')
+                : require('../../assets/stage/share-result.webp')
+            }
             onLoadEnd={() => loaded(true)}
-            style={[StyleSheet.absoluteFill, { opacity: 0.38 }]}
+            style={{ position: 'absolute', top: 0, left: 0, width: 324, height: 576 }}
             fadeDuration={0}
           />
           <View style={s.top}>
-            <Text allowFontScaling={false} style={s.brand}>
-              考考你
-            </Text>
+            <Image
+              source={require('../../assets/stage/wordmark-light.webp')}
+              style={s.brand}
+              onLoadEnd={() => setLogoReady(true)}
+              fadeDuration={0}
+              accessibilityLabel="考考你"
+            />
             <Text allowFontScaling={false} style={s.tag}>
               {profile ? '玩家名片' : '本局戰報'}
             </Text>
@@ -99,7 +108,7 @@ export function StageShare({
               {copy.detail}
             </Text>
           </View>
-          {profile ? <CosmeticAvatar outfit={outfit} size={124} fallback={mascot} /> : mascot}
+          {profile ? <CosmeticAvatar outfit={outfit} size={106} fallback={mascot} /> : mascot}
           <Text allowFontScaling={false} style={s.call}>
             {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
           </Text>
@@ -109,7 +118,7 @@ export function StageShare({
         label={profile ? '分享玩家名片與好友碼' : '分享戰報'}
         kind="quiet"
         icon="share"
-        disabled={!ready || !backgroundReady}
+        disabled={!ready || !backgroundReady || !logoReady}
         busy={busy}
         onPress={() => void share()}
       />
@@ -122,28 +131,30 @@ const s = StyleSheet.create({
     width: 324,
     height: 576,
     backgroundColor: '#141824',
-    padding: 22,
+    paddingHorizontal: 32,
+    paddingTop: 62,
+    paddingBottom: 50,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { fontSize: 26, color: '#F5C451', fontWeight: '900', letterSpacing: -1 },
+  brand: { width: 114, height: 38 },
   tag: { color: '#F6F4EF', fontSize: 15, fontWeight: '700', letterSpacing: 2 },
   paper: {
     width: '100%',
-    backgroundColor: '#10233FEF',
+    backgroundColor: '#0A1C34B3',
     borderColor: '#CA9C53',
     borderWidth: 1,
     borderRadius: 22,
-    padding: 20,
+    padding: 14,
     alignItems: 'center',
     gap: 8,
   },
   title: { fontSize: 20, color: '#FFE7AE', fontWeight: '800', letterSpacing: 3 },
-  value: { fontSize: 68, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
+  value: { fontSize: 58, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
   unit: { fontSize: 17, color: '#D6EBF9', fontWeight: '600' },
   line: { height: 3, width: 36, borderRadius: 2, backgroundColor: '#C8401F', marginVertical: 10 },
   detail: { textAlign: 'center', fontSize: 16, color: '#FFE4A2', fontWeight: '700' },
-  mascot: { width: 124, height: 124 },
-  call: { fontSize: 18, color: '#F6F4EF', fontWeight: '700' },
+  mascot: { width: 106, height: 106 },
+  call: { fontSize: 16, textShadowColor: '#050C1B', textShadowRadius: 6, color: '#F6F4EF', fontWeight: '700' },
 });

@@ -20,6 +20,7 @@ export interface ResultReward {
   label: string;
   value: string;
   resource?: ResourceKind;
+  art?: number;
 }
 
 export function Certificate({
@@ -151,7 +152,15 @@ export function Certificate({
           {rewards.length === 0 ? <Text style={styles.empty}>{emptyRewards}</Text> : null}
           {rewards.map((r) => (
             <View key={r.label} style={styles.reward}>
-              {r.resource ? <ResourceIcon kind={r.resource} size={22} /> : <View style={styles.dot} />}
+              {r.art ? (
+                <Pop event={skipped ? undefined : r.label}>
+                  <Image source={r.art} style={{ width: 46, height: 46 }} contentFit="contain" accessible={false} />
+                </Pop>
+              ) : r.resource ? (
+                <ResourceIcon kind={r.resource} size={22} />
+              ) : (
+                <View style={styles.dot} />
+              )}
               <Text style={styles.rewardLabel}>{r.label}</Text>
               <Text style={styles.rewardValue}>{r.value}</Text>
             </View>

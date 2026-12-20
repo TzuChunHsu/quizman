@@ -7,6 +7,7 @@
     "feedback": "QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)",
     "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, tug-of-war corgis, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18)",
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
+    "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
     "p0": "QuizMan P0 production art from Owner Drive folders 16 through 24, including locked badge derivatives",
     "ui": "QuizMan V1 brand UI art: coin, corgi poses, default avatar, rank badges, mission chests, wallet icons and achievement category badges (Owner art Drive, 2026-12-19; bundled by tools/art/ui_v1.py)",
     "fonts": "App font jf open-huninn under the SIL Open Font License (fonts/OFL-jf-openhuninn.txt, docs/ASSET_RIGHTS.md)",
@@ -913,6 +914,114 @@
       "sha256": "2fd38109bbc7ff6206fe021e8843b59f0bbcfbcf55c31aa4feef3fecd7111e45",
       "bytes": 104872,
       "origin": "p0"
+    },
+    {
+      "path": "stage/arena-main.webp",
+      "sha256": "f855130b0d843210eb662d73c8aa1cfc57fd450034a8c76367fcbd98941372b5",
+      "bytes": 114978,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/arena-maintenance.webp",
+      "sha256": "55e900e99541d9981262f8fa53162a2cf8256521360b0b613e1510df6b67655d",
+      "bytes": 102912,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-bronze-closed.webp",
+      "sha256": "37acc4bd864622f60e6c1dff13142536f0e11ed98eea82c905c2bc5b3910d704",
+      "bytes": 16802,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-bronze-open.webp",
+      "sha256": "86cb4bdb43b75084e823f8d583174792eeabdf1ca644a07ede5c22340ae388f9",
+      "bytes": 17212,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-gold-closed.webp",
+      "sha256": "fff2182af673827a58dd869467d6a5dd24f3a418f7de5a9de999f4b935891b1d",
+      "bytes": 19364,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-gold-open.webp",
+      "sha256": "e2e5e9cf39943a9ce327c89752dbb101476b9503da132c1be51cc6933b1ec715",
+      "bytes": 19370,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-silver-closed.webp",
+      "sha256": "20939d973d44f5289fa3a4650edc34c8d8d44177d7986553902585d7b57c8cfa",
+      "bytes": 15504,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/chest-silver-open.webp",
+      "sha256": "884611c8a05919e517a59b7a29ff9aa4795fc360a4fb3a4fbcdb20c0453ff41c",
+      "bytes": 16922,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/corgi-stagehand.webp",
+      "sha256": "4b0dba7d2fadc6a26406600dab66a215aa5abf799ed27097b076d4f3b391e4fd",
+      "bytes": 61992,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/emblem-unranked.webp",
+      "sha256": "f075b73a2dddec604e826883631d98cbfa2f583ba83bfa022a5cf5a27efd419a",
+      "bytes": 9240,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/season-placement.webp",
+      "sha256": "7b3dc5e5212a9a1123d6d3bff2c54559b276cf575749b26caddeda09418b0363",
+      "bytes": 45156,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/share-player.webp",
+      "sha256": "1a9b48ab344c4ed012298b31bb9953c0ac8be5b7ac7ec4c1333ef3bbebf16a85",
+      "bytes": 80634,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/share-result.webp",
+      "sha256": "b3fce2995bf77ff01967254abd3cc829702189089ec1b8e8ae507a7263688f6c",
+      "bytes": 118666,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/tile-leaderboard.webp",
+      "sha256": "2f814898ebcab601a5c954d6b886feae9153c2b0087a6be52a558da5e309dd81",
+      "bytes": 43136,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/tile-ranked.webp",
+      "sha256": "2ed0088298675bf3ab977770ce4780a66294122ac301d5d7d9441c8df2145705",
+      "bytes": 47170,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/wardrobe-entry.webp",
+      "sha256": "252e3ee8b9ffa7a70702c4f83400c11d99dca3cae12486baf70d8cfcbae036b1",
+      "bytes": 76990,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/wordmark-dark.webp",
+      "sha256": "e61ee4b96b1466e7bbb2ae7a89da4f9be3d1b022a82c469501b88a33a585b64e",
+      "bytes": 68774,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/wordmark-light.webp",
+      "sha256": "11dec31ddf3a707e32c0b07f7fb0899c6422f05cd087f5a2e91eaf4c8587f225",
+      "bytes": 67594,
+      "origin": "stage"
     },
     {
       "path": "textures/terrazzo.png",

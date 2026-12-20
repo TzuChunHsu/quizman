@@ -5,7 +5,9 @@
  */
 import type { TugMood } from './battle-stage.logic';
 
-/** Default 1v1 stage (bb-01 經典深海綜藝棚) when the player has no battle background equipped. */
+/** Backdrop for the shared interface and player profile. */
+export const ARENA_MAIN = require('../../assets/stage/arena-main.webp') as number;
+/** Default 1v1 stage when the player has no battle background equipped. */
 export const STAGE_DEFAULT = require('../../assets/battle/stage-default.webp') as number;
 /** The official VS banner (vs-01): avatar slots centred at (210, 240) and (990, 240), radius 150, on 1200×480. */
 export const VS_STAGE = require('../../assets/battle/vs-stage.webp') as number;

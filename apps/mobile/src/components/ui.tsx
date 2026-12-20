@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { STAGE_DEFAULT } from '../lib/battle-art';
+import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
 import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { Icon, type IconName } from './icons';
@@ -38,11 +38,11 @@ export function Floor({
     <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>
       {stage && (
         <Image
-          source={STAGE_DEFAULT}
+          source={ARENA_MAIN}
           pointerEvents="none"
           accessible={false}
           contentFit="cover"
-          style={[StyleSheet.absoluteFill, { opacity: 0.09 }]}
+          style={[StyleSheet.absoluteFill, { opacity: 0.13 }]}
         />
       )}
       {children}

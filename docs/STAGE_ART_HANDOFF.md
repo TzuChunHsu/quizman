@@ -1,6 +1,12 @@
 # Stage art handoff
 
-The mobile build uses local art, live typography and vector elements. These are proposed upgrades. They require asset registration and layout checks after delivery. Do not replace existing files by name alone.
+## Delivered on 2026-12-20
+
+All 18 P0 and P1 production WebPs from Owner Drive folders 25–32 are bundled under `apps/mobile/assets/stage` (942,416 bytes). The two bronze closed files were byte-identical and are bundled once. The tiles ship at 384 × 512 and the chests at 256 × 256. The table below describes the requested masters. PNG originals stay in Drive.
+
+Light ink appears on the home stage, welcome and share cards. Settings chooses the mark by theme. Maintenance uses its own set and stagehand. The ranked hub changes from the placement stage and silver shield to the season art when a player has a rated game. Each score threshold switches its chest illustration and the final report displays the server-awarded tier. Profile and result share cards use separate portrait backgrounds.
+
+Only the optional rival, VS replacement and individual badges remain open. Device layout review is pending.
 
 ## Delivery
 
