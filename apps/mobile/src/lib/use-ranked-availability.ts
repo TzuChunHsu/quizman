@@ -23,5 +23,8 @@ export function useRankedAvailability() {
     refetchInterval: enabled ? 60000 : false,
     retry: false,
   });
-  return enabled && !result.isError ? result.data : undefined;
+  return {
+    availability: enabled && !result.isError ? result.data : undefined,
+    unavailable: result.isError || me?.isGuest === true,
+  };
 }

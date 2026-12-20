@@ -1,3 +1,6 @@
+import { ArenaImpact, useArenaMotion } from './ArenaMotion';
+import { MotionSprite } from './MotionSprite';
+import type { ArenaBeat } from '../lib/arena-motion.logic';
 /**
  * Match kit (docs/DESIGN_SYSTEM.md §Battle): the room number printed like a classroom door plate, the seating
  * chart (座位表) for the lobby, the sports-day scoreboard for live play, and the standings list on the certificate.
@@ -17,7 +20,7 @@ import { Icon } from './icons';
 import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
-import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { GOLD, Pop } from './play-feedback';
 import { TUG_CORGI } from '../lib/battle-art';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { ropeShare, tugMood } from '../lib/battle-stage.logic';
@@ -283,6 +286,8 @@ export function ScoreStrip({
   sticker,
   points,
   burst,
+  impact,
+  rankedMotion = false,
   children,
   outfit,
   outfits,
@@ -294,6 +299,8 @@ export function ScoreStrip({
   sticker?: MatchSticker | null;
   points?: number;
   burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
+  impact?: ArenaBeat | null;
+  rankedMotion?: boolean;
   children?: React.ReactNode;
   outfit?: EquipmentArt;
   /** other players' outfits (opponent cosmetic sync) */
@@ -301,28 +308,32 @@ export function ScoreStrip({
 }) {
   const palette = usePalette();
   const styles = useStyles();
-  const reduce = useGameplayReduceMotion();
+  const motion = useArenaMotion();
+  const [tugWidth, setTugWidth] = useState(0);
   const first = players.find((p) => p.userId === meId) ?? players[0];
   const second = players.find((p) => p !== first);
   const left = first && second ? ropeShare(first.total, second.total) : 0.5;
   const mood = tugMood(left, !!revealed && !!burst?.overtook);
   const energy = useRef(new Animated.Value(left)).current;
   useEffect(() => {
-    if (reduce) {
+    if (!motion) {
       energy.setValue(left);
       return;
     }
     const move = Animated.timing(energy, {
       toValue: left,
-      duration: 360,
-      useNativeDriver: false,
+      duration: 330,
+      useNativeDriver: true,
       isInteraction: false,
     });
     move.start();
     return () => move.stop();
-  }, [energy, left, reduce]);
+  }, [energy, left, motion]);
   if (players.length === 2 && first && second) {
-    const at = reduce ? `${left * 100}%` : energy.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+    const markerX = motion ? energy.interpolate({ inputRange: [0, 1], outputRange: [0, tugWidth] }) : left * tugWidth;
+    const fillX = motion
+      ? energy.interpolate({ inputRange: [0, 1], outputRange: [-tugWidth, 0] })
+      : (left - 1) * tugWidth;
     const myLock = !revealed && answered.has(first.userId);
     const theirLock = !revealed && answered.has(second.userId);
     return (
@@ -360,17 +371,25 @@ export function ScoreStrip({
         </View>
         <View
           style={styles.tug}
+          onLayout={(e) => setTugWidth(Math.round(e.nativeEvent.layout.width))}
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
         >
           <View style={styles.rope}>
-            <Animated.View style={[styles.ropeMine, { width: at }]} />
+            <Animated.View style={[styles.ropeMine, { width: tugWidth, transform: [{ translateX: fillX }] }]} />
           </View>
-          <Animated.View style={[styles.tugMarker, { left: at }]} pointerEvents="none">
-            <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
-              <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
-            </Pop>
+          <Animated.View
+            style={[styles.tugMarker, rankedMotion && styles.rankedTugAnchor, { transform: [{ translateX: markerX }] }]}
+            pointerEvents="none"
+          >
+            {rankedMotion ? (
+              <MotionSprite kind="tug" size={40} play={revealed && !!burst?.overtook} event={burst?.question} />
+            ) : (
+              <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
+                <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
+              </Pop>
+            )}
             {revealed && burst?.overtook ? (
               <Pop event={burst.question} style={styles.collision}>
                 <Text style={{ color: GOLD, fontSize: 16 }}>✦</Text>
@@ -378,6 +397,7 @@ export function ScoreStrip({
             ) : null}
           </Animated.View>
         </View>
+        {!!impact && <ArenaImpact beat={impact} motion={motion} />}
         {children}
       </View>
     );
@@ -630,7 +650,9 @@ const useStyles = makeThemedStyles((palette) =>
     tug: { height: 30, justifyContent: 'center', marginTop: 4, marginBottom: 2 },
     rope: { height: 8, borderRadius: 5, backgroundColor: '#5B7FD0', overflow: 'hidden' },
     ropeMine: { height: 8, backgroundColor: '#E8564B' },
-    tugMarker: { position: 'absolute', top: -6, marginLeft: -38, width: 40, height: 40 },
+    tugMarker: { position: 'absolute', top: -6, left: -20, width: 40, height: 40 },
+    // The official pull point (64, 83) sits directly on the existing rope center.
+    rankedTugAnchor: { top: 15 - (83 * 40) / 128 },
     tugCorgiBox: { width: 40, height: 40 },
     tugCorgi: { width: 40, height: 40 },
     collision: { position: 'absolute', right: -10, top: -6 },

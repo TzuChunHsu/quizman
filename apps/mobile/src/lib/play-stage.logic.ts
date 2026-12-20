@@ -73,3 +73,8 @@ export async function finishAfterReconcile<T>(
     return finish(fresh.revision);
   }
 }
+
+/** Settlement is authoritative; only defer the summary UI for the last revealed topic answer. */
+export function keepFinalTopicReveal(mode: string | undefined, state: string | undefined, hasAnswer: boolean) {
+  return mode === 'TOPIC' && state === 'FINISHED' && hasAnswer;
+}

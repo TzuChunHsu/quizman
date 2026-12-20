@@ -9,7 +9,17 @@
  */
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import {
   canSendDuelAnswer,
   clockText,
@@ -25,9 +35,12 @@ import { VoiceAnswerButton } from './VoiceAnswerButton';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
-import { useRemaining } from './QuestionView';
+import { useRemaining, useRemainingBeat } from './QuestionView';
+import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CORGI_COIN } from '../lib/brand-art';
-import { Pop } from './play-feedback';
+import { Pop, useGameplayReduceMotion } from './play-feedback';
+import { Icon } from './icons';
+import { MotionSprite } from './MotionSprite';
 import { Button } from './ui';
 
 export interface DuelStageProps {
@@ -65,7 +78,7 @@ function Clock({ view, userId, label, compact }: { view: DuelView; userId: strin
         {label}
         {compact ? `・贏 ${view.legsWon[userId] ?? 0}` : ''}
       </Text>
-      <Pop event={urgent ? Math.ceil(ms / 1000) : on ? 1 : 0}>
+      <Pop event={urgent ? 'warning' : on ? 'active' : undefined}>
         <Text
           style={[
             styles.clockTime,
@@ -82,20 +95,105 @@ function Clock({ view, userId, label, compact }: { view: DuelView; userId: strin
   );
 }
 
-function CorgiCoin({ heads, progress }: { heads: boolean; progress: number }) {
-  const face = Math.cos(progress * Math.PI * 6);
-  const front = face >= 0 ? heads : !heads;
+// Phase-specific beats run only on transitions, never on the active clocks' 100 ms updates.
+function DuelPhaseBeat({
+  view,
+  mine,
+  activeName,
+  compact,
+}: {
+  view: DuelView;
+  mine: boolean;
+  activeName: string;
+  compact: boolean;
+}) {
+  const styles = useStyles();
+  const reduce = useGameplayReduceMotion();
+  const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
+  const phase = duelBeatKind(view.phase, mine, !!toss);
+  const flipMs = view.coinFlipMs ?? 0;
+  const flipDeadline = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? flipMs, flipMs) : null;
+  const countdown = useRemainingBeat(
+    view.phaseEndsAt ?? 0,
+    Number.MAX_SAFE_INTEGER, // only the server's deadline bounds this pause; handoff duration is not in the view
+    phase !== 'none' && view.phaseEndsAt !== null,
+  );
+  const flip = useRemainingBeat(flipDeadline ?? 0, flipMs, flipDeadline !== null);
+  const spinning = flipDeadline !== null && !flip.expired;
+  const travel = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    travel.setValue(reduce || phase === 'none' ? 1 : 0);
+    if (reduce || phase === 'none') return;
+    const inCue = Animated.timing(travel, {
+      toValue: 1,
+      duration: phase === 'your-handoff' || phase === 'their-handoff' ? 210 : 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    inCue.start();
+    return () => inCue.stop();
+  }, [phase, reduce, travel, view.active, view.leg, view.phaseEndsAt]);
+
+  if (compact) return null;
+  if (phase === 'none') {
+    return (
+      <Text style={styles.status} accessibilityLiveRegion="polite">
+        {view.phase === 'TURN' ? (mine ? '你的回合，時間正在跑' : `${activeName}作答中`) : '比賽結束'}
+      </Text>
+    );
+  }
+
+  const heading =
+    phase === 'tiebreak' ? '決勝局' : phase === 'leg' ? `第 ${view.leg + 1} 局` : mine ? '輪到你' : '換對手作答';
+  const detail = spinning
+    ? '擲柯基幣中…'
+    : `${toss ? (toss === 'HEADS' ? '正面・柯基頭，' : '反面・柯基屁股，') : ''}${
+        mine ? '你' : activeName
+      }${phase === 'leg' || phase === 'tiebreak' ? '先答' : '接手'} · ${countdown.seconds} 秒後開始`;
+  const color = phase === 'your-handoff' ? '#9BE5FE' : phase === 'their-handoff' ? '#FFABA0' : '#FFD47F';
+  const offset = phase === 'your-handoff' ? -12 : phase === 'their-handoff' ? 12 : 0;
   return (
-    <View style={{ alignItems: 'center' }}>
-      <View style={{ transform: [{ scaleX: Math.max(0.06, Math.abs(face)) }] }}>
-        <Image
-          source={front ? CORGI_COIN.heads : CORGI_COIN.tails}
-          style={{ width: 96, height: 96 }}
-          contentFit="contain"
-          accessible={false}
+    <Animated.View
+      style={[
+        styles.phaseBeat,
+        { borderColor: color },
+        !reduce && {
+          opacity: travel.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+          transform: [{ translateX: travel.interpolate({ inputRange: [0, 1], outputRange: [offset, 0] }) }],
+        },
+      ]}
+    >
+      {toss ? (
+        spinning ? (
+          <MotionSprite kind="coin" size={39} play loop event={flipDeadline ?? undefined} />
+        ) : (
+          <Pop event={`decider-${view.leg}`}>
+            <Image
+              source={toss === 'HEADS' ? CORGI_COIN.heads : CORGI_COIN.tails}
+              style={styles.coinFace}
+              contentFit="contain"
+              accessible={false}
+            />
+          </Pop>
+        )
+      ) : phase === 'leg' ? (
+        <Icon name="flag" color={color} size={22} />
+      ) : (
+        <MotionSprite
+          kind="handoff"
+          size={38}
+          play={!countdown.expired}
+          event={view.phaseEndsAt ?? undefined}
+          mirror={phase === 'their-handoff'}
         />
+      )}
+      <View style={styles.phaseCopy} accessibilityLiveRegion="polite">
+        <Text style={[styles.phaseTitle, { color }]}>{heading}</Text>
+        <Text style={styles.phaseDetail}>{detail}</Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -140,7 +238,6 @@ export function DuelStage(p: DuelStageProps) {
     const h = Math.round(e.nativeEvent.layout.height);
     setHeights((x) => (x[key] === h ? x : { ...x, [key]: h }));
   };
-  const pauseLeft = useRemaining(view.phaseEndsAt ?? 0, view.phaseEndsAt !== null && view.phase !== 'TURN');
   // a new question or a new turn clears the box; a wrong answer keeps the question and clears the text too
   useEffect(() => {
     setText('');
@@ -150,23 +247,6 @@ export function DuelStage(p: DuelStageProps) {
     if (!mine || !canSendDuelAnswer(text, p.maxScalars)) return;
     p.onAnswer(view.rev, text.trim());
   };
-  const flipMs = view.coinFlipMs ?? 0;
-  const progress = flipMs > 0 ? Math.min(1, Math.max(0, ((view.rules.legBreakMs ?? flipMs) - pauseLeft) / flipMs)) : 1;
-  const toss = view.phase === 'LEG_BREAK' && view.coin;
-  const status =
-    toss && progress < 1
-      ? '決勝局・擲柯基幣中…'
-      : view.phase === 'HANDOFF'
-        ? `${view.active === meId ? '輪到你' : `輪到${p.nameOf(view.active)}`}，${Math.ceil(pauseLeft / 1000)} 秒後開始`
-        : view.phase === 'LEG_BREAK'
-          ? `${toss ? (toss === 'HEADS' ? '正面・柯基頭' : '反面・柯基屁股') : `第 ${view.leg + 1} 局`}，${view.active === meId ? '你' : p.nameOf(view.active)}先答，${Math.ceil(
-              pauseLeft / 1000,
-            )} 秒後開始`
-          : view.phase === 'TURN'
-            ? mine
-              ? '你的回合，時間正在跑'
-              : `${p.nameOf(view.active)}作答中`
-            : '比賽結束';
   const imageHeight = stage.height
     ? duelImageHeight({
         stageHeight: stage.height,
@@ -193,12 +273,13 @@ export function DuelStage(p: DuelStageProps) {
           {meId ? <Clock view={view} userId={meId} label="你" compact={keyboardUp} /> : null}
           <Clock view={view} userId={opp} label={p.nameOf(opp)} compact={keyboardUp} />
         </View>
-        {toss && flipMs > 0 ? <CorgiCoin heads={toss === 'HEADS'} progress={progress} /> : null}
-        {keyboardUp ? null : (
-          <Text style={styles.status} accessibilityLiveRegion="polite">
-            {status}
-          </Text>
-        )}
+        <DuelPhaseBeat
+          key={`${view.phase}:${view.leg}:${view.active}:${view.phaseEndsAt ?? ''}`}
+          view={view}
+          mine={view.active === meId}
+          activeName={p.nameOf(view.active)}
+          compact={keyboardUp}
+        />
       </View>
 
       {q ? (
@@ -294,7 +375,7 @@ export function DuelStage(p: DuelStageProps) {
         </View>
       ) : null}
 
-      {p.ticker.length && !(toss && progress < 1) && !keyboardUp ? (
+      {p.ticker.length && !keyboardUp ? (
         <View style={styles.ticker} accessibilityLabel="最新動態">
           {p.ticker.slice(0, 2).map((l, i) => (
             <Text key={`${i}-${l}`} style={[styles.tickerLine, i > 0 && styles.tickerOld]} numberOfLines={1}>
@@ -360,6 +441,21 @@ const useStyles = makeThemedStyles((palette) =>
     },
     turnTagText: { color: '#271D0A', fontSize: font.caption, fontWeight: '900' },
     status: { color: palette.white, fontWeight: '700', fontSize: font.body, textAlign: 'center' },
+    phaseBeat: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'stretch',
+      gap: 8,
+      backgroundColor: '#16233C',
+      borderRadius: 8,
+      borderLeftWidth: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+    },
+    phaseCopy: { flex: 1, gap: 2 },
+    phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
+    phaseDetail: { color: '#E9EDFF', fontSize: font.small, fontWeight: '700' },
+    coinFace: { width: 39, height: 39 },
     card: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

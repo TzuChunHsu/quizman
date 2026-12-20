@@ -410,13 +410,31 @@
       "fileSha256": "8845914411168254"
     },
     "bgm_stage": {
-      "label": "競技舞台配樂（循環）",
+      "label": "排位競技配樂（循環）",
       "kind": "music",
       "file": "bgm_stage.m4a",
-      "durationMs": 30000,
-      "pcmSha256": "db896f9215461a06",
-      "bytes": 192760,
-      "fileSha256": "4e8237c71b08300e"
+      "durationMs": 25946,
+      "pcmSha256": "ee74289c3caf1340",
+      "bytes": 101475,
+      "fileSha256": "70d4a17abb3e7d07"
+    },
+    "bgm_solo": {
+      "label": "單人挑戰配樂（循環）",
+      "kind": "music",
+      "file": "bgm_solo.m4a",
+      "durationMs": 14328,
+      "pcmSha256": "8056426909717f6a",
+      "bytes": 56178,
+      "fileSha256": "d47a2109b15cd766"
+    },
+    "bgm_friends": {
+      "label": "好友對戰配樂（循環）",
+      "kind": "music",
+      "file": "bgm_friends.m4a",
+      "durationMs": 12414,
+      "pcmSha256": "e7e5853b8a3f6058",
+      "bytes": 53636,
+      "fileSha256": "896f0d1595166407"
     },
     "bgm_results": {
       "label": "結算配樂（循環）",

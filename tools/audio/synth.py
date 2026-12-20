@@ -514,7 +514,7 @@ def sfx_cs_record():
 
 
 # ---------------------------------------------------------------- music loops
-# The three Studio Stage beds share a felt-key, soft-string and low-drum palette.
+# Cabaret lobby/closing beds and distinct original competition arrangements.
 # Event tails and room reflections mix modulo the bar grid, not over a silence gap.
 
 
@@ -578,22 +578,7 @@ def cabinet_score(bpm, score, style):
         def put(data, step, gain, target=out):
             loop_note(target, data, downbeat + step * beat, gain)
 
-        if style == "stage":
-            bass_grid = ((0, 0, .70), (0.75, 0, .28), (1.50, 12, .28), (2.25, 0, .53), (3.25, 7, .30))
-            if bar % 4 == 3:
-                bass_grid = ((0, 0, .78), (1.50, 0, .45), (2.5, 7, .32), (3.25, 12, .30), (3.75, 7, .17))
-            kick_grid = (0, 1.5, 2.25) if bar % 2 == 0 else (0, 0.75, 2, 3.5)
-            for step in kick_grid:
-                put(kick, step, 0.51 if step == 0 else 0.36)
-            put(snare, 1, .30)
-            put(snare, 3, .35)
-            if bar % 8 not in (3, 7):
-                for step in (0.52, 1.73, 2.75, 3.52):
-                    # No steady ticking in the BGM; leave space for the real timer cue.
-                    put(hat, step, 0.102 if step > 1 else 0.068)
-            chop_grid, chop_length, gain, bite = ((0, .22), (2.75, .17)), .47, .53, .82
-            bass_gain = .38
-        elif style == "lobby":
+        if style == "lobby":
             bass_grid = ((0, 0, .58), (1.5, 7, .33), (2.75, 12, .35))
             put(kick, 0, .25)
             if bar % 2 == 0:
@@ -613,15 +598,15 @@ def cabinet_score(bpm, score, style):
             chop_grid, chop_length, gain, bite = ((0.26, .31), (1.75, .14)), 1.1, .38, .16
             bass_gain = .24
         for step, degree, duration in bass_grid:
-            put(arena_bass(root + degree, duration * beat, bright=.53 if style == "stage" else .27), step, bass_gain)
+            put(arena_bass(root + degree, duration * beat, bright=.27), step, bass_gain)
         for step, level in chop_grid:
             for n in chord:
                 put(cabinet_key(n, beat * chop_length, bite=bite), step, level * gain, key_bus)
         for step, n, accent in lead:
-            put(cabinet_key(n, beat * (0.64 if style == "stage" else 1.06), bite=bite, decay=2.6), step, accent, key_bus)
+            put(cabinet_key(n, beat * 1.06, bite=bite, decay=2.6), step, accent, key_bus)
     # Deliberately little room wash: the old three beds shared a sustained pad and long reflection.
-    out += key_bus + (0.08 if style == "stage" else 0.114) * np.roll(key_bus, int(SR * .071))
-    peak = {"lobby": .68, "stage": .75, "results": .61}[style]
+    out += key_bus + 0.114 * np.roll(key_bus, int(SR * .071))
+    peak = {"lobby": .68, "results": .61}[style]
     # Place the AAC seam a fraction ahead of the downbeat. Any preceding tails wrap in loop_note.
     return np.roll(finish(out, peak, tail=0), round(SR * .011))
 
@@ -641,27 +626,146 @@ def bgm_lobby():
     return cabinet_score(104, score, "lobby")
 
 
+def contest_brass(n, dur):
+    """An octave-stacked electro brass stab with a bright, fast-closing filter envelope."""
+    f, t = note(n), t_axis(dur)
+    p = 2 * np.pi * f * t
+    x = np.sin(p) + .31 * np.sin(2 * p * 1.001)
+    for k in range(3, 8):
+        x += .57 / k * np.sin(k * p) * np.exp(-t * (k + 4))
+    x += .17 * np.sin(p * .5)
+    return np.tanh(x * 1.12) * env_adsr(len(x), .011, .046, .53, .069)
+
+
+def low_horn(n, dur):
+    t = t_axis(dur)
+    p = 2 * np.pi * note(n) * t
+    x = np.sin(p) + .34 * np.sin(2 * p + .2) + .21 * np.sin(3 * p)
+    return np.tanh(1.25 * x) * env_adsr(len(x), .006, .055, .68, .065)
+
+
+def contest_tom():
+    dur = .27
+    t = t_axis(dur)
+    x = sine(lambda q: 87 + 105 * np.exp(-25 * q), dur)
+    x += .23 * sine(226, dur) * np.exp(-t * 32)
+    return x * env_perc(len(t), .004, .075) * env_adsr(len(t), .003, .045, .78, .055)
+
+
+def contest_clap():
+    d = .18
+    t = t_axis(d)
+    seed = lowpass(highpass(noise(d), 820), 3600)
+    band_noise = seed.copy()
+    for offset in (.016, .028):
+        shift = round(SR * offset)
+        band_noise = band_noise + .35 * np.pad(seed[:-shift], (shift, 0))
+    return band_noise * env_perc(len(t), .003, .043)
+
+
+def contest_loop(bpm, style, roots, chord_voicings, hook):
+    """Separate performed rhythms and instrument palettes, with a single circular bar clock."""
+    beat = 60 / bpm
+    out = canvas(4 * beat * len(roots))
+    kicks = arena_kick()
+    snare = arena_snare()
+    tom = contest_tom()
+    clap = contest_clap()
+    for bar, root in enumerate(roots):
+        chord = chord_voicings[bar % len(chord_voicings)]
+        downbeat = 4 * beat * bar
+
+        def put(data, step, gain):
+            loop_note(out, data, downbeat + step * beat, gain)
+
+        if style == "ranked":
+            # Kick/bass syncopation anticipates the backbeats, not a regular fake countdown.
+            kicks_grid = (0, .75, 1.50, 2.25, 3.50) if bar % 2 else (0, .75, 2.0, 2.75)
+            bass_grid = ((0, 0), (.75, 0), (1.50, 7), (2.0, 0), (2.75, 12), (3.50, 7))
+            if bar % 4 == 3:
+                bass_grid = ((0, 0), (.75, 0), (1.50, 3), (2.25, 0), (3.25, 7))
+            if bar in (7, 11, 15):
+                kicks_grid = (0, .75, 2.25)
+                for i, step in enumerate((3.0, 3.44, 3.70)):
+                    put(tom, step, .27 + .018 * i)
+            for step in kicks_grid:
+                put(kicks, step, .43)
+            for step in (1, 3):
+                put(snare, step, .38)
+                put(clap, step + .008, .25)
+            for i, (step, shift) in enumerate(bass_grid):
+                put(low_horn(root + shift, beat * (.45 if i % 2 else .55)), step, .27)
+            for step, amount in ((0, .18), (1.75, .105), (2.50, .13)):
+                for pitch in chord:
+                    put(contest_brass(pitch, beat * .56), step, amount)
+            for step, pitch, weight in hook[bar % len(hook)]:
+                put(contest_brass(pitch, beat * .69), step, weight * .68)
+        elif style == "solo":
+            # Focused uninterrupted keyboard-and-low-percussion drive, no answer-like beeps.
+            for step, shift, duration in ((0, 0, .63), (1.5, 7, .4), (2.25, 0, .36), (3.3, 12, .46)):
+                put(arena_bass(root + shift, beat * duration, bright=.43), step, .37)
+            for step in (0, 2.25):
+                put(kicks, step, .29)
+            put(tom, 1.52 if bar % 2 == 0 else 3.25, .24)
+            for i, step in enumerate((.75, 2.8, 3.53)):
+                put(cabinet_key(chord[i], beat * .85, bite=.59), step, .22 - .035 * i)
+            for step, pitch, weight in hook[bar % len(hook)]:
+                put(cabinet_key(pitch, beat * .68, bite=.77), step, weight)
+        else:
+            # Bouncy offbeats and claps give friend rooms a friendly but quick "versus" character.
+            for step, shift in ((0, 0), (1.50, 7), (2.75, 12)):
+                put(arena_bass(root + shift, beat * .60), step, .37)
+            for step in (0, 2.50):
+                put(kicks, step, .25)
+            for step in (1, 3):
+                put(clap, step, .43)
+            for step in (.56, 2.20, 3.55):
+                for pitch in chord:
+                    put(cabinet_key(pitch, beat * .51, bite=.31), step, .082)
+            for step, pitch, weight in hook[bar % len(hook)]:
+                put(cabinet_key(pitch, beat * .78, bite=.45), step, weight)
+    # A touch of saturation increases small-speaker presence without clipping peaks.
+    peak = {"ranked": .77, "solo": .69, "friends": .68}[style]
+    # Leave the coded seam just ahead of the downbeat. A tiny equal-power gate in that rest
+    # protects the edit-list boundary from AAC pre/post ringing, without fading the first hit.
+    loop = np.roll(finish(np.tanh(1.40 * out), peak, tail=0), round(SR * .016))
+    n = round(SR * .012)
+    edge = np.sin(np.linspace(0, np.pi / 2, n)) ** 2
+    loop[:n] *= edge
+    loop[-n:] *= edge[::-1]
+    return loop
+
+
 def bgm_stage():
-    # Lights Locked: 128 BPM competitive beat, brief brass-like calls over a shifting bass hook.
-    score = [
-        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .19))),
-        (38, (55, 60, 64), ()),
-        (34, (53, 58, 62), ((.25, 65, .28), (1.5, 70, .20), (2, 69, .19))),
-        (36, (55, 60, 67), ((2.75, 67, .24), (3.25, 64, .16))),
-        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .19))),
-        (41, (57, 60, 65), ((1.75, 72, .20),)),
-        (34, (53, 58, 62), ((.25, 70, .23), (2.75, 65, .18))),
-        (33, (55, 57, 61), ((1.5, 67, .21), (2.75, 61, .20))),
-        (38, (53, 57, 62), ((1.5, 62, .25), (2.75, 65, .21))),
-        (36, (55, 60, 64), ((2.25, 67, .20),)),
-        (34, (53, 58, 62), ((1.5, 58, .22), (.75, 65, .17))),
-        (33, (55, 57, 61), ((3.25, 61, .19),)),
-        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .22))),
-        (41, (57, 60, 65), ((.25, 72, .23), (2.75, 77, .20))),
-        (34, (53, 58, 62), ((.25, 70, .23), (2.75, 65, .18))),
-        (33, (55, 57, 61), ((1.5, 67, .21), (2.75, 61, .20))),
-    ]
-    return cabinet_score(128, score, "stage")
+    # Redline Round: tournament brass and stop/start drums, with a brief harmony lift at bar nine.
+    roots = (38, 38, 34, 36, 38, 41, 34, 33, 38, 36, 34, 33, 38, 41, 34, 33)
+    brass = ((53, 57, 62), (55, 60, 65), (53, 58, 62), (55, 60, 64))
+    hook = (((.30, 62, .39), (1.25, 65, .35), (2.92, 57, .39)),
+            ((1.48, 60, .27),), ((.30, 62, .35), (1.75, 70, .26), (2.55, 69, .31)), (),
+            ((.30, 62, .39), (1.25, 65, .35), (2.92, 74, .32)),
+            ((.30, 72, .33), (3.18, 69, .30)), ((1.16, 65, .29), (2.70, 62, .30)), ())
+    return contest_loop(148, "ranked", roots, brass, hook)
+
+
+def bgm_solo():
+    # Spotlight Sprint: no brass wall, melodic counterpoint over a tight solo pace.
+    roots = (45, 41, 48, 43, 45, 41, 48, 40)
+    keys = ((57, 60, 64), (53, 60, 65), (55, 60, 64), (55, 62, 67))
+    hook = (((.0, 69, .27), (1.18, 76, .22), (3.08, 72, .22)),
+            ((.0, 65, .25), (2.06, 72, .20)), ((.25, 67, .26), (2.25, 76, .22)),
+            ((.0, 67, .23), (1.68, 74, .22), (3.08, 71, .20)))
+    return contest_loop(134, "solo", roots, keys, hook)
+
+
+def bgm_friends():
+    # Friendly Face-off: warm bass and handclap groove, not the solo challenge's pulse.
+    roots = (43, 45, 40, 41, 43, 38)
+    keys = ((55, 59, 62), (57, 60, 64), (52, 59, 62), (53, 60, 65), (55, 59, 65), (54, 57, 62))
+    hook = (((.22, 67, .28), (1.23, 71, .24), (2.72, 69, .24)),
+            ((.60, 72, .22), (2.08, 76, .18)), ((.24, 67, .22),),
+            ((.22, 69, .22), (1.5, 72, .22), (2.72, 65, .21)),
+            ((.22, 67, .28), (1.23, 71, .24), (2.72, 74, .24)), ((.60, 69, .22), (2.50, 66, .21)))
+    return contest_loop(116, "friends", roots, keys, hook)
 
 
 def bgm_results():
@@ -724,7 +828,9 @@ CATALOG: dict[str, tuple[str, str, object]] = {
     "cs_first_out": ("逛三園：第一位淘汰", "sfx", sfx_cs_first_out),
     "cs_record": ("逛三園：類別紀錄", "sfx", sfx_cs_record),
     "bgm_lobby": ("大廳配樂（循環）", "music", bgm_lobby),
-    "bgm_stage": ("競技舞台配樂（循環）", "music", bgm_stage),
+    "bgm_stage": ("排位競技配樂（循環）", "music", bgm_stage),
+    "bgm_solo": ("單人挑戰配樂（循環）", "music", bgm_solo),
+    "bgm_friends": ("好友對戰配樂（循環）", "music", bgm_friends),
     "bgm_results": ("結算配樂（循環）", "music", bgm_results),
 }
 
@@ -743,8 +849,9 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def encode(src: Path, dst: Path, kind: str) -> None:
-    bitrate = "46k" if kind == "music" else "48k"
-    rate = "32000" if kind == "music" else "24000"
+    is_gameplay = dst.stem in {"bgm_stage", "bgm_solo", "bgm_friends"}
+    bitrate = "30k" if is_gameplay else "46k" if kind == "music" else "48k"
+    rate = "32000" if kind == "music" and not is_gameplay else "24000"
     dst.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", rate, "-c:a", "aac", "-b:a", bitrate,

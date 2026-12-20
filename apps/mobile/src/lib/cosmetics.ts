@@ -81,12 +81,13 @@ export interface HomeTheme {
 
 type HomeThemeCatalog = { enabled: boolean; themes: HomeTheme[] };
 
-export function useHomeThemes() {
+export function useHomeThemes(enabled = true) {
   const client = useQueryClient();
   // React Query retains both the versioned representation and its validator; views only see the data.
   const queryKey = ['home-themes', APP_CONFIG.appVersion, APP_CONFIG.protocol] as const;
   return useQuery({
     queryKey,
+    enabled,
     queryFn: ({ signal }) =>
       fetchPublicCatalog(client.getQueryData<ConditionalValue<HomeThemeCatalog>>(queryKey), signal),
     select: (representation) => representation.data,

@@ -31,6 +31,7 @@ import {
   type RevealedPlayer,
 } from '../../src/lib/gameplay-feedback.logic';
 import { useDisplay } from '../../src/state/display';
+import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
 import { StageViewport } from '../../src/components/StageViewport';
 import { QuestionCountdown, QuestionView } from '../../src/components/QuestionView';
@@ -88,8 +89,10 @@ import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
+import { MotionSprite } from '../../src/components/MotionSprite';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
+import { lockBeat, revealBeat } from '../../src/lib/arena-motion.logic';
 import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
@@ -189,6 +192,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const [locked, setLocked] = useState(false);
+  const [rankedLock, setRankedLock] = useState<ReturnType<typeof lockBeat>>(null);
   const [lockedIds, setLockedIds] = useState<ReadonlySet<string>>(new Set());
   const [myOption, setMyOption] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealMsg | null>(null);
@@ -234,6 +238,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     locked: new Set<string>(),
     streaks: new Map<string, number>(),
     lastThree: false,
+    ownBeat: -1,
   });
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const modeLabels = useDisplay((s) => s.display.ui.answerModeLabels);
@@ -378,6 +383,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             }
             setMyOption(snap.reveal?.results.find((x) => x.userId === live.current.me?.userId)?.optionId ?? null);
             setLocked(!!snap.myAnswer?.locked);
+            setRankedLock(null);
+            setTurn(null);
+            if (snap.myAnswer?.locked) prev.ownBeat = prev.index;
             setReveal(snap.reveal ?? null);
             setLockedIds(new Set(snap.lockedUserIds ?? []));
             break;
@@ -417,6 +425,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setMyOption(null);
             setReveal(null);
             setTurn(null);
+            setRankedLock(null);
             break;
           }
           case 'PLAYER_LOCKED': {
@@ -426,13 +435,31 @@ function MatchScreen({ roomId }: { roomId: string }) {
             if (!fresh.length) break;
             state.locked = new Set([...state.locked, ...fresh]);
             setLockedIds(state.locked);
-            if (fresh.some((uid) => uid !== live.current.me?.userId) && !live.current.settings.hideOthersEffects)
-              cue('buzz_in');
+            const theirLock = fresh.some((uid) => uid !== live.current.me?.userId);
+            if (theirLock && !live.current.settings.hideOthersEffects) cue('buzz_in');
+            if (theirLock && ticket.kind === 'RANKED' && typeof p.questionIndex === 'number') {
+              const effect = lockBeat(p.questionIndex, state.index, false, !!live.current.settings.hideOthersEffects);
+              if (effect) setRankedLock(effect);
+            }
             break;
           }
-          case 'ANSWER_ACK':
+          case 'ANSWER_ACK': {
             setLocked(true);
+            const state = played.current;
+            if (
+              ticket.kind === 'RANKED' &&
+              p.locked === true &&
+              typeof p.questionIndex === 'number' &&
+              p.questionIndex !== state.ownBeat
+            ) {
+              const effect = lockBeat(p.questionIndex, state.index, true, false);
+              if (effect) {
+                state.ownBeat = p.questionIndex;
+                setRankedLock(effect);
+              }
+            }
             break;
+          }
           case 'DEADLINE_REVISION':
             setQuestion((q) => (q ? { ...q, deadlineAt: p.deadlineAt as number } : q));
             break;
@@ -763,7 +790,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     }
   }
   const friendAgain = (
-    <Button
+    <ResultAction
+      primary
       label={isHost ? '邀原班人馬再戰' : '加入好友再戰'}
       icon="refresh"
       busy={rematching}
@@ -944,7 +972,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             end.status === 'COMPLETED'
               ? duelText
                 ? `極限攻防　${duelText.score}`
-                : '好友對局回顧'
+                : ranked
+                  ? '排位對局回顧'
+                  : '好友對局回顧'
               : end.status === 'NO_CONTEST'
                 ? '本場不計'
                 : '比賽中止'
@@ -980,36 +1010,42 @@ function MatchScreen({ roomId }: { roomId: string }) {
             />
           ) : null}
           <Standings rows={end.standings} meId={me?.userId} {...(duelText ? { unit: '局' } : {})} />
-          {end.status === 'COMPLETED' && myRank !== undefined && (
-            <ShareScore
-              result={{
-                mode: ranked ? 'ranked' : 'friends',
-                score: myTotal,
-                players: end.standings.length,
-                rank: myRank,
-                tied: allTied,
-              }}
-            />
-          )}
           {err && <Banner kind="error" text={err} />}
           {rankPromoted && <RankBadge tier={rankPromoted} size={112} style={{ alignSelf: 'center' }} />}
           {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
           {settle && (
             <View style={{ gap: 2 }} accessible accessibilityLabel="排位結算">
-              <Text style={{ textAlign: 'center', fontWeight: '800' }}>
+              <Text style={{ textAlign: 'center', fontWeight: '800', color: palette.ink }}>
                 {`積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`}
               </Text>
               {settle.lines.map((l) => (
-                <Text key={l} style={{ textAlign: 'center' }}>
+                <Text key={l} style={{ textAlign: 'center', color: palette.ink }}>
                   {l}
                 </Text>
               ))}
-              {settle.progress ? <Text style={{ textAlign: 'center' }}>{settle.progress}</Text> : null}
+              {settle.progress ? (
+                <Text style={{ textAlign: 'center', color: palette.ink }}>{settle.progress}</Text>
+              ) : null}
             </View>
           )}
-          {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
-          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.dismissTo('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
+          <ResultActionDeck>
+            {ranked ? <ResultAction primary label="再排一場" icon="buzzer" onPress={quickQueue} /> : friendAgain}
+            <ResultActionRow>
+              {end.status === 'COMPLETED' && myRank !== undefined && (
+                <ShareScore
+                  result={{
+                    mode: ranked ? 'ranked' : 'friends',
+                    score: myTotal,
+                    players: end.standings.length,
+                    rank: myRank,
+                    tied: allTied,
+                  }}
+                />
+              )}
+              <ResultAction label="回對戰" icon="back" onPress={() => router.dismissTo('/battle')} />
+              <ResultAction label="回首頁" icon="home" onPress={() => router.dismissTo('/')} />
+            </ResultActionRow>
+          </ResultActionDeck>
         </Certificate>
       </Screen>
     );
@@ -1046,6 +1082,16 @@ function MatchScreen({ roomId }: { roomId: string }) {
               revealed={!!reveal}
               points={myReveal?.points}
               burst={turn}
+              rankedMotion={ranked}
+              impact={
+                ranked
+                  ? reveal
+                    ? revealBeat(question.questionIndex, turn, myReveal?.correct)
+                    : rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                      ? null
+                      : rankedLock
+                  : null
+              }
               sticker={visibleSticker}
             />
             <View style={styles.progressRow}>
@@ -1123,6 +1169,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
         {connection}
         <MatchIntro
+          arrivalAt={ranked ? ticket.matchedAt : undefined}
           me={{ nickname: mine.nickname, outfit: outfit.data }}
           rival={{ nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
           caption={
@@ -1140,7 +1187,16 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
-        <LoadingScene title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'} onCancel={leave} cancelLabel="離開" />
+        <LoadingScene
+          title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'}
+          onCancel={leave}
+          cancelLabel="離開"
+          art={
+            ranked && ticket.matchedAt !== undefined ? (
+              <MotionSprite kind="queue" size={88} play startAt={ticket.matchedAt} />
+            ) : undefined
+          }
+        />
       </View>
     );
 

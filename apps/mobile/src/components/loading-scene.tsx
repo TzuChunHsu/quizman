@@ -57,12 +57,14 @@ export function LoadingScene({
   tip = true,
   onCancel,
   cancelLabel = '返回',
+  art,
 }: {
   title?: string;
   /** Show a bundled tip under the title. */
   tip?: boolean;
   onCancel?: () => void;
   cancelLabel?: string;
+  art?: import('react').ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const [pick] = useState(() => ({
@@ -96,6 +98,7 @@ export function LoadingScene({
               <View style={styles.lamp} accessible={false} />
               <Text style={styles.kicker}>幕後準備</Text>
             </View>
+            {art ? <View style={{ alignSelf: 'center' }}>{art}</View> : null}
             <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
               {title}
             </Text>

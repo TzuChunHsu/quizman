@@ -3,15 +3,16 @@
  * the profile showcase. Only unlocked achievements can be picked; the server checks again (PUT /v1/me/showcase).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { Sheet, Tag } from '../src/components/game';
+import { Segmented, Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Badge, Showcase } from '../src/components/PlayerRecord';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
 import {
+  type AchievementStatusFilter,
   categorySummaries,
   claimConfirmed,
   listedAchievements,
@@ -31,6 +32,7 @@ import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const PAGE_SIZE = 24;
+const EMPTY_ACHIEVEMENTS: AchievementView[] = [];
 const AWARDS_QUERY = ['me', 'achievements'] as const;
 
 export default function AchievementsScreen() {
@@ -39,12 +41,15 @@ export default function AchievementsScreen() {
   const qc = useQueryClient();
   const guest = useSession((s) => s.me?.isGuest ?? true);
   const userId = useSession((s) => s.me?.userId);
+  const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
   const exp = useExperience();
   const awards = useQuery({
     queryKey: AWARDS_QUERY,
+    staleTime,
     queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
   });
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [filter, setFilter] = useState<AchievementStatusFilter>('unlocked');
   const [category, setCategory] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -62,6 +67,18 @@ export default function AchievementsScreen() {
     if (awards.data?.showcase) setPicked(awards.data.showcase);
   }, [awards.data?.showcase]);
 
+  const list = awards.data?.achievements ?? EMPTY_ACHIEVEMENTS;
+  const categoryStats = useMemo(() => categorySummaries(list), [list]);
+  const page = useMemo(
+    () => listedAchievements(list, category, limit, guest, filter),
+    [list, category, limit, guest, filter],
+  );
+  const near = useMemo(
+    () => (filter === 'locked' ? nearCompletion(list, exp.achievements) : []),
+    [filter, list, exp.achievements],
+  );
+  const shown = useMemo(() => showcaseItems(list, picked), [list, picked]);
+
   if (awards.isLoading)
     return (
       <Screen>
@@ -74,15 +91,11 @@ export default function AchievementsScreen() {
         <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
       </Screen>
     );
-  const list = awards.data.achievements;
   const filters = [
     { category: null, label: '全部', unlocked: awards.data.unlockedCount, total: awards.data.total },
-    ...categorySummaries(list),
+    ...categoryStats,
   ];
   const selected = filters.find((c) => c.category === category) ?? filters[0]!;
-  const near = nearCompletion(list, exp.achievements);
-  const shown = showcaseItems(list, picked);
-  const page = listedAchievements(list, category, limit, guest);
 
   const save = async () => {
     const ids = [...picked];
@@ -227,6 +240,20 @@ export default function AchievementsScreen() {
           />
         </View>
       )}
+      <Segmented
+        label="成就解鎖狀態"
+        options={
+          [
+            { value: 'unlocked', label: '已解鎖' },
+            { value: 'locked', label: '未解鎖' },
+          ] as const
+        }
+        value={filter}
+        onChange={(value) => {
+          setFilter(value);
+          setLimit(PAGE_SIZE);
+        }}
+      />
       {near.length > 0 && (
         <View style={styles.near}>
           <Text style={styles.shelfTitle}>快完成了</Text>
@@ -241,7 +268,7 @@ export default function AchievementsScreen() {
           ))}
         </View>
       )}
-      {slots > 0 && (
+      {slots > 0 && filter === 'unlocked' && (
         <View style={styles.shelf}>
           <View style={styles.shelfHead}>
             <Text style={styles.shelfTitle}>個人頁展示</Text>
@@ -283,7 +310,7 @@ export default function AchievementsScreen() {
       </Sheet>
 
       {page.total === 0 ? (
-        <EmptyView text="這個分類還沒有成就。" />
+        <EmptyView text={filter === 'unlocked' ? '這個分類還沒有解鎖的成就。' : '這個分類沒有未解鎖的成就。'} />
       ) : (
         <View style={styles.list}>
           {page.items.map((a, i) => {

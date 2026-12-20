@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -6,6 +6,7 @@ import { cardCopy, type CardResult } from '../lib/stage.logic';
 import { CosmeticAvatar } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Button } from './ui';
+import { ResultAction } from './ResultActions';
 
 export function ShareScore({ result }: { result: CardResult }) {
   return <StageShare copy={cardCopy(result)} />;
@@ -24,6 +25,21 @@ export function StageShare({
   const [logoReady, setLogoReady] = useState(false);
   const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [prepareCard, setPrepareCard] = useState(false);
+  const sharing = useRef(false);
+  const mounted = useRef(true);
+  const preparation = useRef<((ready: boolean) => void) | null>(null);
+  const drawingReady = (ready || (profile && !!outfit)) && logoReady && backgroundReady;
+  useEffect(() => {
+    if (drawingReady && card.current) preparation.current?.(true);
+  }, [drawingReady]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      preparation.current?.(false);
+    };
+  }, []);
 
   const mascot = (
     <Image
@@ -37,19 +53,32 @@ export function StageShare({
     ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
     : `考考你｜${copy.title}\n${copy.value} ${copy.unit} · ${copy.detail}\n換你挑戰！`;
   const share = async () => {
+    if (sharing.current) return;
+    sharing.current = true;
     setBusy(true);
     let uri: string | undefined;
     try {
-      if (
-        (ready || (profile && outfit)) &&
-        logoReady &&
-        backgroundReady &&
-        card.current &&
-        (await Sharing.isAvailableAsync())
-      ) {
+      const imageShare = Platform.OS !== 'web' && (await Sharing.isAvailableAsync());
+      if (!mounted.current) return;
+      let canCapture = drawingReady;
+      if (imageShare && !canCapture) {
+        canCapture = await new Promise<boolean>((resolve) => {
+          const resolveOnce = (available: boolean) => {
+            clearTimeout(timeout);
+            preparation.current = null;
+            resolve(available);
+          };
+          const timeout = setTimeout(() => resolveOnce(false), 2200);
+          preparation.current = resolveOnce;
+          setPrepareCard(true);
+        });
+      }
+      if (!mounted.current) return;
+      if (imageShare && canCapture && card.current) {
         // iOS renders at device scale. Android's native module accepts pixels.
         const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
         uri = await captureRef(card, { format: 'png', width: 1080 / scale, height: 1920 / scale, result: 'tmpfile' });
+        if (!mounted.current) return;
         await Sharing.shareAsync(uri, {
           mimeType: 'image/png',
           UTI: 'public.png',
@@ -57,6 +86,7 @@ export function StageShare({
         });
       } else await Share.share({ message });
     } catch {
+      if (!mounted.current) return;
       Alert.alert('無法分享圖卡', '可以改用文字分享。', [
         { text: '取消', style: 'cancel' },
         { text: '分享文字', onPress: () => void Share.share({ message }).catch(() => Alert.alert('目前無法分享')) },
@@ -65,72 +95,80 @@ export function StageShare({
       // A receiving Android app can open the URI after the chooser resolves.
       // Keep that temporary file until the native module's next cache cleanup.
       if (uri && Platform.OS !== 'android') releaseCapture(uri);
-      setBusy(false);
+      sharing.current = false;
+      if (mounted.current) setBusy(false);
     }
   };
   return (
-    <View>
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={s.hidden}
-      >
-        <View ref={card} collapsable={false} style={s.card}>
-          <Image
-            source={
-              profile
-                ? require('../../assets/stage/share-player.webp')
-                : require('../../assets/stage/share-result.webp')
-            }
-            onLoad={() => loaded(true)}
-            style={{ position: 'absolute', top: 0, left: 0, width: 324, height: 576 }}
-            fadeDuration={0}
-          />
-          <View style={s.top}>
+    <View style={profile ? undefined : s.shareSlot}>
+      {prepareCard && (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={s.hidden}
+        >
+          <View ref={card} collapsable={false} style={s.card}>
             <Image
-              source={require('../../assets/stage/wordmark-light.webp')}
-              style={s.brand}
-              onLoad={() => setLogoReady(true)}
+              source={
+                profile
+                  ? require('../../assets/stage/share-player.webp')
+                  : require('../../assets/stage/share-result.webp')
+              }
+              onLoad={() => loaded(true)}
+              style={{ position: 'absolute', top: 0, left: 0, width: 324, height: 576 }}
               fadeDuration={0}
-              accessibilityLabel="考考你"
             />
-            <Text allowFontScaling={false} style={s.tag}>
-              {profile ? '玩家名片' : '對局回顧'}
+            <View style={s.top}>
+              <Image
+                source={require('../../assets/stage/wordmark-light.webp')}
+                style={s.brand}
+                onLoad={() => setLogoReady(true)}
+                fadeDuration={0}
+                accessibilityLabel="考考你"
+              />
+              <Text allowFontScaling={false} style={s.tag}>
+                {profile ? '玩家名片' : '對局回顧'}
+              </Text>
+            </View>
+            <View style={[s.paper, !profile && s.resultPanel]}>
+              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
+                {copy.title}
+              </Text>
+              <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={s.value}>
+                {copy.value}
+              </Text>
+              <Text allowFontScaling={false} style={s.unit}>
+                {copy.unit}
+              </Text>
+              <View style={[s.line, !profile && s.resultRule]} />
+              <Text allowFontScaling={false} style={s.detail}>
+                {copy.detail}
+              </Text>
+            </View>
+            {profile ? <CosmeticAvatar outfit={outfit} size={106} fallback={mascot} /> : mascot}
+            <Text allowFontScaling={false} style={s.call}>
+              {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
             </Text>
           </View>
-          <View style={[s.paper, !profile && s.resultPanel]}>
-            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
-              {copy.title}
-            </Text>
-            <Text allowFontScaling={false} adjustsFontSizeToFit numberOfLines={1} style={s.value}>
-              {copy.value}
-            </Text>
-            <Text allowFontScaling={false} style={s.unit}>
-              {copy.unit}
-            </Text>
-            <View style={[s.line, !profile && s.resultRule]} />
-            <Text allowFontScaling={false} style={s.detail}>
-              {copy.detail}
-            </Text>
-          </View>
-          {profile ? <CosmeticAvatar outfit={outfit} size={106} fallback={mascot} /> : mascot}
-          <Text allowFontScaling={false} style={s.call}>
-            {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
-          </Text>
         </View>
-      </View>
-      <Button
-        label={profile ? '分享玩家名片與好友碼' : '分享這一局'}
-        kind="quiet"
-        icon="share"
-        busy={busy}
-        onPress={() => void share()}
-      />
+      )}
+      {profile ? (
+        <Button
+          label={profile ? '分享玩家名片與好友碼' : '分享這一局'}
+          kind="quiet"
+          icon="share"
+          busy={busy}
+          onPress={() => void share()}
+        />
+      ) : (
+        <ResultAction label="分享對局" icon="share" busy={busy} onPress={() => void share()} />
+      )}
     </View>
   );
 }
 const s = StyleSheet.create({
+  shareSlot: { minWidth: 116, flexGrow: 1 },
   hidden: { position: 'absolute', opacity: 0, top: 0, left: 0 },
   card: {
     width: 324,

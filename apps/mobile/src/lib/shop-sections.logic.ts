@@ -16,6 +16,13 @@ export interface SectionItem {
   shopSection?: string | null;
 }
 
+/** A storefront view, not a sale/ownership rule. Filtering preserves the authoritative catalog order. */
+export function currencyShelf<T extends SectionItem>(items: readonly T[], currency: SectionItem['currency']) {
+  return currency === null
+    ? items
+    : items.filter((item) => item.currency === currency && item.price !== null && !item.unlockOnly);
+}
+
 /** The catalog shelves beside the rotation: limited events first, then bundles, then the permanent range. */
 export function catalogSections<T extends SectionItem>(items: readonly T[]) {
   const by = (s: string) => items.filter((i) => i.shopSection === s && (i.price !== null || i.owned));

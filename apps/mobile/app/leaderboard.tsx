@@ -1,13 +1,9 @@
-/**
- * Leaderboards (排行榜): ranked and classic boards, each per answer mode (ranked 選擇題 and 打字 are separate boards).
- * 2026Q4: the public topic board is removed (the server answers 410; topic progress stays on each topic page) and the
- * classic board is PURE-only. The top three stand on a podium; the rest are a ruled list. The player's own place comes from /v1/me/leaderboard-rank (the
- * server applies the board's filters and tie order). Guests never appear on boards (server rule).
- */
+/** Seasonal ranked leaderboards per answer mode. The server remains authoritative for tier and position. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
+import { ArenaBackdrop, arenaInk } from '../src/components/arena-stage';
 import { Segmented } from '../src/components/game';
 import { Icon } from '../src/components/icons';
 import { Screen } from '../src/components/ui';
@@ -18,8 +14,6 @@ import {
   myRankText,
   myRankUpdatedText,
   rankTierLabel,
-  PURE_NOTE,
-  type BoardKind,
   type MyRankEntry,
 } from '../src/lib/leaderboard.logic';
 import type { AnswerMode } from '../src/lib/types';
@@ -33,9 +27,6 @@ interface Entry {
   name: string;
   rating?: number;
   tier?: string;
-  score?: number;
-  correct?: number;
-  stars?: number;
 }
 
 export default function Leaderboard() {
@@ -44,134 +35,131 @@ export default function Leaderboard() {
   const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const me = useSession((x) => x.me);
-  const [kind, setKind] = useState<BoardKind>('ranked');
+  const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
-  const path = `/v1/leaderboards/${kind}?answerMode=${mode}${kind === 'ranked' ? '&top=100' : ''}`;
+  const path = `/v1/leaderboards/ranked?answerMode=${mode}&top=100`;
   const q = useQuery({
     queryKey: ['board', path],
-    staleTime: 30000,
+    staleTime,
     queryFn: ({ signal }) => api<{ entries: Entry[] }>(path, { auth: false, signal }),
   });
-  const minePath = myRankPath(kind, mode);
+  const minePath = myRankPath('ranked', mode);
   const mine = useQuery({
     queryKey: ['board-mine', me?.userId, minePath],
     enabled: !!me && !me.isGuest,
-    staleTime: 30000,
+    staleTime,
     queryFn: ({ signal }) => api<{ entry: MyRankEntry | null }>(minePath, { signal }),
   });
-  const value = (e: Entry) => (kind === 'ranked' ? `${e.rating ?? '—'}` : `${e.score ?? 0}`);
-  const sub = (e: Entry) => (kind === 'ranked' ? (rankTierLabel(e.tier) ?? '') : '分');
+  const value = (e: Entry) => `${e.rating ?? '—'}`;
+  const sub = (e: Entry) => rankTierLabel(e.tier) ?? '';
   const entries = q.data?.entries ?? [];
   const top = entries.filter((e) => e.rank <= 3).slice(0, 3);
   const rest = entries.filter((e) => !top.includes(e));
 
-  const labels = kind === 'ranked' ? rankedModeLabels(baseLabels, quizDuel) : baseLabels;
+  const labels = rankedModeLabels(baseLabels, quizDuel);
   return (
-    <Screen>
-      <Segmented
-        label="榜單"
-        options={[
-          { value: 'ranked' as BoardKind, label: '排位' },
-          { value: 'classic' as BoardKind, label: '經典 PURE' },
-        ]}
-        value={kind}
-        onChange={setKind}
-      />
-      {/* the ranked typing board is the 極限攻防 board when the duel is on; classic keeps the plain labels */}
-      <Segmented
-        label="作答方式"
-        options={[
-          { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
-          { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
-        ]}
-        value={mode}
-        onChange={setMode}
-      />
-      <Text style={styles.pure}>{kind === 'ranked' ? '本季前 100 名' : PURE_NOTE}</Text>
+    <Screen scroll={false} backdrop={<ArenaBackdrop />}>
+      <FlatList
+        data={rest}
+        keyExtractor={(e) => String(e.rank) + ':' + e.name}
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Segmented
+              label="作答方式"
+              options={[
+                { value: 'MULTIPLE_CHOICE' as AnswerMode, label: labels.MULTIPLE_CHOICE },
+                { value: 'TEXT_ENTRY' as AnswerMode, label: labels.TEXT_ENTRY },
+              ]}
+              value={mode}
+              onChange={setMode}
+            />
+            <Text style={styles.season}>本季前 100 名</Text>
 
-      {mine.data && (
-        <View
-          style={styles.mine}
-          accessible
-          accessibilityLabel={[myRankText(kind, mine.data.entry), myRankUpdatedText(mine.data.entry)]
-            .filter(Boolean)
-            .join('，')}
-        >
-          <Icon name="idcard" size={20} color={palette.chalk} />
-          <View style={styles.mineBody}>
-            <Text style={styles.mineText}>
-              {myRankText(kind, mine.data.entry)}
-              {mine.data.entry?.topPct ? ` · 約前 ${mine.data.entry.topPct}%` : ''}
-            </Text>
-            {myRankUpdatedText(mine.data.entry) && (
-              <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
+            {mine.data && (
+              <View
+                style={styles.mine}
+                accessible
+                accessibilityLabel={[myRankText('ranked', mine.data.entry), myRankUpdatedText(mine.data.entry)]
+                  .filter(Boolean)
+                  .join('，')}
+              >
+                <Icon name="idcard" size={20} color={palette.chalk} />
+                <View style={styles.mineBody}>
+                  <Text style={styles.mineText}>
+                    {myRankText('ranked', mine.data.entry)}
+                    {mine.data.entry?.topPct ? ` · 約前 ${mine.data.entry.topPct}%` : ''}
+                  </Text>
+                  {myRankUpdatedText(mine.data.entry) && (
+                    <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
+                  )}
+                </View>
+              </View>
+            )}
+
+            {q.isLoading ? (
+              <SkeletonRows rows={5} />
+            ) : q.error ? (
+              <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
+            ) : entries.length === 0 ? (
+              <EmptyView text="本季還沒有人上榜，第一名等你來拿。" />
+            ) : (
+              <View style={styles.podium} accessibilityLabel="前三名">
+                {[1, 0, 2].map((i) => {
+                  const e = top[i];
+                  if (!e) return <View key={i} style={{ flex: 1 }} />;
+                  const h = i === 0 ? 96 : i === 1 ? 72 : 56;
+                  return (
+                    <View
+                      key={i}
+                      style={styles.step}
+                      accessible
+                      accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
+                    >
+                      <RankBadge tier={e.tier} size={40} />
+                      <Text style={styles.stepName} numberOfLines={1}>
+                        {e.name}
+                      </Text>
+                      <Text style={styles.stepValue}>{value(e)}</Text>
+                      {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
+                      <View
+                        style={[styles.block, { height: h, backgroundColor: [palette.gold, '#8C96A8', '#A86A3C'][i] }]}
+                      >
+                        <Text style={styles.blockRank}>{e.rank}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             )}
           </View>
-        </View>
-      )}
-
-      {q.isLoading ? (
-        <SkeletonRows rows={5} />
-      ) : q.error ? (
-        <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
-      ) : entries.length === 0 ? (
-        <EmptyView text="本季還沒有人上榜，第一名等你來拿。" />
-      ) : (
-        <>
-          <View style={styles.podium} accessibilityLabel="前三名">
-            {[1, 0, 2].map((i) => {
-              const e = top[i];
-              if (!e) return <View key={i} style={{ flex: 1 }} />;
-              const h = i === 0 ? 96 : i === 1 ? 72 : 56;
-              return (
-                <View
-                  key={i}
-                  style={styles.step}
-                  accessible
-                  accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
-                >
-                  {kind === 'ranked' ? <RankBadge tier={e.tier} size={40} /> : null}
-                  <Text style={styles.stepName} numberOfLines={1}>
-                    {e.name}
-                  </Text>
-                  <Text style={styles.stepValue}>{value(e)}</Text>
-                  {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
-                  <View style={[styles.block, { height: h, backgroundColor: [palette.gold, '#8C96A8', '#A86A3C'][i] }]}>
-                    <Text style={styles.blockRank}>{e.rank}</Text>
-                  </View>
-                </View>
-              );
-            })}
+        }
+        renderItem={({ item: e, index }) => (
+          <View
+            style={[styles.row, index > 0 && styles.rule]}
+            accessible
+            accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
+          >
+            <Text style={styles.rank}>{e.rank}</Text>
+            <RankBadge tier={e.tier} size={28} />
+            <Text style={styles.name} numberOfLines={1}>
+              {e.name}
+            </Text>
+            <Text style={styles.value}>{value(e)}</Text>
+            {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
           </View>
-          {rest.length > 0 && (
-            <View style={styles.list}>
-              {rest.map((e, i) => (
-                <View
-                  key={`${e.rank}-${e.name}`}
-                  style={[styles.row, i > 0 && styles.rule]}
-                  accessible
-                  accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
-                >
-                  <Text style={styles.rank}>{e.rank}</Text>
-                  {kind === 'ranked' ? <RankBadge tier={e.tier} size={28} /> : null}
-                  <Text style={styles.name} numberOfLines={1}>
-                    {e.name}
-                  </Text>
-                  <Text style={styles.value}>{value(e)}</Text>
-                  {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
-                </View>
-              ))}
-            </View>
-          )}
-        </>
-      )}
+        )}
+      />
     </Screen>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    pure: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.5 },
+    header: { gap: space.sm, marginBottom: space.sm },
+    season: { color: arenaInk.text, fontSize: font.small, fontWeight: '800' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     mine: {
       flexDirection: 'row',
@@ -188,8 +176,8 @@ const useStyles = makeThemedStyles((palette) =>
     mineNote: { color: palette.chalk, fontSize: font.small },
     podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingTop: space.sm },
     step: { flex: 1, alignItems: 'center', gap: 2 },
-    stepName: { color: palette.ink, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
-    stepValue: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    stepName: { color: arenaInk.text, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
+    stepValue: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     block: {
       alignSelf: 'stretch',
       borderTopLeftRadius: radius.md,
@@ -207,11 +195,18 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.sm,
       paddingHorizontal: space.md,
     },
-    row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 48,
+      paddingHorizontal: 8,
+      backgroundColor: '#132744',
+    },
     rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    rank: { width: 32, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-    name: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    value: { color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
-    sub: { color: palette.inkSoft, fontSize: font.caption, minWidth: 24 },
+    rank: { width: 32, color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+    name: { flex: 1, color: arenaInk.text, fontSize: font.body, fontWeight: '700' },
+    value: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body, fontVariant: ['tabular-nums'] },
+    sub: { color: arenaInk.text, fontSize: font.caption, minWidth: 24 },
   }),
 );

@@ -20,11 +20,13 @@ export function StageViewport({
   children,
   footer,
   pageKey,
+  fixed = false,
 }: {
   hud?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   pageKey?: string;
+  fixed?: boolean;
 }) {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const answerFocused = useRef(false);
@@ -34,11 +36,12 @@ export function StageViewport({
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [pageKey]);
   useEffect(() => {
+    if (fixed) return;
     const show = Keyboard.addListener('keyboardDidShow', () => {
       if (answerFocused.current) scroller.current?.scrollToEnd({ animated: false });
     });
     return () => show.remove();
-  }, []);
+  }, [fixed]);
   const viewport = useMemo(
     () => ({
       height,
@@ -53,17 +56,21 @@ export function StageViewport({
   return (
     <View style={styles.viewport}>
       {hud}
-      <ScrollView
-        ref={scroller}
-        style={styles.viewport}
-        contentContainerStyle={styles.content}
-        onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-      >
-        <Viewport.Provider value={viewport}>{children}</Viewport.Provider>
-      </ScrollView>
+      {fixed ? (
+        <View style={styles.viewport}>{children}</View>
+      ) : (
+        <ScrollView
+          ref={scroller}
+          style={styles.viewport}
+          contentContainerStyle={styles.content}
+          onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        >
+          <Viewport.Provider value={viewport}>{children}</Viewport.Provider>
+        </ScrollView>
+      )}
       {footer}
     </View>
   );

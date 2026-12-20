@@ -4,14 +4,16 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { useSegments } from 'expo-router';
+import { usePathname, useSegments } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
+import { useMatchTicket } from '../state/match';
 import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
 import { LruPool } from './audio-pool.logic';
+import { audioScene, musicAllowed, trimForTrack } from './music-scenes.logic';
 
 const effects = {
   fast_correct: require('../../assets/audio/fast_correct.m4a'),
@@ -78,16 +80,20 @@ function player(c: Cue) {
 const music = {
   lobby: require('../../assets/audio/bgm_lobby.m4a'),
   stage: require('../../assets/audio/bgm_stage.m4a'),
+  friends: require('../../assets/audio/bgm_friends.m4a'),
+  solo: require('../../assets/audio/bgm_solo.m4a'),
   results: require('../../assets/audio/bgm_results.m4a'),
 };
 export function useGameAudio() {
   const route = useSegments()[0];
+  const path = usePathname();
+  const ticket = useMatchTicket((s) => s.t);
   const settings = useSession((s) => s.settings);
   const ids = useDisplay((s) => s.display.presentation.soundAssetIds);
   const musicOn = useDisplay((s) => settings.bgm ?? s.display.presentation.audioDefault);
   const signedIn = useSession((s) => s.signedIn);
   const [active, setActive] = useState(AppState.currentState === 'active');
-  const [resultRoute, setResultRoute] = useState<string | null>(null);
+  const [resultPath, setResultPath] = useState<string | null>(null);
   const musicPlayer = useRef<AudioPlayer | null>(null);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false }).catch(() => undefined);
@@ -109,16 +115,14 @@ export function useGameAudio() {
     };
   }, []);
   useEffect(() => {
-    setResultRoute(null);
-  }, [route]);
-  useEffect(() => {
-    onResult = (done) => setResultRoute(done ? (route ?? null) : null);
+    onResult = (done) => setResultPath((prev) => (done ? path : prev === path ? null : prev));
     return () => {
       onResult = undefined;
+      setResultPath((prev) => (prev === path ? null : prev));
     };
-  }, [route]);
-  const track = route && resultRoute === route ? 'results' : route === 'match' || route === 'run' ? 'stage' : 'lobby';
-  const enabled = !ids || ids.includes('bgm_' + track);
+  }, [path]);
+  const track = audioScene(route, path, ticket, resultPath);
+  const enabled = musicAllowed(track, ids);
   const volume = volumeFraction(settings, 'bgm');
   const shouldCreate = enabled && active && signedIn && musicOn && !settings.lowPowerMode;
   useEffect(() => {
@@ -142,7 +146,7 @@ export function useGameAudio() {
     const p = musicPlayer.current;
     if (!p || !shouldCreate) return;
     try {
-      p.volume = volume * (track === 'stage' ? 0.27 : 0.32);
+      p.volume = volume * trimForTrack(track);
       if (volume === 0) p.pause();
       else if (!p.playing) p.play();
     } catch {

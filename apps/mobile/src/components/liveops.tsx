@@ -50,8 +50,10 @@ export function AdRewardButton({
   context,
   onDone,
   onMessage,
+  dark = false,
 }: {
   liveops: LiveOps | undefined;
+  dark?: boolean;
   which: Exclude<AdPlacement, 'reviveClassic'>;
   context?: Record<string, string | number>;
   onDone?: () => void;
@@ -99,7 +101,9 @@ export function AdRewardButton({
         busy={busy}
         onPress={() => void go()}
       />
-      <Text style={s.caption}>{pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}</Text>
+      <Text style={[s.caption, dark && s.stageCaption]}>
+        {pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}
+      </Text>
     </View>
   );
 }
@@ -378,24 +382,25 @@ export function ClubCard({
   if (!c) return null;
   if (!c.active)
     return (
-      <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
+      <Card style={[s.bento, s.clubStage, s.clubWide]} onPress={onOpenStore} label="看看俱樂部月卡">
         <LiveOpArt mode="club" />
         <View style={s.stageLabel}>
           <ResourceIcon kind="gems" size={25} />
           <Text style={s.stageKicker}>俱樂部月卡</Text>
         </View>
-        <Body style={s.stageCopy} small>
-          每天 {names.gems}、{names.credits}上限提高、免廣告券。
-        </Body>
+        <Text style={s.clubText}>
+          每日 {names.gems}・提高{names.credits}上限・免廣告券
+        </Text>
       </Card>
     );
   return (
-    <Card style={[s.bento, s.clubStage]}>
+    <Card style={[s.bento, s.clubStage, s.clubWide]}>
       <LiveOpArt mode="club" />
       <View style={s.stageLabel}>
         <ResourceIcon kind="gems" size={25} />
-        <Text style={s.stageKicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
+        <Text style={s.stageKicker}>俱樂部月卡</Text>
       </View>
+      <Text style={s.clubText}>剩 {c.daysLeft} 天</Text>
       <Pop event={claimVersion || undefined}>
         {c.dailyClaimed ? (
           <Body style={s.stageCopy} small>
@@ -450,6 +455,8 @@ const useStyles = makeThemedStyles((palette) =>
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
     dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam, borderTopColor: ink.ice },
+    clubWide: { flexBasis: '100%', minWidth: 0 },
+    clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
     clubStage: { overflow: 'hidden', backgroundColor: '#302042', borderColor: '#66547D', borderTopColor: '#E9B9F2' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
     of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },

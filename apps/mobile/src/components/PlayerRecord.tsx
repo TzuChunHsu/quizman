@@ -6,7 +6,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { api, errorText } from '../lib/api';
 import {
@@ -25,6 +25,7 @@ import { showcaseItems } from '../lib/achievements.logic';
 import { legendBadges } from '../lib/legend-badges';
 import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
+import { useSession } from '../state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
@@ -59,12 +60,26 @@ export function PlayerRecord() {
   const palette = usePalette();
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
   const [showAll, setShowAll] = useState(false);
   const router = useRouter();
-  const stats = useQuery({ queryKey: ['me', 'stats'], queryFn: () => api<StatsView>('/v1/me/stats') });
-  const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
+  const stats = useQuery({
+    queryKey: ['me', 'stats'],
+    staleTime,
+    queryFn: ({ signal }) => api<StatsView>('/v1/me/stats', { signal }),
+  });
+  const awards = useQuery({
+    queryKey: ['me', 'achievements'],
+    staleTime,
+    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+  });
 
-  const scopes = stats.data ? orderedScopes(stats.data.scopes) : [];
+  const scopes = useMemo(() => (stats.data ? orderedScopes(stats.data.scopes) : []), [stats.data]);
+  const showcase = useMemo(() => showcaseItems(awards.data?.achievements ?? [], awards.data?.showcase), [awards.data]);
+  const preview = useMemo(
+    () => sortAchievements(awards.data?.achievements ?? []).slice(0, PREVIEW_COUNT),
+    [awards.data],
+  );
   const all = scopes.find((s) => s.scope === 'ALL');
   const rows = scopes.filter((s) => s.scope !== 'ALL' && (showAll || !s.scope.includes(':')));
 
@@ -171,16 +186,14 @@ export function PlayerRecord() {
             accessibilityLabel={`查看全部成就，已解鎖 ${awards.data.unlockedCount} 個，共 ${awards.data.total} 個`}
             style={({ pressed }) => [styles.badgeBoard, pressed && { opacity: 0.85 }]}
           >
-            <Showcase items={showcaseItems(awards.data.achievements, awards.data.showcase)} />
-            {showcaseItems(awards.data.achievements, awards.data.showcase).length > 0 && (
+            <Showcase items={showcase} />
+            {showcase.length > 0 && (
               <Text style={styles.boardNote}>
                 展示中：
-                {showcaseItems(awards.data.achievements, awards.data.showcase)
-                  .map((a) => a.title)
-                  .join('、')}
+                {showcase.map((a) => a.title).join('、')}
               </Text>
             )}
-            <BadgePreview items={sortAchievements(awards.data.achievements).slice(0, PREVIEW_COUNT)} />
+            <BadgePreview items={preview} />
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={palette.navy} />
@@ -236,11 +249,11 @@ function ScoreCell({
       <Text style={[styles.scoreValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      {typeof accuracy === 'number' ? (
-        <View style={styles.accuracyTrack}>
+      <View style={[styles.accuracyTrack, typeof accuracy !== 'number' && styles.accuracyHidden]}>
+        {typeof accuracy === 'number' && (
           <View style={[styles.accuracyFill, { width: `${Math.max(0, Math.min(100, accuracy))}%` }]} />
-        </View>
-      ) : null}
+        )}
+      </View>
     </View>
   );
 }
@@ -264,8 +277,12 @@ function ScopeRow({ s, label, sub }: { s: StatScopeView; label: string; sub: boo
       <Text style={[styles.td, styles.cName, sub && styles.tdSub]} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={[styles.tdNum, styles.cNum]}>{count(s.games)}</Text>
-      <Text style={[styles.tdNum, styles.cNum]}>{pctText(s.accuracyPct)}</Text>
+      <Text style={[styles.tdNum, styles.cNum]} numberOfLines={1} adjustsFontSizeToFit>
+        {count(s.games)}
+      </Text>
+      <Text style={[styles.tdNum, styles.cNum]} numberOfLines={1} adjustsFontSizeToFit>
+        {pctText(s.accuracyPct)}
+      </Text>
       <Text style={[styles.td, styles.cBest]} numberOfLines={1}>
         {best}
       </Text>
@@ -321,7 +338,15 @@ export function Showcase({ items, slots = 3 }: { items: AchievementView[]; slots
   );
 }
 
-export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: number; bare?: boolean }) {
+export const Badge = memo(function Badge({
+  a,
+  size = 56,
+  bare,
+}: {
+  a: AchievementView;
+  size?: number;
+  bare?: boolean;
+}) {
   const palette = usePalette();
   const styles = useStyles();
   const on = a.state === 'UNLOCKED';
@@ -381,7 +406,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
       {progress && !bare ? <Text style={styles.badgeProgress}>{progress}</Text> : null}
     </View>
   );
-}
+});
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
@@ -412,7 +437,9 @@ const useStyles = makeThemedStyles((palette) =>
       flexBasis: '29%',
       flexGrow: 1,
       minWidth: 75,
-      minHeight: 78,
+      minHeight: 89,
+      alignItems: 'center',
+      justifyContent: 'space-between',
       gap: 5,
       backgroundColor: ink.panelInset,
       borderRadius: radius.md,
@@ -420,9 +447,16 @@ const useStyles = makeThemedStyles((palette) =>
       borderWidth: 1,
       borderColor: ink.seam,
     },
-    scoreLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    scoreValue: { fontSize: 27, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-    accuracyTrack: { height: 4, backgroundColor: ink.seam, borderRadius: 3, overflow: 'hidden' },
+    scoreLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    scoreValue: {
+      fontSize: 27,
+      lineHeight: 33,
+      includeFontPadding: false,
+      fontFamily: DISPLAY_FONT,
+      fontVariant: ['tabular-nums'],
+    },
+    accuracyHidden: { opacity: 0 },
+    accuracyTrack: { alignSelf: 'stretch', height: 4, backgroundColor: ink.seam, borderRadius: 3, overflow: 'hidden' },
     accuracyFill: { height: '100%', backgroundColor: ink.ice },
     splitButton: {
       minHeight: 44,
@@ -443,13 +477,19 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.xs,
     },
     th: { minHeight: 28 },
-    thText: { color: ink.soft, fontSize: font.caption, fontWeight: '800' },
-    cName: { flex: 1.4 },
-    cNum: { flex: 0.8, textAlign: 'right' },
-    cBest: { flex: 1.3, textAlign: 'right' },
-    td: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
+    thText: { color: ink.soft, fontSize: font.caption, fontWeight: '800', includeFontPadding: false },
+    cName: { flex: 1.4, minWidth: 0 },
+    cNum: { flex: 0.9, minWidth: 0, textAlign: 'right' },
+    cBest: { flex: 1.3, minWidth: 0, textAlign: 'right' },
+    td: { color: ink.ink, fontSize: font.small, fontWeight: '700', includeFontPadding: false },
     tdSub: { color: ink.soft, fontWeight: '500', paddingLeft: space.sm },
-    tdNum: { color: ink.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    tdNum: {
+      color: ink.ink,
+      fontSize: font.small,
+      fontWeight: '800',
+      includeFontPadding: false,
+      fontVariant: ['tabular-nums'],
+    },
     reportFoot: { gap: 2 },
     footText: { color: ink.soft, fontSize: font.small },
     count: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.body },
