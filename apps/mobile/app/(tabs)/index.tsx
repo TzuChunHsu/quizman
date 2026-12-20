@@ -102,6 +102,7 @@ function HomeContent({ night }: { night?: boolean }) {
     enabled: !!me.data,
   });
   const liveops = useLiveOps();
+  const [expanded, setExpanded] = useState(false);
   const [lowSparks, setLowSparks] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
@@ -310,6 +311,19 @@ function HomeContent({ night }: { night?: boolean }) {
           ) : null}
 
           {m.milestones && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded((v) => !v)}
+              style={{ paddingVertical: 12 }}
+            >
+              <Text style={{ color: palette.ink, fontWeight: '700' }}>
+                今日答題集點　{m.milestones.today.stickers} / {m.milestones.caps.stickers}　
+                {expanded ? '收合' : '查看進度'}
+              </Text>
+            </Pressable>
+          )}
+          {expanded && m.milestones && (
             <StickerCard
               stickers={m.milestones.today.stickers}
               capStickers={m.milestones.caps.stickers}

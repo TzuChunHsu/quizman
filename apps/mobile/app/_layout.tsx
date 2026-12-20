@@ -211,6 +211,14 @@ function AuthGate() {
   useEffect(() => {
     if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
+    // Do not surprise someone who arrived via a match, friend or invite deep link.
+    if (
+      signedIn &&
+      !onWelcome &&
+      segments.length &&
+      (segments[0] !== '(tabs)' || (segments[1] && segments[1] !== 'index'))
+    )
+      loginSupply.consume();
     if (!signedIn && !onWelcome) {
       // keep an invite opened while signed out so sign-in lands in the room instead of on the home tab
       const invite = pendingInviteFrom(segments, inviteParams, Date.now());
@@ -227,6 +235,7 @@ function AuthGate() {
       const friend = usePendingFriendCode.getState();
       const friendHref = pendingFriendCodeHref(friend.p, Date.now());
       friend.set(null);
+      if (href || friendHref) loginSupply.consume();
       router.replace(href ?? friendHref ?? '/');
     }
   }, [authReady, signedIn, segments, router, inviteParams]);

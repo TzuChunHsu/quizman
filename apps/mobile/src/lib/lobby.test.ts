@@ -23,6 +23,16 @@ describe('P0 lobby', () => {
     gate.reset(true);
     expect(gate.consume()).toBe(true);
   });
+  it('expires even when the first route never mounted the lobby', () => {
+    let now = 1000;
+    const gate = loginWindow(() => now);
+    gate.reset(true);
+    now += 30000;
+    expect(gate.consume()).toBe(false);
+    gate.reset(true);
+    now += 100;
+    expect(gate.consume()).toBe(true);
+  });
   it('caps a permissive CMS configuration and never overlaps an announcement', () => {
     const settings = parseExperience({
       today: '2026-12-19',

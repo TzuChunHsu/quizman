@@ -182,11 +182,7 @@ export function SupplyPopup({
     const sub = AppState.addEventListener('change', (v) => {
       if (v === 'background') stop();
     });
-    const timeout = setTimeout(() => {
-      if (!attempted.current) stop();
-    }, 30000);
     return () => {
-      clearTimeout(timeout);
       sub.remove();
     };
   }, [path, isGuest]);
