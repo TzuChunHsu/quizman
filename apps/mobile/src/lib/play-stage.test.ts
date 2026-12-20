@@ -1,3 +1,4 @@
+import { keepFinalTopicReveal } from './play-stage.logic';
 import { describe, expect, it, vi } from 'vitest';
 import {
   canRefundUnopenedTopic,
@@ -62,4 +63,10 @@ describe('the playable stage', () => {
     await expect(finishAfterReconcile(3, finish, snapshot, () => true)).rejects.toBe(stale);
     expect(finish).toHaveBeenCalledTimes(2);
   });
+});
+
+it('keeps a freshly settled final topic answer on stage until the reveal is acknowledged', () => {
+  expect(keepFinalTopicReveal('TOPIC', 'FINISHED', true)).toBe(true);
+  expect(keepFinalTopicReveal('TOPIC', 'FINISHED', false)).toBe(false);
+  expect(keepFinalTopicReveal('CLASSIC', 'FINISHED', true)).toBe(false);
 });

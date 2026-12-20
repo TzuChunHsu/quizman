@@ -17,7 +17,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { CORGI_POSE, CORGI_PROGRESS_RUN, type CorgiPose } from '../lib/brand-art';
+import { CORGI_POSE, type CorgiPose } from '../lib/brand-art';
 
 import { useSession } from '../state/session';
 import { useFont } from '../state/text-scale';
@@ -25,6 +25,7 @@ import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } 
 import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { Button, Display } from './ui';
 import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { TopicProgressRunner } from './TopicAnswerBeat';
 
 const mascot = require('../../assets/brand/mascot-256.png');
 
@@ -377,20 +378,7 @@ export function ChargeProgress({
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: total, now: Math.min(value, total) }}
     >
-      {runner && (
-        <View style={{ height: 23, marginHorizontal: 12 }} pointerEvents="none" accessibilityElementsHidden>
-          <Animated.View style={{ position: 'absolute', left: fill, bottom: 0, marginLeft: -12 }}>
-            <Pop event={value}>
-              <ExpoImage
-                source={CORGI_PROGRESS_RUN}
-                style={{ width: 24, height: 24 }}
-                contentFit="contain"
-                accessible={false}
-              />
-            </Pop>
-          </Animated.View>
-        </View>
-      )}
+      {runner && <TopicProgressRunner ratio={ratio} />}
       <View style={{ height: 6, borderRadius: 4, backgroundColor: palette.navySoft }}>
         <Animated.View
           style={{

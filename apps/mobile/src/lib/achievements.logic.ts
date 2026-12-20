@@ -66,8 +66,19 @@ export const sameOrder = (a: string[], b: string[]) => a.length === b.length && 
 /** Lock account-only gifts without taking ordinary earned rewards away from guests. */
 export const needsAchievementLink = (a: AchievementView, guest: boolean) => guest && (a.reward?.gems ?? 0) > 0;
 
-export function listedAchievements(list: AchievementView[], category: string | null, limit: number, guest: boolean) {
-  const sorted = sortAchievements(inCategory(list, category));
+export type AchievementStatusFilter = 'all' | 'unlocked' | 'locked';
+
+export function listedAchievements(
+  list: AchievementView[],
+  category: string | null,
+  limit: number,
+  guest: boolean,
+  status: AchievementStatusFilter = 'all',
+) {
+  const matching = inCategory(list, category);
+  const sorted = sortAchievements(
+    status === 'all' ? matching : matching.filter((a) => (a.state === 'UNLOCKED') === (status === 'unlocked')),
+  );
   const actionable = (a: AchievementView) => Number(!!a.claimable && !needsAchievementLink(a, guest));
   sorted.sort((a, b) => actionable(b) - actionable(a));
   return { items: sorted.slice(0, limit), total: sorted.length };

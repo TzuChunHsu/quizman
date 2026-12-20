@@ -191,7 +191,7 @@ function HomeContent({ night }: { night?: boolean }) {
                 if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
                 setChooseRank(false);
                 if (m.isGuest) router.push('/settings');
-                else router.push({ pathname: '/ranked', params: { mode } });
+                else router.push({ pathname: '/ranked', params: { mode, start: '1' } });
               }}
             />
           ))}

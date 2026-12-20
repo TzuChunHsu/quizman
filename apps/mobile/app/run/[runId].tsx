@@ -25,6 +25,7 @@ import {
 import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
+import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionCountdown, QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
@@ -41,8 +42,14 @@ import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
+import { TopicAnswerBeat, TopicScoreToast } from '../../src/components/TopicAnswerBeat';
 import { StageViewport } from '../../src/components/StageViewport';
-import { canRefundUnopenedTopic, finishAfterReconcile, shouldConfirmTopicExit } from '../../src/lib/play-stage.logic';
+import {
+  canRefundUnopenedTopic,
+  finishAfterReconcile,
+  keepFinalTopicReveal,
+  shouldConfirmTopicExit,
+} from '../../src/lib/play-stage.logic';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
@@ -181,6 +188,8 @@ function RunScreen({ runId }: { runId: string }) {
     return () => timers.forEach(clearTimeout);
   }, [loadErr, loadStartedAt, run]);
   const complete = run?.state === 'FINISHED';
+  const finalReveal = keepFinalTopicReveal(run?.mode, run?.state, !!question && !!result);
+  const summaryVisible = complete && !finalReveal;
   const won = (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
   const fever = disp.presentation.feverTiers[0];
@@ -195,10 +204,10 @@ function RunScreen({ runId }: { runId: string }) {
   }, [comboCount, complete, fever]);
 
   useEffect(() => {
-    if (!complete) return;
+    if (!summaryVisible) return;
     resultMusic(true);
     return () => resultMusic(false);
-  }, [complete]);
+  }, [summaryVisible]);
 
   useEffect(() => {
     if (!complete) return;
@@ -221,8 +230,8 @@ function RunScreen({ runId }: { runId: string }) {
   }, [complete, qc, run?.mode]);
 
   useEffect(() => {
-    if (complete) cue(won ? 'victory' : 'defeat');
-  }, [complete, won]);
+    if (summaryVisible) cue(won ? 'victory' : 'defeat');
+  }, [summaryVisible, won]);
 
   useEffect(() => {
     if (!complete || !settlement || settlementAnnounced.current) return;
@@ -531,7 +540,7 @@ function RunScreen({ runId }: { runId: string }) {
       ? [{ at: total * checkpoint, label: '里程碑' }]
       : [];
   const advancedLevel = result?.events.some((e) => e.type === 'LEVEL_CLEARED');
-  const finished = run.state === 'FINISHED' || run.state === 'CANCELLED';
+  const finished = summaryVisible || run.state === 'CANCELLED';
   const canAdvance = run.state === 'NEXT_READY' || run.state === 'REVEAL';
 
   const rewards: ResultReward[] = [];
@@ -559,7 +568,93 @@ function RunScreen({ runId }: { runId: string }) {
     });
   if (settlement?.xp) rewards.push({ label: '經驗值', value: `+${settlement.xp} XP` });
 
-  const footer = canAdvance ? (
+  const topicBeat = !!run.topic && !!question && !!result && !finished;
+  const progressMeter = !finished ? (
+    <View style={{ gap: 5 }}>
+      {!finished && (
+        <View style={styles.strip}>
+          <View style={{ gap: 6, flex: 1 }}>
+            <Text style={styles.where}>{run.classic ? `第 ${run.classic.level} 關` : '主題挑戰'}</Text>
+            <ChargeProgress
+              runner={!!run.topic}
+              value={run.topic ? run.topic.correct : cycle * total + current}
+              total={run.topic ? total : total * Math.max(1, checkpoint)}
+              marks={marks}
+              label={run.topic ? '星級進度' : '關卡金幣里程碑'}
+            />
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            {run.classic && <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />}
+            <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
+              <AnimatedNumber value={run.score} skip={false} fromCurrent />
+              <Text style={styles.scoreUnit}> 分</Text>
+            </Text>
+          </View>
+        </View>
+      )}
+      {run.topic && !finished && chests.length > 0 && (
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          {chests.map((threshold, i) => {
+            const reached = run.score >= threshold;
+            const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
+            return (
+              <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: 3,
+                    paddingHorizontal: 3,
+                    borderRadius: 9,
+                    borderBottomWidth: 3,
+                    borderBottomColor: reached ? '#96602F' : '#122038',
+                    paddingVertical: 2,
+                    backgroundColor: reached ? color : palette.board,
+                  }}
+                >
+                  <Image
+                    source={chestArt[i]![reached ? 'open' : 'closed']}
+                    style={{ width: 34, height: 34 }}
+                    contentFit="contain"
+                    accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={{
+                      flexShrink: 1,
+                      color: reached ? '#142641' : color,
+                      fontWeight: '800',
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {reached ? '✓ ' : ''}
+                    {threshold} 分
+                  </Text>
+                </View>
+              </Pop>
+            );
+          })}
+        </View>
+      )}
+      {topicBeat && gain > 0 && <TopicScoreToast key={question?.questionId} gain={gain} />}
+    </View>
+  ) : null;
+
+  const footer = finalReveal ? (
+    <ResultAction
+      primary
+      label="看對局回顧"
+      icon="flag"
+      onPress={() => {
+        setGain(0);
+        setResult(null);
+      }}
+    />
+  ) : topicBeat && canAdvance ? (
+    <ResultAction primary label="下一題" icon="chevron" onPress={start} busy={busy} />
+  ) : canAdvance ? (
     <Button
       label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel ? '直接下一關' : '下一題'}
       icon={run.questionIndex === 0 && !result ? 'play' : 'chevron'}
@@ -605,98 +700,19 @@ function RunScreen({ runId }: { runId: string }) {
         }
       >
         <StageViewport
-          pageKey={question?.questionId}
+          pageKey={question ? `${question.questionId}:${topicBeat ? 'answer' : 'question'}` : undefined}
           footer={finished ? undefined : footer}
+          fixed={topicBeat}
           hud={
-            run.state === 'QUESTION_OPEN' && question ? (
-              <QuestionCountdown question={question} position={Math.min(total, current + 1)} total={total} />
-            ) : undefined
+            <>
+              {run.state === 'QUESTION_OPEN' && question ? (
+                <QuestionCountdown question={question} position={Math.min(total, current + 1)} total={total} />
+              ) : null}
+              {run.topic && progressMeter}
+            </>
           }
         >
-          {!finished && (
-            <View style={styles.strip}>
-              <View style={{ gap: 6, flex: 1 }}>
-                <Text style={styles.where}>{run.classic ? `第 ${run.classic.level} 關` : '主題挑戰'}</Text>
-                <ChargeProgress
-                  runner={!!run.topic}
-                  value={run.topic ? run.topic.correct : cycle * total + current}
-                  total={run.topic ? total : total * Math.max(1, checkpoint)}
-                  marks={marks}
-                  label={run.topic ? '星級進度' : '關卡金幣里程碑'}
-                />
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                {run.classic && <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />}
-                <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-                  <AnimatedNumber value={run.score} skip={false} fromCurrent />
-                  <Text style={styles.scoreUnit}> 分</Text>
-                </Text>
-              </View>
-            </View>
-          )}
-          {run.topic && !finished && chests.length > 0 && (
-            <View style={{ flexDirection: 'row', gap: 5 }}>
-              {chests.map((threshold, i) => {
-                const reached = run.score >= threshold;
-                const color = ['#F0B47F', '#D3E2EF', '#FFD058'][i]!;
-                return (
-                  <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        gap: 3,
-                        paddingHorizontal: 3,
-                        borderRadius: 9,
-                        borderBottomWidth: 3,
-                        borderBottomColor: reached ? '#96602F' : '#122038',
-                        paddingVertical: 2,
-                        backgroundColor: reached ? color : palette.board,
-                      }}
-                    >
-                      <Image
-                        source={chestArt[i]![reached ? 'open' : 'closed']}
-                        style={{ width: 34, height: 34 }}
-                        contentFit="contain"
-                        accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        style={{
-                          flexShrink: 1,
-                          color: reached ? '#142641' : color,
-                          fontWeight: '800',
-                          fontVariant: ['tabular-nums'],
-                        }}
-                      >
-                        {reached ? '✓ ' : ''}
-                        {threshold} 分
-                      </Text>
-                    </View>
-                  </Pop>
-                );
-              })}
-            </View>
-          )}
-          {result && run.topic && gain > 0 && !finished && (
-            <Pop event={run.score}>
-              <Text
-                style={{
-                  color: palette.chalk,
-                  backgroundColor: palette.board,
-                  borderRadius: 12,
-                  padding: 6,
-                  textAlign: 'center',
-                  fontWeight: '900',
-                  fontSize: 18,
-                }}
-              >
-                ＋{gain} 分 · 含速度加成 ＋{Math.max(0, gain - 100)}
-              </Text>
-            </Pop>
-          )}
+          {!run.topic && progressMeter}
           {err && <Banner kind="error" text={err} />}
 
           {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
@@ -756,7 +772,21 @@ function RunScreen({ runId }: { runId: string }) {
             />
           )}
 
-          {result && question && !finished && (
+          {topicBeat && result && question && (
+            <TopicAnswerBeat
+              correct={result.correct}
+              question={question}
+              selectedOptionId={myOption}
+              reveal={{
+                ...result.reveal,
+                officialAnswer:
+                  result.reveal.officialAnswer ??
+                  question.options?.find((item) => item.id === result.reveal.correctOptionId)?.text ??
+                  null,
+              }}
+            />
+          )}
+          {!run.topic && result && question && !finished && (
             <>
               <QuestionView
                 streak={comboCount}
@@ -787,20 +817,20 @@ function RunScreen({ runId }: { runId: string }) {
           )}
           {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
 
-          {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
+          {summaryVisible && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
             <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
           )}
-          {complete && settlement && (
+          {summaryVisible && settlement && (
             <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
           )}
-          {run.state === 'FINISHED' && (settlement?.missionsCompleted ?? 0) > 0 && (
+          {summaryVisible && (settlement?.missionsCompleted ?? 0) > 0 && (
             <Banner
               kind="success"
               text={`完成 ${settlement!.missionsCompleted} 個任務，獎勵在任務頁等你領`}
               action={{ label: '去領取', onPress: () => router.push('/missions' as never) }}
             />
           )}
-          {run.state === 'FINISHED' && (
+          {summaryVisible && (
             <Certificate
               heading={run.topic ? '主題挑戰回顧' : '經典闖關回顧'}
               stamp={resultStamp({
@@ -837,24 +867,6 @@ function RunScreen({ runId }: { runId: string }) {
             >
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
 
-              {challenge && harder && (
-                <Button
-                  label={`挑戰${DIFF_LABEL[harder]}難度`}
-                  icon="chevron"
-                  accessibilityHint={rematchLabel(
-                    names.play_credit,
-                    challenge.quote.cost,
-                    challenge.quote.balance.free + challenge.quote.balance.reserve,
-                  )}
-                  detail={
-                    <Text style={styles.costChipText}>
-                      {names.play_credit} ×{challenge.quote.cost}
-                    </Text>
-                  }
-                  busy={busy}
-                  onPress={() => void playAgain(challenge, true)}
-                />
-              )}
               <ProgressHook
                 liveops={liveops.data}
                 profile={resultProfile}
@@ -864,60 +876,89 @@ function RunScreen({ runId }: { runId: string }) {
                 coinName={names.coins}
                 creditName={names.play_credit}
               />
-              {again?.quote ? (
-                <Button
-                  label="再來一局"
-                  icon="refresh"
-                  accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
-                  kind={challenge ? 'secondary' : 'primary'}
-                  onPress={() => void playAgain(again)}
-                  busy={busy}
-                  detail={
-                    <View style={styles.costChip}>
-                      <ResourceIcon kind="play_credit" size={18} />
-                      <Text style={styles.costChipText}>×{again.quote.cost}</Text>
-                    </View>
-                  }
-                />
-              ) : again?.err ? (
-                <>
-                  <Banner kind="warn" text={`沒辦法再來一局：${again.err}`} />
-                  <Button label={`補充${names.play_credit}`} kind="secondary" onPress={() => router.push('/credits')} />
-                </>
-              ) : null}
-              {again?.quote ? (
-                <Text style={styles.note}>
-                  現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
-                </Text>
-              ) : null}
-              {msg && <Banner kind={msg.kind} text={msg.text} />}
-              {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
-                <AdRewardButton
-                  liveops={liveops.data}
-                  which="resultCoinsDouble"
-                  context={{ kind: 'run', id: run.runId }}
-                  onMessage={setMsg}
-                />
-              ) : null}
-              <ShareScore
-                result={
-                  run.topic
-                    ? {
-                        mode: 'topic',
-                        score: run.score,
-                        correct: run.topic.correct,
-                        total: run.topic.questionCount,
-                        stars: run.topic.stars ?? 0,
-                      }
-                    : {
-                        mode: 'classic',
-                        score: run.score,
-                        levels: run.classic?.levelsCleared ?? 0,
-                        revives: run.classic?.revivesUsed ?? 0,
-                      }
-                }
-              />
-              <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
+              <ResultActionDeck>
+                {challenge && harder && (
+                  <ResultAction
+                    primary
+                    label={`挑戰${DIFF_LABEL[harder]}難度`}
+                    icon="chevron"
+                    accessibilityHint={rematchLabel(
+                      names.play_credit,
+                      challenge.quote.cost,
+                      challenge.quote.balance.free + challenge.quote.balance.reserve,
+                    )}
+                    detail={
+                      <Text style={[styles.costChipText, { color: '#17243A' }]}>
+                        {names.play_credit} ×{challenge.quote.cost}
+                      </Text>
+                    }
+                    busy={busy}
+                    onPress={() => void playAgain(challenge, true)}
+                  />
+                )}
+                {again?.quote ? (
+                  <ResultAction
+                    primary={!challenge}
+                    label="再挑戰"
+                    icon="refresh"
+                    accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
+                    onPress={() => void playAgain(again)}
+                    busy={busy}
+                    detail={
+                      <View style={styles.costChip}>
+                        <ResourceIcon kind="play_credit" size={18} />
+                        <Text style={[styles.costChipText, !challenge && { color: '#17243A' }]}>
+                          ×{again.quote.cost}
+                        </Text>
+                      </View>
+                    }
+                  />
+                ) : again?.err ? (
+                  <>
+                    <Banner kind="warn" text={`沒辦法再來一局：${again.err}`} />
+                    <Button
+                      label={`補充${names.play_credit}`}
+                      kind="secondary"
+                      onPress={() => router.push('/credits')}
+                    />
+                  </>
+                ) : null}
+                {again?.quote ? (
+                  <Text style={styles.note}>
+                    現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
+                  </Text>
+                ) : null}
+                {msg && <Banner kind={msg.kind} text={msg.text} />}
+                {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
+                  <AdRewardButton
+                    liveops={liveops.data}
+                    which="resultCoinsDouble"
+                    context={{ kind: 'run', id: run.runId }}
+                    onMessage={setMsg}
+                  />
+                ) : null}
+                <ResultActionRow>
+                  <ShareScore
+                    result={
+                      run.topic
+                        ? {
+                            mode: 'topic',
+                            score: run.score,
+                            correct: run.topic.correct,
+                            total: run.topic.questionCount,
+                            stars: run.topic.stars ?? 0,
+                          }
+                        : {
+                            mode: 'classic',
+                            score: run.score,
+                            levels: run.classic?.levelsCleared ?? 0,
+                            revives: run.classic?.revivesUsed ?? 0,
+                          }
+                    }
+                  />
+                  <ResultAction label="回首頁" icon="home" onPress={() => router.dismissTo('/')} />
+                </ResultActionRow>
+              </ResultActionDeck>
             </Certificate>
           )}
         </StageViewport>

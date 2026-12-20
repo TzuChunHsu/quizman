@@ -106,19 +106,24 @@ Product labels are player-facing and stay in Traditional Chinese.
 | `cs_first_out`       | 逛三園：第一位淘汰    | §23.8 First Out          | `cs_first_out.m4a`       | 1000          | 7,472        | `d3c2d0b8f02c1f35`    |
 | `cs_record`          | 逛三園：類別紀錄      | §23.8 Category Record    | `cs_record.m4a`          | 1000          | 7,451        | `6c05c8b5e4b2d61a`    |
 
-### Music loops (3)
+### Music loops (5)
 
-Original score titles: **Sign-on Lights**, **Lights Locked**, and **Scoreboard Cut**. Their distinct cues are offbeat
-cabinet keys, a forward kick/snare and bass hook, and a compact outcome-neutral closing loop, respectively.
-Asset IDs stay unchanged for existing Directus sound allowlists and saved settings. The mixer's independent
-music and FX levels use the existing player settings JSON. Unset channels inherit the previous volume; channel
-switches, iOS silent mode, app backgrounding and low-power music suppression still take precedence.
+**Redline Round** (ranked) is a dry, harder-hitting tournament cue with octave brass, shift-pattern bass and drum fills.
+**Spotlight Sprint** (solo) uses syncopated keys and low percussion rather than brass; **Friendly Face-off** (friend
+rooms, including 逛三園) uses claps and offbeat chords. **Sign-on Lights** (lobby) and **Scoreboard Cut** (results)
+remain unchanged. All are deterministic original synthesis with no samples, external libraries, or streaming calls.
 
-| ID            | Product label (zh-TW) | Spec item                 | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------------------- | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
-| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 128 BPM, 16 bars | 30,000        | 192,760      | `4e8237c71b08300e`    |
-| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
+The music player selects one scene, not simultaneous stems. Existing CMS allowlists still govern the three gameplay
+loops under `bgm_stage`, so no config publish is required to recognize the new arrangements. Mode changes do not
+reset the saved music/effects mixer levels; iOS silent mode, backgrounding and low-power suppression still apply.
+
+| ID            | Product label (zh-TW) | Scene        | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | ------------ | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | Lobby        | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
+| `bgm_stage`   | 排位競技配樂（循環）  | Ranked       | `bgm_stage.m4a`   | 148 BPM, 16 bars | 25,946        | 101,475      | `70d4a17abb3e7d07`    |
+| `bgm_solo`    | 單人挑戰配樂（循環）  | Solo runs    | `bgm_solo.m4a`    | 134 BPM, 8 bars  | 14,328        | 56,178       | `d47a2109b15cd766`    |
+| `bgm_friends` | 好友對戰配樂（循環）  | Friend rooms | `bgm_friends.m4a` | 116 BPM, 6 bars  | 12,414        | 53,636       | `896f0d1595166407`    |
+| `bgm_results` | 結算配樂（循環）      | Results      | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
 
 ## Feedback event mapping (section 5)
 

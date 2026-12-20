@@ -84,3 +84,17 @@ it('prioritizes actionable claims and limits first paint to a page', () => {
   expect(page.items).toHaveLength(20);
   expect(page.total).toBe(53);
 });
+
+it('separates locked and unlocked achievements before pagination without dropping in-progress items', () => {
+  expect(listedAchievements(list, null, 1, false, 'unlocked')).toMatchObject({
+    total: 2,
+    items: [expect.objectContaining({ state: 'UNLOCKED' })],
+  });
+  expect(listedAchievements(list, 'NEWCOMER', 24, false, 'locked').items.map((row) => row.id)).toEqual([
+    'first_ten_right',
+  ]);
+  expect(listedAchievements(list, null, 24, false, 'locked').items.map((row) => row.id)).toEqual([
+    'first_ten_right',
+    'room_first',
+  ]);
+});

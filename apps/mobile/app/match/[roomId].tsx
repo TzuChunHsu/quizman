@@ -31,6 +31,7 @@ import {
   type RevealedPlayer,
 } from '../../src/lib/gameplay-feedback.logic';
 import { useDisplay } from '../../src/state/display';
+import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
 import { StageViewport } from '../../src/components/StageViewport';
 import { QuestionCountdown, QuestionView } from '../../src/components/QuestionView';
@@ -763,7 +764,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     }
   }
   const friendAgain = (
-    <Button
+    <ResultAction
+      primary
       label={isHost ? '邀原班人馬再戰' : '加入好友再戰'}
       icon="refresh"
       busy={rematching}
@@ -944,7 +946,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             end.status === 'COMPLETED'
               ? duelText
                 ? `極限攻防　${duelText.score}`
-                : '好友對局回顧'
+                : ranked
+                  ? '排位對局回顧'
+                  : '好友對局回顧'
               : end.status === 'NO_CONTEST'
                 ? '本場不計'
                 : '比賽中止'
@@ -980,36 +984,42 @@ function MatchScreen({ roomId }: { roomId: string }) {
             />
           ) : null}
           <Standings rows={end.standings} meId={me?.userId} {...(duelText ? { unit: '局' } : {})} />
-          {end.status === 'COMPLETED' && myRank !== undefined && (
-            <ShareScore
-              result={{
-                mode: ranked ? 'ranked' : 'friends',
-                score: myTotal,
-                players: end.standings.length,
-                rank: myRank,
-                tied: allTied,
-              }}
-            />
-          )}
           {err && <Banner kind="error" text={err} />}
           {rankPromoted && <RankBadge tier={rankPromoted} size={112} style={{ alignSelf: 'center' }} />}
           {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
           {settle && (
             <View style={{ gap: 2 }} accessible accessibilityLabel="排位結算">
-              <Text style={{ textAlign: 'center', fontWeight: '800' }}>
+              <Text style={{ textAlign: 'center', fontWeight: '800', color: palette.ink }}>
                 {`積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`}
               </Text>
               {settle.lines.map((l) => (
-                <Text key={l} style={{ textAlign: 'center' }}>
+                <Text key={l} style={{ textAlign: 'center', color: palette.ink }}>
                   {l}
                 </Text>
               ))}
-              {settle.progress ? <Text style={{ textAlign: 'center' }}>{settle.progress}</Text> : null}
+              {settle.progress ? (
+                <Text style={{ textAlign: 'center', color: palette.ink }}>{settle.progress}</Text>
+              ) : null}
             </View>
           )}
-          {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
-          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.dismissTo('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
+          <ResultActionDeck>
+            {ranked ? <ResultAction primary label="再排一場" icon="buzzer" onPress={quickQueue} /> : friendAgain}
+            <ResultActionRow>
+              {end.status === 'COMPLETED' && myRank !== undefined && (
+                <ShareScore
+                  result={{
+                    mode: ranked ? 'ranked' : 'friends',
+                    score: myTotal,
+                    players: end.standings.length,
+                    rank: myRank,
+                    tied: allTied,
+                  }}
+                />
+              )}
+              <ResultAction label="回對戰" icon="back" onPress={() => router.dismissTo('/battle')} />
+              <ResultAction label="回首頁" icon="home" onPress={() => router.dismissTo('/')} />
+            </ResultActionRow>
+          </ResultActionDeck>
         </Certificate>
       </Screen>
     );

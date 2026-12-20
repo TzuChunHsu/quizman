@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { acquisitionText, catalogSections, lowBalanceRoute, priceState, shortfall } from './shop-sections.logic';
+import {
+  acquisitionText,
+  catalogSections,
+  currencyShelf,
+  lowBalanceRoute,
+  priceState,
+  shortfall,
+} from './shop-sections.logic';
 
 const item = (p: Partial<Parameters<typeof priceState>[0]> = {}) => ({
   itemId: 'a',
@@ -19,6 +26,19 @@ describe('shop sections', () => {
       item({ itemId: 'r', shopSection: 'ROTATION' }),
     ]);
     expect(s.map((x) => x.key)).toEqual(['bundle', 'permanent']);
+  });
+  it('keeps catalog order and rights while filtering by confirmed sale currency', () => {
+    const records = [
+      item({ itemId: 'coin' }),
+      item({ itemId: 'owned', currency: 'coins', owned: true }),
+      item({ itemId: 'gem', currency: 'gems' }),
+      item({ itemId: 'award', currency: null, price: null, unlockOnly: true }),
+      item({ itemId: 'malformed', currency: 'coins', price: null, unlockOnly: true }),
+    ];
+    expect(currencyShelf(records, null)).toEqual(records);
+    expect(currencyShelf(records, 'coins').map((x) => x.itemId)).toEqual(['coin', 'owned']);
+    expect(currencyShelf(records, 'gems').map((x) => x.itemId)).toEqual(['gem']);
+    expect(records[3]?.unlockOnly).toBe(true);
   });
   it('names acquisition channels', () => {
     expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：於造型館購買取得、成就獎勵');

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
-import { arenaQueueState } from '../src/lib/arena-stage.logic';
+import { arenaQueueState, rankedAutoEntry, rankedAutoState } from '../src/lib/arena-stage.logic';
 import { Icon } from '../src/components/icons';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText } from '../src/lib/api';
@@ -34,12 +34,14 @@ export default function Ranked() {
   const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
-  const params = useLocalSearchParams<{ mode?: string; requeue?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; start?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
+  const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
+  const [autoResolved, setAutoResolved] = useState(false);
+  const autoConsumed = useRef(false);
   const [rulesVisible, setRulesVisible] = useState(false);
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
-  useHideAppTabs(busy || searching);
   const [info, setInfo] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
@@ -47,7 +49,6 @@ export default function Ranked() {
   const pending = useRef<Promise<Admission> | null>(null);
   const cancelling = useRef(false);
   const mounted = useRef(true);
-  const requeued = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -66,6 +67,7 @@ export default function Ranked() {
   };
 
   const join = async () => {
+    if (pending.current || cancelling.current) return;
     setErr(null);
     setBusy(true);
     const requestTicket = async () => {
@@ -154,11 +156,19 @@ export default function Ranked() {
     }
   };
 
-  const availability = useRankedAvailability();
+  const { availability, unavailable } = useRankedAvailability();
   const duelRules = quizDuel.ranked && mode === 'TEXT_ENTRY';
   const now = Date.now();
   const scheduled = queueOpenNow(schedule[mode], now);
   const open = availability?.[mode] === true && scheduled;
+  const autoPending = !autoResolved && intentMode === mode;
+  const autoState = rankedAutoState(availability?.[mode], scheduled, unavailable);
+  const preparing = (busy && !searching) || (autoPending && autoState !== 'stop');
+  useHideAppTabs(preparing || searching);
+  const consumeAuto = () => {
+    autoConsumed.current = true;
+    setAutoResolved(true);
+  };
   const ruleLines = duelRules
     ? [...quizDuelRuleLines(quizDuel, true), '中途離開視為落敗']
     : [
@@ -168,18 +178,23 @@ export default function Ranked() {
         `${labels.MULTIPLE_CHOICE}與${labels.TEXT_ENTRY}各自計分、各自排行`,
       ];
   useEffect(() => {
-    if (params.requeue !== '1' || requeued.current || !open) return;
-    requeued.current = true;
-    void join();
-    // The explicit result-screen action consumes the auto-queue intent once.
+    if (!autoPending || autoConsumed.current || autoState === 'checking') return;
+    consumeAuto();
+    if (autoState === 'join') void join();
+    else setErr('此擂台目前無法配對，請查看開放時間或選另一種作答方式。');
+    // An explicit home tile or rematch consumes exactly one attempt, never waiting for a later reopening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, params.requeue]);
+  }, [autoPending, autoState]);
   return (
     <Screen
       backdrop={<ArenaBackdrop />}
       footer={
         searching ? (
           <Button label="取消配對" kind="secondary" icon="close" onPress={cancel} busy={busy} />
+        ) : preparing ? (
+          busy ? null : (
+            <Button label="取消" kind="secondary" icon="close" onPress={consumeAuto} />
+          )
         ) : (
           <Button
             label={
@@ -194,7 +209,7 @@ export default function Ranked() {
       }
     >
       {err && <Banner kind="error" text={err} />}
-      {searching ? (
+      {searching || preparing ? (
         <View style={styles.search} accessibilityLiveRegion="polite">
           <Image
             source={require('../assets/round2/arena-queue-wait.webp')}
@@ -202,10 +217,15 @@ export default function Ranked() {
             contentFit="contain"
             accessible={false}
           />
-          <Text style={styles.searchTitle}>正在找實力相近的對手</Text>
-          <SearchClock />
-          <Text style={styles.searchBody}>{info}</Text>
-          <Text style={styles.searchHint}>配對成功會自動進場；離開這頁前記得取消。</Text>
+          <Text style={styles.searchTitle}>{searching ? '正在找實力相近的對手' : '準備進入配對'}</Text>
+          <Text style={styles.searchBody}>{labels[mode]}</Text>
+          {searching && (
+            <>
+              <SearchClock />
+              <Text style={styles.searchBody}>{info}</Text>
+              <Text style={styles.searchHint}>配對成功會自動進場；離開這頁前記得取消。</Text>
+            </>
+          )}
         </View>
       ) : (
         <View style={styles.selection}>
