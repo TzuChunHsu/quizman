@@ -31,11 +31,12 @@ export default function Battle() {
           <Image
             source={
               ranked
-                ? require('../../assets/p0/ranked-season-arena.webp')
-                : require('../../assets/stage/season-placement.webp')
+                ? require('../../assets/round2/arena-season-active.webp')
+                : require('../../assets/round2/arena-season-placement.webp')
             }
             style={StyleSheet.absoluteFill}
-            contentPosition="right"
+            contentFit="cover"
+            contentPosition={{ left: '100%', top: '50%' }}
             accessible={false}
           />
           <ArenaArtShade />

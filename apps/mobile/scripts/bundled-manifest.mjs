@@ -22,6 +22,8 @@ export const ORIGINS = {
     'QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)',
   stage:
     'Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)',
+  round2:
+    'Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)',
   p0: 'QuizMan P0 production art from Owner Drive folders 16 through 24, including locked badge derivatives',
   ui: 'QuizMan V1 brand UI art: coin, corgi poses, default avatar, rank badges, mission chests, wallet icons and achievement category badges (Owner art Drive, 2026-12-19; bundled by tools/art/ui_v1.py)',
   fonts: 'App font jf open-huninn under the SIL Open Font License (fonts/OFL-jf-openhuninn.txt, docs/ASSET_RIGHTS.md)',

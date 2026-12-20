@@ -7,6 +7,7 @@ import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
  * live here, not on the profile.
  */
 import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
@@ -117,13 +118,21 @@ export default function SettingsScreen() {
 
       <View style={mixerStyles.deck}>
         <View style={mixerStyles.deckHeader}>
+          <Image
+            source={require('../assets/round2/studio-settings-console.webp')}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition="right"
+            accessible={false}
+          />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#090F1B80' }]} />
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={mixerStyles.levels}>
             {[8, 16, 11, 21].map((height) => (
               <View key={height} style={[mixerStyles.level, { height }]} />
             ))}
           </View>
           <View style={mixerStyles.deckTitle}>
-            <Text style={mixerStyles.kicker}>舞台控制台 · CHANNEL 01 / 02</Text>
+            <Text style={mixerStyles.kicker}>舞台控制台</Text>
             <Text accessibilityRole="header" style={mixerStyles.heading}>
               聲音設定
             </Text>
@@ -365,8 +374,18 @@ const mixerStyles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
-  deckHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  deckTitle: { flex: 1, gap: 2 },
+  deckHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 98,
+    aspectRatio: 1080 / 400,
+    width: '100%',
+    padding: 10,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  deckTitle: { flex: 1, maxWidth: '60%', gap: 2 },
   levels: {
     flexDirection: 'row',
     alignItems: 'flex-end',

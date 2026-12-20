@@ -23,8 +23,8 @@ import { DISPLAY_FONT, font, radius, space } from '../src/theme';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { Icon } from '../src/components/icons';
 
-const mascot = require('../assets/feedback/onboarding_corgi_buzzer.webp');
 const doors = require('../assets/stage/arena-main.webp');
+const loginEntry = require('../assets/round2/studio-login-entry.webp');
 
 function WelcomeBackdrop() {
   return (
@@ -58,15 +58,20 @@ function EntryHeading({ local }: { local?: boolean }) {
 function Lockup() {
   return (
     <View style={styles.lockup}>
-      <Image source={doors} style={[StyleSheet.absoluteFill, { opacity: 0.8 }]} contentFit="cover" accessible={false} />
+      <Image
+        source={loginEntry}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        contentPosition="center"
+        accessible={false}
+      />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.heroScrim]} />
       <View style={styles.liveLine}>
         <View style={styles.liveDot} />
         <Text style={styles.liveText}>今晚，主場等你</Text>
       </View>
       <StageMark />
-      <View style={styles.mascotWrap}>
-        <Image source={mascot} style={styles.mascot} accessibilityLabel="考考你的柯基主持人" />
-      </View>
+      <View style={styles.heroGap} />
       <Text style={styles.tagline}>燈亮了，換你上場。</Text>
     </View>
   );
@@ -252,26 +257,18 @@ const styles = StyleSheet.create({
     borderColor: '#795C34',
     borderRadius: 24,
     overflow: 'hidden',
-    padding: 20,
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: 440,
+    aspectRatio: 4 / 5,
+    padding: 16,
     alignItems: 'center',
     paddingTop: space.lg,
     gap: space.xs,
   },
   appleButton: { height: 48, width: '100%' },
-  mascotWrap: {
-    width: 152,
-    height: 152,
-    borderRadius: 76,
-    backgroundColor: ink.panel,
-    borderWidth: 4,
-    borderColor: ink.gold,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -6,
-    marginBottom: space.md,
-    overflow: 'hidden',
-  },
-  mascot: { width: 144, height: 144, borderRadius: 72 },
+  heroGap: { flex: 1 },
+  heroScrim: { backgroundColor: '#090F1B28' },
   liveLine: {
     flexDirection: 'row',
     gap: 7,
@@ -283,7 +280,16 @@ const styles = StyleSheet.create({
   },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ink.flame },
   liveText: { color: ink.gold, fontWeight: '800', fontSize: font.caption },
-  tagline: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, marginTop: space.xs, textAlign: 'center' },
+  tagline: {
+    color: ink.gold,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.lead,
+    textAlign: 'center',
+    backgroundColor: '#090F1BDB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
   entryHeading: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   ticketMark: {
     width: 40,

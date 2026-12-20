@@ -8,38 +8,38 @@ import { Icon, type IconName } from './icons';
 
 const variants = {
   ranked: {
-    image: require('../../assets/stage/tile-ranked.webp') as number,
+    image: require('../../assets/round2/arena-rank-hero.webp') as number,
     accent: '#FFD684',
     surface: '#302016',
-    position: { left: '50%', top: '43%' },
+    position: { left: '100%', top: '48%' },
     icon: 'buzzer',
   },
   room: {
-    image: require('../../assets/p0/mode-friends.webp') as number,
+    image: require('../../assets/round2/arena-friends-room.webp') as number,
     accent: '#78DDD3',
     surface: '#133636',
-    position: { left: '56%', top: '37%' },
+    position: { left: '54%', top: '48%' },
     icon: 'users',
   },
   board: {
-    image: require('../../assets/stage/tile-leaderboard.webp') as number,
+    image: require('../../assets/round2/arena-leaderboard.webp') as number,
     accent: '#EDBCFF',
     surface: '#312044',
-    position: { left: '48%', top: '33%' },
+    position: { left: '53%', top: '43%' },
     icon: 'trophy',
   },
   quick: {
-    image: require('../../assets/p0/mode-ranked.webp') as number,
+    image: require('../../assets/round2/arena-ranked-choices.webp') as number,
     accent: '#9CD6FD',
     surface: '#112D4C',
-    position: { left: '58%', top: '34%' },
+    position: { left: '100%', top: '53%' },
     icon: 'buzzer',
   },
   duel: {
-    image: require('../../assets/p0/mode-duel.webp') as number,
+    image: require('../../assets/round2/arena-ranked-duel.webp') as number,
     accent: '#FFB9A5',
     surface: '#583024',
-    position: { left: '56%', top: '44%' },
+    position: { left: '100%', top: '48%' },
     icon: 'clock',
   },
 } satisfies Record<
@@ -80,8 +80,8 @@ export function ArenaArtShade({ color = '#091222' }: { color?: string }) {
       <Defs>
         <LinearGradient id={id} x1="0%" x2="100%" y1="100%" y2="0%">
           <Stop offset="0" stopColor={color} stopOpacity={1} />
-          <Stop offset="0.4" stopColor={color} stopOpacity={0.95} />
-          <Stop offset="0.72" stopColor={color} stopOpacity={0.21} />
+          <Stop offset="0.33" stopColor={color} stopOpacity={0.84} />
+          <Stop offset="0.7" stopColor={color} stopOpacity={0.1} />
           <Stop offset="1" stopColor={color} stopOpacity={0} />
         </LinearGradient>
       </Defs>
@@ -153,7 +153,8 @@ const styles = StyleSheet.create({
   },
   hero: { minHeight: 186 },
   pressed: { transform: [{ scale: 0.982 }], opacity: 0.91 },
-  image: { position: 'absolute', width: '78%', height: '100%', right: 0, top: 0 },
+  // Use the whole painting; wide originals already reserve their left caption area.
+  image: StyleSheet.absoluteFill,
   rail: { position: 'absolute', left: 0, top: 18, width: 3, height: 35 },
   copy: { paddingHorizontal: 14, paddingRight: 46, paddingTop: 28, paddingBottom: 13, gap: 3 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

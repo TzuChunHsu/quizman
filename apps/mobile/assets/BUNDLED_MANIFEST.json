@@ -8,6 +8,7 @@
     "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, tug-of-war corgis, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18)",
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
     "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
+    "round2": "Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)",
     "p0": "QuizMan P0 production art from Owner Drive folders 16 through 24, including locked badge derivatives",
     "ui": "QuizMan V1 brand UI art: coin, corgi poses, default avatar, rank badges, mission chests, wallet icons and achievement category badges (Owner art Drive, 2026-12-19; bundled by tools/art/ui_v1.py)",
     "fonts": "App font jf open-huninn under the SIL Open Font License (fonts/OFL-jf-openhuninn.txt, docs/ASSET_RIGHTS.md)",
@@ -914,6 +915,162 @@
       "sha256": "2fd38109bbc7ff6206fe021e8843b59f0bbcfbcf55c31aa4feef3fecd7111e45",
       "bytes": 104872,
       "origin": "p0"
+    },
+    {
+      "path": "round2/arena-friends-room.webp",
+      "sha256": "7dfa04768d56da88341885bc85cb97048f50256971b9006be7d22f1e5bd2206d",
+      "bytes": 104354,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-leaderboard.webp",
+      "sha256": "2536793b3b7b62d0b6cbaed3ed14d765bd3478795f2551a68fcbe14f481fd512",
+      "bytes": 108360,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-queue-wait.webp",
+      "sha256": "f03b31190a7f7440d91dc54d4e4470ec4967543ee4832c908d9c7db2f638298b",
+      "bytes": 44210,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-rank-hero.webp",
+      "sha256": "dfafc18e2275e428f0b421a48dc709252b61e9cc83bc9e80e569fdd2e7cdf234",
+      "bytes": 143526,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-ranked-choices.webp",
+      "sha256": "ee661cae7e31c91889109dfcc7066b53d1478e7c1a4613fff6d306d4c6163ed0",
+      "bytes": 125652,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-ranked-duel.webp",
+      "sha256": "5d4e206f60a91f773d30fba9bc68a2cab0653d8813a2ea9d1726b86246cbea3a",
+      "bytes": 156740,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-season-active.webp",
+      "sha256": "331f529c9c456241ff24997a7cf3b2df8a5c6f27dda14bc63e7a12af1fca2b23",
+      "bytes": 129612,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/arena-season-placement.webp",
+      "sha256": "65c84bd3e5ba63b1d18dd22425f77731a74a5fda005ad8d82c3069daeef86e42",
+      "bytes": 124382,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-club-pass.webp",
+      "sha256": "bf588f2ada1024ddede9458c36e7f96d78b26ad76509f11b411e58b3b46de71e",
+      "bytes": 58466,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-daily-run.webp",
+      "sha256": "7f6736c541a3318ab32f3979a9551e1d847361c0d92f29f9c0ca0009623c2197",
+      "bytes": 47556,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-login-entry.webp",
+      "sha256": "cd559ceb607c55501c2c8be1fa32ac51679b1c1f24267df3b1411efb55efc9fe",
+      "bytes": 222656,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-player-scoreboard.webp",
+      "sha256": "835c64e0e4c16cf1313f8c3bb3f47052fe6a84c06d6a6403335919975cb64ffb",
+      "bytes": 81734,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-settings-console.webp",
+      "sha256": "d50a369e5a6e7997ef82eed3213e39d4f23c4d602909ef35268c8c62c14eee3d",
+      "bytes": 57926,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-topic-mode-mc.webp",
+      "sha256": "c4bee075d2ec4aa762ef656fbb116c5adb1cbf030d0767f6abad8a091a825b6d",
+      "bytes": 51096,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/studio-topic-mode-type.webp",
+      "sha256": "298ffbdade97af84a80d55ed66ea315dfa3f16ef8a561b3668110177a8ab0942",
+      "bytes": 67018,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-daily-life-thumb.webp",
+      "sha256": "503c93c967da0162d529813245c299f9c226258a05bb8c3d0279c527fa447f49",
+      "bytes": 15020,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-daily-life.webp",
+      "sha256": "f8f7883deb98a5581979cd345e83f3981cbfe00267fa82401e4526372827ea5e",
+      "bytes": 78222,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-science-thumb.webp",
+      "sha256": "a3ad0147dd8814e296b1df4a2a51e98b42057639972dcf1a85df8a1b9431a6e7",
+      "bytes": 27038,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-science.webp",
+      "sha256": "f78a58db87ce4572f0ccfe74dccf69ac90904e971f068fd1eacdc5b975740a02",
+      "bytes": 113350,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-taiwan-culture-thumb.webp",
+      "sha256": "6520d4d4fc5f6d09798e34407c930edf897dea80080b819e1c0ad01dfd75c5c7",
+      "bytes": 44148,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-taiwan-culture.webp",
+      "sha256": "d714c94eb0589e3244f1073151e744e844e7339635833fe52d53ddb7557fa74a",
+      "bytes": 122644,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-taiwan-food-thumb.webp",
+      "sha256": "f7b27b23f58fd805e29f03bf2ba6cc7ccbea454ec48c62c7f655e90f6737366c",
+      "bytes": 40670,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/topic-taiwan-food.webp",
+      "sha256": "7457e3ae002f7eadb78a4de8620daf27ee716276bad718ed2a8ae2fa863242b3",
+      "bytes": 109544,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/wardrobe-fit-stage.webp",
+      "sha256": "afac184e969a412ab2ca94e11c4c4d08abfc45c6e4081c0d661ffe1459a2fc5f",
+      "bytes": 113770,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/wardrobe-match-rival.webp",
+      "sha256": "875962f7110733519a10539033cf071ebed7e70eedcde706875fcf71dcd49eb8",
+      "bytes": 31818,
+      "origin": "round2"
+    },
+    {
+      "path": "round2/wardrobe-sticker-stage.webp",
+      "sha256": "9d87065840ec4f0b1201b37e8bf7ad51112aa893f037b696932e0842225daaf5",
+      "bytes": 44706,
+      "origin": "round2"
     },
     {
       "path": "stage/arena-main.webp",

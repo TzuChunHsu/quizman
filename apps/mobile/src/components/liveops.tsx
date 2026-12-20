@@ -4,6 +4,7 @@ import { rewardUnit } from '../lib/rewarded';
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
  */
 import { usePathname } from 'expo-router';
+import { Image } from 'expo-image';
 import { loginSupply } from '../lib/lobby.logic';
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -266,6 +267,30 @@ export function SupplyPopup({
   );
 }
 
+const liveOpArt = {
+  daily: require('../../assets/round2/studio-daily-run.webp'),
+  club: require('../../assets/round2/studio-club-pass.webp'),
+};
+
+function LiveOpArt({ mode }: { mode: keyof typeof liveOpArt }) {
+  return (
+    <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, stylesArtwork.wrap]}>
+      <Image
+        source={liveOpArt[mode]}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        contentPosition="right"
+        accessible={false}
+      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: mode === 'daily' ? '#09162862' : '#1F0C2D65' }]} />
+    </View>
+  );
+}
+
+const stylesArtwork = StyleSheet.create({
+  wrap: { height: 86, overflow: 'hidden' },
+});
+
 /** 今日進度: 1 / 3 / 5 plays. */
 export function DailyPlaysCard({
   liveops,
@@ -286,6 +311,7 @@ export function DailyPlaysCard({
   const reward = next ? supplyDayText({ coins: next.coins, credits: next.credits }, names) : '';
   return (
     <Card style={[s.bento, s.dailyStage]}>
+      <LiveOpArt mode="daily" />
       <View style={s.stageLabel}>
         <Icon name="flag" size={19} color={ink.ice} />
         <Text style={s.stageKicker}>今日進度</Text>
@@ -353,6 +379,7 @@ export function ClubCard({
   if (!c.active)
     return (
       <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
+        <LiveOpArt mode="club" />
         <View style={s.stageLabel}>
           <ResourceIcon kind="gems" size={25} />
           <Text style={s.stageKicker}>俱樂部月卡</Text>
@@ -364,6 +391,7 @@ export function ClubCard({
     );
   return (
     <Card style={[s.bento, s.clubStage]}>
+      <LiveOpArt mode="club" />
       <View style={s.stageLabel}>
         <ResourceIcon kind="gems" size={25} />
         <Text style={s.stageKicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
@@ -407,12 +435,22 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
     bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
-    stageLabel: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+    stageLabel: {
+      flexDirection: 'row',
+      gap: 6,
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      backgroundColor: '#090F1BCF',
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
     stageKicker: { color: ink.ink, fontSize: font.small, fontWeight: '800', flexShrink: 1 },
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
-    dailyStage: { backgroundColor: ink.panel, borderColor: ink.seam, borderTopColor: ink.ice },
-    clubStage: { backgroundColor: '#302042', borderColor: '#66547D', borderTopColor: '#E9B9F2' },
+    dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam, borderTopColor: ink.ice },
+    clubStage: { overflow: 'hidden', backgroundColor: '#302042', borderColor: '#66547D', borderTopColor: '#E9B9F2' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
     of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },
     week: { flexDirection: 'row', gap: 4 },

@@ -34,6 +34,7 @@ export interface TopicTier {
 
 export interface Topic {
   topicId: string;
+  slug?: string;
   name: string;
   description: string;
   category: string;

@@ -85,23 +85,40 @@ export function PlayerRecord() {
       ) : (
         <View style={styles.report}>
           {all && (
-            <View style={styles.tiles}>
-              <ScoreCell value={count(all.games)} label="對局場次" color={ink.gold} icon="flag" />
-              <ScoreCell value={count(all.correct)} label="答對題數" color={ink.ice} icon="check" />
-              <ScoreCell
-                value={pctText(all.accuracyPct)}
-                label="正確率"
-                color={ink.ice}
-                icon="sparkle"
-                accuracy={all.accuracyPct}
-              />
-              <ScoreCell
-                value={all.bestStreak ? count(all.bestStreak) : '—'}
-                label="最高連對"
-                color={ink.flame}
-                icon="medal"
-              />
-            </View>
+            <>
+              <View style={styles.scoreboard} accessible accessibilityLabel={`對局場次 ${count(all.games)}`}>
+                <Image
+                  source={require('../../assets/round2/studio-player-scoreboard.webp')}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  contentPosition="left"
+                  accessible={false}
+                />
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#090F1B52' }]} />
+                <View style={styles.scoreboardText}>
+                  <Text style={styles.footText}>對局場次</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.scoreValue, { color: ink.gold }]}>
+                    {count(all.games)}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.tiles}>
+                <ScoreCell value={count(all.correct)} label="答對題數" color={ink.ice} icon="check" />
+                <ScoreCell
+                  value={pctText(all.accuracyPct)}
+                  label="正確率"
+                  color={ink.ice}
+                  icon="sparkle"
+                  accuracy={all.accuracyPct}
+                />
+                <ScoreCell
+                  value={all.bestStreak ? count(all.bestStreak) : '—'}
+                  label="最高連對"
+                  color={ink.flame}
+                  icon="medal"
+                />
+              </View>
+            </>
           )}
           <View style={styles.table} accessibilityLabel="各模式戰績">
             <View style={[styles.tr, styles.th]}>
@@ -379,9 +396,22 @@ const useStyles = makeThemedStyles((palette) =>
     },
     section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 3 },
     sectionTitle: { color: ink.ink, fontSize: font.title, fontFamily: DISPLAY_FONT },
-    tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
+    scoreboard: {
+      minHeight: 94,
+      aspectRatio: 1440 / 540,
+      width: '100%',
+      justifyContent: 'center',
+      paddingHorizontal: 15,
+      backgroundColor: ink.panelInset,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+    },
+    scoreboardText: { maxWidth: '62%', paddingHorizontal: space.sm, gap: 3 },
+    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     scoreCell: {
-      flexBasis: '48%',
+      flexBasis: '29%',
+      flexGrow: 1,
+      minWidth: 75,
       minHeight: 78,
       gap: 5,
       backgroundColor: ink.panelInset,

@@ -29,7 +29,9 @@ export const fittingColors = {
 };
 
 const f = fittingColors;
-const stagePlate = require('../../assets/feedback/onboarding_corgi_buzzer.webp');
+const fittingStage = require('../../assets/round2/wardrobe-fit-stage.webp');
+const stickerDesk = require('../../assets/round2/wardrobe-sticker-stage.webp');
+const fittingRival = require('../../assets/round2/wardrobe-match-rival.webp');
 
 export function FittingRoomPreview({
   slot,
@@ -77,6 +79,7 @@ export function FittingRoomPreview({
       : scene === 'battle'
         ? previewUri('battle_background', outfit.battle_background?.art, outfit.cdn)
         : null;
+  const usesFittingStage = scene === 'identity' || (scene === 'profile' && !background);
   const status = { equipped: '穿著中', locked: '僅供試穿', preview: '試穿中', default: '預設' }[state];
 
   return (
@@ -89,7 +92,12 @@ export function FittingRoomPreview({
         <Text style={[styles.status, state === 'locked' && styles.lockedStatus]}>{status}</Text>
       </View>
       {scene === 'versus' ? (
-        <BannerPreview outfit={outfit} uri={previewUri('vs_banner', outfit.vs_banner?.art, outfit.cdn)} name={name} />
+        <BannerPreview
+          outfit={outfit}
+          uri={previewUri('vs_banner', outfit.vs_banner?.art, outfit.cdn)}
+          name={name}
+          opponentSource={fittingRival}
+        />
       ) : scene === 'home' ? (
         <HomePaletteContext.Provider value={colors}>
           <View style={[styles.home, { backgroundColor: colors?.floor ?? f.floor }]}>
@@ -125,6 +133,7 @@ export function FittingRoomPreview({
         </View>
       ) : scene === 'stickers' ? (
         <View style={styles.stickerStage}>
+          <SceneBackdrop uri={stickerDesk} scrim={0.24} />
           <Identity outfit={outfit} name={name} size={52} />
           <View style={styles.stickerMoment}>
             {activeSticker && brokenArt !== activeSticker.uri ? (
@@ -170,12 +179,9 @@ export function FittingRoomPreview({
           )}
         </View>
       ) : (
-        <View style={styles.scene}>
-          <SceneBackdrop
-            uri={background ?? (scene === 'battle' ? VS_STAGE : ARENA_MAIN)}
-            scrim={scene === 'identity' ? 0.43 : 0.22}
-          />
-          <View style={styles.footlight} pointerEvents="none" />
+        <View style={[styles.scene, usesFittingStage && styles.fittingStage]}>
+          <SceneBackdrop uri={background ?? (scene === 'battle' ? VS_STAGE : fittingStage)} scrim={0.22} />
+          {!usesFittingStage && <View style={styles.footlight} pointerEvents="none" />}
           {scene === 'battle' ? (
             <View style={styles.match}>
               <View style={styles.lineup}>
@@ -236,9 +242,9 @@ function Identity({
         outfit={outfit}
         fallback={
           <Image
-            source={rival ? stagePlate : AVATAR_DEFAULT}
+            source={rival ? fittingRival : AVATAR_DEFAULT}
             style={{ width: size, height: size, borderRadius: size / 2 }}
-            contentFit="cover"
+            contentFit={rival ? 'contain' : 'cover'}
             accessible={false}
           />
         }
@@ -287,6 +293,7 @@ const styles = StyleSheet.create({
   status: { color: f.aqua, fontSize: 14, fontWeight: '700' },
   lockedStatus: { color: f.brass },
   scene: { minHeight: 153, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', padding: 12 },
+  fittingStage: { minHeight: 168 },
   footlight: {
     position: 'absolute',
     bottom: 11,

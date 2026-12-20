@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { STATE_ART } from '../src/lib/battle-art';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
 import { arenaQueueState } from '../src/lib/arena-stage.logic';
@@ -197,7 +196,12 @@ export default function Ranked() {
       {err && <Banner kind="error" text={err} />}
       {searching ? (
         <View style={styles.search} accessibilityLiveRegion="polite">
-          <Image source={STATE_ART.matchmaking} style={styles.searchArt} contentFit="contain" accessible={false} />
+          <Image
+            source={require('../assets/round2/arena-queue-wait.webp')}
+            style={styles.searchArt}
+            contentFit="contain"
+            accessible={false}
+          />
           <Text style={styles.searchTitle}>正在找實力相近的對手</Text>
           <SearchClock />
           <Text style={styles.searchBody}>{info}</Text>

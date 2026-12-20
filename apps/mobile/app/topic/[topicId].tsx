@@ -4,6 +4,7 @@
  * reads 「讓我考考你！」; the real cost is quoted by the server and confirmed before a run is created (economy and
  * scoring unchanged).
  */
+import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -196,6 +197,16 @@ export default function TopicScreen() {
                   accessibilityState={{ selected: on, disabled: !!busy }}
                   style={[styles.tab, on && styles.tabOn]}
                 >
+                  <Image
+                    source={
+                      m === 'TEXT_ENTRY'
+                        ? require('../../assets/round2/studio-topic-mode-type.webp')
+                        : require('../../assets/round2/studio-topic-mode-mc.webp')
+                    }
+                    style={styles.modeArt}
+                    contentFit="cover"
+                    accessible={false}
+                  />
                   <Icon
                     name={m === 'TEXT_ENTRY' ? 'keyboard' : 'grid'}
                     size={18}
@@ -339,11 +350,15 @@ const styles = StyleSheet.create({
     minWidth: 110,
     borderRadius: radius.md,
     paddingHorizontal: space.sm,
+    paddingTop: 58,
+    paddingBottom: space.sm,
+    overflow: 'hidden',
     borderWidth: 1,
     borderBottomWidth: 3,
     borderColor: stage.edge,
     backgroundColor: stage.panel,
   },
+  modeArt: { position: 'absolute', top: 0, left: 0, right: 0, height: 48 },
   tabOn: { backgroundColor: stage.selected, borderColor: stage.brass },
   tabText: { fontFamily: DISPLAY_FONT, color: stage.ink, fontSize: font.body, flexShrink: 1 },
   tier: {

@@ -15,10 +15,12 @@ export function BannerPreview({
   uri,
   outfit,
   name,
+  opponentSource,
 }: {
   uri: string | null | undefined;
   outfit: EquipmentArt | undefined;
   name: string;
+  opponentSource?: number;
 }) {
   return (
     <View style={styles.panel}>
@@ -32,9 +34,9 @@ export function BannerPreview({
                 outfit={mine ? outfit : undefined}
                 fallback={
                   <Image
-                    source={mine ? AVATAR_DEFAULT : opponentAvatar}
-                    style={styles.fallback}
-                    contentFit="cover"
+                    source={mine ? AVATAR_DEFAULT : (opponentSource ?? opponentAvatar)}
+                    style={[styles.fallback, !mine && opponentSource !== undefined && styles.rivalFallback]}
+                    contentFit={!mine && opponentSource !== undefined ? 'contain' : 'cover'}
                     accessible={false}
                   />
                 }
@@ -89,6 +91,7 @@ const styles = StyleSheet.create({
   faces: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   avatar: { width: '36%', alignItems: 'center' },
   fallback: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFF1D9' },
+  rivalFallback: { backgroundColor: '#172945' },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.sm },
   player: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 48 },
   identity: { paddingHorizontal: space.xs, gap: 2 },

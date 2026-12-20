@@ -18,6 +18,7 @@ import {
   type Topic,
   MODE_SHORT,
 } from '../lib/topics.logic';
+import { round2TopicArt, usesLegacyTopicArt, type Round2TopicArt } from '../lib/topic-display';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
@@ -92,11 +93,7 @@ const stageNotice = StyleSheet.create({
 
 const localCovers = new Map<string, number>([
   ['生活英語', require('../../assets/topics/topic-language.thumb.webp')],
-  ['生活常識', require('../../assets/topics/topic-daily-life.thumb.webp')],
-  ['台灣美食', require('../../assets/topics/topic-taiwan-food.thumb.webp')],
-  ['你有多懂台灣', require('../../assets/topics/topic-taiwan-culture.thumb.webp')],
   ['地理', require('../../assets/topics/topic-geography.thumb.webp')],
-  ['科學冷知識', require('../../assets/topics/topic-science.thumb.webp')],
   ['歷史', require('../../assets/topics/topic-history.thumb.webp')],
   ['影視娛樂', require('../../assets/topics/topic-entertainment.thumb.webp')],
   ['音樂', require('../../assets/topics/topic-music.thumb.webp')],
@@ -107,11 +104,26 @@ const localCovers = new Map<string, number>([
   ['語言文字', require('../../assets/topics/topic-language.thumb.webp')],
   ['藝術', require('../../assets/topics/topic-arts.thumb.webp')],
   ['動物辨識', require('../../assets/topics/topic-animals.thumb.webp')],
-  ['台灣文化', require('../../assets/topics/topic-taiwan-culture.thumb.webp')],
   ['世界地理', require('../../assets/topics/topic-geography.thumb.webp')],
-  ['自然科學', require('../../assets/topics/topic-science.thumb.webp')],
-  ['美食飲品', require('../../assets/topics/topic-taiwan-food.thumb.webp')],
 ]);
+const round2Covers: Record<Round2TopicArt, { cover: number; thumb: number }> = {
+  'taiwan-food': {
+    cover: require('../../assets/round2/topic-taiwan-food.webp'),
+    thumb: require('../../assets/round2/topic-taiwan-food-thumb.webp'),
+  },
+  'taiwan-culture': {
+    cover: require('../../assets/round2/topic-taiwan-culture.webp'),
+    thumb: require('../../assets/round2/topic-taiwan-culture-thumb.webp'),
+  },
+  science: {
+    cover: require('../../assets/round2/topic-science.webp'),
+    thumb: require('../../assets/round2/topic-science-thumb.webp'),
+  },
+  'daily-life': {
+    cover: require('../../assets/round2/topic-daily-life.webp'),
+    thumb: require('../../assets/round2/topic-daily-life-thumb.webp'),
+  },
+};
 const LINE_COLOURS = [lines.red, lines.blue, lines.green, lines.orange, lines.brown, lines.purple];
 
 /** 16:9 cover: the topic's picture, or the drawn station sign. */
@@ -121,7 +133,7 @@ export function CoverArt({
   lowData,
   style,
 }: {
-  topic: Pick<Topic, 'topicId' | 'category' | 'name' | 'coverImage' | 'thumbnail'>;
+  topic: Pick<Topic, 'topicId' | 'category' | 'name' | 'slug' | 'coverImage' | 'thumbnail'>;
   size: 'thumb' | 'cover';
   lowData?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -130,8 +142,11 @@ export function CoverArt({
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [failedLocal, setFailedLocal] = useState<number | null>(null);
   const img = lowData ? null : size === 'cover' ? (topic.coverImage ?? topic.thumbnail) : topic.thumbnail;
-  const remote = img && img.url !== failedUrl ? img : null;
-  const local = localCovers.get(topic.name.trim().replaceAll('臺', '台'));
+  const refreshed = round2TopicArt(topic);
+  const remote = img && img.url !== failedUrl && !(refreshed && usesLegacyTopicArt(refreshed, img.url)) ? img : null;
+  const local = refreshed
+    ? round2Covers[refreshed][lowData ? 'thumb' : size]
+    : localCovers.get(topic.name.trim().replaceAll('臺', '台'));
   const sign = signFor(topic.topicId, topic.category);
   const colour = LINE_COLOURS[sign.line]!;
   if (remote || (local != null && failedLocal !== local))
