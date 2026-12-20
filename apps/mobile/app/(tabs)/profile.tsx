@@ -1,6 +1,6 @@
 /**
  * 我的 (NEW-UI-03): the player's identity, wardrobe, stats and achievements, then the places a player
- * looks things up. Settings and account actions open from the gear in the header only (app/settings.tsx); the
+ * looks things up. Settings are linked from both the header and player controls (app/settings.tsx); the
  * pencil on the card opens the rename sheet (V7 §9).
  */
 import { useRouter } from 'expo-router';
@@ -15,7 +15,6 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
-import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { RenameSheet } from '../../src/components/RenameSheet';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
@@ -27,7 +26,8 @@ import { RankBadge } from '../../src/components/rank-badge';
 import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
+import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { ARENA_MAIN } from '../../src/lib/battle-art';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
@@ -35,7 +35,6 @@ import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 export default function Profile() {
   const router = useRouter();
   const outfit = useCosmeticEquipment();
-  const palette = usePalette();
   const styles = useStyles();
   const profileBg = sceneUri('profile_background', outfit.data?.profile_background, outfit.data?.cdn);
   const me = useSession((x) => x.me);
@@ -67,9 +66,7 @@ export default function Profile() {
   return (
     <Screen
       edges={[]}
-      backdrop={
-        <SceneBackdrop uri={profileBg ?? ARENA_MAIN} scrim={profileBg ? 0.78 : 0.9} scrimColor={palette.floor} />
-      }
+      backdrop={<SceneBackdrop uri={profileBg ?? ARENA_MAIN} scrim={profileBg ? 0.72 : 0.88} scrimColor={ink.shell} />}
     >
       <StudentId
         name={me.nickname}
@@ -103,6 +100,21 @@ export default function Profile() {
       )}
 
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="設定，音樂音量、音效與帳號"
+        onPress={() => router.push('/settings')}
+        style={({ pressed }) => [styles.controlConsole, pressed && styles.pressed]}
+      >
+        <View style={styles.consoleIcon}>
+          <Icon name="gear" size={24} color={ink.gold} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={styles.consoleTitle}>設定</Text>
+          <Text style={styles.consoleNote}>音樂音量・音效・帳號</Text>
+        </View>
+        <Icon name="chevron" size={20} color={ink.ice} />
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="造型衣櫃，查看收藏並更換造型"
@@ -163,7 +175,9 @@ export default function Profile() {
       ) : null}
       <PlayerRecord />
 
-      <SectionTitle>玩家功能</SectionTitle>
+      <Text accessibilityRole="header" style={styles.consoleTitle}>
+        玩家功能
+      </Text>
       <View>
         <MenuGroup>
           <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
@@ -203,7 +217,7 @@ function FriendCodeCard({
       <View style={styles.codeRow}>
         <View style={styles.cardText}>
           <Text style={styles.label}>我的好友碼</Text>
-          <Text style={styles.code} selectable>
+          <Text style={styles.code} selectable numberOfLines={1} adjustsFontSizeToFit>
             {display}
           </Text>
         </View>
@@ -253,7 +267,30 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.sm,
       padding: space.md,
     },
-    cardText: { flex: 1, gap: 2 },
+    controlConsole: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      minHeight: 64,
+      padding: space.sm,
+      paddingHorizontal: space.md,
+      backgroundColor: ink.panel,
+      borderColor: ink.seam,
+      borderWidth: 1,
+      borderBottomWidth: 4,
+      borderRadius: radius.md,
+    },
+    consoleIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: ink.panelInset,
+    },
+    consoleTitle: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    consoleNote: { color: ink.soft, fontSize: font.small },
+    cardText: { flex: 1, minWidth: 0, gap: 2 },
     label: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
     code: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 2 },
   }),

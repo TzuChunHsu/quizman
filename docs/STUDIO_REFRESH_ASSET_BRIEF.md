@@ -1,0 +1,20 @@
+# Studio refresh: replacement art handoff
+
+Keep all artwork original; references describe interaction hierarchy, not characters, screenshots, logos, or exact UI copies. Use layered 2× working masters, sRGB exports, no baked-in text, iconography or numbers used by controls. WebP unless alpha fidelity requires the lossless PNG master. Check silhouettes at 320 dp and backgrounds at 20% scale. Keep decoration out of native safe areas. Existing art remains as a fallback until the owner supplies replacements.
+
+| Priority | Proposed filename             | Export              | Limit  | Composition                                                                                                                                                                                                                    |
+| -------- | ----------------------------- | ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1       | studio-login-entry.webp       | 1440 × 1800, opaque | 225 KB | Low-angle shot from behind a solo contestant walking into the light; vanishing point upper center, opening centered around x=720/y=580. Quiet upper 25% and bottom 25% for mobile crop and title. No circular mascot portrait. |
+| P1       | studio-player-scoreboard.webp | 1440 × 540, opaque  | 140 KB | Tight oblique shot of dark broadcast scoreboard hardware, copper edges and teal status lights. Keep the left 65% nearly detail-free for score overlays; no display numbers.                                                    |
+| P1       | studio-daily-run.webp         | 720 × 440, opaque   | 90 KB  | Track-level action from behind a sliding contestant, cyan light trail, motion to upper right; left 55% quiet enough for white counters.                                                                                        |
+| P1       | studio-club-pass.webp         | 720 × 440, opaque   | 90 KB  | Hand presenting a gemstone VIP pass close to camera, tilted 30°, purple contrasting texture; left 55% quiet.                                                                                                                   |
+| P2       | studio-settings-console.webp  | 1080 × 400, opaque  | 120 KB | Extreme close-up of physical faders and brass mixer hardware at the lower right, cyan and warm amber status lamps, left 60% blank enough for labels.                                                                           |
+| P2       | studio-topic-mode-mc.webp     | 720 × 480, opaque   | 85 KB  | Near overhead shot of four empty illuminated answer panels and one buzzer, no letters or labels.                                                                                                                               |
+| P2       | studio-topic-mode-type.webp   | 720 × 480, opaque   | 85 KB  | Ground-level oblique shot of typing paws and key travel, orange edge lighting. Treat as a different camera and movement silhouette from the choice image.                                                                      |
+
+Also see the [arena replacement list](ARENA_ART_BRIEF.md), [fitting-room variants](FITTING_STUDIO_ART.md), and [topic cover formats](TOPIC_ART_REFRESH.md). Do not redraw artifacts already present just to match the theme. Review layouts first using the existing implementations, then swap each image independently.
+
+## Interaction references
+
+- [Supercell: Brawl Stars game modes](https://support.supercell.com/brawl-stars/en/articles/game-modes-14.html): lead with the distinctive mode; the map and rules are contextual, not the primary decision panel.
+- [Supercell: Brawl Stars event presentation](https://supercell.com/brawlstars/en/blog/release-notes/release-notes-june-2026/): progress visually lights up and the event menu has an audio identity. QuizMan adapts this as broadcast-style score/progress and distinctly voiced lobby, arena and result cues.

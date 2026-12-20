@@ -1,8 +1,8 @@
-/** A single competitive entry. Queue selection and live availability are checked on /ranked. */
+/** Arena lobby. Queue entry and live availability remain on /ranked. */
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import { ModeCard } from '../../src/components/lobby';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ArenaArtShade, ArenaBackdrop, ArenaTile, arenaInk } from '../../src/components/arena-stage';
 import { RankBadge } from '../../src/components/rank-badge';
 import { Screen } from '../../src/components/ui';
 import { earnedRankings, rankTierLabel } from '../../src/lib/leaderboard.logic';
@@ -14,90 +14,115 @@ import { DISPLAY_FONT } from '../../src/theme';
 
 export default function Battle() {
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
   const d = useDisplay((x) => x.display);
   const me = useSession((s) => s.me);
   const guest = !!me?.isGuest;
   const labels = rankedModeLabels(d.ui.answerModeLabels, d.quizDuel);
-  // /me provides current-season ratings; do not fetch season history or poll queue availability for this hub.
+  // /me provides current-season ratings; this hub does not fetch history or poll queues.
   const ranks = earnedRankings(me?.ratings, guest);
   const ranked = ranks.length > 0;
   const remaining = seasonRemaining(me?.rankedSeason?.endsAt, Date.now());
+  const stacked = width < 340 || fontScale > 1.25;
   return (
-    <Screen edges={[]}>
-      <View style={styles.season}>
-        <Image
-          source={
-            ranked
-              ? require('../../assets/p0/ranked-season-arena.webp')
-              : require('../../assets/stage/season-placement.webp')
-          }
-          style={StyleSheet.absoluteFill}
-          accessible={false}
-        />
-        <View style={styles.seasonCopy}>
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
-            {me?.rankedSeason?.name ?? '本季段位'}
-          </Text>
-          {remaining && <Text style={styles.remaining}>{remaining}</Text>}
-          {ranked ? (
-            ranks.map((r) => (
-              <View
-                key={r.answerMode}
-                style={styles.rank}
-                accessible
-                accessibilityLabel={`${labels[r.answerMode]}，${rankTierLabel(r.tier)}段位`}
-              >
-                <RankBadge tier={r.tier} size={26} />
-                <Text style={styles.caption} numberOfLines={1} adjustsFontSizeToFit>
-                  {labels[r.answerMode]} · {rankTierLabel(r.tier)}
-                </Text>
+    <Screen edges={[]} backdrop={<ArenaBackdrop />}>
+      <View style={styles.column}>
+        <View style={styles.season}>
+          <Image
+            source={
+              ranked
+                ? require('../../assets/p0/ranked-season-arena.webp')
+                : require('../../assets/stage/season-placement.webp')
+            }
+            style={StyleSheet.absoluteFill}
+            contentPosition="right"
+            accessible={false}
+          />
+          <ArenaArtShade />
+          <View style={styles.seasonCopy}>
+            <Text style={styles.kicker}>競技場 · 賽季看板</Text>
+            <Text style={styles.title} accessibilityRole="header">
+              {me?.rankedSeason?.name ?? '本季段位'}
+            </Text>
+            {remaining && <Text style={styles.remaining}>{remaining}</Text>}
+            {ranked ? (
+              ranks.map((r) => (
+                <View
+                  key={r.answerMode}
+                  style={styles.rank}
+                  accessible
+                  accessibilityLabel={`${labels[r.answerMode]}，${rankTierLabel(r.tier)}段位`}
+                >
+                  <RankBadge tier={r.tier} size={24} />
+                  <Text style={styles.caption}>
+                    {labels[r.answerMode]} · {rankTierLabel(r.tier)}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <View style={styles.rank}>
+                <Image
+                  source={require('../../assets/stage/emblem-unranked.webp')}
+                  style={styles.unranked}
+                  contentFit="contain"
+                  accessible={false}
+                />
+                <Text style={styles.caption}>尚未定級</Text>
               </View>
-            ))
-          ) : (
-            <View style={styles.rank}>
-              <Image
-                source={require('../../assets/stage/emblem-unranked.webp')}
-                style={styles.unranked}
-                contentFit="contain"
-                accessible={false}
-              />
-              <Text style={styles.caption} numberOfLines={1} adjustsFontSizeToFit>
-                尚未定級
-              </Text>
-            </View>
-          )}
+            )}
+          </View>
         </View>
-      </View>
-      <View style={styles.entries}>
-        <ModeCard
-          mode="ranked"
+        <ArenaTile
+          hero
+          variant="ranked"
           title="競技"
-          caption={guest ? '需綁定帳號' : '與對手較量'}
+          caption={guest ? '綁定帳號後即可參賽' : '一對一排位 · 登上擂台'}
           onPress={() => router.push(guest ? '/settings' : '/ranked')}
+          style={styles.mainEntry}
         />
-        {d.roomsEnabled && (
-          <ModeCard mode="room" title="好友房" caption="開房或加入" onPress={() => router.push('/room')} />
-        )}
-        <ModeCard mode="board" title="榜單" caption="前 100 名" onPress={() => router.push('/leaderboard')} />
+        <View style={[styles.sideEntries, stacked && styles.stacked]}>
+          {d.roomsEnabled && (
+            <ArenaTile
+              variant="room"
+              title="好友房"
+              caption="開房或加入"
+              onPress={() => router.push('/room')}
+              style={styles.sideEntry}
+            />
+          )}
+          <ArenaTile
+            variant="board"
+            title="榜單"
+            caption="本季前 100 名"
+            onPress={() => router.push('/leaderboard')}
+            style={styles.sideEntry}
+          />
+        </View>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  column: { flexGrow: 1, gap: 10 },
   season: {
-    aspectRatio: 1600 / 680,
-    minHeight: 140,
-    borderRadius: 18,
+    minHeight: 134,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#B89751',
     overflow: 'hidden',
+    backgroundColor: '#142035',
     justifyContent: 'center',
-    backgroundColor: '#182844',
   },
-  seasonCopy: { width: '45%', marginLeft: '5%', gap: 4 },
-  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19 },
-  remaining: { color: '#F5B942', fontWeight: '700', fontSize: 13 },
-  rank: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  caption: { flexShrink: 1, color: '#FFE7B4', fontWeight: '700' },
-  unranked: { width: 32, height: 32 },
-  entries: { flexDirection: 'row', gap: 8 },
+  seasonCopy: { maxWidth: '76%', padding: 13, gap: 4, alignItems: 'flex-start' },
+  kicker: { color: arenaInk.brass, fontSize: 11, fontWeight: '900', letterSpacing: 1.6 },
+  title: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 26 },
+  remaining: { color: arenaInk.soft, fontWeight: '800', fontSize: 13 },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  caption: { color: arenaInk.text, flexShrink: 1, fontSize: 13, fontWeight: '800' },
+  unranked: { width: 26, height: 26 },
+  mainEntry: { flexGrow: 3 },
+  sideEntries: { flexDirection: 'row', flexGrow: 2, gap: 10 },
+  sideEntry: { flex: 1, minWidth: 0 },
+  stacked: { flexDirection: 'column' },
 });

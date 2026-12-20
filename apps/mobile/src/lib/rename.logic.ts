@@ -24,8 +24,19 @@ const int = (v: unknown, d = 0) => (Number.isSafeInteger(v) ? (v as number) : d)
 
 /** Reads the server's quote defensively; a malformed quote reads as "not available" rather than free. */
 export function parseRenameQuote(v: unknown): RenameQuote | null {
-  if (!isObj(v) || typeof v.free !== 'boolean' || typeof v.expiresAt !== 'string') return null;
-  const currency = v.currency === 'coins' ? 'coins' : 'gems';
+  if (
+    !isObj(v) ||
+    typeof v.enabled !== 'boolean' ||
+    typeof v.free !== 'boolean' ||
+    typeof v.expiresAt !== 'string' ||
+    !Number.isFinite(Date.parse(v.expiresAt)) ||
+    (v.currency !== 'coins' && v.currency !== 'gems') ||
+    typeof v.price !== 'number' ||
+    !Number.isSafeInteger(v.price) ||
+    (v.enabled && !v.free ? v.price <= 0 : v.price !== 0)
+  )
+    return null;
+  const currency = v.currency;
   return {
     enabled: v.enabled === true,
     free: v.free,
@@ -73,7 +84,8 @@ export type RenameState =
   | { kind: 'short'; text: string; button: string }
   | { kind: 'link'; text: string; button: string }
   | { kind: 'cooldown'; text: string; button: string }
-  | { kind: 'unavailable'; text: string; button: string };
+  | { kind: 'unavailable'; text: string; button: string }
+  | { kind: 'expired'; text: string; button: string };
 
 /** What the sheet shows and what its main button does, for one quote. */
 export function renameState(q: RenameQuote, now: number): RenameState {
@@ -93,6 +105,8 @@ export function renameState(q: RenameQuote, now: number): RenameState {
       text: q.freeLeft > 0 ? `這次改名免費（剩下 ${q.freeLeft} 次，包含本次）。` : '目前是免費改名活動期間。',
       button: '免費改名',
     };
+  if (Date.parse(q.expiresAt) <= now)
+    return { kind: 'expired', text: '改名報價已到期，請重新確認費用。', button: '更新報價' };
   const name = currencyName(q.currency);
   if (q.guestMustLink)
     return { kind: 'link', text: `改名需要 ${q.price} ${name}。綁定帳號後才能付費改名。`, button: '去綁定' };
@@ -111,4 +125,9 @@ export function renameRequest(name: string, q: RenameQuote) {
     nickname: name,
     ...(q.enabled && !q.free ? { expect: { price: q.price, currency: q.currency, expiresAt: q.expiresAt } } : {}),
   };
+}
+
+/** Replay the original request if a transport or server error cannot prove that it did not commit. */
+export function shouldRetryRenameIntent(code: string | undefined, status: number | undefined): boolean {
+  return status === undefined || status === 0 || status >= 500 || code === 'NETWORK' || code === 'CONFLICT';
 }

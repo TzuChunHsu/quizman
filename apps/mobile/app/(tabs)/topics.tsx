@@ -6,10 +6,10 @@
  */
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SkeletonRows } from '../../src/components/campus';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Chip } from '../../src/components/campus';
 import { Icon } from '../../src/components/icons';
-import { TopicCard } from '../../src/components/topic';
+import { TOPIC_STAGE as stage, TopicCard, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
 import { Sheet } from '../../src/components/game';
 import { Button, Screen } from '../../src/components/ui';
 import { errorText } from '../../src/lib/api';
@@ -25,11 +25,11 @@ import {
 } from '../../src/lib/topics.logic';
 import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
-import { font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, radius, space } from '../../src/theme';
 
 export default function Topics() {
-  const palette = usePalette();
-  const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const singleColumn = width < 340 || fontScale >= 1.45;
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
@@ -57,20 +57,29 @@ export default function Topics() {
 
   if (q.error && !q.data)
     return (
-      <Screen edges={[]}>
-        <ErrorView text={errorText(q.error)} onRetry={() => void q.refetch()} />
+      <Screen edges={[]} backdrop={<TopicStageFloor />}>
+        <TopicStageNotice
+          fault
+          text={errorText(q.error)}
+          action={{ label: '再試一次', onPress: () => void q.refetch() }}
+        />
       </Screen>
     );
 
   const header = (
     <View style={styles.header}>
+      <View style={styles.heading}>
+        <View style={styles.headingLine} />
+        <Icon name="flag" size={19} color={stage.brass} />
+        <Text style={styles.headingText}>選個主題，登台挑戰</Text>
+      </View>
       <View style={styles.search}>
-        <Icon name="search" size={20} color={palette.inkSoft} />
+        <Icon name="search" size={20} color={stage.cyan} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="搜尋主題或關鍵字"
-          placeholderTextColor={palette.inkSoft}
+          placeholderTextColor={stage.secondary}
           accessibilityLabel="搜尋主題"
           style={styles.searchInput}
           returnKeyType="search"
@@ -95,31 +104,26 @@ export default function Topics() {
         })}
       </View>
 
-      <Text style={{ color: palette.inkSoft }}>
-        {sort === 'popular'
-          ? '依參與人數排序；人數未公開或相同時，較新的主題優先'
-          : sort === 'newest'
-            ? '依首次上架時間排序'
-            : '依編輯推薦順位排列'}{' '}
-        · 可挑戰的主題優先
-      </Text>
-      <Button
-        kind="secondary"
-        label={`分類：${category ? topicCategoryLabel(category) : '全部分類'}`}
+      <Pressable
         onPress={() => {
           searchFor('');
           choose(true);
         }}
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {FILTERS.map((f) => (
-          <Chip key={f.key} label={f.label} selected={filters.includes(f.key)} onPress={() => toggle(f.key)} />
-        ))}
-      </ScrollView>
+        style={({ pressed }) => [styles.filterButton, pressed && styles.controlPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`篩選：${category ? topicCategoryLabel(category) : '全部分類'}${filters.length ? `，${filters.length} 項條件` : ''}`}
+      >
+        <Icon name="grid" size={17} color={stage.cyan} />
+        <Text style={styles.filterText} numberOfLines={1}>
+          {category ? topicCategoryLabel(category) : '全部分類'}
+        </Text>
+        {filters.length > 0 && <Text style={styles.filterCount}>{filters.length} 項</Text>}
+        <Icon name="chevron" size={16} color={stage.brass} />
+      </Pressable>
 
-      {q.isLoading && <SkeletonRows rows={4} />}
+      {q.isLoading && <TopicStageNotice loading text="正在點亮主題舞台…" />}
       {!q.isLoading && shown.length === 0 && (
-        <EmptyView
+        <TopicStageNotice
           text={all.length ? '沒有符合的主題，放寬條件試試' : '主題還在準備中，先去玩經典闖關吧'}
           action={
             narrowed
@@ -136,7 +140,7 @@ export default function Topics() {
     </View>
   );
   return (
-    <Screen edges={[]} scroll={false}>
+    <Screen edges={[]} padded={false} scroll={false} backdrop={<TopicStageFloor />}>
       <FlatList
         style={styles.results}
         data={shown}
@@ -144,32 +148,39 @@ export default function Topics() {
         renderItem={({ item: t }) => (
           <TopicCard
             topic={t}
+            stage
             lowData={lowData}
-            style={styles.cell}
+            style={singleColumn ? styles.singleCell : styles.cell}
             onPress={() => router.push(`/topic/${t.topicId}`)}
           />
         )}
         ListHeaderComponent={header}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
+        key={singleColumn ? 'topic-single' : 'topic-double'}
+        numColumns={singleColumn ? 1 : 2}
+        columnWrapperStyle={singleColumn ? undefined : styles.row}
         contentContainerStyle={styles.listContent}
         initialNumToRender={12}
         windowSize={5}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       />
-      <Sheet visible={choosing} onClose={() => choose(false)} title="選擇分類">
+      <Sheet visible={choosing} onClose={() => choose(false)} title="篩選挑戰">
+        <View style={styles.chips}>
+          {FILTERS.map((f) => (
+            <Chip key={f.key} label={f.label} selected={filters.includes(f.key)} onPress={() => toggle(f.key)} />
+          ))}
+        </View>
         {all.length > 0 && (
           <TextInput
-            style={[styles.searchInput, { minHeight: 48, flex: 0 }]}
+            style={styles.sheetSearch}
             placeholder="搜尋分類"
             accessibilityLabel="搜尋分類"
-            placeholderTextColor={palette.inkSoft}
+            placeholderTextColor="#606d7f"
             value={search}
             onChangeText={searchFor}
           />
         )}
-        {categories.length === 0 && <Text style={styles.count}>沒有符合的分類</Text>}
+        {categories.length === 0 && <Text style={styles.sheetText}>沒有符合的分類</Text>}
         {categories.map(({ value, label, count }) => (
           <Button
             key={value ?? '*'}
@@ -186,36 +197,61 @@ export default function Topics() {
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    search: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      borderWidth: 1.5,
-      borderColor: palette.line,
-      borderRadius: radius.pill,
-      paddingHorizontal: space.md,
-      backgroundColor: palette.plaster,
-      minHeight: 48,
-    },
-    searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: palette.ink, paddingVertical: space.sm },
-    sortRow: {
-      flexDirection: 'row',
-      backgroundColor: palette.wainscot,
-      borderRadius: radius.pill,
-      padding: 4,
-    },
-    sort: { flex: 1, minHeight: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-    sortOn: { backgroundColor: palette.navyFill },
-    sortText: { color: palette.navy, fontSize: font.body, fontWeight: '800' },
-    sortTextOn: { color: palette.white },
-    chips: { gap: space.sm, paddingRight: space.lg },
-    count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    header: { gap: space.md, paddingBottom: space.md },
-    results: { flex: 1 },
-    listContent: { paddingBottom: space.md },
-    row: { gap: space.md, marginBottom: space.md },
-    cell: { flex: 1, minWidth: 0, maxWidth: '49%' },
-  }),
-);
+const styles = StyleSheet.create({
+  header: { gap: space.md, paddingTop: space.md, paddingBottom: space.lg },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  headingLine: { width: 4, height: 22, borderRadius: 2, backgroundColor: stage.brass },
+  headingText: { color: stage.brass, fontFamily: DISPLAY_FONT, fontSize: font.lead, flexShrink: 1 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    borderWidth: 1,
+    borderColor: stage.edge,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    backgroundColor: stage.panel,
+    minHeight: 48,
+  },
+  searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: stage.ink, paddingVertical: space.sm },
+  sheetSearch: { color: '#172641', minHeight: 48, paddingHorizontal: space.sm, fontSize: font.body },
+  sheetText: { color: '#172641', fontSize: font.small },
+  sortRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: stage.edge,
+    gap: space.xs,
+  },
+  sort: {
+    flex: 1,
+    minHeight: 44,
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sortOn: { borderBottomColor: stage.brass, backgroundColor: stage.panel },
+  sortText: { color: stage.secondary, fontSize: font.body, fontWeight: '700' },
+  sortTextOn: { color: stage.brass, fontWeight: '900' },
+  filterButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 44,
+    paddingHorizontal: space.md,
+    borderWidth: 1,
+    borderColor: stage.edge,
+    borderRadius: radius.md,
+    backgroundColor: stage.panel,
+  },
+  filterText: { flex: 1, color: stage.ink, fontSize: font.body, fontWeight: '700' },
+  filterCount: { color: stage.brass, fontSize: font.small, fontWeight: '800' },
+  controlPressed: { backgroundColor: stage.selected },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  count: { color: stage.secondary, fontSize: font.small, fontWeight: '700' },
+  results: { flex: 1, minHeight: 0 },
+  listContent: { paddingHorizontal: space.lg, paddingBottom: space.lg },
+  row: { gap: space.md, marginBottom: space.md },
+  cell: { flex: 1, minWidth: 0, maxWidth: '49%' },
+  singleCell: { marginBottom: space.md },
+});

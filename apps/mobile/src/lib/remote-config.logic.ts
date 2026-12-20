@@ -5,6 +5,7 @@
  * (入場券 / 金幣 / 鑽石) even before the first config fetch.
  */
 import { FALLBACK_DECK, mergeDeck, type FeedbackDeck } from './feedback-copy.logic';
+import { volumeFraction } from './settings.logic';
 import {
   DEFAULT_LINK_REMINDER,
   DEFAULT_PROVIDER_BUTTONS,
@@ -369,6 +370,7 @@ export interface CueSettings {
   lockSfx?: boolean;
   /** 0–100; 0 silences every cue. */
   volume?: number;
+  sfxVolume?: number;
   haptics?: boolean;
 }
 
@@ -380,7 +382,10 @@ export function cueChannels(
 ): { sound: boolean; haptic: boolean } {
   const sfx = s.sfx ?? c.presentation.audioDefault;
   const sound =
-    sfx && s.volume !== 0 && !(cue === 'fever' && s.feverSfx === false) && !(cue === 'lock' && s.lockSfx === false);
+    sfx &&
+    volumeFraction(s, 'sfx') > 0 &&
+    !(cue === 'fever' && s.feverSfx === false) &&
+    !(cue === 'lock' && s.lockSfx === false);
   return { sound, haptic: s.haptics ?? c.presentation.hapticsDefault };
 }
 

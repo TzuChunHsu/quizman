@@ -5,31 +5,21 @@
  * server checks ownership again whenever one is applied.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BannerPreview } from '../src/components/BannerPreview';
-import { previewUri } from '../src/lib/cosmetic-scenes.logic';
-import { Image } from 'expo-image';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import {
-  CosmeticAvatar,
-  CosmeticImage,
-  CosmeticNameplate,
-  CosmeticTitleIcon,
-  hasNameplate,
-} from '../src/components/cosmetics';
-import { Hero } from '../src/components/lobby';
-import { HomePaletteContext, useScheme } from '../src/theme';
-import { homeThemePalette } from '../src/lib/theme.logic';
-import { useHomeThemes, useItemArt } from '../src/lib/cosmetics';
-import { Sheet, Tag } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { Banner, Body, Button, Card, Screen } from '../src/components/ui';
+import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
+import { CosmeticImage } from '../src/components/cosmetics';
+import { FittingRoomPreview, fittingColors as c } from '../src/components/FittingRoomPreview';
+import { Sheet } from '../src/components/game';
+import { Icon, type IconName } from '../src/components/icons';
+import { Banner, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { useItemArt } from '../src/lib/cosmetics';
 import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
+import { artworkForPreview } from '../src/lib/shop-sections.logic';
+import { setFittingItem, stageSelection } from '../src/lib/fitting-room';
 import {
-  collectionText,
   outfitChanges,
   slotItems,
   tryOnOutfit,
@@ -37,10 +27,8 @@ import {
   type Wardrobe,
   type WardrobeItem,
 } from '../src/lib/experience';
-import { AVATAR_DEFAULT } from '../src/lib/brand-art';
 import { cue } from '../src/lib/feedback';
 import { useSession } from '../src/state/session';
-import { font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
 const SLOT_LABEL: Record<string, string> = {
   avatar: '頭像',
@@ -57,8 +45,6 @@ const SLOT_LABEL: Record<string, string> = {
 };
 
 export default function WardrobeScreen() {
-  const palette = usePalette();
-  const styles = useStyles();
   const router = useRouter();
   const qc = useQueryClient();
   const me = useSession((s) => s.me);
@@ -70,8 +56,6 @@ export default function WardrobeScreen() {
   });
   const w = wardrobe.data;
   const { category } = useLocalSearchParams<{ category?: string }>();
-  const scheme = useScheme();
-  const themes = useHomeThemes();
   const [choosing, choose] = useState(false);
   const [ownedOnly, only] = useState(false);
   const [slot, setSlot] = useState<string | null>(null);
@@ -79,35 +63,26 @@ export default function WardrobeScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);
   const current =
-    slot ?? (category === 'home_theme' && w?.slots.includes(category) ? category : w?.slots[0]) ?? 'avatar';
+    (slot && w?.slots.includes(slot) ? slot : null) ??
+    (typeof category === 'string' && w?.slots.includes(category) ? category : w?.slots[0]) ??
+    'avatar';
 
   const look = useMemo(() => (w ? tryOnOutfit(w.equipped, trying) : {}), [w, trying]);
-  // a nameplate being tried on needs its slices, which only the item's own art carries
-  const triedPlate = w && look.nameplate && look.nameplate !== w.equipped.nameplate ? look.nameplate : null;
-  const banner = useItemArt(current === 'vs_banner' ? (look.vs_banner ?? null) : null);
-  const plateArt = useItemArt(triedPlate);
+  const selection = w ? stageSelection(w, current, trying) : undefined;
+  const detail = useItemArt(selection?.item?.itemId, isArtType(current));
   const art: EquipmentArt = useMemo(() => {
-    const out: EquipmentArt = { cdn: w?.cdn ?? plateArt.data?.cdn };
+    const out: EquipmentArt = { cdn: detail.data?.cdn ?? w?.cdn };
     if (!w) return out;
     for (const [s, id] of Object.entries(look)) {
-      const item = id ? w.items.find((i) => i.itemId === id) : undefined;
-      if (
-        item &&
-        (s === 'avatar' ||
-          s === 'frame' ||
-          s === 'nameplate' ||
-          s === 'title' ||
-          s === 'vs_banner' ||
-          s === 'home_theme')
-      ) {
-        // worn: its equipped pictures; tried on: the tapped item's art, else its list pictures
-        const worn = w.equipped[s] === id ? w.equippedArt?.[s] : undefined;
-        const tried = s === 'nameplate' && id === triedPlate ? (plateArt.data?.art ?? undefined) : undefined;
-        out[s] = { itemId: item.itemId, assetId: item.assetId, name: item.name, art: worn ?? tried ?? item.art };
-      }
+      const item = id ? w.items.find((i) => i.itemId === id && i.type === s) : undefined;
+      if (!item || (s !== 'home_theme' && !isArtType(s)) || s === 'bundle') continue;
+      const worn = w.equipped[s] === id ? w.equippedArt?.[s] : undefined;
+      const fallback = artworkForPreview(worn, item.art);
+      const full = s === current && detail.data?.itemId === id ? (detail.data.art ?? undefined) : undefined;
+      out[s] = { itemId: item.itemId, assetId: item.assetId, name: item.name, art: artworkForPreview(full, fallback) };
     }
     return out;
-  }, [look, w, triedPlate, plateArt.data]);
+  }, [look, w, current, detail.data]);
   const changes = w ? outfitChanges(w, trying) : {};
   const toBuy = w ? unownedTried(w, trying) : [];
   const dirty = Object.keys(trying).length > 0;
@@ -120,7 +95,7 @@ export default function WardrobeScreen() {
   };
 
   const apply = async () => {
-    if (!Object.keys(changes).length) return;
+    if (busy || !Object.keys(changes).length) return;
     setBusy('apply');
     setMsg(null);
     try {
@@ -137,7 +112,7 @@ export default function WardrobeScreen() {
   };
 
   const savePreset = async (presetNo: number) => {
-    if (!w) return;
+    if (!w || busy) return;
     const items = Object.fromEntries(Object.entries(look).filter(([, id]) => !!id)) as Record<string, string>;
     const owned = Object.fromEntries(
       Object.entries(items).filter(([, id]) => w.items.find((i) => i.itemId === id)?.owned),
@@ -159,6 +134,7 @@ export default function WardrobeScreen() {
   };
 
   const applyPreset = async (presetNo: number) => {
+    if (busy) return;
     setBusy(`apply:${presetNo}`);
     setMsg(null);
     try {
@@ -179,6 +155,7 @@ export default function WardrobeScreen() {
   };
 
   const deletePreset = async (presetNo: number) => {
+    if (busy) return;
     setBusy(`del:${presetNo}`);
     try {
       await api(`/v1/me/wardrobe/presets/${presetNo}`, { method: 'DELETE' });
@@ -203,301 +180,332 @@ export default function WardrobeScreen() {
       </Screen>
     );
 
-  const selection = themes.data?.enabled
-    ? themes.data.themes.find((t) => !!t.assetId && t.assetId === art.home_theme?.assetId)
-    : undefined;
-  const colors = selection
-    ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
-    : null;
   const items = slotItems(w, current).filter((i) => !ownedOnly || i.owned);
-  const shown = items.length > 0 || ownedOnly;
-  const titleName = art.title?.name;
+  const lockedSelection = toBuy.find((i) => i.type === current && !!i.price) ?? toBuy.find((i) => !!i.price);
+  const canApply = Object.keys(changes).length > 0;
+  const selectItem = (id: string | null) => {
+    setMsg(null);
+    setTrying((currentLook) => setFittingItem(w, currentLook, current, id));
+  };
 
   return (
     <Screen
+      backdrop={<View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop]} />}
       footer={
-        <View style={{ gap: space.sm }}>
-          {toBuy.length > 0 && (
-            <Button
-              label={`前往造型館（${toBuy.length} 件還沒擁有）`}
-              kind="secondary"
-              onPress={() =>
-                router.push({ pathname: '/shop', params: { item: toBuy[0]!.itemId, category: toBuy[0]!.type } })
-              }
-            />
-          )}
-          <Button
-            label={
-              Object.keys(changes).length ? '套用這套造型' : dirty ? '試穿中（未擁有的不能套用）' : '點下面的造型試穿'
-            }
-            icon="check"
-            busy={busy === 'apply'}
-            disabled={!Object.keys(changes).length}
-            onPress={() => void apply()}
-          />
-        </View>
+        canApply || lockedSelection ? (
+          <View style={styles.actions}>
+            {lockedSelection && (
+              <StudioAction
+                label="前往造型館"
+                icon="store"
+                onPress={() =>
+                  router.push({
+                    pathname: '/shop',
+                    params: { item: lockedSelection.itemId, category: lockedSelection.type },
+                  })
+                }
+              />
+            )}
+            {canApply && (
+              <StudioAction
+                label={busy === 'apply' ? '套用中…' : toBuy.length ? '只套用已擁有造型' : '套用這套造型'}
+                icon="check"
+                primary
+                disabled={!!busy}
+                onPress={() => void apply()}
+              />
+            )}
+          </View>
+        ) : undefined
       }
     >
       {msg && <Banner kind={msg.kind} text={msg.text} />}
-      {current === 'vs_banner' ? (
-        <BannerPreview
-          outfit={art}
-          uri={previewUri('vs_banner', banner.data?.art ?? art.vs_banner?.art, banner.data?.cdn ?? art.cdn)}
-          name={me?.nickname ?? '玩家'}
+      <FittingRoomPreview
+        key={current + ':' + (selection?.item?.itemId ?? 'default')}
+        slot={current}
+        name={me?.nickname ?? '玩家'}
+        label={SLOT_LABEL[current] ?? current}
+        itemName={selection?.item?.name}
+        outfit={art}
+        state={selection?.state ?? 'default'}
+        loading={detail.isFetching}
+        onReset={dirty ? () => setTrying({}) : undefined}
+      />
+
+      <View style={styles.toolbar}>
+        <StudioAction
+          label={SLOT_LABEL[current] ?? current}
+          icon={slotIcon(current)}
+          dropdown
+          onPress={() => choose(true)}
         />
-      ) : current === 'home_theme' ? (
-        <HomePaletteContext.Provider value={colors}>
-          <View style={{ padding: 12, borderRadius: 16, backgroundColor: colors?.floor ?? palette.floor }}>
-            <Hero
-              night={selection ? selection.manifest.fallback_theme_id === 'minimal-dark' : scheme === 'dark'}
-              preview
-            />
-          </View>
-        </HomePaletteContext.Provider>
-      ) : (
-        <Card style={styles.stage}>
-          <CosmeticAvatar
-            size={120}
-            outfit={art}
-            fallback={
-              <Image
-                source={AVATAR_DEFAULT}
-                style={{ width: 120, height: 120, borderRadius: 60 }}
-                contentFit="cover"
-                accessible={false}
-              />
-            }
-          />
-          <View style={{ width: '100%', gap: space.xs, alignItems: 'center' }}>
-            <CosmeticNameplate
-              art={art.nameplate?.art}
-              cdn={art.cdn}
-              name={me?.nickname ?? '玩家'}
-              title={titleName}
-              titleIcon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} size={12} />}
-            />
-            {!hasNameplate(art.nameplate?.art, art.cdn) ? <Text style={styles.name}>{me?.nickname}</Text> : null}
-            {titleName ? (
-              <Tag text={titleName} tone="gold" icon={<CosmeticTitleIcon slot={art.title} cdn={art.cdn} />} />
-            ) : null}
-          </View>
-          {dirty ? (
-            <Button label="不試了，換回原本的" kind="quiet" compact onPress={() => setTrying({})} />
-          ) : (
-            <Body muted small>
-              試穿只有你看得到，按「套用」才會換上。
-            </Body>
-          )}
-        </Card>
-      )}
-
-      {w.collection.byType.length > 0 && (
-        <View style={styles.progressRow} accessible accessibilityLabel="收藏進度">
-          {w.collection.byType.map((c) => (
-            <View key={c.type} style={styles.progress}>
-              <Text style={styles.progressNum}>{collectionText(c)}</Text>
-              <Text style={styles.progressLabel}>{SLOT_LABEL[c.type] ?? c.type}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      <View style={styles.chips}>
-        <View style={{ flexGrow: 1 }}>
-          <Button kind="secondary" label={SLOT_LABEL[current] ?? current} icon="grid" onPress={() => choose(true)} />
-        </View>
-        <Chip label="已擁有" selected={ownedOnly} onPress={() => only((x) => !x)} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: ownedOnly }}
+          style={({ pressed }) => [styles.filter, ownedOnly && styles.filterOn, pressed && styles.pressed]}
+          onPress={() => only((x) => !x)}
+        >
+          <Icon name={ownedOnly ? 'check' : 'hanger'} size={16} color={ownedOnly ? c.floor : c.brass} />
+          <Text style={[styles.actionText, ownedOnly && styles.actionDark]}>已擁有</Text>
+        </Pressable>
       </View>
       <Sheet visible={choosing} title="選擇造型部位" onClose={() => choose(false)}>
-        {w.slots.map((s) => (
-          <Button
-            key={s}
-            kind={s === current ? 'primary' : 'quiet'}
-            label={SLOT_LABEL[s] ?? s}
-            onPress={() => {
-              setSlot(s);
-              choose(false);
-            }}
-          />
-        ))}
-      </Sheet>
-      {ownedOnly && items.length === 0 ? <EmptyView text="這個部位還沒有收藏，仍可使用預設造型。" /> : null}
-      {!shown ? (
-        <EmptyView text="這個部位目前沒有其他造型。" />
-      ) : (
-        <View style={styles.grid}>
-          <SlotTile
-            label="預設"
-            selected={!look[current]}
-            onPress={() => setTrying((t) => ({ ...t, [current]: null }))}
-          />
-          {items.map((i) => (
-            <ItemTile
-              key={i.itemId}
-              item={i}
-              selected={look[current] === i.itemId}
-              equipped={w.equipped[current] === i.itemId}
-              cdn={w.cdn}
-              onPress={() => setTrying((t) => ({ ...t, [current]: i.itemId }))}
-            />
+        <View style={styles.categoryGrid}>
+          {w.slots.map((s) => (
+            <Pressable
+              key={s}
+              accessibilityRole="button"
+              accessibilityState={{ selected: s === current }}
+              style={({ pressed }) => [styles.category, s === current && styles.selected, pressed && styles.pressed]}
+              onPress={() => {
+                setSlot(s);
+                choose(false);
+              }}
+            >
+              <Icon name={slotIcon(s)} size={18} color={c.brass} />
+              <Text style={styles.actionText}>{SLOT_LABEL[s] ?? s}</Text>
+            </Pressable>
           ))}
         </View>
-      )}
-
-      {w.collection.sets.length > 0 && (
-        <>
-          <SectionTitle>系列收藏</SectionTitle>
-          {w.collection.sets.map((c) => (
-            <View key={c.setId} style={styles.setRow}>
-              <Text style={styles.setName} numberOfLines={1}>
-                {c.name}
-              </Text>
-              <Text style={styles.progressNum}>{collectionText(c)}</Text>
-            </View>
-          ))}
-        </>
-      )}
-
+      </Sheet>
+      {ownedOnly && items.length === 0 ? <EmptyView text="還沒有這類收藏，可以使用預設造型。" /> : null}
+      <View style={styles.grid}>
+        <FittingTile
+          label="預設造型"
+          icon="refresh"
+          selected={!look[current]}
+          badge={!w.equipped[current] ? '穿著中' : undefined}
+          onPress={() => selectItem(null)}
+        />
+        {items.map((i) => (
+          <FittingTile
+            key={i.itemId}
+            label={i.name}
+            icon={slotIcon(current)}
+            selected={look[current] === i.itemId}
+            locked={!i.owned}
+            badge={w.equipped[current] === i.itemId ? '穿著中' : !i.owned ? '可試穿' : undefined}
+            art={i}
+            cdn={w.cdn}
+            onPress={() => selectItem(i.itemId)}
+          />
+        ))}
+      </View>
       {w.presetLimit > 0 && (
-        <>
-          <SectionTitle>我的造型組合</SectionTitle>
+        <View style={styles.presets}>
+          <View style={styles.presetHeading}>
+            <Icon name="hanger" color={c.brass} size={21} />
+            <Text accessibilityRole="header" style={styles.header}>
+              我的造型組合
+            </Text>
+          </View>
           {Array.from({ length: w.presetLimit }, (_, k) => k + 1).map((n) => {
             const p = w.presets.find((x) => x.presetNo === n);
             return (
-              <View key={n} style={styles.setRow}>
-                <Text style={styles.setName}>{p ? p.name : `空位 ${n}`}</Text>
-                {p ? (
-                  <>
-                    <Button
-                      label="套用"
-                      kind="secondary"
-                      compact
-                      busy={busy === `apply:${n}`}
-                      onPress={() => void applyPreset(n)}
-                    />
-                    <Button
-                      label="刪除"
-                      kind="quiet"
-                      compact
-                      busy={busy === `del:${n}`}
-                      onPress={() => void deletePreset(n)}
-                    />
-                  </>
-                ) : null}
-                <Button
-                  label={p ? '覆蓋' : '存目前造型'}
-                  kind="quiet"
-                  compact
-                  busy={busy === `save:${n}`}
-                  onPress={() => void savePreset(n)}
-                />
+              <View key={n} style={styles.preset}>
+                <Text style={styles.presetName}>{p ? p.name : `空位 ${n}`}</Text>
+                <View style={styles.presetActions}>
+                  {p && (
+                    <>
+                      <StudioAction label="套用" icon="check" disabled={!!busy} onPress={() => void applyPreset(n)} />
+                      <StudioAction label="刪除" icon="trash" disabled={!!busy} onPress={() => void deletePreset(n)} />
+                    </>
+                  )}
+                  <StudioAction
+                    label={p ? '覆蓋' : '存目前造型'}
+                    icon="plus"
+                    disabled={!!busy}
+                    onPress={() => void savePreset(n)}
+                  />
+                </View>
               </View>
             );
           })}
-        </>
+        </View>
       )}
     </Screen>
   );
 }
 
-function SlotTile({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const styles = useStyles();
-  const palette = usePalette();
+const icons: Record<string, IconName> = {
+  avatar: 'idcard',
+  frame: 'pin',
+  nameplate: 'flag',
+  title: 'medal',
+  home_theme: 'home',
+  emote_pack: 'chat',
+  profile_background: 'image',
+  battle_background: 'buzzer',
+  vs_banner: 'users',
+  answer_effect: 'sparkle',
+  victory_animation: 'trophy',
+};
+const slotIcon = (slot: string): IconName => icons[slot] ?? 'hanger';
+
+function StudioAction({
+  label,
+  icon,
+  primary,
+  disabled,
+  dropdown,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  primary?: boolean;
+  disabled?: boolean;
+  dropdown?: boolean;
+  onPress: () => void;
+}) {
   return (
     <Pressable
-      onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`試穿${label}`}
-      style={[styles.tile, selected && styles.tileOn]}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.action,
+        primary && styles.primary,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
     >
-      <Icon name="refresh" size={28} color={palette.inkSoft} />
-      <Text style={styles.tileName}>{label}</Text>
+      <Icon name={icon} size={18} color={primary ? c.floor : c.brass} />
+      <Text style={[styles.actionText, primary && styles.actionDark]}>{label}</Text>
+      {dropdown && <Icon name="chevron" size={16} color={c.brass} />}
     </Pressable>
   );
 }
 
-function ItemTile({
-  item,
+function FittingTile({
+  label,
+  icon,
   selected,
-  equipped,
+  locked,
+  badge,
+  art,
   cdn,
   onPress,
 }: {
-  item: WardrobeItem;
+  label: string;
+  icon: IconName;
   selected: boolean;
-  equipped: boolean;
+  locked?: boolean;
+  badge?: string;
+  art?: WardrobeItem;
   cdn?: string;
   onPress: () => void;
 }) {
-  const styles = useStyles();
-  const palette = usePalette();
   return (
     <Pressable
-      onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`試穿${item.name}${item.owned ? '' : '，還沒擁有'}`}
-      style={[styles.tile, selected && styles.tileOn, !item.owned && styles.tileLocked]}
+      accessibilityLabel={`試穿${label}${locked ? '，未擁有' : ''}`}
+      style={({ pressed }) => [styles.tile, selected && styles.selected, pressed && styles.pressed]}
+      onPress={onPress}
     >
       <View style={styles.art}>
-        <Icon name="star" size={24} color={palette.navy} />
-        {isArtType(item.type) && <CosmeticImage type={item.type} assetId={item.assetId} art={item.art} cdn={cdn} />}
+        <Icon name={icon} size={28} color={c.brass} />
+        {art && isArtType(art.type) && <CosmeticImage type={art.type} assetId={art.assetId} art={art.art} cdn={cdn} />}
+        {locked && (
+          <View style={styles.lock}>
+            <Icon name="lock" size={14} color={c.brass} />
+          </View>
+        )}
       </View>
-      <Text style={styles.tileName} numberOfLines={2}>
-        {item.name}
-      </Text>
-      {equipped ? (
-        <Tag text="穿著中" tone="green" />
-      ) : !item.owned ? (
-        <Tag text={item.price ? '於造型館購買取得' : '未擁有'} tone="navy" />
-      ) : null}
+      <View style={styles.tileCaption}>
+        <Text style={styles.tileName} numberOfLines={2}>
+          {label}
+        </Text>
+        {badge && <Text style={[styles.badge, locked && styles.lockBadge]}>{badge}</Text>}
+      </View>
     </Pressable>
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    stage: { alignItems: 'center', gap: space.md, paddingVertical: space.lg, borderRadius: radius.lg },
-    name: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
-    progressRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    progress: {
-      flexGrow: 1,
-      minWidth: 72,
-      alignItems: 'center',
-      paddingVertical: space.sm,
-      borderRadius: radius.md,
-      backgroundColor: palette.navySoft,
-    },
-    progressNum: { color: palette.ink, fontWeight: '800', fontSize: font.body, fontVariant: ['tabular-nums'] },
-    progressLabel: { color: palette.inkSoft, fontSize: font.caption },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    tile: {
-      width: '31%',
-      flexGrow: 1,
-      maxWidth: '33%',
-      minHeight: 132,
-      padding: space.sm,
-      gap: space.xs,
-      alignItems: 'center',
-      borderRadius: radius.tile,
-      borderWidth: 2,
-      borderColor: palette.line,
-      backgroundColor: palette.plaster,
-    },
-    tileOn: { borderColor: palette.buzzer },
-    tileLocked: { opacity: 0.75 },
-    art: {
-      width: 64,
-      height: 64,
-      borderRadius: radius.md,
-      backgroundColor: palette.navySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tileName: { color: palette.ink, fontSize: font.small, fontWeight: '700', textAlign: 'center' },
-    setRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-    setName: { flex: 1, color: palette.ink, fontSize: font.body },
-  }),
-);
+const styles = StyleSheet.create({
+  backdrop: { backgroundColor: c.floor },
+  toolbar: { flexDirection: 'row', gap: 9, justifyContent: 'space-between', flexWrap: 'wrap' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+  action: {
+    minHeight: 46,
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.rim,
+    backgroundColor: c.raised,
+  },
+  primary: { backgroundColor: c.brass, borderColor: '#BA884A' },
+  actionText: { color: c.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  actionDark: { color: c.floor },
+  pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.62 },
+  filter: {
+    minHeight: 46,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: c.rim,
+    backgroundColor: c.panel,
+  },
+  filterOn: { backgroundColor: c.brass, borderColor: '#BA884A' },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  category: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    width: '48%',
+    flexGrow: 1,
+    minHeight: 48,
+    padding: 7,
+    borderWidth: 1,
+    borderColor: c.rim,
+    borderRadius: 8,
+    backgroundColor: c.panel,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  tile: {
+    width: '47%',
+    flexBasis: '47%',
+    minHeight: 126,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    borderColor: c.rim,
+    backgroundColor: c.panel,
+    overflow: 'hidden',
+  },
+  selected: { borderColor: c.brass, backgroundColor: c.raised },
+  art: { width: '100%', height: 75, alignItems: 'center', justifyContent: 'center', backgroundColor: '#253956' },
+  lock: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: c.floor,
+    borderRadius: 10,
+    width: 24,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tileCaption: { padding: 8, gap: 2 },
+  tileName: { color: c.text, fontSize: 15, fontWeight: '800' },
+  badge: { color: c.aqua, fontSize: 14, fontWeight: '700' },
+  lockBadge: { color: c.brass },
+  presets: { backgroundColor: c.panel, borderRadius: 12, borderWidth: 1, borderColor: c.rim, padding: 10, gap: 8 },
+  presetHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  header: { fontSize: 18, fontWeight: '800', color: c.brass },
+  preset: { gap: 6, padding: 7, borderTopWidth: 1, borderTopColor: c.rim },
+  presetName: { color: c.text, fontSize: 16, fontWeight: '700' },
+  presetActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+});

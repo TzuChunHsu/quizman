@@ -19,31 +19,60 @@ import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, radius, space } from '../src/theme';
+import { stageChrome as ink } from '../src/lib/stage-chrome';
+import { Icon } from '../src/components/icons';
 
 const mascot = require('../assets/feedback/onboarding_corgi_buzzer.webp');
+const doors = require('../assets/stage/arena-main.webp');
 
-function Lockup() {
-  const styles = useStyles();
+function WelcomeBackdrop() {
   return (
-    <View style={styles.lockup}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: ink.shell }]}>
       <Image
-        source={require('../assets/stage/arena-main.webp')}
-        style={[StyleSheet.absoluteFill, { opacity: 0.95 }]}
+        source={doors}
+        style={[StyleSheet.absoluteFill, { opacity: 0.27 }]}
+        contentFit="cover"
         accessible={false}
       />
+    </View>
+  );
+}
+
+function EntryHeading({ local }: { local?: boolean }) {
+  return (
+    <View style={styles.entryHeading}>
+      <View style={styles.ticketMark}>
+        <Icon name="play" size={20} color={ink.gold} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text accessibilityRole="header" style={styles.entryTitle}>
+          {local ? '測試場入口' : '上場方式'}
+        </Text>
+        <Text style={styles.fine}>{local ? '輸入測試帳號即可進入。' : '直接開玩，或登入保留跨裝置進度。'}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Lockup() {
+  return (
+    <View style={styles.lockup}>
+      <Image source={doors} style={[StyleSheet.absoluteFill, { opacity: 0.8 }]} contentFit="cover" accessible={false} />
+      <View style={styles.liveLine}>
+        <View style={styles.liveDot} />
+        <Text style={styles.liveText}>今晚，主場等你</Text>
+      </View>
       <StageMark />
       <View style={styles.mascotWrap}>
         <Image source={mascot} style={styles.mascot} accessibilityLabel="考考你的柯基主持人" />
       </View>
-      <Text style={[styles.tagline, { color: '#FFE4AA' }]}>燈亮了，換你上場。</Text>
+      <Text style={styles.tagline}>燈亮了，換你上場。</Text>
     </View>
   );
 }
 
 function ReferralField() {
-  const palette = usePalette();
-  const styles = useStyles();
   const pending = usePendingFriendCode((x) => x.p);
   const [text, setText] = useState(friendCodeInput(pending?.code ?? ''));
   return (
@@ -62,7 +91,7 @@ function ReferralField() {
         autoComplete="off"
         maxLength={9}
         placeholder="朋友的好友碼，例如 ABCD-2345"
-        placeholderTextColor={palette.inkSoft}
+        placeholderTextColor={ink.soft}
         accessibilityLabel="推薦邀請碼，選填"
         accessibilityHint="登入後會先顯示邀請人，確認後才會綁定"
         style={styles.input}
@@ -72,8 +101,6 @@ function ReferralField() {
 }
 
 export default function Welcome() {
-  const palette = usePalette();
-  const styles = useStyles();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -106,16 +133,16 @@ export default function Welcome() {
   };
   if (APP_CONFIG.localLogin) {
     return (
-      <Screen edges={['top', 'bottom']}>
+      <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop />}>
         <Lockup />
         <TrialEntry />
         <View style={styles.devBox}>
-          <Text style={styles.devLabel}>本機開發帳號</Text>
+          <EntryHeading local />
           {err && <Banner kind="error" text={err} />}
           <TextInput
             accessibilityLabel="電子郵件"
             placeholder="電子郵件"
-            placeholderTextColor={palette.inkSoft}
+            placeholderTextColor={ink.soft}
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
@@ -126,15 +153,20 @@ export default function Welcome() {
           <TextInput
             accessibilityLabel="密碼"
             placeholder="密碼"
-            placeholderTextColor={palette.inkSoft}
+            placeholderTextColor={ink.soft}
             autoComplete="current-password"
+            returnKeyType="go"
+            onSubmitEditing={() => {
+              if (email.trim() && password) void run('local', () => signInToLocalDevelopment(email.trim(), password))();
+            }}
             secureTextEntry
             onChangeText={setPassword}
             value={password}
             style={styles.input}
           />
           <Button
-            label="登入"
+            label="進入測試場"
+            icon="play"
             disabled={!email.trim() || !password || busy !== null}
             busy={busy === 'local'}
             onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
@@ -144,129 +176,146 @@ export default function Welcome() {
     );
   }
   return (
-    <Screen
-      edges={['top', 'bottom']}
-      footer={
-        <>
-          {err && <Banner kind="error" text={err} />}
-          <TrialEntry />
-          {referrals ? <ReferralField /> : null}
-          {buttons.guest && (
-            <Button
-              label="馬上開玩"
-              icon="play"
-              onPress={run('guest', signInAsGuest)}
-              disabled={busy !== null}
-              busy={busy === 'guest'}
-            />
-          )}
-          {Platform.OS === 'ios' && buttons.apple && nativeApple && (
-            // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={radius.md}
-              style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
-              onPress={run('apple', () => signInWithProvider('apple'))}
-            />
-          )}
-          <View style={styles.providers}>
-            {Platform.OS === 'ios' && buttons.apple && !nativeApple && (
-              <Button
-                kind="secondary"
-                compact
-                label="Apple"
-                onPress={run('apple', () => signInWithProvider('apple'))}
-                disabled={busy !== null}
-                busy={busy === 'apple'}
-                style={{ flex: 1 }}
-              />
-            )}
-            {buttons.google && (
-              <Button
-                kind="secondary"
-                compact
-                label="Google"
-                onPress={run('google', () => signInWithProvider('google'))}
-                disabled={busy !== null}
-                busy={busy === 'google'}
-                style={{ flex: 1 }}
-              />
-            )}
-            {buttons.facebook && (
-              <Button
-                kind="secondary"
-                compact
-                label="Facebook"
-                onPress={run('facebook', () => signInWithProvider('facebook'))}
-                disabled={busy !== null}
-                busy={busy === 'facebook'}
-                style={{ flex: 1 }}
-              />
-            )}
-          </View>
-          <Text style={styles.fine}>
-            用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
-          </Text>
-        </>
-      }
-    >
+    <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop />}>
       <Lockup />
+      <View style={styles.devBox}>
+        <EntryHeading />
+        {err && <Banner kind="error" text={err} />}
+        <TrialEntry />
+        {referrals ? <ReferralField /> : null}
+        {buttons.guest && (
+          <Button
+            label="馬上開玩"
+            icon="play"
+            onPress={run('guest', signInAsGuest)}
+            disabled={busy !== null}
+            busy={busy === 'guest'}
+          />
+        )}
+        {Platform.OS === 'ios' && buttons.apple && nativeApple && (
+          // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={radius.md}
+            style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
+            onPress={run('apple', () => signInWithProvider('apple'))}
+          />
+        )}
+        <View style={styles.providers}>
+          {Platform.OS === 'ios' && buttons.apple && !nativeApple && (
+            <Button
+              kind="secondary"
+              compact
+              label="Apple"
+              onPress={run('apple', () => signInWithProvider('apple'))}
+              disabled={busy !== null}
+              busy={busy === 'apple'}
+              style={{ flex: 1 }}
+            />
+          )}
+          {buttons.google && (
+            <Button
+              kind="secondary"
+              compact
+              label="Google"
+              onPress={run('google', () => signInWithProvider('google'))}
+              disabled={busy !== null}
+              busy={busy === 'google'}
+              style={{ flex: 1 }}
+            />
+          )}
+          {buttons.facebook && (
+            <Button
+              kind="secondary"
+              compact
+              label="Facebook"
+              onPress={run('facebook', () => signInWithProvider('facebook'))}
+              disabled={busy !== null}
+              busy={busy === 'facebook'}
+              style={{ flex: 1 }}
+            />
+          )}
+        </View>
+        <Text style={styles.fine}>
+          用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
+        </Text>
+      </View>
     </Screen>
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    lockup: {
-      backgroundColor: '#172A46',
-      borderRadius: 24,
-      overflow: 'hidden',
-      padding: 20,
-      alignItems: 'center',
-      paddingTop: space.lg,
-      gap: space.xs,
-    },
-    appleButton: { height: 48, width: '100%' },
-    wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
-    mascotWrap: {
-      width: 152,
-      height: 152,
-      borderRadius: 76,
-      backgroundColor: palette.corgiSoft,
-      borderWidth: 4,
-      borderColor: palette.navy,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: -6,
-      marginBottom: space.md,
-      overflow: 'hidden',
-    },
-    mascot: { width: 144, height: 144, borderRadius: 72 },
-    tagline: { color: palette.inkSoft, fontSize: font.lead, marginTop: space.xs },
-    providers: { flexDirection: 'row', gap: space.sm },
-    fine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19, textAlign: 'center' },
-    devBox: {
-      marginTop: space.xl,
-      gap: space.sm,
-      padding: space.lg,
-      borderRadius: radius.tile,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: palette.line,
-    },
-    devLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    referral: { gap: space.xs },
-    referralLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    input: {
-      borderColor: palette.line,
-      backgroundColor: palette.plaster,
-      color: palette.ink,
-      borderWidth: 1.5,
-      borderRadius: radius.md,
-      padding: space.md,
-      fontSize: font.body,
-      minHeight: 48,
-    },
-  }),
-);
+const styles = StyleSheet.create({
+  lockup: {
+    backgroundColor: ink.panel,
+    borderWidth: 1,
+    borderColor: '#795C34',
+    borderRadius: 24,
+    overflow: 'hidden',
+    padding: 20,
+    alignItems: 'center',
+    paddingTop: space.lg,
+    gap: space.xs,
+  },
+  appleButton: { height: 48, width: '100%' },
+  mascotWrap: {
+    width: 152,
+    height: 152,
+    borderRadius: 76,
+    backgroundColor: ink.panel,
+    borderWidth: 4,
+    borderColor: ink.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -6,
+    marginBottom: space.md,
+    overflow: 'hidden',
+  },
+  mascot: { width: 144, height: 144, borderRadius: 72 },
+  liveLine: {
+    flexDirection: 'row',
+    gap: 7,
+    alignItems: 'center',
+    backgroundColor: ink.panelInset,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ink.flame },
+  liveText: { color: ink.gold, fontWeight: '800', fontSize: font.caption },
+  tagline: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, marginTop: space.xs, textAlign: 'center' },
+  entryHeading: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  ticketMark: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ink.panelInset,
+    borderRadius: 10,
+  },
+  entryTitle: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT },
+  providers: { flexDirection: 'row', gap: space.sm },
+  fine: { color: ink.soft, fontSize: font.small, lineHeight: 19 },
+  devBox: {
+    gap: space.md,
+    backgroundColor: ink.panel,
+    padding: space.lg,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderTopColor: '#B88742',
+    borderBottomWidth: 4,
+    borderColor: ink.seam,
+  },
+  referral: { gap: space.xs },
+  referralLabel: { color: ink.soft, fontSize: font.small, fontWeight: '700' },
+  input: {
+    borderColor: ink.seam,
+    backgroundColor: ink.panelInset,
+    color: ink.ink,
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    padding: space.md,
+    fontSize: font.body,
+    minHeight: 48,
+  },
+});

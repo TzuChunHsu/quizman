@@ -14,11 +14,12 @@ describe('original audio library', () => {
 });
 
 describe('stage refresh background music', () => {
-  it('gives the play and results beds time to develop without growing the packaged music budget', () => {
+  it('gives the stage room to build and keeps the post-match loop short within the music budget', () => {
     const { bgm_lobby, bgm_stage, bgm_results } = manifest.cues;
     expect(bgm_lobby.durationMs).toBeGreaterThanOrEqual(18_000);
     expect(bgm_stage.durationMs).toBeGreaterThanOrEqual(24_000);
-    expect(bgm_results.durationMs).toBeGreaterThanOrEqual(18_000);
+    expect(bgm_results.durationMs).toBeGreaterThanOrEqual(6_000);
+    expect(bgm_results.durationMs).toBeLessThanOrEqual(12_000);
     expect(bgm_lobby.bytes + bgm_stage.bytes + bgm_results.bytes).toBeLessThanOrEqual(403_442);
   });
 });

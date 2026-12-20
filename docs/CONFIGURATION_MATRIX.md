@@ -55,7 +55,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `classic.revive.ad.restoredLives` | `1` | integer 1…5 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, ads.ts, content.ts, solo.ts | READ |
 | `classic.revive.windowMs` | `120000` | integer 30000…300000 | ka_config#classic | GameOps | new ruleset/board version | server: redemption.ts, solo-hot.ts, solo.ts | READ |
 | `classic.checkpoint.everyLevels` | `3` | integer 1…10 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, releases.ts, solo.ts | READ |
-| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, classic-v2.ts, ranked-scoring.ts, classic.ts +14 | READ |
+| `classic.checkpoint.base` | `60` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server+app: catalog-seed.ts, classic-v2.ts, ranked-scoring.ts, classic.ts +16 | READ |
 | `classic.checkpoint.noDamageBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboBonus` | `30` | integer 0…1000 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts, solo.ts | READ |
 | `classic.checkpoint.comboTarget` | `5` | integer 2…50 | ka_config#classic | GameOps | new ruleset/board version | server: classic.ts | READ |
@@ -148,7 +148,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, selection.ts, player.ts, experience.ts | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +49 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +51 | READ |
 | `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, public.ts, experience.ts | READ |
@@ -366,7 +366,7 @@ Summary: 464 keys in 31 groups; 452 statically read; 12 not read (known gaps). S
 | `survival.collectUnchallenged` | `false` | boolean | ka_config#survival | GameOps | rooms created after activation | server: category-survival.ts, cs-candidates.ts, room-core.ts | READ |
 | `survival.defaultValidationMode` | `"SYSTEM_CHALLENGE"` | SYSTEM_STRICT / SYSTEM_CONSENSUS / SYSTEM_CHALLENGE / CUSTOM_CATEGORY | ka_config#survival | GameOps | rooms created after activation | server+app: category-banks.ts, room.tsx, survival.logic.ts | READ |
 | `survival.candidateReviewGroups` | `3` | integer 1…20 | ka_config#survival | GameOps | rooms created after activation | server: cs-candidates.ts | READ |
-| `experience.wardrobe.slots` | `["avatar","frame","nameplate","title","home_theme","emote_pa` | array len 1…11 of avatar / frame / nameplate / title / home_theme / emote_pack / profile_background / battle_background / vs_banner / answer_effect / victory_animation | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: player.ts, experience.ts, wardrobe.tsx, experience.ts | READ |
+| `experience.wardrobe.slots` | `["avatar","frame","nameplate","title","home_theme","emote_pa` | array len 1…11 of avatar / frame / nameplate / title / home_theme / emote_pack / profile_background / battle_background / vs_banner / answer_effect / victory_animation | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: player.ts, experience.ts, wardrobe.tsx, experience.ts +1 | READ |
 | `experience.wardrobe.presetLimit` | `3` | integer 0…10 | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, wardrobe.tsx, experience.ts | READ |
 | `experience.feedback.intensity` | `"STANDARD"` | OFF / SUBTLE / STANDARD | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, experience.ts | READ |
 | `experience.feedback.durationMs` | `500` | integer 300…900 | ka_config#experience | GameOps | next /v1/config fetch (app start) | server+app: experience.ts, game.tsx, cosmetic-scenes.logic.ts, experience.ts | READ |

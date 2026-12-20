@@ -525,119 +525,154 @@ def loop_note(out, x, at, gain):
     out[:len(x) - split] += gain * x[split:]
 
 
-def felt_key(f, dur):
+def cabinet_key(n, dur, *, bite=0.35, decay=4.0):
+    """A clipped analog cabinet voice, not a sampled piano or brass section."""
+    f = note(n)
     t = t_axis(dur)
-    phase = 2 * np.pi * f * t
-    body = sine(f, dur) + 0.24 * np.sin(2.001 * phase) * np.exp(-t * 4)
-    body += 0.09 * np.sin(3.007 * phase) * np.exp(-t * 8)
-    return body * np.exp(-t * 2.1) * env_adsr(len(t), 0.012, 0.06, 0.88, 0.17)
+    ph = 2 * np.pi * f * t
+    x = np.sin(ph + bite * np.sin(ph * 2.0) * np.exp(-t * 6))
+    x += 0.23 * np.sin(ph * 2) + 0.11 * np.sin(ph * 3)
+    envelope = env_adsr(len(x), 0.007, 0.06, 0.84, min(0.12, dur * 0.31))
+    return x * envelope * np.exp(-t * decay)
 
 
-def warm_string(f, dur):
+def arena_bass(n, dur, bright=0.27):
+    f = note(n)
     t = t_axis(dur)
-    phase = 2 * np.pi * f * t
-    body = np.sin(phase + 0.17 * np.sin(2 * np.pi * 4.4 * t))
-    body += 0.22 * np.sin(phase * 2.001) + 0.11 * np.sin(phase * 3.003)
-    return body * env_adsr(len(t), 0.19, 0.18, 0.78, 0.38)
+    ph = 2 * np.pi * f * t
+    x = np.sin(ph) + bright * np.sin(2 * ph) + (bright * 0.62) * np.sin(3 * ph)
+    # A clear octave on small phone speakers, short tails and no sub-only pulse.
+    return np.tanh(1.15 * x) * env_adsr(len(x), 0.009, 0.065, 0.59, min(0.09, dur * 0.35))
 
 
-def muted_tom():
-    dur = 0.30
-    body = sine(lambda t: 70 + 85 * np.exp(-t * 31), dur)
-    return body * np.exp(-t_axis(dur) * 15) * env_adsr(len(body), 0.009, 0.04, 0.8, 0.08)
+def arena_kick():
+    dur = 0.25
+    t = t_axis(dur)
+    x = sine(lambda q: 49 + 98 * np.exp(-43 * q), dur) + 0.12 * sine(135, dur) * np.exp(-49 * t)
+    return x * env_perc(len(x), 0.004, 0.053) * env_adsr(len(x), 0.002, 0.03, 0.8, 0.075)
 
 
-def brushed_tap():
-    dur = 0.11
-    body = lowpass(highpass(noise(dur), 550), 1850)
-    return body * env_perc(len(body), 0.009, 0.025) * env_adsr(len(body), 0.005, 0.01, 0.9, 0.035)
+def arena_snare():
+    dur = 0.19
+    t = t_axis(dur)
+    fizz = lowpass(highpass(noise(dur), 490), 4900)
+    x = 0.64 * fizz + 0.46 * sine(182, dur) * np.exp(-23 * t)
+    return x * env_perc(len(x), 0.003, 0.047) * env_adsr(len(x), 0.002, 0.012, 0.8, 0.035)
 
 
-def studio_stage_bed(bpm, score, *, drum_level, string_level, pulse, peak):
-    """Each score bar is (bass note, chord voicing, timed felt-key events)."""
+def cymbal_brush():
+    dur = 0.09
+    x = lowpass(highpass(noise(dur), 3100), 7000)
+    return x * env_perc(len(x), 0.002, 0.020) * env_adsr(len(x), 0.002, 0.015, 0.8, 0.031)
+
+
+def cabinet_score(bpm, score, style):
+    """Original four-beat scores. Separate bass/chops, drum accents and call/response leads."""
     beat = 60 / bpm
     out = canvas(4 * beat * len(score))
-    keys = np.zeros_like(out)
-    tom = muted_tom()
-    brush = brushed_tap()
-    for bar, (bass, voices, keys_in_bar) in enumerate(score):
+    key_bus = np.zeros_like(out)
+    kick, snare, hat = arena_kick(), arena_snare(), cymbal_brush()
+    for bar, (root, chord, lead) in enumerate(score):
         downbeat = 4 * beat * bar
 
-        def put(data, step, level, channel=out):
-            loop_note(channel, data, downbeat + step * beat, level)
+        def put(data, step, gain, target=out):
+            loop_note(target, data, downbeat + step * beat, gain)
 
-        put(warm_string(note(bass), beat * 3.87), 0, 0.18)
-        for n in voices:
-            put(warm_string(note(n), beat * 4.23), 0, string_level / len(voices))
-
-        for step, n, accent in keys_in_bar:
-            put(felt_key(note(n), beat * 2.7), step, accent, keys)
-        if pulse:
-            # Low midrange felt, with fewer attacks in the middle four bars. Never a clock tick.
-            pattern = (0.75, 2.25) if 4 <= bar % 12 < 8 else (0.75, 1.5, 2.75, 3.5)
-            for idx, step in enumerate(pattern):
-                put(felt_key(note(bass + (12 if idx % 2 == 0 else 19)), beat * 0.9), step, 0.12)
-        if drum_level:
-            # Sparse accents away from the signature countdown cue.
-            hits = ((0, 0.88), (2.75, 0.53)) if pulse else ((0, 0.70),)
-            for step, weight in hits:
-                put(tom, step, drum_level * weight)
-            if bar % 2 == 1:
-                put(brush, 3.25, drum_level * 0.5)
-    # Two short room reflections. np.roll preserves all tails across the loop point.
-    out += keys + 0.18 * np.roll(keys, int(SR * 0.101)) + 0.09 * np.roll(keys, int(SR * 0.163))
-    return finish(out, peak, tail=0)
+        if style == "stage":
+            bass_grid = ((0, 0, .70), (0.75, 0, .28), (1.50, 12, .28), (2.25, 0, .53), (3.25, 7, .30))
+            if bar % 4 == 3:
+                bass_grid = ((0, 0, .78), (1.50, 0, .45), (2.5, 7, .32), (3.25, 12, .30), (3.75, 7, .17))
+            kick_grid = (0, 1.5, 2.25) if bar % 2 == 0 else (0, 0.75, 2, 3.5)
+            for step in kick_grid:
+                put(kick, step, 0.51 if step == 0 else 0.36)
+            put(snare, 1, .30)
+            put(snare, 3, .35)
+            if bar % 8 not in (3, 7):
+                for step in (0.52, 1.73, 2.75, 3.52):
+                    # No steady ticking in the BGM; leave space for the real timer cue.
+                    put(hat, step, 0.102 if step > 1 else 0.068)
+            chop_grid, chop_length, gain, bite = ((0, .22), (2.75, .17)), .47, .53, .82
+            bass_gain = .38
+        elif style == "lobby":
+            bass_grid = ((0, 0, .58), (1.5, 7, .33), (2.75, 12, .35))
+            put(kick, 0, .25)
+            if bar % 2 == 0:
+                put(kick, 2.5, .14)
+            put(snare, 3, .14)
+            put(hat, 1.6, .08)
+            chop_grid, chop_length, gain, bite = ((0.53, .20), (2.25, .15), (3.55, .12)), .64, .42, .29
+            bass_gain = .28
+        else:
+            # A short camera-cut closer, not a winner-only fanfare. A soft measure follows each accent.
+            bass_grid = ((0, 0, .85), (2.25, 7, .52)) if bar % 2 == 0 else ((0, 0, .74),)
+            if bar == 0:
+                put(kick, 0, .26)
+                put(snare, 0.75, .15)
+            if bar == 2:
+                put(kick, 0, .18)
+            chop_grid, chop_length, gain, bite = ((0.26, .31), (1.75, .14)), 1.1, .38, .16
+            bass_gain = .24
+        for step, degree, duration in bass_grid:
+            put(arena_bass(root + degree, duration * beat, bright=.53 if style == "stage" else .27), step, bass_gain)
+        for step, level in chop_grid:
+            for n in chord:
+                put(cabinet_key(n, beat * chop_length, bite=bite), step, level * gain, key_bus)
+        for step, n, accent in lead:
+            put(cabinet_key(n, beat * (0.64 if style == "stage" else 1.06), bite=bite, decay=2.6), step, accent, key_bus)
+    # Deliberately little room wash: the old three beds shared a sustained pad and long reflection.
+    out += key_bus + (0.08 if style == "stage" else 0.114) * np.roll(key_bus, int(SR * .071))
+    peak = {"lobby": .68, "stage": .75, "results": .61}[style]
+    # Place the AAC seam a fraction ahead of the downbeat. Any preceding tails wrap in loop_note.
+    return np.roll(finish(out, peak, tail=0), round(SR * .011))
 
 
 def bgm_lobby():
-    # Before the Lights: an airy, restrained opening vamp with a left-hand bass.
+    # Sign-on Lights: lean late-night arcade funk, offbeat keys with space between phrases.
     score = [
-        (48, (55, 62, 64, 71), ((0.5, 67, .20), (2.0, 71, .13), (3.25, 74, .12))),
-        (45, (55, 60, 64, 71), ((1, 72, .17), (2.75, 69, .14))),
-        (41, (53, 60, 64, 67), ((0.5, 67, .20), (2.25, 72, .16), (3.25, 76, .14))),
-        (43, (55, 60, 62, 69), ((1.25, 74, .18), (2.75, 69, .15))),
-        (48, (55, 62, 64, 71), ((0.5, 67, .20), (2.25, 74, .13))),
-        (40, (55, 59, 62, 67), ((1, 71, .18), (2.5, 69, .14), (3.5, 67, .12))),
-        (41, (53, 60, 64, 69), ((0.5, 65, .20), (1.75, 72, .15), (3.25, 69, .14))),
-        (43, (55, 62, 65, 69), ((1, 74, .16), (3, 62, .13))),
+        (45, (57, 60, 64, 67), ((1.08, 72, .23), (1.58, 76, .19), (3.08, 79, .17))),
+        (43, (55, 59, 62, 65), ((1.58, 74, .19),)),
+        (41, (57, 60, 64, 67), ((.32, 72, .21), (2.08, 77, .19))),
+        (40, (56, 62, 65, 69), ((2.72, 71, .16), (3.42, 68, .18))),
+        (45, (57, 60, 64, 67), ((1.08, 72, .23), (1.58, 76, .19), (3.08, 81, .17))),
+        (48, (55, 59, 62, 64), ((1.8, 79, .19), (2.72, 76, .16))),
+        (41, (57, 60, 64, 67), ((.32, 72, .21), (1.82, 74, .16), (2.33, 77, .19))),
+        (40, (56, 62, 65, 69), ((2.72, 71, .16), (3.42, 68, .18))),
     ]
-    return studio_stage_bed(100, score, drum_level=.22, string_level=.29, pulse=False, peak=.58)
+    return cabinet_score(104, score, "lobby")
 
 
 def bgm_stage():
-    # The Open Question: low syncopated pressure, two four-bar releases, no high click track.
+    # Lights Locked: 128 BPM competitive beat, brief brass-like calls over a shifting bass hook.
     score = [
-        (45, (57, 64, 69, 71), ((0, 60, .22),)),
-        (45, (55, 60, 64, 71), ((2.5, 64, .19),)),
-        (41, (53, 60, 64, 67), ((0, 65, .19),)),
-        (43, (55, 62, 65, 69), ((1.75, 62, .15),)),
-        (45, (57, 60, 64, 67), ((0.5, 69, .15),)),
-        (40, (55, 59, 62, 67), ()),
-        (41, (53, 60, 64, 69), ((1.5, 64, .18),)),
-        (43, (55, 60, 62, 69), ((2.25, 62, .16),)),
-        (45, (57, 64, 69, 71), ((0, 60, .20), (2.5, 64, .14))),
-        (48, (55, 60, 64, 71), ((1, 67, .17),)),
-        (41, (53, 60, 65, 69), ((0.5, 65, .18), (2.5, 60, .14))),
-        (43, (55, 62, 65, 69), ((2.75, 62, .16),)),
+        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .19))),
+        (38, (55, 60, 64), ()),
+        (34, (53, 58, 62), ((.25, 65, .28), (1.5, 70, .20), (2, 69, .19))),
+        (36, (55, 60, 67), ((2.75, 67, .24), (3.25, 64, .16))),
+        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .19))),
+        (41, (57, 60, 65), ((1.75, 72, .20),)),
+        (34, (53, 58, 62), ((.25, 70, .23), (2.75, 65, .18))),
+        (33, (55, 57, 61), ((1.5, 67, .21), (2.75, 61, .20))),
+        (38, (53, 57, 62), ((1.5, 62, .25), (2.75, 65, .21))),
+        (36, (55, 60, 64), ((2.25, 67, .20),)),
+        (34, (53, 58, 62), ((1.5, 58, .22), (.75, 65, .17))),
+        (33, (55, 57, 61), ((3.25, 61, .19),)),
+        (38, (57, 62, 65), ((.25, 65, .29), (.75, 62, .24), (1.5, 69, .22))),
+        (41, (57, 60, 65), ((.25, 72, .23), (2.75, 77, .20))),
+        (34, (53, 58, 62), ((.25, 70, .23), (2.75, 65, .18))),
+        (33, (55, 57, 61), ((1.5, 67, .21), (2.75, 61, .20))),
     ]
-    bed = studio_stage_bed(117.1875, score, drum_level=.36, string_level=.25, pulse=True, peak=.64)
-    # Place the AAC seam just before the first drum accent so it does not cut into the transient.
-    return np.roll(bed, round(SR * 0.010))
+    return cabinet_score(128, score, "stage")
 
 
 def bgm_results():
-    # After the Applause: a warm release that follows victory, defeat or a draw.
+    # Scoreboard Cut: major-sixth coda, spaced voicings, and a nine-second return to the close.
     score = [
-        (48, (55, 60, 64, 69), ((0, 64, .20), (1.5, 67, .17), (2.75, 72, .17))),
-        (43, (55, 59, 62, 69), ((1, 74, .16), (2.75, 69, .15))),
-        (45, (55, 60, 64, 67), ((0, 64, .21), (1.75, 67, .14), (3.0, 72, .12))),
-        (41, (53, 60, 64, 69), ((1.5, 69, .17), (3.25, 67, .13))),
-        (48, (55, 62, 64, 67), ((0, 64, .20), (2.5, 74, .15))),
-        (40, (55, 59, 62, 67), ((1.0, 71, .17), (2.75, 67, .13))),
-        (41, (53, 60, 64, 69), ((0, 65, .17), (2.25, 72, .14))),
-        (43, (55, 60, 62, 69), ((1.5, 69, .16), (3.0, 62, .14))),
+        (48, (55, 60, 64, 69), ((.2, 67, .23), (.73, 72, .24), (1.3, 76, .19))),
+        (45, (55, 60, 64, 71), ((1.72, 74, .17),)),
+        (41, (53, 60, 64, 69), ((.3, 72, .21), (1.8, 69, .17))),
+        (43, (55, 59, 62, 67), ((1.8, 67, .17), (2.95, 62, .14))),
     ]
-    return studio_stage_bed(93.75, score, drum_level=.0, string_level=.32, pulse=False, peak=.53)
+    return cabinet_score(110, score, "results")
 
 
 # ---------------------------------------------------------------- catalogue

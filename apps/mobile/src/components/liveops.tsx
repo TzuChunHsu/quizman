@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card } from './ui';
-import { Icon } from './icons';
+import { Icon, ResourceIcon } from './icons';
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { Dialog, Sheet } from './game';
 import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
@@ -284,8 +285,11 @@ export function DailyPlaysCard({
   const max = d.tiers[d.tiers.length - 1]?.plays ?? 1;
   const reward = next ? supplyDayText({ coins: next.coins, credits: next.credits }, names) : '';
   return (
-    <Card style={s.bento}>
-      <Text style={s.kicker}>今日進度</Text>
+    <Card style={[s.bento, s.dailyStage]}>
+      <View style={s.stageLabel}>
+        <Icon name="flag" size={19} color={ink.ice} />
+        <Text style={s.stageKicker}>今日進度</Text>
+      </View>
       <Text style={s.big}>
         {Math.min(d.plays, max)}
         <Text style={s.of}> / {max} 局</Text>
@@ -316,11 +320,11 @@ export function DailyPlaysCard({
             }}
           />
         ) : next ? (
-          <Body muted small>
+          <Body style={s.stageCopy} small>
             再玩 {next.plays - d.plays} 局拿 {reward}
           </Body>
         ) : (
-          <Body muted small>
+          <Body style={s.stageCopy} small>
             今天的進度獎勵都領完了。
           </Body>
         )}
@@ -348,19 +352,25 @@ export function ClubCard({
   if (!c) return null;
   if (!c.active)
     return (
-      <Card style={s.bento} onPress={onOpenStore} label="看看俱樂部月卡">
-        <Text style={s.kicker}>俱樂部月卡</Text>
-        <Body small muted>
+      <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
+        <View style={s.stageLabel}>
+          <ResourceIcon kind="gems" size={25} />
+          <Text style={s.stageKicker}>俱樂部月卡</Text>
+        </View>
+        <Body style={s.stageCopy} small>
           每天 {names.gems}、{names.credits}上限提高、免廣告券。
         </Body>
       </Card>
     );
   return (
-    <Card style={s.bento}>
-      <Text style={s.kicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
+    <Card style={[s.bento, s.clubStage]}>
+      <View style={s.stageLabel}>
+        <ResourceIcon kind="gems" size={25} />
+        <Text style={s.stageKicker}>俱樂部月卡 · 剩 {c.daysLeft} 天</Text>
+      </View>
       <Pop event={claimVersion || undefined}>
         {c.dailyClaimed ? (
-          <Body muted small>
+          <Body style={s.stageCopy} small>
             今天的 {c.dailyGems} {names.gems}領過了。
           </Body>
         ) : (
@@ -386,7 +396,9 @@ export function ClubCard({
           />
         )}
       </Pop>
-      <Text style={s.caption}>免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張</Text>
+      <Text style={s.stageCaption}>
+        免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張
+      </Text>
     </Card>
   );
 }
@@ -395,9 +407,14 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
     bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
-    kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-    big: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
-    of: { color: palette.inkSoft, fontSize: font.body, fontWeight: '600' },
+    stageLabel: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+    stageKicker: { color: ink.ink, fontSize: font.small, fontWeight: '800', flexShrink: 1 },
+    stageCopy: { color: ink.soft },
+    stageCaption: { color: ink.soft, fontSize: font.caption },
+    dailyStage: { backgroundColor: ink.panel, borderColor: ink.seam, borderTopColor: ink.ice },
+    clubStage: { backgroundColor: '#302042', borderColor: '#66547D', borderTopColor: '#E9B9F2' },
+    big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
+    of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },
     week: { flexDirection: 'row', gap: 4 },
     cell: {
       flex: 1,
@@ -413,8 +430,8 @@ const useStyles = makeThemedStyles((palette) =>
     cellToday: { borderWidth: 2, borderColor: palette.buzzer },
     cellSeven: { borderColor: palette.chalk, borderWidth: 2 },
     cellText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    track: { height: 6, borderRadius: 3, backgroundColor: palette.line, overflow: 'hidden' },
-    fill: { height: 6, backgroundColor: palette.buzzer },
+    track: { height: 6, borderRadius: 3, backgroundColor: ink.seam, overflow: 'hidden' },
+    fill: { height: 6, backgroundColor: ink.ice },
   }),
 );
 

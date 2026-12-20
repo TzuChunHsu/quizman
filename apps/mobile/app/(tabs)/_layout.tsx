@@ -1,11 +1,11 @@
 import { Tabs, useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
 import { Icon } from '../../src/components/icons';
+import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { DISPLAY_FONT, usePalette } from '../../src/theme';
 
 /** 小齒輪 on 我的: opens the separate settings page (NEW-UI-03/04). */
 function SettingsGear() {
-  const palette = usePalette();
   const router = useRouter();
   return (
     <Pressable
@@ -13,9 +13,17 @@ function SettingsGear() {
       accessibilityRole="button"
       accessibilityLabel="設定"
       hitSlop={12}
-      style={{ paddingHorizontal: 16 }}
+      style={{
+        minWidth: 44,
+        minHeight: 44,
+        marginRight: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 8,
+        backgroundColor: ink.panel,
+      }}
     >
-      <Icon name="gear" size={24} color={palette.navy} />
+      <Icon name="gear" size={24} color={ink.gold} />
     </Pressable>
   );
 }
@@ -27,10 +35,10 @@ export default function TabsLayout() {
       backBehavior="history"
       tabBar={() => null}
       screenOptions={{
-        headerStyle: { backgroundColor: palette.floor },
+        headerStyle: { backgroundColor: ink.shell },
         headerShadowVisible: false,
-        headerTintColor: palette.navy,
-        headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 20, color: palette.ink },
+        headerTintColor: ink.ink,
+        headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 20, color: ink.ink },
         sceneStyle: { backgroundColor: palette.floor },
       }}
     >

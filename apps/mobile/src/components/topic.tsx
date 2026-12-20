@@ -22,6 +22,74 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
 
+// A dark stage surface isolates user text from unpredictable saturation in topic cover art.
+export const TOPIC_STAGE = {
+  floor: '#0b1426',
+  panel: '#182943',
+  selected: '#263953',
+  edge: '#536781',
+  ink: '#f8f6ef',
+  secondary: '#c4d2e4',
+  brass: '#ffd487',
+  cyan: '#99e5fb',
+  button: '#a93820',
+  buttonEdge: '#f58b61',
+  buttonLip: '#681b12',
+} as const;
+
+export function TopicStageFloor() {
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: TOPIC_STAGE.floor }]} pointerEvents="none" />;
+}
+
+export function TopicStageNotice({
+  text,
+  action,
+  fault,
+  loading,
+}: {
+  text: string;
+  action?: { label: string; onPress: () => void };
+  fault?: boolean;
+  loading?: boolean;
+}) {
+  return (
+    <View style={stageNotice.panel} accessibilityLiveRegion={fault ? 'assertive' : 'polite'}>
+      <Icon name={fault ? 'wifiOff' : loading ? 'clock' : 'flag'} size={23} color={TOPIC_STAGE.brass} />
+      <Text style={stageNotice.copy}>{text}</Text>
+      {action && (
+        <Pressable
+          style={({ pressed }) => [stageNotice.action, pressed && { backgroundColor: TOPIC_STAGE.selected }]}
+          onPress={action.onPress}
+          accessibilityRole="button"
+        >
+          <Text style={stageNotice.actionLabel}>{action.label}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const stageNotice = StyleSheet.create({
+  panel: {
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.lg,
+    backgroundColor: TOPIC_STAGE.panel,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    borderColor: TOPIC_STAGE.edge,
+  },
+  copy: { color: TOPIC_STAGE.ink, fontSize: font.body, textAlign: 'center' },
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderBottomWidth: 2,
+    borderColor: TOPIC_STAGE.brass,
+  },
+  actionLabel: { color: TOPIC_STAGE.brass, fontSize: font.body, fontWeight: '800' },
+});
+
 const localCovers = new Map<string, number>([
   ['生活英語', require('../../assets/topics/topic-language.thumb.webp')],
   ['生活常識', require('../../assets/topics/topic-daily-life.thumb.webp')],
@@ -102,19 +170,19 @@ export function CoverArt({
 }
 
 /** Small tags that say how a topic is played: picture/text glyphs and 選擇 / 打字. */
-export function FormatTags({ topic }: { topic: Topic }) {
+export function FormatTags({ topic, stage }: { topic: Topic; stage?: boolean }) {
   const palette = usePalette();
   const styles = useStyles();
   const modes = modeFormats(topic);
   return (
     <View style={styles.formats}>
-      {hasImages(topic) ? <Icon name="image" size={16} color={palette.inkSoft} /> : null}
+      {hasImages(topic) ? <Icon name="image" size={16} color={stage ? TOPIC_STAGE.cyan : palette.inkSoft} /> : null}
       {(topic.supportedMediaTypes ?? ['TEXT']).some((m) => m !== 'IMAGE') ? (
-        <Icon name="textLines" size={16} color={palette.inkSoft} />
+        <Icon name="textLines" size={16} color={stage ? TOPIC_STAGE.cyan : palette.inkSoft} />
       ) : null}
       {modes.map((m) => (
-        <View key={m.answerMode} style={styles.modeTag}>
-          <Text style={styles.modeTagText}>{MODE_SHORT[m.answerMode]}</Text>
+        <View key={m.answerMode} style={[styles.modeTag, stage && styles.stageMode]}>
+          <Text style={[styles.modeTagText, stage && { color: TOPIC_STAGE.ink }]}>{MODE_SHORT[m.answerMode]}</Text>
         </View>
       ))}
     </View>
@@ -126,12 +194,14 @@ export function TopicCard({
   onPress,
   lowData,
   width,
+  stage,
   style,
 }: {
   topic: Topic;
   onPress: () => void;
   lowData?: boolean;
   width?: number;
+  stage?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = usePalette();
@@ -160,7 +230,14 @@ export function TopicCard({
       ]
         .filter(Boolean)
         .join('，')}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed, !ready && styles.off, style]}
+      style={({ pressed }) => [
+        styles.card,
+        stage && styles.stageCard,
+        { width },
+        pressed && styles.pressed,
+        !ready && !stage && styles.off,
+        style,
+      ]}
     >
       <CoverArt topic={topic} size="thumb" lowData={lowData} />
       {mastered.length ? (
@@ -170,16 +247,21 @@ export function TopicCard({
         </View>
       ) : null}
       <View style={styles.body}>
-        <Text style={[styles.name, fName]} numberOfLines={2}>
+        {stage && (
+          <Text style={styles.cardCategory} numberOfLines={1}>
+            {category}
+          </Text>
+        )}
+        <Text style={[styles.name, fName, stage && { color: TOPIC_STAGE.ink }]} numberOfLines={2}>
           {topic.name}
         </Text>
-        <FormatTags topic={topic} />
+        <FormatTags topic={topic} stage={stage} />
         <View style={styles.meta}>
-          <Text style={styles.stars}>{`★ ${stars}/${max}`}</Text>
+          <Text style={[styles.stars, stage && { color: TOPIC_STAGE.brass }]}>{`★ ${stars}/${max}`}</Text>
           {!ready ? (
-            <Text style={styles.preparing}>題庫準備中</Text>
+            <Text style={[styles.preparing, stage && { color: TOPIC_STAGE.brass }]}>題庫準備中</Text>
           ) : players ? (
-            <Text style={styles.players} numberOfLines={1}>
+            <Text style={[styles.players, stage && { color: TOPIC_STAGE.secondary }]} numberOfLines={1}>
               {players}
             </Text>
           ) : null}
@@ -226,6 +308,13 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.md,
       overflow: 'hidden',
     },
+    stageCard: {
+      backgroundColor: TOPIC_STAGE.panel,
+      borderColor: TOPIC_STAGE.edge,
+      borderBottomColor: TOPIC_STAGE.brass,
+    },
+    stageMode: { borderColor: TOPIC_STAGE.edge },
+    cardCategory: { color: TOPIC_STAGE.cyan, fontSize: font.caption, fontWeight: '800' },
     pressed: { borderBottomWidth: 1, marginTop: lip.md },
     off: { opacity: 0.6 },
     mastery: {

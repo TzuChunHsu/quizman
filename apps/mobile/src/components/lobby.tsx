@@ -7,7 +7,9 @@ import { api } from '../lib/api';
 import { type AwardsView } from '../lib/record.logic';
 import { nearCompletion } from '../lib/experience';
 import { useExperience } from '../lib/experience-query';
-import { usePalette, DISPLAY_FONT } from '../theme';
+import { DISPLAY_FONT } from '../theme';
+import { stageChrome as ink } from '../lib/stage-chrome';
+import { Icon } from './icons';
 import { ProgressBar } from './campus';
 
 const modes = {
@@ -77,7 +79,6 @@ export function Hero({
   onStart?: () => void;
   preview?: boolean;
 }) {
-  const p = usePalette();
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 370 || fontScale > 1.15 || preview;
   return (
@@ -110,8 +111,12 @@ export function Hero({
           onPress={onStart}
           style={({ pressed }) => ({
             minHeight: 44,
-            backgroundColor: p.buzzer,
-            borderRadius: 14,
+            backgroundColor: ink.action,
+            borderRadius: 10,
+            borderTopWidth: 1,
+            borderTopColor: '#FE9674',
+            borderBottomWidth: 4,
+            borderBottomColor: '#591B13',
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.8 : 1,
@@ -127,8 +132,7 @@ export function Hero({
 }
 
 export function Goal() {
-  const router = useRouter(),
-    p = usePalette();
+  const router = useRouter();
   const config = useExperience().achievements;
   const { data } = useQuery({
     enabled: config.nearCompletionLimit > 0,
@@ -142,20 +146,37 @@ export function Goal() {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/achievements')}
-      style={{ gap: 8, borderRadius: 16, backgroundColor: p.plaster, padding: 14 }}
+      style={{
+        gap: 8,
+        borderRadius: 12,
+        backgroundColor: ink.panel,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: ink.seam,
+        borderLeftWidth: 4,
+        borderLeftColor: ink.gold,
+      }}
     >
-      <Text style={{ color: p.inkSoft, fontSize: 13 }}>
-        成就進度　{data.unlockedCount} / {data.total}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon name="medal" size={19} color={ink.gold} />
+        <Text style={{ color: ink.soft, fontSize: 13, flex: 1 }}>成就進度</Text>
+        <Text style={{ color: ink.gold, fontSize: 13, fontVariant: ['tabular-nums'] }}>
+          {data.unlockedCount} / {data.total}
+        </Text>
+      </View>
       {next?.progress ? (
         <>
-          <Text style={{ color: p.ink, fontSize: 16, fontWeight: '700' }}>
+          <Text style={{ color: ink.ink, fontSize: 16, fontWeight: '700' }}>
             {next.title}　{next.progress.value} / {next.progress.target}
           </Text>
-          <ProgressBar label={next.title} fraction={Math.min(1, next.progress.value / next.progress.target)} />
+          <ProgressBar
+            tone="chalk"
+            label={next.title}
+            fraction={Math.min(1, next.progress.value / next.progress.target)}
+          />
         </>
       ) : (
-        <Text style={{ color: p.ink }}>查看榮譽展示櫃</Text>
+        <Text style={{ color: ink.ink }}>查看榮譽展示櫃</Text>
       )}
     </Pressable>
   );
