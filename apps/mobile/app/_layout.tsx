@@ -1,6 +1,6 @@
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { loginSupply } from '../src/lib/lobby.logic';
-import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
+import { Stack, usePathname, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -147,6 +147,7 @@ function PresenceHeartbeat() {
 function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const inviteParams = useGlobalSearchParams<{ code?: string; t?: string }>();
   const { signedIn, setSignedIn, setMe } = useSession();
   // the stored session is read asynchronously; until then nothing redirects, so a cold start on a deep link
@@ -212,13 +213,7 @@ function AuthGate() {
     if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
     // Do not surprise someone who arrived via a match, friend or invite deep link.
-    if (
-      signedIn &&
-      !onWelcome &&
-      segments.length &&
-      (segments[0] !== '(tabs)' || (segments[1] && segments[1] !== 'index'))
-    )
-      loginSupply.consume();
+    if (signedIn && !onWelcome && pathname !== '/') loginSupply.consume();
     if (!signedIn && !onWelcome) {
       // keep an invite opened while signed out so sign-in lands in the room instead of on the home tab
       const invite = pendingInviteFrom(segments, inviteParams, Date.now());
@@ -238,7 +233,7 @@ function AuthGate() {
       if (href || friendHref) loginSupply.consume();
       router.replace(href ?? friendHref ?? '/');
     }
-  }, [authReady, signedIn, segments, router, inviteParams]);
+  }, [authReady, signedIn, segments, router, inviteParams, pathname]);
 
   return null;
 }
