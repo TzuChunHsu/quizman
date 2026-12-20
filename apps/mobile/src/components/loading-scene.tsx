@@ -1,45 +1,49 @@
-/**
- * Full-screen loading scene (art inventory category 10): one of the bundled loading pictures, chosen once per visit,
- * with the title, a local tip and an indeterminate bar in the picture's dark bottom band. Never shows a made-up
- * percentage; tips come from the bundled list, never the live question bank.
- */
+/** An illustrated intermission with local copy and an indeterminate cue, not a fabricated percentage. */
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOADING_SCENES } from '../lib/battle-art';
-import { pickLoadingTrivia, LOADING_TRIVIA_ZH_TW } from '../lib/loading-trivia';
-import { DISPLAY_FONT, font, radius, space } from '../theme';
-import { GOLD, useGameplayReduceMotion } from './play-feedback';
+import { LOADING_TRIVIA_ZH_TW, pickLoadingTrivia } from '../lib/loading-trivia';
+import { DISPLAY_FONT, contentColumn, font, radius, space } from '../theme';
+import { useGameplayReduceMotion } from './play-feedback';
+import { StageMark } from './StageMark';
 import { Button } from './ui';
 
-const INK = '#141824';
+const INK = '#081221';
+const BRASS = '#F3CD88';
 
-/** Moving chunk of an indeterminate bar; a full static bar with reduced motion. */
 function IndeterminateBar() {
   const reduce = useGameplayReduceMotion();
+  const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
+  const segment = Math.round(width * 0.34);
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || width === 0) return;
     x.setValue(0);
     const loop = Animated.loop(
-      Animated.timing(x, { toValue: 1, duration: 1400, useNativeDriver: false, isInteraction: false }),
+      Animated.timing(x, { toValue: 1, duration: 1400, useNativeDriver: true, isInteraction: false }),
     );
     loop.start();
     return () => loop.stop();
-  }, [reduce, x]);
+  }, [reduce, width, x]);
+
   return (
-    <View style={styles.track} accessibilityRole="progressbar">
-      {reduce ? (
-        <View style={[styles.fill, { width: '100%', opacity: 0.55 }]} />
+    <View
+      style={styles.track}
+      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      accessibilityRole="progressbar"
+      accessibilityLabel="正在載入"
+    >
+      {reduce || !segment ? (
+        <View style={[styles.fill, styles.staticFill]} />
       ) : (
         <Animated.View
           style={[
             styles.fill,
             {
-              position: 'absolute',
-              width: '36%',
-              left: x.interpolate({ inputRange: [0, 1], outputRange: ['-36%', '100%'] }),
+              width: segment,
+              transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-segment, width] }) }],
             },
           ]}
         />
@@ -55,7 +59,7 @@ export function LoadingScene({
   cancelLabel = '返回',
 }: {
   title?: string;
-  /** show a bundled tip under the title */
+  /** Show a bundled tip under the title. */
   tip?: boolean;
   onCancel?: () => void;
   cancelLabel?: string;
@@ -66,47 +70,81 @@ export function LoadingScene({
     tip: Math.floor(Math.random() * LOADING_TRIVIA_ZH_TW.length),
   }));
   return (
-    <View style={styles.root} accessibilityLiveRegion="polite" accessibilityLabel={title}>
+    <View style={styles.root}>
       <Image
         source={LOADING_SCENES[pick.scene]}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
+        pointerEvents="none"
         accessible={false}
       />
-      <View style={[styles.band, { paddingBottom: insets.bottom + space.lg }]}>
-        <Image
-          source={require('../../assets/p0/quizman-wordmark-mono.webp')}
-          style={{ width: 98, height: 30, alignSelf: 'center' }}
-          tintColor="#FFFFFF"
-          contentFit="contain"
-          accessible={false}
-        />
-        <Text style={styles.title}>{title}</Text>
-        <IndeterminateBar />
-        {tip ? <Text style={styles.tip}>{pickLoadingTrivia(pick.tip)}</Text> : null}
-        {onCancel ? <Button label={cancelLabel} kind="secondary" compact onPress={onCancel} /> : null}
-      </View>
+      <View pointerEvents="none" style={styles.scrim} />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.layout,
+          { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg },
+        ]}
+        alwaysBounceVertical={false}
+      >
+        <View style={[contentColumn, styles.stage]}>
+          <View style={styles.proscenium}>
+            <StageMark compact />
+          </View>
+          <View style={styles.plate}>
+            <View style={styles.cue}>
+              <View style={styles.lamp} accessible={false} />
+              <Text style={styles.kicker}>幕後準備</Text>
+            </View>
+            <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
+              {title}
+            </Text>
+            <IndeterminateBar />
+            {tip ? <Text style={styles.tip}>{pickLoadingTrivia(pick.tip)}</Text> : null}
+            {onCancel ? <Button label={cancelLabel} kind="secondary" compact onPress={onCancel} /> : null}
+          </View>
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: INK, justifyContent: 'flex-end' },
-  band: {
+  root: { flex: 1, backgroundColor: INK },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(8,18,33,0.18)' },
+  scroll: { flex: 1 },
+  layout: { flexGrow: 1, paddingHorizontal: space.lg },
+  stage: { flexGrow: 1, justifyContent: 'space-between', gap: space.xxl },
+  proscenium: {
+    alignSelf: 'center',
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
-    gap: space.sm,
-    // the art fades to this ink in its bottom fifth; the panel only guards wide screens where cover crops the band
-    backgroundColor: 'rgba(20,24,36,0.55)',
+    paddingVertical: space.sm,
+    backgroundColor: '#14233B',
+    borderRadius: radius.plate,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#ACA17D',
   },
-  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
-  tip: { color: '#D9DEEA', fontSize: font.small, lineHeight: font.small * 1.5, textAlign: 'center' },
+  plate: {
+    backgroundColor: '#112139',
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: '#52617B',
+    borderBottomWidth: 4,
+    borderBottomColor: '#080F1F',
+    padding: space.lg,
+    gap: space.md,
+  },
+  cue: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  lamp: { height: 8, width: 8, borderRadius: 4, backgroundColor: BRASS },
+  kicker: { fontSize: font.small, color: BRASS, fontWeight: '700', letterSpacing: 1.5 },
+  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.display },
+  tip: { color: '#DAE2F0', fontSize: font.small, lineHeight: 20 },
   track: {
-    height: 8,
+    height: 6,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: '#344564',
     overflow: 'hidden',
-    marginVertical: space.xs,
   },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: GOLD },
+  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: BRASS },
+  staticFill: { width: '34%', alignSelf: 'center' },
 });

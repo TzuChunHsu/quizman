@@ -2,6 +2,7 @@
  * Topic list and detail logic (NEW-TOPIC-03/04). The server computes which formats are playable from the published
  * pool; this file only names, filters and orders them.
  */
+import { CATEGORY_LABELS } from './campus.logic';
 import type { AnswerMode, Difficulty } from './types';
 
 export type MediaType = 'TEXT' | 'IMAGE' | 'IMAGE_TEXT';
@@ -106,11 +107,10 @@ export function masteredModes(t: Topic): AnswerMode[] {
   });
 }
 
-/** "1,234 人玩過", "1.2 萬人玩過", 新主題 for a hidden small count, nothing when the Owner hides counts. */
+/** Show privacy-filtered counts, or a new-topic marker based on publication time (never the player count). */
 export function playersText(t: Topic): string | null {
   const p = t.publicPopularityStats;
-  if (!p) return t.isNew ? '新主題' : null;
-  if (p.players === null) return '新主題';
+  if (p?.players == null) return t.isNew ? '新主題' : null;
   if (p.players >= 10_000) return `${(p.players / 10_000).toFixed(p.players >= 100_000 ? 0 : 1)} 萬人玩過`;
   return `${p.players.toLocaleString('zh-TW')} 人玩過`;
 }
@@ -132,6 +132,25 @@ export const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'todo', label: '未完成' },
   { key: 'done', label: '已完成' },
 ];
+
+const normalizeSearch = (value: string) => value.normalize('NFKC').trim().toLowerCase();
+
+export const topicCategoryLabel = (category: string) =>
+  Object.hasOwn(CATEGORY_LABELS, category) ? CATEGORY_LABELS[category]! : category;
+
+export function topicCategories(topics: Topic[], search = '') {
+  const counts = new Map<string, number>();
+  for (const { category } of topics) counts.set(category, (counts.get(category) ?? 0) + 1);
+  const q = normalizeSearch(search);
+  const categories: { value: string | null; label: string; count: number }[] = [...counts]
+    .map(([value, count]) => ({ value, label: topicCategoryLabel(value), count }))
+    .filter(({ value, label }) => !q || [value, label].some((s) => normalizeSearch(s).includes(q)))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'zh-TW'));
+  if (!q || normalizeSearch('全部分類').includes(q)) {
+    categories.unshift({ value: null, label: '全部分類', count: topics.length });
+  }
+  return categories;
+}
 
 const matches = (t: Topic, f: FilterKey) => {
   const modes = t.supportedAnswerModes ?? playableModes(t);
@@ -156,7 +175,7 @@ const matches = (t: Topic, f: FilterKey) => {
  * types never empties the list. Search covers name, description and tags.
  */
 export function applyFilters(topics: Topic[], query: string, category: string | null, filters: FilterKey[]): Topic[] {
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearch(query);
   const groups: FilterKey[][] = [
     filters.filter((f) => f === 'image' || f === 'text'),
     filters.filter((f) => f === 'choice' || f === 'typing'),
@@ -165,7 +184,7 @@ export function applyFilters(topics: Topic[], query: string, category: string | 
   return topics.filter(
     (t) =>
       (!category || t.category === category) &&
-      (!q || [t.name, t.description ?? '', ...(t.tags ?? [])].some((s) => s.toLowerCase().includes(q))) &&
+      (!q || [t.name, t.description ?? '', ...(t.tags ?? [])].some((s) => normalizeSearch(s).includes(q))) &&
       groups.every((g) => g.length === 0 || g.some((f) => matches(t, f))),
   );
 }
@@ -173,12 +192,14 @@ export function applyFilters(topics: Topic[], query: string, category: string | 
 /** Playable topics first in every order, so 題庫準備中 never pushes real choices off the first screen. */
 export function sortTopics(topics: Topic[], key: SortKey): Topic[] {
   const players = (t: Topic) => t.publicPopularityStats?.players ?? 0;
-  const published = (t: Topic) => (t.firstPublishedAt ? Date.parse(t.firstPublishedAt) : 0);
+  const published = (t: Topic) => Date.parse(t.firstPublishedAt ?? '') || 0;
   const rank = (t: Topic) => t.featuredRank ?? Number.POSITIVE_INFINITY;
+  const recommended = (a: Topic, b: Topic) => rank(a) - rank(b) || (a.sort ?? 0) - (b.sort ?? 0);
+  const newest = (a: Topic, b: Topic) => published(b) - published(a);
   const cmp: Record<SortKey, (a: Topic, b: Topic) => number> = {
-    recommended: (a, b) => rank(a) - rank(b) || (a.sort ?? 0) - (b.sort ?? 0),
-    popular: (a, b) => players(b) - players(a),
-    newest: (a, b) => published(b) - published(a),
+    recommended,
+    popular: (a, b) => players(b) - players(a) || newest(a, b) || recommended(a, b),
+    newest: (a, b) => newest(a, b) || recommended(a, b),
   };
   return topics
     .map((t, i) => ({ t, i }))

@@ -17,6 +17,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { useAppTabsOwnBottomInset } from './app-navigation-shell';
 import { Image } from 'expo-image';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
@@ -75,11 +76,12 @@ export function Screen({
 }) {
   const styles = useStyles();
   const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
+  const tabsOwnBottom = useAppTabsOwnBottomInset();
   return (
     <Floor stage={!backdrop}>
       {backdrop}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
-        <SafeAreaView style={{ flex: 1 }} edges={edges}>
+        <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? edges.filter((edge) => edge !== 'bottom') : edges}>
           {scroll ? (
             <ScrollView
               contentContainerStyle={[pad, contentColumn, { flexGrow: 1 }]}

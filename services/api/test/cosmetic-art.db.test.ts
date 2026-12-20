@@ -176,6 +176,24 @@ describe('equipment, wardrobe and rotation', () => {
     expect(Object.keys(shelf.art.f).sort()).toEqual(list);
   });
 
+  it('delivers complete cards for the rotation even before the player pages to those items', async () => {
+    const { tok } = await player();
+    const first = await get('/v1/shop/catalog?limit=1', tok);
+    const full = await get('/v1/shop/catalog?limit=50', tok);
+    const result = await get('/v1/shop/rotation', tok);
+    expect(result.status).toBe(200);
+    const { featured, weekly, daily, items, art } = result.body.data;
+    const idSet = new Set([...featured, ...weekly, ...daily]);
+    const expected = full.body.data.items
+      .filter((i: { itemId: string }) => idSet.has(i.itemId))
+      .map(({ art: _art, ...item }: { art?: unknown; itemId: string }) => item);
+    expect(items).toEqual(expected);
+    expect(items.some((i: { itemId: string }) => i.itemId !== first.body.data.items[0].itemId)).toBe(true);
+    expect(items.some((i: { itemId: string; owned: boolean }) => i.itemId === 'av-shiba' && i.owned)).toBe(true);
+    expect(items.some((i: { itemId: string }) => i.itemId === 'bg-sea')).toBe(false);
+    expect(Object.keys(art)).not.toContain('av-future');
+  });
+
   it('rotation names art by item id for the items it shows', async () => {
     const { tok } = await player();
     const r = await get('/v1/shop/rotation', tok);

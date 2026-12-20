@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cueChannels, FALLBACK_DISPLAY, mergeDisplayConfig } from './remote-config.logic';
 import {
@@ -113,5 +114,18 @@ describe('settings page shows only working switches', () => {
     expect(toggleValue({}, FALLBACK_DISPLAY, 'bgm')).toBe(FALLBACK_DISPLAY.presentation.audioDefault);
     expect(toggleValue({ bgm: false }, FALLBACK_DISPLAY, 'bgm')).toBe(false);
     expect(SETTING_CAPABILITIES).toEqual({ sound: true, analytics: false });
+  });
+});
+
+describe('low-data mode polling on player screens', () => {
+  it('stops both Home badges from periodically fetching while low-data mode is on', () => {
+    const home = readFileSync(new URL('../../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+    expect(home.match(/refetchInterval: pollInterval\(lowData, 5 \* 60_000\)/g) ?? []).toHaveLength(2);
+  });
+
+  it('stops room invitations from periodically fetching while low-data mode is on', () => {
+    const friends = readFileSync(new URL('../../app/friends.tsx', import.meta.url), 'utf8');
+    const invitationOptions = friends.split("queryKey: ['friend-invitations', userId],")[1]?.split('});')[0];
+    expect(invitationOptions).toContain('refetchInterval: pollInterval(lowData, 30_000)');
   });
 });

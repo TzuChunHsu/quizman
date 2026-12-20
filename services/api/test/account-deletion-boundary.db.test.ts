@@ -4,15 +4,15 @@ import { processDeletions } from '../src/jobs/tasks';
 import { deliverRealtimeDeletions } from '../src/services/deletion-realtime-outbox';
 import { requestAction } from '../src/services/admin';
 import {
-  changeNickname,
   ensureGuestEconomy,
   ensureProfile,
   patchSettings,
   requestDeletion,
   type ProfileRow,
 } from '../src/services/profiles';
+import { renameNickname } from '../src/services/nickname';
 import { setShowcase } from '../src/services/stats';
-import { call, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary', () => {
   let h: Harness;
@@ -241,7 +241,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     await h.api.begin((tx) => requestDeletion(tx, user, h.clock.now()));
     await processDeletions(h.api, h.clock.now());
     for (const mutate of [
-      () => h.api.begin((tx) => changeNickname(tx, DEFAULT_CONFIG, user, 'Late Player', h.clock.now())),
+      () =>
+        h.api.begin((tx) =>
+          renameNickname(tx, DEFAULT_CONFIG, user, 'Late Player', h.clock.now(), { idempotencyKey: idemKey() }),
+        ),
       () => h.api.begin((tx) => patchSettings(tx, user, { compact: true })),
       () => h.api.begin((tx) => setShowcase(tx, user, ['topic_mastery_1'])),
     ]) {

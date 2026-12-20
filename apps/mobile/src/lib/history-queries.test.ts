@@ -1,4 +1,4 @@
-import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
+import { focusManager, InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 import type { HistoryPage } from './history.logic';
 import { historyPageOptions } from './history-queries';
@@ -31,5 +31,32 @@ it('cancels an obsolete history view and preserves the survival mode and match c
   } finally {
     stop();
     client.clear();
+  }
+});
+
+it('keeps previously loaded pages without replaying their requests on app focus', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const load = vi.fn(async (path: string) =>
+    path.includes('runsBefore') ? empty : { ...empty, nextRunsCursor: 'next' },
+  );
+  client.mount();
+  const observer = new InfiniteQueryObserver(client, historyPageOptions('SOLO', load));
+  const stop = observer.subscribe(() => {});
+  try {
+    await vi.waitFor(() => expect(observer.getCurrentResult().hasNextPage).toBe(true));
+    await observer.fetchNextPage();
+    expect(load).toHaveBeenCalledTimes(2);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().data?.pages).toHaveLength(2);
+    await observer.refetch();
+    expect(load).toHaveBeenCalledTimes(4);
+  } finally {
+    stop();
+    client.unmount();
+    client.clear();
+    focusManager.setFocused(undefined);
   }
 });

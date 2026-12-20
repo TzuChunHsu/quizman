@@ -40,6 +40,11 @@ export function duelTurn(
   };
 }
 
+export function awardedSpeedBonus(player?: RevealedPlayer, rules?: MatchRulesView | null): number {
+  if (!rules?.speedEnabled || !player?.correct || !player.speedBonus) return 0;
+  return Math.max(0, player.speedBonus);
+}
+
 export function topSpeedBonus(player?: RevealedPlayer, rules?: MatchRulesView | null): number {
   const top = rules?.speedEnabled ? rules.speedBonuses?.[0] : undefined;
   return player?.correct && top && player.speedBonus === top ? top : 0;
@@ -88,6 +93,7 @@ export function matchProgressSegments(count: number, index: number, climax: read
       : Math.max(0, Math.floor((index * regularSlots) / regularRounds));
   return Array.from({ length: slots }, (_, slot) => ({
     reached: slot <= current,
+    current: slot === current,
     tenths: slot < regularSlots ? 10 : (climax[climax.length - final + slot - regularSlots] ?? 10),
   }));
 }

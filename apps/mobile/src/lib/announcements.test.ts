@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   boardNotice,
   categoryLabel,
+  groupNotices,
+  noticeArtworkRatio,
   launchNotice,
   noticeDestination,
   noticeLabel,
@@ -16,6 +18,7 @@ describe('announcements logic', () => {
     expect(categoryLabel('MAINTENANCE')).toBe('維護');
     expect(categoryLabel(undefined)).toBe('公告');
     expect(categoryLabel('FUTURE_KIND')).toBe('公告');
+    expect(categoryLabel('__proto__')).toBe('公告');
     expect(noticeLabel({ ...base, category: 'EVENT', read: false })).toBe('未讀・【活動】維護通知');
     expect(noticeLabel(base)).toBe('維護通知');
   });
@@ -27,10 +30,25 @@ describe('announcements logic', () => {
       label: '前往主題挑戰',
     });
     expect(noticeDestination({ action_screen: 'PURCHASE' })).toBeNull();
+    expect(noticeDestination({ action_screen: '__proto__' })).toBeNull();
     expect(noticeDestination({ link_url: 'https://example.com/a' })).toMatchObject({ kind: 'link' });
     expect(noticeDestination({ link_url: 'http://example.com' })).toBeNull();
     expect(noticeDestination({ link_url: 'javascript:alert(1)' })).toBeNull();
     expect(noticeDestination({})).toBeNull();
+  });
+
+  it('shows a notice only once even when it appears in the pinned and regular lists', () => {
+    const pinned = { ...base, pinned: true };
+    const next = { ...base, announcement_id: 'b' };
+    expect(groupNotices([pinned, pinned], [base, next, next])).toEqual({ pinned: [pinned], regular: [next] });
+    expect(groupNotices(undefined, undefined)).toEqual({ pinned: [], regular: [] });
+  });
+
+  it('keeps tall or invalid article art inside the reading column', () => {
+    expect(noticeArtworkRatio({ width: 1, height: 1000 })).toBe(0.8);
+    expect(noticeArtworkRatio({ width: 3000, height: 20 })).toBe(2.4);
+    expect(noticeArtworkRatio({ width: 900, height: 600 })).toBe(1.5);
+    expect(noticeArtworkRatio({ width: 900, height: 0 })).toBe(1.5);
   });
 
   it('opens the urgent dialog only for an unread urgent notice not yet dismissed', () => {

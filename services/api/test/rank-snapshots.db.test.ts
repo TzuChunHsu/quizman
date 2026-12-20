@@ -197,6 +197,68 @@ describe('deep ranks', () => {
     }
   });
 
+  it('lists exactly the top 100 with tiers, without exposing user IDs', async () => {
+    const top = await call(h, 'GET', '/v1/leaderboards/ranked?answerMode=MULTIPLE_CHOICE&top=100');
+    expect(top.status).toBe(200);
+    const entries = top.body.data.entries;
+    expect(entries).toHaveLength(100);
+    expect(entries[0]).toMatchObject({ rank: 1, tier: expect.any(String) });
+    expect(entries[99]).toMatchObject({ rank: 100, tier: expect.any(String) });
+    expect(entries[0]).not.toHaveProperty('userId');
+  });
+
+  it('returns a floor without a fresh snapshot and never advertises its percentile', async () => {
+    await h.admin`UPDATE game.leaderboard_rank_snapshots SET as_of = NULL WHERE board_key = ${`ranked|${seasons[1]}|MULTIPLE_CHOICE`}`;
+    const [player] = await h.admin<{ user_id: string }[]>`
+      SELECT r.user_id FROM game.ratings r JOIN game.profiles p USING (user_id)
+      WHERE r.season_id = ${seasons[1]!} AND r.answer_mode = 'MULTIPLE_CHOICE' AND r.games > 0
+        AND p.deleted_at IS NULL AND NOT p.is_guest AND p.banned_until IS NULL
+      ORDER BY r.rating DESC, r.user_id OFFSET 1600 LIMIT 1`;
+    const own = async () =>
+      await call(h, 'GET', '/v1/me/leaderboard-rank?board=ranked&answerMode=MULTIPLE_CHOICE&precision=bounded', {
+        token: await token(h, player!.user_id),
+      });
+    const floor = await own();
+    expect(floor.status).toBe(200);
+    expect(floor.body.data.entry).toMatchObject({ rank: 1001, rankFloor: true, rankRealtime: true });
+    expect(floor.body.data.entry).not.toHaveProperty('topPct');
+    // /v1 uses the harness clock; rebuild directly at that same time for freshness.
+    await h.admin`UPDATE game.leaderboard_rank_snapshots SET requested_at = ${new Date(h.clock.now())}, as_of = NULL
+      WHERE board_key = ${`ranked|${seasons[1]}|MULTIPLE_CHOICE`}`;
+    await rebuildRankSnapshots(h.api, h.clock.now());
+    const estimate = await own();
+    expect(estimate.body.data.entry).toMatchObject({ rankRealtime: false, topPct: expect.any(Number) });
+    expect(estimate.body.data.entry.rank).toBeGreaterThan(1001);
+  });
+
+  it('does not publish a percentile when a fresh snapshot interval exceeds the bounded scan', async () => {
+    const key = `ranked|${seasons[1]}|MULTIPLE_CHOICE`;
+    await h.admin`INSERT INTO game.leaderboard_rank_snapshots (board_key, requested_at)
+      VALUES (${key}, ${new Date(h.clock.now())})
+      ON CONFLICT (board_key) DO UPDATE SET requested_at = EXCLUDED.requested_at, as_of = NULL`;
+    await rebuildRankSnapshots(h.api, h.clock.now(), { sampleEvery: 400 });
+    const [snapshot] = await h.admin<{ as_of: Date; sample_every: number; eligible_count: number }[]>`
+      SELECT as_of, sample_every, eligible_count FROM game.leaderboard_rank_snapshots WHERE board_key = ${key}`;
+    expect(snapshot).toMatchObject({ as_of: new Date(h.clock.now()), sample_every: 400 });
+    expect(snapshot!.eligible_count).toBeGreaterThan(1470);
+    const [player] = await h.admin<{ user_id: string }[]>`
+      SELECT r.user_id FROM game.ratings r JOIN game.profiles p USING (user_id)
+      WHERE r.season_id = ${seasons[1]!} AND r.answer_mode = 'MULTIPLE_CHOICE' AND r.games > 0
+        AND p.deleted_at IS NULL AND NOT p.is_guest AND p.banned_until IS NULL
+      ORDER BY r.rating DESC, r.user_id OFFSET 1470 LIMIT 1`;
+    const response = await call(
+      h,
+      'GET',
+      '/v1/me/leaderboard-rank?board=ranked&answerMode=MULTIPLE_CHOICE&precision=bounded',
+      {
+        token: await token(h, player!.user_id),
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data.entry).toMatchObject({ rank: 1001, rankFloor: true, rankRealtime: true });
+    expect(response.body.data.entry).not.toHaveProperty('topPct');
+  });
+
   it('returns the place and its time to the player through the API', async () => {
     const ranked = (
       await h.admin<{ user_id: string }[]>`

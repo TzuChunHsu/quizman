@@ -22,9 +22,9 @@ import { membershipRelease } from './bank-membership';
 export async function activeSeason(
   sql: Sql | TxSql,
   now: number,
-): Promise<{ season_id: string; starts_at: Date; ends_at: Date } | null> {
-  const [s] = await sql<{ season_id: string; starts_at: Date; ends_at: Date }[]>`
-    SELECT season_id, starts_at, ends_at FROM game.seasons WHERE status = 'ACTIVE' AND starts_at <= ${new Date(now)} ORDER BY starts_at DESC LIMIT 1`;
+): Promise<{ season_id: string; name: string; starts_at: Date; ends_at: Date } | null> {
+  const [s] = await sql<{ season_id: string; name: string; starts_at: Date; ends_at: Date }[]>`
+    SELECT season_id, name, starts_at, ends_at FROM game.seasons WHERE status = 'ACTIVE' AND starts_at <= ${new Date(now)} ORDER BY starts_at DESC LIMIT 1`;
   return s ?? null;
 }
 

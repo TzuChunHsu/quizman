@@ -1,3 +1,5 @@
+import type { ShareField } from './experience';
+
 /** Presentation only. The server owns deadlines, scores and streaks. */
 export function stageTime(remaining: number, duration: number) {
   const limit = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -44,9 +46,9 @@ export function cardCopy(result: CardResult) {
     case 'topic':
       return {
         title: '主題挑戰',
-        value: `${result.correct} / ${result.total}`,
-        unit: '題答對',
-        detail: `${result.score === undefined ? '' : result.score + ' 分 · '}獲得 ${result.stars} 顆星`,
+        value: result.score === undefined ? `${result.correct} / ${result.total}` : String(result.score),
+        unit: result.score === undefined ? '題答對' : '分',
+        detail: `${result.score === undefined ? '' : `答對 ${result.correct} / ${result.total} 題 · `}獲得 ${result.stars} 顆星`,
       };
     default:
       return {
@@ -56,4 +58,46 @@ export function cardCopy(result: CardResult) {
         detail: `${result.players} 人對戰　·　${result.tied ? '和局' : '第 ' + result.rank + ' 名'}`,
       };
   }
+}
+
+interface PlayerCardData {
+  nickname: string;
+  friendCode: string;
+  level: number;
+  rank?: string;
+  title?: string;
+  stats?: { correct: number; bestStreak: number | null };
+  achievements?: number;
+  collection?: { owned: number; total: number };
+}
+
+/** Build a share card from explicitly allowed public fields, never the profile DTO itself. */
+export function playerCardCopy(fields: readonly ShareField[], p: PlayerCardData): ReturnType<typeof cardCopy> {
+  const includes = (f: ShareField) => fields.includes(f);
+  const summary = [includes('level') ? `Lv.${p.level}` : '', includes('rank') ? p.rank : '']
+    .filter(Boolean)
+    .join(' · ');
+  const stats =
+    includes('rank') && p.stats
+      ? [
+          `答對 ${p.stats.correct.toLocaleString('zh-TW')} 題`,
+          p.stats.bestStreak === null ? '' : `最高連對 ${p.stats.bestStreak.toLocaleString('zh-TW')}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+  const extras = [
+    includes('achievements') && p.achievements !== undefined ? `已解鎖 ${p.achievements} 個成就` : '',
+    includes('collection') && p.collection && p.collection.total > 0
+      ? `收藏 ${p.collection.owned} / ${p.collection.total}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    title: includes('nickname') ? p.nickname : '玩家名片',
+    value: p.friendCode,
+    unit: '好友碼',
+    detail: [includes('title') ? p.title : '', summary, stats, extras].filter(Boolean).join('\n'),
+  };
 }

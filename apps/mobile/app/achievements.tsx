@@ -8,12 +8,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
 import { Sheet, Tag } from '../src/components/game';
 import { Icon } from '../src/components/icons';
-import { Badge } from '../src/components/PlayerRecord';
+import { Badge, Showcase } from '../src/components/PlayerRecord';
 import { Banner, Button, Screen } from '../src/components/ui';
-import { ApiError, api, errorText, newKey } from '../src/lib/api';
+import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
 import {
   categorySummaries,
-  inCategory,
+  claimConfirmed,
+  listedAchievements,
+  needsAchievementLink,
   sameOrder,
   showcaseItems,
   STATE_LABEL,
@@ -21,26 +23,35 @@ import {
 } from '../src/lib/achievements.logic';
 import { nearCompletion, remainingText } from '../src/lib/experience';
 import { useExperience } from '../src/lib/experience-query';
-import { RARITY_LABEL, sortAchievements, type AchievementView, type AwardsView } from '../src/lib/record.logic';
+import { RARITY_LABEL, type AchievementView, type AwardsView } from '../src/lib/record.logic';
 import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
 import { announceGain } from '../src/state/feedback';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
+const PAGE_SIZE = 24;
+const AWARDS_QUERY = ['me', 'achievements'] as const;
+
 export default function AchievementsScreen() {
   const palette = usePalette();
   const styles = useStyles();
   const qc = useQueryClient();
   const guest = useSession((s) => s.me?.isGuest ?? true);
+  const userId = useSession((s) => s.me?.userId);
   const exp = useExperience();
-  const awards = useQuery({ queryKey: ['me', 'achievements'], queryFn: () => api<AwardsView>('/v1/me/achievements') });
+  const awards = useQuery({
+    queryKey: AWARDS_QUERY,
+    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+  });
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [category, setCategory] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [choosing, choose] = useState(false);
   const [claiming, setClaiming] = useState<string | null>(null);
+  const claimInFlight = useRef(false);
   const names = useDisplay((x) => x.display.resources.displayNames);
   // one key per claim attempt, kept across retries of the same tap so a lost response cannot pay twice
   const keys = useRef(new Map<string, string>());
@@ -57,7 +68,7 @@ export default function AchievementsScreen() {
         <SkeletonRows rows={5} />
       </Screen>
     );
-  if (awards.error || !awards.data)
+  if (!awards.data)
     return (
       <Screen>
         <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
@@ -71,13 +82,22 @@ export default function AchievementsScreen() {
   const selected = filters.find((c) => c.category === category) ?? filters[0]!;
   const near = nearCompletion(list, exp.achievements);
   const shown = showcaseItems(list, picked);
+  const page = listedAchievements(list, category, limit, guest);
 
   const save = async () => {
+    const ids = [...picked];
     setSaving(true);
     setMsg(null);
     try {
-      await api('/v1/me/showcase', { method: 'PUT', body: { awardIds: picked }, replaySafe: true });
-      await qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
+      const { showcase } = await api<{ showcase: string[] }>('/v1/me/showcase', {
+        method: 'PUT',
+        body: { awardIds: ids },
+        replaySafe: true,
+      });
+      if (useSession.getState().me?.userId !== userId) return;
+      await qc.cancelQueries({ queryKey: AWARDS_QUERY, exact: true });
+      if (useSession.getState().me?.userId !== userId) return;
+      qc.setQueryData<AwardsView>(AWARDS_QUERY, (view) => view && { ...view, showcase });
       setMsg({ kind: 'success', text: '已更新展示的成就。' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
@@ -87,13 +107,19 @@ export default function AchievementsScreen() {
   };
 
   const itemNames = awards.data.rewardItems;
-  const needsLink = (a: AchievementView) => guest && (a.reward?.gems ?? 0) > 0;
+  const needsLink = (a: AchievementView) => needsAchievementLink(a, guest);
   const claimable = list.filter((a) => a.claimable && !needsLink(a));
 
-  const refreshAfterClaim = async (gear: boolean) => {
-    await Promise.all([
+  const refreshAfterClaim = async (ids: string[], gear: boolean) => {
+    await qc.cancelQueries({ queryKey: AWARDS_QUERY, exact: true });
+    if (useSession.getState().me?.userId !== userId) return;
+    qc.setQueryData<AwardsView>(
+      AWARDS_QUERY,
+      (view) => view && claimConfirmed(view, ids, new Date(serverClock.now()).toISOString()),
+    );
+    void Promise.all([
       qc.invalidateQueries({ queryKey: ['me'], exact: true }),
-      qc.invalidateQueries({ queryKey: ['me', 'achievements'], exact: true }),
+      qc.invalidateQueries({ queryKey: AWARDS_QUERY, exact: true }),
       qc.invalidateQueries({ queryKey: ['credits'] }),
       ...(gear
         ? [qc.invalidateQueries({ queryKey: ['wardrobe'] }), qc.invalidateQueries({ queryKey: ['shop', 'catalog'] })]
@@ -102,33 +128,41 @@ export default function AchievementsScreen() {
   };
 
   const announce = (txId: string, p: RewardPaidView) => {
-    const userId = useSession.getState().me?.userId;
-    if (!userId || p.alreadyClaimed) return;
+    if (!userId || p.alreadyClaimed || useSession.getState().me?.userId !== userId) return;
     if (p.coins > 0) announceGain({ txId: `${txId}:coins`, userId, kind: 'coins', amount: p.coins });
     if (p.gems > 0) announceGain({ txId: `${txId}:gems`, userId, kind: 'gems', amount: p.gems });
     if (p.credits > 0) announceGain({ txId: `${txId}:credits`, userId, kind: 'credits', amount: p.credits });
   };
 
   const claim = async (a: AchievementView) => {
+    if (claimInFlight.current) return;
+    claimInFlight.current = true;
     const key = keys.current.get(a.id) ?? newKey();
     keys.current.set(a.id, key);
     setClaiming(a.id);
     setMsg(null);
     try {
-      const r = await api<RewardPaidView>(`/v1/me/achievements/${a.id}/claim`, { method: 'POST', idempotencyKey: key });
+      const r = await api<RewardPaidView>(`/v1/me/achievements/${encodeURIComponent(a.id)}/claim`, {
+        method: 'POST',
+        idempotencyKey: key,
+      });
+      if (useSession.getState().me?.userId !== userId) return;
       announce(`achievement:${a.id}`, r);
       setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
-      await refreshAfterClaim(r.items.granted.length > 0);
+      await refreshAfterClaim([a.id], r.items.granted.length > 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
+      claimInFlight.current = false;
       setClaiming(null);
     }
   };
 
   const claimAll = async () => {
+    if (claimInFlight.current) return;
+    claimInFlight.current = true;
     const key = keys.current.get('*') ?? newKey();
     keys.current.set('*', key);
     setClaiming('*');
@@ -138,9 +172,11 @@ export default function AchievementsScreen() {
         '/v1/me/achievements/claim-all',
         { method: 'POST', idempotencyKey: key },
       );
+      if (useSession.getState().me?.userId !== userId) return;
       keys.current.delete('*'); // the next "全部領取" is a new request
       for (const c of r.claimed) announce(`achievement:${c.awardId}`, c);
-      const total = r.claimed.reduce<RewardPaidView>(
+      const paid = r.claimed.filter((c) => !c.alreadyClaimed);
+      const total = paid.reduce<RewardPaidView>(
         (t, c) => ({
           coins: t.coins + c.coins,
           credits: t.credits + c.credits,
@@ -157,14 +193,20 @@ export default function AchievementsScreen() {
       const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
       setMsg({
         kind: 'success',
-        text: `${r.claimed.length ? claimedText(total, names, itemNames) : ''}${waiting}` || '沒有可以領的獎勵。',
+        text:
+          `${paid.length ? claimedText(total, names, itemNames) : ''}${waiting}` ||
+          (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。'),
       });
-      await refreshAfterClaim(total.items.granted.length > 0);
+      await refreshAfterClaim(
+        r.claimed.map((c) => c.awardId),
+        total.items.granted.length > 0,
+      );
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
+      claimInFlight.current = false;
       setClaiming(null);
     }
   };
@@ -173,7 +215,7 @@ export default function AchievementsScreen() {
     <Screen>
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {claimable.length > 0 && (
-        <View style={styles.claimBar} accessible accessibilityLabel={`有 ${claimable.length} 份成就獎勵可以領`}>
+        <View style={styles.claimBar}>
           <Text style={styles.claimBarText}>{`有 ${claimable.length} 份成就獎勵可以領`}</Text>
           <Button
             label="全部領取"
@@ -186,7 +228,7 @@ export default function AchievementsScreen() {
         </View>
       )}
       {near.length > 0 && (
-        <View style={styles.near} accessible accessibilityLabel="快完成的成就">
+        <View style={styles.near}>
           <Text style={styles.shelfTitle}>快完成了</Text>
           {near.map((a) => (
             <View key={a.id} style={styles.nearRow}>
@@ -205,19 +247,7 @@ export default function AchievementsScreen() {
             <Text style={styles.shelfTitle}>個人頁展示</Text>
             <Text style={styles.shelfCount}>{`${shown.length} / ${slots}`}</Text>
           </View>
-          <View style={styles.slots}>
-            {Array.from({ length: slots }, (_, i) => {
-              const a = shown[i];
-              return a ? (
-                <Badge key={a.id} a={a} size={52} />
-              ) : (
-                <View key={`empty-${i}`} style={styles.slot} accessible accessibilityLabel={`展示位 ${i + 1}，空的`}>
-                  <View style={styles.slotDisc} />
-                  <Text style={styles.slotText}>空位</Text>
-                </View>
-              );
-            })}
-          </View>
+          <Showcase items={shown} slots={slots} />
           <Text style={styles.shelfNote}>點下面已解鎖成就的「展示」，會照你點的順序出現在個人頁。</Text>
           <Button
             label="儲存展示"
@@ -225,7 +255,7 @@ export default function AchievementsScreen() {
             compact
             onPress={() => void save()}
             busy={saving}
-            disabled={sameOrder(picked, saved)}
+            disabled={sameOrder(picked, saved) || saving}
             accessibilityHint="把目前選的成就設為個人頁展示"
           />
         </View>
@@ -245,23 +275,26 @@ export default function AchievementsScreen() {
             label={c.label + '　' + c.unlocked + ' / ' + c.total}
             onPress={() => {
               setCategory(c.category);
+              setLimit(PAGE_SIZE);
               choose(false);
             }}
           />
         ))}
       </Sheet>
 
-      {inCategory(list, category).length === 0 ? (
+      {page.total === 0 ? (
         <EmptyView text="這個分類還沒有成就。" />
       ) : (
         <View style={styles.list}>
-          {sortAchievements(inCategory(list, category)).map((a, i) => {
+          {page.items.map((a, i) => {
             const on = picked.includes(a.id);
             const full = !on && picked.length >= slots;
             const hiddenLocked = a.hidden && a.state !== 'UNLOCKED';
             return (
               <View key={a.id} style={[styles.row, i > 0 && styles.rule]}>
-                <Badge a={a} size={48} bare />
+                <View style={styles.rowBadge}>
+                  <Badge a={a} size={48} bare />
+                </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <View style={styles.titleRow}>
                     <Text style={[styles.title, a.state !== 'UNLOCKED' && { color: palette.inkSoft }]}>
@@ -314,9 +347,9 @@ export default function AchievementsScreen() {
                 {a.state === 'UNLOCKED' && slots > 0 ? (
                   <Pressable
                     onPress={() => setPicked((p) => toggleShowcase(p, a.id, slots))}
-                    disabled={full}
+                    disabled={full || saving}
                     accessibilityRole="switch"
-                    accessibilityState={{ checked: on, disabled: full }}
+                    accessibilityState={{ checked: on, disabled: full || saving }}
                     accessibilityLabel={`${on ? '取消展示' : full ? '展示位已滿' : '展示'} ${a.title}`}
                     style={[styles.pin, on && styles.pinOn, full && { opacity: 0.4 }]}
                   >
@@ -328,6 +361,13 @@ export default function AchievementsScreen() {
             );
           })}
         </View>
+      )}
+      {page.items.length < page.total && (
+        <Button
+          label={`顯示更多（${page.items.length} / ${page.total}）`}
+          kind="secondary"
+          onPress={() => setLimit((n) => n + PAGE_SIZE)}
+        />
       )}
     </Screen>
   );
@@ -346,37 +386,26 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.sm,
       padding: space.md,
       borderRadius: radius.tile,
-      backgroundColor: palette.wainscot,
+      backgroundColor: palette.plaster,
       borderWidth: 1,
-      borderColor: palette.wainscotDeep,
+      borderColor: palette.line,
     },
     nearRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     nearTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
     nearLeft: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '600' },
     shelf: {
-      backgroundColor: palette.wainscot,
+      backgroundColor: palette.plaster,
       borderRadius: radius.tile,
       borderWidth: 1,
-      borderColor: palette.wainscotDeep,
+      borderColor: palette.line,
       borderBottomWidth: 1 + lip.sm,
       padding: space.md,
       gap: space.sm,
     },
     shelfHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    shelfTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.wainscotDeep },
-    shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.wainscotDeep },
-    slots: { flexDirection: 'row', justifyContent: 'space-around' },
-    slot: { flex: 1, alignItems: 'center', gap: 4 },
-    slotDisc: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-      borderWidth: 2,
-      borderStyle: 'dashed',
-      borderColor: palette.wainscotDeep,
-    },
-    slotText: { color: palette.wainscotDeep, fontSize: font.caption, fontWeight: '700' },
-    shelfNote: { color: palette.wainscotDeep, fontSize: font.small },
+    shelfTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.navy },
+    shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.navy },
+    shelfNote: { color: palette.navy, fontSize: font.small },
 
     list: {
       backgroundColor: palette.plaster,
@@ -393,6 +422,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: space.md,
       alignItems: 'flex-start',
     },
+    rowBadge: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
     title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },

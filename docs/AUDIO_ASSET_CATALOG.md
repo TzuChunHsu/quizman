@@ -13,9 +13,9 @@ effects). Source of truth for IDs, durations, sizes and hashes: `apps/mobile/ass
 | Location             | `apps/mobile/assets/audio/*.m4a`, manifest `apps/mobile/assets/audio/manifest.json`                                |
 | Generator            | `tools/audio/synth.py` (numpy synthesis + ffmpeg AAC encoding), fixed seed 20261212                                |
 | Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS) |
-| Music format         | Mono AAC-LC in MP4 (`.m4a`), 32 kHz, 64 kbit/s target, peak normalised to 0.70 (about -3 dBFS)                     |
+| Music format         | Mono AAC-LC in MP4 (`.m4a`), 32 kHz, 46 kbit/s target, -17 to -18 LUFS integrated before app gain                  |
 | Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                  |
-| Total size           | Effects 242,903 bytes (about 237 KiB); music 403,442 bytes (about 394 KiB); all 646,345 bytes (about 631 KiB)      |
+| Total size           | Effects 242,903 bytes (about 237 KiB); music 383,562 bytes (about 375 KiB); all 626,465 bytes (about 612 KiB)      |
 | Rights               | Original work made in this repository; no samples, recordings or third-party sound libraries                       |
 | Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 music loops. Section 23.8: 12 of 12 effects                                 |
 
@@ -26,19 +26,22 @@ Karplus-Strong plucked strings, filtered white noise for percussion, ADSR and pe
 comb-filter reverb. No audio file is read as input. Randomness (noise, humanisation) comes from a seeded numpy
 generator, so a run always produces the same waveforms.
 
-Music loops are a whole number of bars. The generator renders one extra bar and adds it back over the head of the loop
-(`loop_wrap`), so the end of the file flows into its start as a held chord instead of a click.
+For the Studio Stage music refresh, soft felt-key, string and low-drum voices share a palette across all three
+scores. The stage track trades a constant kick and bright tick for syncopated low pulses and varied rests. The results
+bed is outcome-neutral and leaves the win/loss/draw cue to the existing effects. Each music loop mixes note tails
+and reflections across its wrap point and has an integer number of 1,024-sample AAC blocks at 32 kHz.
 
 ### Regenerate or verify
 
 ```sh
 python3 tools/audio/synth.py           # render masters to tools/audio/out and re-encode the app files
+node apps/mobile/scripts/bundled-manifest.mjs # refresh the full app asset inventory after encoding
 python3 tools/audio/synth.py --check   # re-render and compare PCM hashes with the manifest (no files written to the app)
 ```
 
-Needs Python 3 with numpy, and ffmpeg for encoding. On 2026-12-12 `--check` reported `47 cues match the manifest` on
-commit de49cf4, and every committed file's size and SHA-256 prefix matched the manifest (checked with ffprobe and
-`hashlib`). Encoded bytes can differ between ffmpeg versions; the PCM hash is the reproducibility check.
+Needs Python 3 with NumPy, and FFmpeg for encoding. The mobile asset test checks every packaged file's size and
+SHA-256 prefix against the manifest. Encoded bytes can differ between FFmpeg versions; the PCM hash is the
+reproducibility check.
 
 ## Catalog
 
@@ -105,11 +108,14 @@ Product labels are player-facing and stay in Traditional Chinese.
 
 ### Music loops (3)
 
-| ID            | Product label (zh-TW) | Spec item                 | File              | Structure       | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------------------- | ----------------- | --------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 92 BPM, 8 bars  | 20,870        | 172,512      | `9fc8e9a0159ab5e5`    |
-| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 118 BPM, 8 bars | 16,271        | 135,747      | `da27ed1c23372320`    |
-| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 84 BPM, 4 bars  | 11,429        | 95,183       | `445608bcc47e4bcb`    |
+Original score titles: **Before the Lights** (lobby), **The Open Question** (stage) and **After the Applause**
+(results). Asset IDs are unchanged, so existing Directus allowlists and saved settings remain valid.
+
+| ID            | Product label (zh-TW) | Spec item                 | File              | Structure             | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | ------------------------- | ----------------- | --------------------- | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 100 BPM, 8 bars       | 19,200        | 114,730      | `abe14404a020cb4a`    |
+| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 117.1875 BPM, 12 bars | 24,576        | 146,503      | `7792ef49e70957bb`    |
+| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 93.75 BPM, 8 bars     | 20,480        | 122,329      | `08e9f06a0d887b00`    |
 
 ## Feedback event mapping (section 5)
 
@@ -152,7 +158,10 @@ is the closest existing one. Section 7 does not require dedicated sounds for the
 
 ## Integration notes
 
-The app preloads the most frequent feedback cues, loads other effects on demand and releases music on background or track changes. Background music is opt-in. The manifest lists the available library, including unused Category Survival cues. Device playback remains unverified.
+The app preloads the most frequent feedback cues, loads other effects on demand and releases music on background
+or track changes. Background music remains opt-in and retains the existing 0.28 gain multiplier relative to
+sound effects, leaving headroom for cues. The manifest lists the available library, including unused Category
+Survival cues. Device playback remains unverified.
 
 - Directus `presentation.soundAssetIds` accepts up to 20 enabled IDs (file stems). Empty mutes all audio. Missing or the exact original solfege default selects the built-in set. Haptics are independent. Background music is opt-in.
 - Effects must never delay answer submission or the server deadline; playback errors stay silent, as `cue()` already
@@ -163,6 +172,7 @@ The app preloads the most frequent feedback cues, loads other effects on demand 
 
 ## Rights
 
-All 47 cues are original works synthesised by `tools/audio/synth.py` in this repository on 2026-12-12. No samples,
-recordings, sound packs or other games' audio were used, so there are no third-party rights or attribution duties.
-The project may use, modify and ship them commercially. See `docs/ASSET_RIGHTS.md` for the inventory.
+The 44 effects and three Studio Stage scores were composed and synthesized in this repository with
+`tools/audio/synth.py`. No samples, vocals, recordings, stock loops, sound packs, or other games' audio were used.
+No third-party music license, royalty payment, or attribution is required to distribute these tracks with QuizMan
+commercially. This provenance does not assert copyright exclusivity. See `docs/ASSET_RIGHTS.md` for the inventory.

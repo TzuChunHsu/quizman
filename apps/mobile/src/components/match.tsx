@@ -146,12 +146,21 @@ export function MatchProgress({ count, index, climax }: { count: number; index: 
       accessibilityLabel={`第 ${index + 1} / ${count} 題`}
       accessibilityValue={{ min: 0, max: count, now: index + 1 }}
     >
-      {matchProgressSegments(count, index, climax).map(({ tenths, reached }, slot) => {
+      {matchProgressSegments(count, index, climax).map(({ tenths, reached, current }, slot) => {
         const label = multiplierLabel(tenths);
         return (
-          <View key={slot} style={[styles.roundCell, reached && styles.roundReached, label && styles.roundGold]}>
+          <Pop
+            key={slot}
+            event={current ? index : undefined}
+            style={[
+              styles.roundCell,
+              reached && styles.roundReached,
+              label && styles.roundGold,
+              current && styles.roundActive,
+            ]}
+          >
             {label ? <Text style={styles.roundMultiplier}>{label}</Text> : null}
-          </View>
+          </Pop>
         );
       })}
     </View>
@@ -657,6 +666,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     roundReached: { backgroundColor: palette.navyFill },
     roundGold: { backgroundColor: GOLD },
+    roundActive: { borderWidth: 1, borderColor: '#FFFFFF' },
     roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: '#271D0A' },
     emoteDock: { position: 'absolute', top: 0, right: 0, zIndex: 9 },
     emoteRow: { paddingRight: 44, justifyContent: 'center', minHeight: 36, zIndex: 9 },

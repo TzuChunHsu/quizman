@@ -15,6 +15,7 @@ import { Image } from 'expo-image';
 import { Tag } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey } from '../src/lib/api';
+import { pollInterval } from '../src/lib/settings.logic';
 import { shareFriendCode, useSocialMe, type SocialMe } from '../src/lib/social';
 import {
   friendCodeInput,
@@ -354,6 +355,7 @@ function Requests({
   const styles = useStyles();
   const router = useRouter();
   const userId = useSession((x) => x.me?.userId);
+  const lowData = useSession((x) => !!x.settings.lowDataMode);
   const requests = useQuery({
     queryKey: ['friend-requests', userId],
     queryFn: ({ signal }) => api<{ incoming: Req[]; outgoing: Req[] }>('/v1/friends/requests', { signal }),
@@ -363,7 +365,7 @@ function Requests({
     queryKey: ['friend-invitations', userId],
     queryFn: ({ signal }) => api<{ invitations: Invitation[] }>('/v1/friends/invitations', { signal }),
     enabled: !guest,
-    refetchInterval: 30_000,
+    refetchInterval: pollInterval(lowData, 30_000),
   });
   if (guest) return <EmptyView text="綁定帳號後就能收到好友申請。" />;
   if (requests.isLoading) return <SkeletonRows rows={3} />;
@@ -421,7 +423,21 @@ function Requests({
           </View>
         </>
       )}
-      <SectionTitle>收到的申請</SectionTitle>
+      <SectionTitle
+        right={
+          lowData ? (
+            <Button
+              label="重新整理"
+              kind="quiet"
+              compact
+              busy={requests.isFetching || invitations.isFetching}
+              onPress={() => void Promise.all([requests.refetch(), invitations.refetch()])}
+            />
+          ) : null
+        }
+      >
+        收到的申請
+      </SectionTitle>
       {incoming.length === 0 ? (
         <EmptyView text="目前沒有新的好友申請。" />
       ) : (

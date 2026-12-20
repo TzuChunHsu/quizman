@@ -81,7 +81,6 @@ import {
   assertActive,
   assertRegistered,
   assertSoloModeAllowed,
-  changeNickname,
   ensureGuestEconomy,
   ensureProfile,
   meDto,
@@ -247,27 +246,16 @@ export function playerRoutes() {
     const now = d.now();
     const userId = c.get('user').userId;
     await rateLimit(d.sql, userId, 'nickname', 10, 3_600_000, now);
-    // A change that may cost currency runs under the Idempotency-Key; app versions that send none keep the V6 rule
-    // (they never see a price, so the server never charges them: renameNickname refuses a paid change without a quote).
-    if (c.req.header('Idempotency-Key')) {
-      const key = idempotencyKey(c);
-      return idem(c, 'me.nickname', req, async (tx) => {
-        const { config } = await loadActiveConfig(tx, now, { fresh: true });
-        return {
-          body: await renameNickname(tx, config, userId, req.nickname, now, {
-            idempotencyKey: key,
-            expect: req.expect,
-          }),
-        };
-      });
-    }
-    const { config } = await loadActiveConfig(d.sql, now);
-    if (config.flags.paidRename)
-      return ok(
-        c,
-        await d.sql.begin((tx) => renameNickname(tx, config, userId, req.nickname, now, { idempotencyKey: null })),
-      );
-    return ok(c, await d.sql.begin((tx) => changeNickname(tx, config, userId, req.nickname, now)));
+    const key = idempotencyKey(c);
+    return idem(c, 'me.nickname', req, async (tx) => {
+      const { config } = await loadActiveConfig(tx, now, { fresh: true });
+      return {
+        body: await renameNickname(tx, config, userId, req.nickname, now, {
+          idempotencyKey: key,
+          expect: req.expect,
+        }),
+      };
+    });
   });
 
   r.post('/me/delete', async (c) => {
@@ -540,7 +528,7 @@ export function playerRoutes() {
     const q = query(
       c,
       z.discriminatedUnion('board', [
-        z.object({ board: z.literal('ranked'), answerMode: AnswerModeQ }),
+        z.object({ board: z.literal('ranked'), answerMode: AnswerModeQ, precision: z.literal('bounded').optional() }),
         z.object({
           board: z.literal('classic'),
           answerMode: AnswerModeQ,
@@ -557,7 +545,10 @@ export function playerRoutes() {
       return ok(c, {
         ...q,
         seasonId: season.season_id,
-        entry: await rankedRank(d.sql, season.season_id, q.answerMode, userId, { now: d.now() }),
+        entry: await rankedRank(d.sql, season.season_id, q.answerMode, userId, {
+          now: d.now(),
+          bounded: q.precision === 'bounded',
+        }),
       });
     }
     const { config: cfg } = await loadActiveConfig(d.sql, d.now());
@@ -969,7 +960,7 @@ export function playerRoutes() {
     const art = await itemArt(
       d.sql,
       releaseId,
-      [...rotation.featured, ...rotation.weekly, ...rotation.daily],
+      rotation.items.map((item) => item.itemId),
       ['list'],
       { scope, now },
     );

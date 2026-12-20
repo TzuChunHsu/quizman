@@ -514,90 +514,130 @@ def sfx_cs_record():
 
 
 # ---------------------------------------------------------------- music loops
-# Short loops for lobby, stage and results. Each loop's length is a whole number of bars and the tail is written
-# back over the head, so the seam is a held chord rather than a click.
+# The three Studio Stage beds share a felt-key, soft-string and low-drum palette.
+# Event tails and room reflections mix modulo the bar grid, not over a silence gap.
 
 
-def drum_kick(dur=0.3):
-    return sine(lambda t: 120 * np.exp(-t * 25) + 45, dur) * env_perc(int(dur * SR), 0.001, 0.12)
+def loop_note(out, x, at, gain):
+    i = round(at * SR) % len(out)
+    split = min(len(x), len(out) - i)
+    out[i:i + split] += gain * x[:split]
+    out[:len(x) - split] += gain * x[split:]
 
 
-def drum_hat(dur=0.06):
-    return highpass(noise(dur), 6000) * env_perc(int(dur * SR), 0.0005, 0.015)
+def felt_key(f, dur):
+    t = t_axis(dur)
+    phase = 2 * np.pi * f * t
+    body = sine(f, dur) + 0.24 * np.sin(2.001 * phase) * np.exp(-t * 4)
+    body += 0.09 * np.sin(3.007 * phase) * np.exp(-t * 8)
+    return body * np.exp(-t * 2.1) * env_adsr(len(t), 0.012, 0.06, 0.88, 0.17)
 
 
-def drum_snap(dur=0.15):
-    return (highpass(noise(dur), 1800) * 0.7 + sine(220, dur) * 0.3) * env_perc(int(dur * SR), 0.001, 0.04)
+def warm_string(f, dur):
+    t = t_axis(dur)
+    phase = 2 * np.pi * f * t
+    body = np.sin(phase + 0.17 * np.sin(2 * np.pi * 4.4 * t))
+    body += 0.22 * np.sin(phase * 2.001) + 0.11 * np.sin(phase * 3.003)
+    return body * env_adsr(len(t), 0.19, 0.18, 0.78, 0.38)
 
 
-def pad(freqs, dur):
-    out = canvas(dur)
-    for f in freqs:
-        v = (sine(f, dur) + 0.4 * sine(f * 2.003, dur) + 0.2 * tri(f * 0.5, dur)) / 1.6
-        place(out, v * env_adsr(int(dur * SR), 0.25, 0.2, 0.8, 0.35), 0, 1 / len(freqs))
-    return lowpass(out, 2500)
+def muted_tom():
+    dur = 0.30
+    body = sine(lambda t: 70 + 85 * np.exp(-t * 31), dur)
+    return body * np.exp(-t_axis(dur) * 15) * env_adsr(len(body), 0.009, 0.04, 0.8, 0.08)
 
 
-def loop_wrap(x: np.ndarray, tail_s: float) -> np.ndarray:
-    n = int(tail_s * SR)
-    body = x[:-n].copy()
-    body[:n] += x[-n:]
-    return body
+def brushed_tap():
+    dur = 0.11
+    body = lowpass(highpass(noise(dur), 550), 1850)
+    return body * env_perc(len(body), 0.009, 0.025) * env_adsr(len(body), 0.005, 0.01, 0.9, 0.035)
 
 
-def bgm(bpm: float, bars: int, progression, *, kick, hat, snap, bell_line, pad_gain=0.35, bass_gain=0.4):
+def studio_stage_bed(bpm, score, *, drum_level, string_level, pulse, peak):
+    """Each score bar is (bass note, chord voicing, timed felt-key events)."""
     beat = 60 / bpm
-    bar = beat * 4
-    total = bar * bars
-    tail = bar
-    out = canvas(total + tail)
-    for b in range(bars):
-        chord_notes = progression[b % len(progression)]
-        place(out, pad([note(n) for n in chord_notes], bar + 0.5), b * bar, pad_gain)
-        root = note(chord_notes[0] - 12)
-        for q in range(4):
-            if q in (0, 2):
-                bl = tri(root, beat * 0.9) * env_adsr(int(beat * 0.9 * SR), 0.005, 0.1, 0.6, 0.15)
-                place(out, lowpass(bl, 700), b * bar + q * beat, bass_gain)
-            if kick and q in kick:
-                place(out, drum_kick(), b * bar + q * beat, 0.6)
-            if snap and q in snap:
-                place(out, drum_snap(), b * bar + q * beat, 0.25)
-            if hat:
-                for e in range(2):
-                    place(out, drum_hat(), b * bar + q * beat + e * beat / 2, hat * (1.0 if e == 0 else 0.6))
-        for step, n in enumerate(bell_line(b, chord_notes)):
-            if n is not None:
-                place(out, fm_bell(note(n), beat * 1.5, 3.0, 0.9, beat * 0.6), b * bar + step * beat / 2, 0.22)
-    return finish(reverb(loop_wrap(out, tail), 0.3, 0.15), 0.7, tail=0)
+    out = canvas(4 * beat * len(score))
+    keys = np.zeros_like(out)
+    tom = muted_tom()
+    brush = brushed_tap()
+    for bar, (bass, voices, keys_in_bar) in enumerate(score):
+        downbeat = 4 * beat * bar
+
+        def put(data, step, level, channel=out):
+            loop_note(channel, data, downbeat + step * beat, level)
+
+        put(warm_string(note(bass), beat * 3.87), 0, 0.18)
+        for n in voices:
+            put(warm_string(note(n), beat * 4.23), 0, string_level / len(voices))
+
+        for step, n, accent in keys_in_bar:
+            put(felt_key(note(n), beat * 2.7), step, accent, keys)
+        if pulse:
+            # Low midrange felt, with fewer attacks in the middle four bars. Never a clock tick.
+            pattern = (0.75, 2.25) if 4 <= bar % 12 < 8 else (0.75, 1.5, 2.75, 3.5)
+            for idx, step in enumerate(pattern):
+                put(felt_key(note(bass + (12 if idx % 2 == 0 else 19)), beat * 0.9), step, 0.12)
+        if drum_level:
+            # Sparse accents away from the signature countdown cue.
+            hits = ((0, 0.88), (2.75, 0.53)) if pulse else ((0, 0.70),)
+            for step, weight in hits:
+                put(tom, step, drum_level * weight)
+            if bar % 2 == 1:
+                put(brush, 3.25, drum_level * 0.5)
+    # Two short room reflections. np.roll preserves all tails across the loop point.
+    out += keys + 0.18 * np.roll(keys, int(SR * 0.101)) + 0.09 * np.roll(keys, int(SR * 0.163))
+    return finish(out, peak, tail=0)
 
 
 def bgm_lobby():
-    prog = [(60, 64, 67, 71), (57, 60, 64, 67), (65, 69, 72, 76), (67, 71, 74, 77)]
-
-    def line(b, c):
-        pat = [c[3] + 12, None, c[2] + 12, None, None, c[1] + 12, None, None]
-        return pat if b % 2 == 0 else [None, None, c[2] + 12, None, c[3] + 12, None, None, None]
-
-    return bgm(92, 8, prog, kick=(0,), hat=0.08, snap=(2,), bell_line=line, pad_gain=0.4, bass_gain=0.3)
+    # Before the Lights: an airy, restrained opening vamp with a left-hand bass.
+    score = [
+        (48, (55, 62, 64, 71), ((0.5, 67, .20), (2.0, 71, .13), (3.25, 74, .12))),
+        (45, (55, 60, 64, 71), ((1, 72, .17), (2.75, 69, .14))),
+        (41, (53, 60, 64, 67), ((0.5, 67, .20), (2.25, 72, .16), (3.25, 76, .14))),
+        (43, (55, 60, 62, 69), ((1.25, 74, .18), (2.75, 69, .15))),
+        (48, (55, 62, 64, 71), ((0.5, 67, .20), (2.25, 74, .13))),
+        (40, (55, 59, 62, 67), ((1, 71, .18), (2.5, 69, .14), (3.5, 67, .12))),
+        (41, (53, 60, 64, 69), ((0.5, 65, .20), (1.75, 72, .15), (3.25, 69, .14))),
+        (43, (55, 62, 65, 69), ((1, 74, .16), (3, 62, .13))),
+    ]
+    return studio_stage_bed(100, score, drum_level=.22, string_level=.29, pulse=False, peak=.58)
 
 
 def bgm_stage():
-    prog = [(57, 60, 64), (57, 60, 64), (53, 57, 60), (55, 59, 62)]
-
-    def line(b, c):
-        return [c[0] + 24, None, c[2] + 12, c[0] + 24, None, c[2] + 12, c[1] + 12, None]
-
-    return bgm(118, 8, prog, kick=(0, 1, 2, 3), hat=0.16, snap=(1, 3), bell_line=line, pad_gain=0.25, bass_gain=0.45)
+    # The Open Question: low syncopated pressure, two four-bar releases, no high click track.
+    score = [
+        (45, (57, 64, 69, 71), ((0, 60, .22),)),
+        (45, (55, 60, 64, 71), ((2.5, 64, .19),)),
+        (41, (53, 60, 64, 67), ((0, 65, .19),)),
+        (43, (55, 62, 65, 69), ((1.75, 62, .15),)),
+        (45, (57, 60, 64, 67), ((0.5, 69, .15),)),
+        (40, (55, 59, 62, 67), ()),
+        (41, (53, 60, 64, 69), ((1.5, 64, .18),)),
+        (43, (55, 60, 62, 69), ((2.25, 62, .16),)),
+        (45, (57, 64, 69, 71), ((0, 60, .20), (2.5, 64, .14))),
+        (48, (55, 60, 64, 71), ((1, 67, .17),)),
+        (41, (53, 60, 65, 69), ((0.5, 65, .18), (2.5, 60, .14))),
+        (43, (55, 62, 65, 69), ((2.75, 62, .16),)),
+    ]
+    bed = studio_stage_bed(117.1875, score, drum_level=.36, string_level=.25, pulse=True, peak=.64)
+    # Place the AAC seam just before the first drum accent so it does not cut into the transient.
+    return np.roll(bed, round(SR * 0.010))
 
 
 def bgm_results():
-    prog = [(60, 64, 67), (65, 69, 72), (57, 60, 64), (67, 71, 74)]
-
-    def line(b, c):
-        return [c[2] + 12, None, None, c[1] + 12, None, None, c[0] + 12, None]
-
-    return bgm(84, 4, prog, kick=(0,), hat=0.05, snap=None, bell_line=line, pad_gain=0.45, bass_gain=0.25)
+    # After the Applause: a warm release that follows victory, defeat or a draw.
+    score = [
+        (48, (55, 60, 64, 69), ((0, 64, .20), (1.5, 67, .17), (2.75, 72, .17))),
+        (43, (55, 59, 62, 69), ((1, 74, .16), (2.75, 69, .15))),
+        (45, (55, 60, 64, 67), ((0, 64, .21), (1.75, 67, .14), (3.0, 72, .12))),
+        (41, (53, 60, 64, 69), ((1.5, 69, .17), (3.25, 67, .13))),
+        (48, (55, 62, 64, 67), ((0, 64, .20), (2.5, 74, .15))),
+        (40, (55, 59, 62, 67), ((1.0, 71, .17), (2.75, 67, .13))),
+        (41, (53, 60, 64, 69), ((0, 65, .17), (2.25, 72, .14))),
+        (43, (55, 60, 62, 69), ((1.5, 69, .16), (3.0, 62, .14))),
+    ]
+    return studio_stage_bed(93.75, score, drum_level=.0, string_level=.32, pulse=False, peak=.53)
 
 
 # ---------------------------------------------------------------- catalogue
@@ -668,7 +708,7 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def encode(src: Path, dst: Path, kind: str) -> None:
-    bitrate = "64k" if kind == "music" else "48k"
+    bitrate = "46k" if kind == "music" else "48k"
     rate = "32000" if kind == "music" else "24000"
     dst.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(

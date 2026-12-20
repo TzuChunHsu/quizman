@@ -4,6 +4,7 @@ import type { PendingFriendCode } from '../lib/social.logic';
 
 export interface MatchTicket {
   roomId: string;
+  kind: 'ROOM' | 'RANKED';
   url: string;
   ticket: string;
   code?: string;

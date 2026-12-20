@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countdownCue, stageTime, cardCopy, sameBeat, stageBeat } from './stage.logic';
+import { countdownCue, stageTime, cardCopy, playerCardCopy, sameBeat, stageBeat } from './stage.logic';
 describe('battle stage', () => {
   it('clamps network skew, expiry and fractional seconds', () => {
     expect(stageTime(15000, 10500)).toEqual({ fraction: 1, max: 11, seconds: 11, urgent: false });
@@ -27,6 +27,12 @@ describe('battle stage', () => {
     expect(cardCopy(stats).detail).toContain('使用復活');
     expect(cardCopy({ ...stats, revives: 0 }).detail).toContain('零復活');
     expect(cardCopy({ mode: 'topic', correct: 3, total: 8, stars: 1 }).value).toBe('3 / 8');
+    expect(cardCopy({ mode: 'topic', score: 980, correct: 7, total: 8, stars: 2 })).toEqual({
+      title: '主題挑戰',
+      value: '980',
+      unit: '分',
+      detail: '答對 7 / 8 題 · 獲得 2 顆星',
+    });
     expect(cardCopy({ mode: 'friends', players: 4, tied: true, rank: 1, score: 50 }).detail).toContain('和局');
     expect(cardCopy({ mode: 'ranked', players: 2, tied: false, rank: 2, score: 100 }).detail).toContain('第 2 名');
   });
@@ -42,4 +48,25 @@ describe('question beat', () => {
     // an invalid limit still lets the answer through until the deadline passes
     expect(stageBeat(2_000, 0)).toEqual({ seconds: 0, expired: false });
   });
+});
+
+it('shares the friend code with permitted stats and never hides them behind ranked participation', () => {
+  const profile = {
+    nickname: '柯基王',
+    friendCode: 'ABCD-EFGH',
+    level: 20,
+    rank: '黃金 · 12 勝 3 敗',
+    stats: { correct: 215, bestStreak: 0 },
+    achievements: 7,
+    collection: { owned: 3, total: 10 },
+    title: '快答王',
+  };
+  const publicCard = playerCardCopy(['nickname', 'level', 'rank', 'achievements'], profile);
+  expect(publicCard).toEqual({
+    title: '柯基王',
+    value: 'ABCD-EFGH',
+    unit: '好友碼',
+    detail: 'Lv.20 · 黃金 · 12 勝 3 敗\n答對 215 題 · 最高連對 0\n已解鎖 7 個成就',
+  });
+  expect(playerCardCopy([], profile)).toEqual({ title: '玩家名片', value: 'ABCD-EFGH', unit: '好友碼', detail: '' });
 });

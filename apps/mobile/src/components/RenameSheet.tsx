@@ -46,16 +46,24 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
 
   const submit = async () => {
     if (!q || !state) return;
-    if (state.kind === 'cooldown') return onClose();
+    if (state.kind === 'cooldown' || state.kind === 'unavailable') return onClose();
     if (state.kind === 'link') return (onClose(), router.push('/settings'));
     if (state.kind === 'short') return (onClose(), q.currency === 'gems' ? router.push('/store') : undefined);
     if (problem) return setErr(problem);
     setBusy(true);
     setErr(null);
     try {
-      await api('/v1/me/nickname', { method: 'POST', body: renameRequest(name, q), idempotencyKey: key });
-      setMe(await api<Me>('/v1/me'));
-      await qc.invalidateQueries({ queryKey: ['me'] });
+      const { nickname } = await api<{ nickname: string }>('/v1/me/nickname', {
+        method: 'POST',
+        body: renameRequest(name, q),
+        idempotencyKey: key,
+      });
+      const active = useSession.getState().me;
+      if (active && active.userId === me?.userId) {
+        setMe({ ...active, nickname });
+        qc.setQueryData<Me>(['me'], (v) => (v?.userId === active.userId ? { ...v, nickname } : v));
+        void qc.invalidateQueries({ queryKey: ['me'], exact: true });
+      }
       onClose();
     } catch (e) {
       setErr(errorText(e));
@@ -71,15 +79,17 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
     <Sheet visible={visible} onClose={onClose} title="修改暱稱">
       <View style={styles.body}>
         {err ? <Banner kind="error" text={err} /> : null}
-        <TextInput
-          value={name}
-          onChangeText={(t) => (setName(t), setErr(null))}
-          maxLength={q?.nicknameMax ? q.nicknameMax + 4 : 20}
-          accessibilityLabel="新暱稱"
-          autoCorrect={false}
-          autoFocus
-          style={styles.input}
-        />
+        {(!state || state.kind === 'free' || state.kind === 'paid') && (
+          <TextInput
+            value={name}
+            onChangeText={(t) => (setName(t), setErr(null))}
+            maxLength={q?.nicknameMax ? q.nicknameMax + 4 : 20}
+            accessibilityLabel="新暱稱"
+            autoCorrect={false}
+            autoFocus
+            style={styles.input}
+          />
+        )}
         {problem && name !== me?.nickname ? <Text style={styles.hint}>{problem}</Text> : null}
         {quote.isFetching ? <Text style={styles.hint}>正在確認改名費用…</Text> : null}
         {quote.isError ? <Text style={styles.hint}>{errorText(quote.error)}</Text> : null}

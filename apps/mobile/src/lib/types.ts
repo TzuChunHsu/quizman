@@ -109,6 +109,7 @@ export interface Me {
     today: { count: number; stickers: number };
     caps: { count: number; stickers: number };
   };
+  rankedSeason?: { name: string; endsAt: string } | null;
   ratings: {
     answerMode: AnswerMode;
     rating: number;

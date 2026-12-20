@@ -189,6 +189,18 @@ describe('achievement rewards', () => {
   });
 });
 
+it('does not restore a consumed free rename when paid renames are disabled', async () => {
+  const p = await player();
+  const path = '/v1/me/nickname';
+  const first = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '首次改名' } });
+  expect(first.status).toBe(200);
+  await h.admin`UPDATE game.profiles SET nickname_changed_at=now() - interval '60 days' WHERE user_id=${p.userId}`;
+  const q = await call(h, 'GET', path + '/quote', { token: p.tok });
+  expect(q.body.data).toMatchObject({ enabled: false, free: false, freeLeft: 0, affordable: false });
+  const second = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '再次改名' } });
+  expect(second.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+});
+
 describe('missions', () => {
   it('deals a board, counts a server event once, and pays the mission and the chest once', async () => {
     const p = await player();

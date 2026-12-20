@@ -21,7 +21,8 @@
  * caller's own score, rating, stars and rewards are always read live; only the place number can lag. A snapshot is
  * rebuilt by the scheduler only for boards that someone asked a deep rank of in the last 10 minutes, and only when it
  * is older than 4 minutes. Without a usable snapshot (missing, too old, or migration 0028 not applied) the rank is
- * counted live as before.
+ * counted live in the exact endpoint mode. The ranked UI requests bounded precision instead: without a recent
+ * snapshot or when the gap is too large to count cheaply, it receives only the live lower bound.
  */
 import type { AnySql, Sql } from '@ka/db';
 
@@ -51,29 +52,37 @@ export async function rankedRank(
   seasonId: string,
   answerMode: Mode,
   userId: string,
-  opts: { now?: number } = {},
+  opts: { now?: number; bounded?: boolean } = {},
 ) {
+  const now = opts.now ?? Date.now();
+  const board = rankedBoard(sql, seasonId, answerMode);
   const [me] = await sql<{ user_id: string; rating: number; games: number; population: number | null }[]>`
-    SELECT r.user_id, r.rating, r.games,(SELECT eligible_count FROM game.leaderboard_rank_snapshots
- WHERE board_key=${rankedBoard(sql, seasonId, answerMode).key} AND as_of>=${new Date((opts.now ?? Date.now()) - RANK_SNAPSHOT_MAX_AGE_MS)}) AS population FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
+    SELECT r.user_id, r.rating, r.games,
+           (SELECT eligible_count FROM game.leaderboard_rank_snapshots
+            WHERE board_key = ${board.key} AND as_of >= ${new Date(now - RANK_SNAPSHOT_MAX_AGE_MS)}
+              AND as_of <= ${new Date(now)}) AS population
+    FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
     WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.user_id = ${userId} AND r.games > 0
       AND p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now())`;
   if (!me) return null;
   const place = await rankOn(
     sql,
-    rankedBoard(sql, seasonId, answerMode),
+    board,
     {
       s1: me.rating,
       t: EPOCH,
       userId: me.user_id,
     },
-    opts.now ?? Date.now(),
+    now,
+    opts.bounded,
   );
   return {
     rating: me.rating,
     games: me.games,
     ...place,
-    ...(me.population && me.population >= place.rank ? { topPct: Math.ceil((place.rank * 100) / me.population) } : {}),
+    ...(!place.rankFloor && me.population && me.population >= place.rank
+      ? { topPct: Math.ceil((place.rank * 100) / me.population) }
+      : {}),
   };
 }
 
@@ -175,6 +184,7 @@ interface Pos {
 }
 export interface Place {
   rank: number;
+  rankFloor?: boolean;
   /** when the rank was true: now for live counts, the snapshot time otherwise (ISO 8601) */
   rankAsOf: string;
   rankRealtime: boolean;
@@ -195,7 +205,7 @@ async function countBefore(sql: AnySql, b: Board, me: Pos, cap?: number) {
   return row!.n;
 }
 
-export async function rankOn(sql: AnySql, b: Board, me: Pos, now: number): Promise<Place> {
+export async function rankOn(sql: AnySql, b: Board, me: Pos, now: number, bounded = false): Promise<Place> {
   const live = (rank: number): Place => ({ rank, rankAsOf: new Date(now).toISOString(), rankRealtime: true });
   const top = await countBefore(sql, b, me, LIVE_RANK_LIMIT);
   if (top < LIVE_RANK_LIMIT) return live(top + 1);
@@ -225,14 +235,20 @@ export async function rankOn(sql: AnySql, b: Board, me: Pos, now: number): Promi
     INSERT INTO game.leaderboard_rank_snapshots (board_key, requested_at) VALUES (${b.key}, ${new Date(now)})
     ON CONFLICT (board_key) DO UPDATE SET requested_at = EXCLUDED.requested_at
     WHERE game.leaderboard_rank_snapshots.requested_at < ${new Date(now - REQUEST_THROTTLE_MS)}`;
-  if (!sample) return live(1 + (await countBefore(sql, b, me)));
+  const floor = (): Place => ({ ...live(LIVE_RANK_LIMIT + 1), rankFloor: true });
+  if (!sample) return bounded ? floor() : live(1 + (await countBefore(sql, b, me)));
 
   const s: Pos = { s1: Number(sample.s1), t: sample.t, userId: sample.user_id };
   let rank = sample.position;
   if (!sample.is_me) {
     const [row] = await sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM ${b.from}
-      WHERE ${b.filter} AND ${after(sql, b, s)} AND ${before(sql, b, me)} AND ${listed(sql, 'b')}`;
+      SELECT count(*)::int AS n FROM (
+        SELECT 1 FROM ${b.from}
+        WHERE ${b.filter} AND ${after(sql, b, s)} AND ${before(sql, b, me)} AND ${listed(sql, 'b')}
+        ${bounded ? sql`LIMIT ${RANK_SAMPLE_EVERY + 1}` : sql``}
+      ) x`;
+    // An extra row proves the interval is censored; its partial count cannot support a percentile.
+    if (bounded && row!.n > RANK_SAMPLE_EVERY) return floor();
     rank = sample.position + 1 + row!.n;
   }
   // the live count above found at least 1,000 rows ahead, so the place is at least 1,001

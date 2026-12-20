@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Segmented, Tag } from '../src/components/game';
-import { Button, Screen } from '../src/components/ui';
+import { Banner, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { historyPageOptions, type HistoryTab } from '../src/lib/history-queries';
 import {
@@ -23,18 +23,22 @@ import {
 } from '../src/lib/history.logic';
 import { rankProgressText } from '../src/lib/experience';
 import { useDisplay } from '../src/state/display';
+import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 export default function History() {
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const lowData = useSession((state) => !!state.settings.lowDataMode);
   const [tab, setTab] = useState<HistoryTab>('SOLO');
   const topics = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
   });
   const topicName = (id: string | null) => topics.data?.topics.find((t) => t.topicId === id)?.name;
-  const pages = useInfiniteQuery(historyPageOptions(tab, (path, signal) => api<HistoryPage>(path, { signal })));
+  const pages = useInfiniteQuery(
+    historyPageOptions(tab, (path, signal) => api<HistoryPage>(path, { signal }), lowData),
+  );
   const ranked = useQuery({
     queryKey: ['me', 'ranked'],
     queryFn: ({ signal }) => api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { signal }),
@@ -82,9 +86,20 @@ export default function History() {
       )}
 
       <SectionTitle>{tab === 'SOLO' ? '單人紀錄' : tab === 'SURVIVAL' ? '近七天逛三園紀錄' : '對戰紀錄'}</SectionTitle>
+      {(lowData || (pages.data?.pages.length ?? 0) > 1) && pages.data ? (
+        <Button
+          label="更新紀錄"
+          icon="refresh"
+          kind="quiet"
+          compact
+          busy={pages.isRefetching}
+          onPress={() => void pages.refetch()}
+        />
+      ) : null}
+      {pages.error && pages.data ? <Banner kind="warn" text="暫時更新不了，先保留已載入的紀錄。" /> : null}
       {pages.isLoading ? (
         <SkeletonRows rows={4} />
-      ) : pages.error ? (
+      ) : pages.error && !pages.data ? (
         <ErrorView text={errorText(pages.error)} onRetry={() => void pages.refetch()} />
       ) : empty ? (
         <EmptyView

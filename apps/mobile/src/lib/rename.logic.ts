@@ -43,7 +43,7 @@ export function parseRenameQuote(v: unknown): RenameQuote | null {
   };
 }
 
-export const currencyName = (c: 'coins' | 'gems') => (c === 'gems' ? '汪鑽' : '好寶寶貼紙');
+export const currencyName = (c: 'coins' | 'gems') => (c === 'gems' ? '汪鑽' : '柯基幣');
 
 /** Grapheme length, the way the server counts the nickname bounds. */
 export function nameLength(t: string): number {
@@ -72,10 +72,13 @@ export type RenameState =
   | { kind: 'paid'; text: string; button: string }
   | { kind: 'short'; text: string; button: string }
   | { kind: 'link'; text: string; button: string }
-  | { kind: 'cooldown'; text: string; button: string };
+  | { kind: 'cooldown'; text: string; button: string }
+  | { kind: 'unavailable'; text: string; button: string };
 
 /** What the sheet shows and what its main button does, for one quote. */
 export function renameState(q: RenameQuote, now: number): RenameState {
+  if (!q.enabled && !q.free)
+    return { kind: 'unavailable', text: '免費改名已用完，付費改名目前還沒開放。', button: '知道了' };
   if (q.cooldownUntil && Date.parse(q.cooldownUntil) > now) {
     const t = new Date(q.cooldownUntil);
     return {
@@ -87,12 +90,7 @@ export function renameState(q: RenameQuote, now: number): RenameState {
   if (q.free)
     return {
       kind: 'free',
-      text:
-        q.freeLeft > 0
-          ? `這次改名免費（剩下 ${q.freeLeft} 次，包含本次）。`
-          : q.enabled
-            ? '目前是免費改名活動期間。'
-            : '目前採用冷卻制，改名不扣款。',
+      text: q.freeLeft > 0 ? `這次改名免費（剩下 ${q.freeLeft} 次，包含本次）。` : '目前是免費改名活動期間。',
       button: '免費改名',
     };
   const name = currencyName(q.currency);

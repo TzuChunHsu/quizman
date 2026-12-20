@@ -15,6 +15,7 @@ export type IconName =
   | 'buzzer'
   | 'store'
   | 'idcard'
+  | 'hanger'
   | 'gear'
   | 'back'
   | 'close'
@@ -72,6 +73,8 @@ const strokes: Record<IconName, string> = {
   buzzer: 'M5 17h14v3H5zM7 17v-3a5 5 0 0 1 10 0v3M12 4v2M5.5 6.5 7 8M18.5 6.5 17 8',
   store:
     'M4 10v10h16V10M3 10l2-6h14l2 6M3 10c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3M10 20v-5h4v5',
+  hanger:
+    'M10 7a2 2 0 1 1 3.2 1.6c-.7.5-1.2.9-1.2 1.6v1.1M12 11.3l8.5 5.3a1.1 1.1 0 0 1-.6 2H4.1a1.1 1.1 0 0 1-.6-2L12 11.3z',
   idcard:
     'M3 6h18v13H3zM3 9.5h18M7 13.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 13h4M14 16h3M6.5 17.5c.5-1.3 1.5-2 2.5-2s2 .7 2.5 2',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3',
@@ -151,11 +154,9 @@ export function Icon({
 export type ResourceKind = 'play_credit' | 'coins' | 'gems';
 
 /**
- * Resource marks. 靈感 = an open palm with a small heart (the classroom "hand of love" — here a token of
- * encouragement, never a punishment). 柯基幣 and 汪鑽 are the V1 wallet icons (14_quest_wallet_ui).
+ * Resource marks. 靈感 = a spark lighting up a bulb. 柯基幣 and 汪鑽 are the V1 wallet icons (14_quest_wallet_ui).
  */
 export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: number }) {
-  const palette = usePalette();
   // 柯基幣 and 汪鑽 use the V1 wallet art; 靈感 keeps its drawn mark
   if (kind === 'coins' || kind === 'gems') {
     const art = WALLET_ICON[kind];
@@ -171,9 +172,20 @@ export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: n
   if (kind === 'play_credit')
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9Z" fill="#FFD15A" stroke="#A65A15" strokeWidth={1.4} />
-        <Path d="M13 3.5 8 10h4l-1 4.5 5-7h-4Z" fill="#99400F" />
-        <Path d="M9 19h6m-5 2.5h4" stroke={palette.corgiDeep} strokeWidth={2} strokeLinecap="round" />
+        <Path
+          d="M8.5 14.5c0-1.1-.7-1.8-1.35-2.7A6 6 0 1 1 17 11.8c-.65.9-1.35 1.6-1.35 2.7v2.35H8.5Z"
+          fill="#FFE08D"
+          stroke="#B67527"
+          strokeWidth={1.45}
+          strokeLinejoin="round"
+        />
+        <Path d="M10 20h4M11 22h2M12 7.3v5.4m-2.7-2.7h5.4" stroke="#B67527" strokeWidth={1.45} strokeLinecap="round" />
+        <Path
+          d="M2.1 8.5h1.7m16.4 0h1.7M4.2 3.5l1.25 1.25m13.1 0 1.25-1.25"
+          stroke="#B67527"
+          strokeWidth={1.35}
+          strokeLinecap="round"
+        />
       </Svg>
     );
   return null;

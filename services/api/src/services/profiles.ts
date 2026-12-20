@@ -127,25 +127,6 @@ export function validateNickname(cfg: GameConfig, raw: string): string {
   return name;
 }
 
-export async function changeNickname(tx: TxSql, cfg: GameConfig, userId: string, raw: string, now: number) {
-  const name = validateNickname(cfg, raw);
-  const [p] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
-  if (!p) throw new ApiError('NOT_FOUND', 'profile not found');
-  if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
-  if (
-    !p.nickname_free_change &&
-    p.nickname_changed_at &&
-    now - p.nickname_changed_at.getTime() < cfg.user.nicknameChangeCooldownMs
-  ) {
-    throw new ApiError('RATE_LIMITED', 'nickname was changed recently', {
-      retryAt: new Date(p.nickname_changed_at.getTime() + cfg.user.nicknameChangeCooldownMs).toISOString(),
-    });
-  }
-  await tx`UPDATE game.profiles SET nickname = ${name}, nickname_changed_at = ${new Date(now)}, nickname_free_change = false WHERE user_id = ${userId}`;
-  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('player', ${userId}, 'UPSERT', ${tx.json({ nickname: name })})`;
-  return { nickname: name };
-}
-
 export async function patchSettings(tx: TxSql, userId: string, patch: Record<string, unknown>) {
   const [row] = await tx<{ settings: Record<string, unknown> }[]>`
     UPDATE game.profiles SET settings = settings || ${tx.json(patch as never)}
@@ -187,6 +168,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
       today: { count: counter('chests'), stickers: counter('chest_coins') },
       caps: { count: cfg.rewards.dailyChests, stickers: cfg.rewards.dailyChestCoins },
     },
+    rankedSeason: season ? { name: season.name, endsAt: season.ends_at.toISOString() } : null,
     ratings: ratings.map((r) => ({
       answerMode: r.answer_mode,
       rating: r.rating,

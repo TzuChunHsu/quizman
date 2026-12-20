@@ -13,14 +13,13 @@
  * - guests may use their free change; paying needs a linked account (guest policy: buying requires SSO);
  * - game.nickname_changes records the kind and price, never the nickname text.
  *
- * With flags.paidRename off, the free policy applies: one free change, then a free change after
- * the cooldown.
+ * With flags.paidRename off, only the configured introductory allowance is available.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import { ApiError, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import type { ProfileRow } from './profiles';
-import { changeNickname, validateNickname } from './profiles';
+import { validateNickname } from './profiles';
 
 import { balances, debit } from './wallet';
 
@@ -87,30 +86,23 @@ function remainingChanges(cfg: GameConfig, c: Counts, p: ProfileRow) {
 export async function renameQuote(sql: AnySql, cfg: GameConfig, p: ProfileRow, now: number): Promise<RenameQuoteDto> {
   const base = { nicknameMin: cfg.user.nicknameMin, nicknameMax: cfg.user.nicknameMax };
   const enabled = cfg.flags.paidRename;
+  const left = remainingChanges(cfg, await counts(sql, p.user_id), p);
   if (!enabled) {
-    // V6 rule: free once, then free after the cooldown
-    const cooling =
-      !p.nickname_free_change &&
-      p.nickname_changed_at &&
-      now - p.nickname_changed_at.getTime() < cfg.user.nicknameChangeCooldownMs;
     return {
       ...base,
       enabled: false,
-      free: true,
-      freeLeft: p.nickname_free_change ? 1 : 0,
+      free: left > 0,
+      freeLeft: left,
       price: 0,
       currency: cfg.user.nicknameChangeCurrency,
       balance: 0,
       resultingBalance: 0,
-      affordable: true,
-      cooldownUntil: cooling
-        ? new Date(p.nickname_changed_at!.getTime() + cfg.user.nicknameChangeCooldownMs).toISOString()
-        : null,
+      affordable: left > 0,
+      cooldownUntil: null,
       expiresAt: new Date(now + RENAME_QUOTE_MS).toISOString(),
       guestMustLink: false,
     };
   }
-  const left = remainingChanges(cfg, await counts(sql, p.user_id), p);
   const terms = renameTerms(cfg, now);
   const free = left > 0 || terms.price === 0;
   const w = await balances(sql, p.user_id);
@@ -142,22 +134,15 @@ export interface RenameExpect {
   expiresAt: string;
 }
 
-/**
- * Change the nickname under the V7 rules, or the V6 rule when V7 is off. Call inside a transaction under the route's
- * Idempotency-Key.
- */
+/** Change the nickname inside a transaction under the route's Idempotency-Key. */
 export async function renameNickname(
   tx: TxSql,
   cfg: GameConfig,
   userId: string,
   raw: string,
   now: number,
-  opts: { idempotencyKey?: string | null; expect?: RenameExpect | undefined },
-): Promise<{ nickname: string; kind: 'FREE' | 'PAID' | 'LEGACY'; charged: number; currency?: string }> {
-  if (!cfg.flags.paidRename) {
-    const r = await changeNickname(tx, cfg, userId, raw, now);
-    return { ...r, kind: 'LEGACY', charged: 0 };
-  }
+  opts: { idempotencyKey: string; expect?: RenameExpect | undefined },
+): Promise<{ nickname: string; kind: 'FREE' | 'PAID'; charged: number; currency?: string }> {
   // invalid names are refused before anything is read or charged
   const name = validateNickname(cfg, raw);
   const [p] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
@@ -165,9 +150,10 @@ export async function renameNickname(
   if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
   if (name === p.nickname) throw new ApiError('VALIDATION_FAILED', 'the new nickname is the same as the current one');
   const left = remainingChanges(cfg, await counts(tx, userId), p);
+  if (left <= 0 && !cfg.flags.paidRename) throw new ApiError('FEATURE_UNAVAILABLE', 'paid renames are disabled');
   const terms = renameTerms(cfg, now);
   const changeId = newId();
-  const key = opts.idempotencyKey ?? null;
+  const key = opts.idempotencyKey;
   let kind: 'FREE' | 'PAID' = 'FREE';
   let charged = 0;
   if (left <= 0 && terms.price > 0) {

@@ -114,16 +114,29 @@ Additive: every field older clients read (`topicId`, `name`, `category`, `tiers`
 run of the topic (`game.topic_progress.plays > 0`). Below 10 it is `null` so a small topic does not show a tiny number;
 guests are not counted. Pass rate is not in the public DTO.
 
+## Configure the catalogue's discovery orders in Directus
+
+- **推薦**: Set `ka_topics.featured_rank` to place an editorial pick (lower numbers first); use `sort` for the
+  remaining catalogue order and ties. Edit the selected topic's category and publish its release.
+- **熱門**: Actual distinct player counts, never hand-entered totals. Use `ka_topics.show_play_count` to control
+  whether an eligible count is public and participates in sorting; hidden counts remain private. Equal or
+  unavailable public counts fall back to the newest topics.
+- **最新**: Uses the first time a topic became visible in an activated release. An unactivated preview,
+  republish, or rollback does not reset that date. Use the topic's `visible_from` / `visible_to` to schedule it.
+- All three put playable topics before topics that cannot be challenged yet.
+
 ## App screens
 
-- **主題** (`app/(tabs)/topics.tsx`): search (name, description, tags), sort tabs 推薦 / 熱門 / 最新, category chips,
+- **主題** (`app/(tabs)/topics.tsx`): search (name, description, tags), sort tabs 推薦 / 熱門 / 最新, a searchable category picker with topic counts,
   filter chips 看圖題 / 文字題 / 選擇題 / 打字題 / 未完成 / 已完成 (OR inside a group, AND across groups), a two-column
-  grid of `TopicCard`s. The filtering and sorting rules are in `src/lib/topics.logic.ts` and its tests.
+  virtualized grid of `TopicCard`s. The filtering and sorting rules are in `src/lib/topics.logic.ts` and its tests.
 - **Topic detail** (`app/topic/[topicId].tsx`): cover, category, description, stars, players, questions per run,
   format tags, an answer-mode switch and the difficulties with stars and first-clear rewards. The footer button
   「讓我考考你！」 asks the server for an entry quote and shows the cost confirmation sheet; nothing is charged before
   確認開始.
 - **首頁** shelf 熱門主題 uses the same card and opens the detail page.
+- The list and detail share the same cached catalogue. After a run invalidates the catalogue, returning to
+  either screen refreshes it once so stars and progress are current; ordinary navigation does not force a refresh.
 
 ## Next
 

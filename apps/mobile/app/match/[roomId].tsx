@@ -6,9 +6,10 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter, type NativeStackNavigationOptions } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon } from '../../src/components/icons';
 import { ErrorView, LoadingView, PaperSheet, ReactionLine, SectionTitle } from '../../src/components/campus';
 import { useReaction } from '../../src/lib/use-reaction';
 import { VsBanner } from '../../src/components/game';
@@ -22,10 +23,17 @@ import {
   stickerId,
   type MatchSticker,
 } from '../../src/components/match';
-import { duelTurn, speedZones, topSpeedBonus, type RevealedPlayer } from '../../src/lib/gameplay-feedback.logic';
+import {
+  awardedSpeedBonus,
+  duelTurn,
+  speedZones,
+  topSpeedBonus,
+  type RevealedPlayer,
+} from '../../src/lib/gameplay-feedback.logic';
 import { useDisplay } from '../../src/state/display';
 import { ShareScore } from '../../src/components/ShareScore';
-import { QuestionView } from '../../src/components/QuestionView';
+import { StageViewport } from '../../src/components/StageViewport';
+import { QuestionCountdown, QuestionView } from '../../src/components/QuestionView';
 import { Certificate } from '../../src/components/results';
 import { SurvivalStage } from '../../src/components/survival';
 import { DuelStage, DuelTopicPicker } from '../../src/components/duel';
@@ -73,6 +81,7 @@ import type { AnswerMode, Me, PublicQuestion, Reveal, ServerEnvelope } from '../
 import { MatchSocket } from '../../src/lib/ws';
 import { useSocketWake } from '../../src/lib/ws-wake';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
+import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
@@ -558,12 +567,44 @@ function MatchScreen({ roomId }: { roomId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket, roomId]);
 
-  // Leaving a friend room also frees the player's room reservation (the global one-activity lock), even when the
-  // socket is already gone and the room never hears LEAVE. Ranked matches are left through the socket only.
-  const leave = () => {
+  // Release the reservation on hardware back as well as the explicit leave action; the socket may already be gone.
+  const closeMatch = useCallback(() => {
     sock.current?.close();
-    if (lobby?.kind !== 'RANKED') void api(`/v1/rooms/${roomId}/leave`, { method: 'POST' }).catch(() => undefined);
-    router.replace('/');
+    if (shouldLeaveFriendRoom(roomId, ticket, lobby?.kind, !!(end || csEnd || duelEnd)))
+      void api(`/v1/rooms/${roomId}/leave`, { method: 'POST' }).catch(() => undefined);
+  }, [ticket, lobby?.kind, end, csEnd, duelEnd, roomId]);
+  const leave = () => {
+    closeMatch();
+    router.dismissTo('/');
+  };
+  const backFromMatch = useCallback(() => {
+    closeMatch();
+    if (router.canGoBack()) router.back();
+    else router.dismissTo('/');
+  }, [closeMatch, router]);
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        backFromMatch();
+        return true;
+      });
+      return () => sub.remove();
+    }, [backFromMatch]),
+  );
+  const backOptions: NativeStackNavigationOptions = {
+    headerBackVisible: false,
+    headerLeft: ({ tintColor }) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="返回"
+        onPress={backFromMatch}
+        style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}
+      >
+        <View style={{ alignSelf: 'flex-start', transform: [{ rotate: '180deg' }] }}>
+          <Icon name="chevron" size={24} color={typeof tintColor === 'string' ? tintColor : palette.navy} />
+        </View>
+      </Pressable>
+    ),
   };
 
   const isHost = lobby?.hostId === me?.userId;
@@ -706,6 +747,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       );
       sock.current?.close();
       setTicket({
+        kind: 'ROOM',
         roomId: room.roomId,
         url: room.ws.url,
         ticket: room.ws.ticket,
@@ -736,11 +778,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   // the live stage is a dark studio: its header joins the stage; every other phase uses the light paper header
   const stageHeader = {
+    ...backOptions,
     headerStyle: { backgroundColor: '#0B1220' },
     headerTintColor: '#FFFFFF',
     headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: '#FFFFFF' },
   };
   const paperHeader = {
+    ...backOptions,
     headerStyle: { backgroundColor: palette.floor },
     headerTintColor: palette.navy,
     headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
@@ -750,7 +794,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (!ticket)
     return (
       <Screen>
-        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.replace('/battle')} />
+        <Stack.Screen options={backOptions} />
+        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.dismissTo('/battle')} />
       </Screen>
     );
 
@@ -810,8 +855,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
           {err && <Banner kind="error" text={err} />}
           {friendAgain}
-          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
+          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.dismissTo('/battle')} />
+          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
         </Certificate>
       </Screen>
     );
@@ -889,7 +934,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <Screen>
         <Stack.Screen
-          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位結果' : '本局戰報', ...paperHeader }}
+          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位回顧' : '對局回顧', ...paperHeader }}
         />
         {end.standings.length === 2 && resultOutcome(end.status === 'COMPLETED', allTied, myRank) ? (
           <ResultBanner outcome={resultOutcome(end.status === 'COMPLETED', allTied, myRank)!} />
@@ -899,7 +944,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             end.status === 'COMPLETED'
               ? duelText
                 ? `極限攻防　${duelText.score}`
-                : '本局戰報'
+                : '好友對局回顧'
               : end.status === 'NO_CONTEST'
                 ? '本場不計'
                 : '比賽中止'
@@ -963,8 +1008,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             </View>
           )}
           {ranked ? <Button label="快速下一場配對" icon="buzzer" onPress={quickQueue} /> : friendAgain}
-          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.replace('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.replace('/')} />
+          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.dismissTo('/battle')} />
+          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
         </Certificate>
       </Screen>
     );
@@ -973,83 +1018,97 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     return (
-      <Screen compactStage backdrop={stageBackdrop}>
+      <Screen scroll={false} compactStage backdrop={stageBackdrop}>
         <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
-        {connection}
-        {err && <Banner kind="error" text={err} />}
-        <View style={{ gap: 6 }}>
-          <ScoreStrip
-            players={board}
-            outfit={outfit.data}
-            outfits={outfits}
-            meId={me?.userId}
-            answered={
-              settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
-            }
-            revealed={!!reveal}
-            points={myReveal?.points}
-            burst={turn}
-            sticker={visibleSticker}
-          />
-          <View style={styles.progressRow}>
-            <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
-            <MatchEmotes
-              reveal={!!reveal}
-              questionIndex={question.questionIndex}
-              sendable={!!reveal && status === 'open'}
-              onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
-            />
-          </View>
-          <ClimaxRibbon tenths={climaxTenths} />
-        </View>
-        <QuestionView
-          key={question.questionIndex}
-          streak={streak}
-          total={rules?.questionCount ?? lobby?.settings?.questionCount}
-          stageHeight={216}
-          speedZones={speedZones(rules, question.limitMs)}
-          fastBonus={topSpeedBonus(myReveal, rules)}
-          voters={voters}
-          answerCorrect={myReveal?.correct}
-          question={question}
-          locked={locked}
-          reveal={
-            reveal
-              ? ({
-                  correctOptionId: reveal.correctOptionId,
-                  officialAnswer: reveal.officialAnswer,
-                  explanation: '',
-                  source: { text: '', url: null },
-                } satisfies Reveal)
-              : null
+        <StageViewport
+          pageKey={question?.questionId}
+          hud={
+            !reveal ? (
+              <QuestionCountdown
+                question={question}
+                total={questionCount}
+                zones={speedZones(rules, question.limitMs)}
+              />
+            ) : undefined
           }
-          graded={myReveal ? myReveal.correct : null}
-          myOptionId={myOption}
-          onAnswerOption={(id) => {
-            setMyOption(id);
-            cue('lock');
-            sock.current?.send('ANSWER', {
-              questionIndex: question.questionIndex,
-              answerMode: 'MULTIPLE_CHOICE',
-              optionId: id,
-            });
-          }}
-          onAnswerText={(text, pass) => {
-            cue('lock');
-            sock.current?.send('ANSWER', {
-              questionIndex: question.questionIndex,
-              answerMode: 'TEXT_ENTRY',
-              action: pass ? 'PASS' : 'SUBMIT',
-              ...(pass ? {} : { answerText: text }),
-            });
-          }}
-        />
-        {reveal && myReveal ? (
-          <ReactionLine
-            text={reaction(myReveal.correct ? 'correct' : 'wrong', `${roomId}:${question.questionIndex}`)}
-            tone={myReveal.correct ? 'good' : 'bad'}
+        >
+          {connection}
+          {err && <Banner kind="error" text={err} />}
+          <View style={{ gap: 6 }}>
+            <ScoreStrip
+              players={board}
+              outfit={outfit.data}
+              outfits={outfits}
+              meId={me?.userId}
+              answered={
+                settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
+              }
+              revealed={!!reveal}
+              points={myReveal?.points}
+              burst={turn}
+              sticker={visibleSticker}
+            />
+            <View style={styles.progressRow}>
+              <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
+              <MatchEmotes
+                reveal={!!reveal}
+                questionIndex={question.questionIndex}
+                sendable={!!reveal && status === 'open'}
+                onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+              />
+            </View>
+            <ClimaxRibbon tenths={climaxTenths} />
+          </View>
+          <QuestionView
+            key={question.questionIndex}
+            timerPinned
+            streak={streak}
+            total={rules?.questionCount ?? lobby?.settings?.questionCount}
+            stageHeight={216}
+            speedZones={speedZones(rules, question.limitMs)}
+            fastBonus={awardedSpeedBonus(myReveal, rules)}
+            voters={voters}
+            answerCorrect={myReveal?.correct}
+            question={question}
+            locked={locked}
+            reveal={
+              reveal
+                ? ({
+                    correctOptionId: reveal.correctOptionId,
+                    officialAnswer: reveal.officialAnswer,
+                    explanation: '',
+                    source: { text: '', url: null },
+                  } satisfies Reveal)
+                : null
+            }
+            graded={myReveal ? myReveal.correct : null}
+            myOptionId={myOption}
+            onAnswerOption={(id) => {
+              setMyOption(id);
+              cue('lock');
+              sock.current?.send('ANSWER', {
+                questionIndex: question.questionIndex,
+                answerMode: 'MULTIPLE_CHOICE',
+                optionId: id,
+              });
+            }}
+            onAnswerText={(text, pass) => {
+              cue('lock');
+              sock.current?.send('ANSWER', {
+                questionIndex: question.questionIndex,
+                answerMode: 'TEXT_ENTRY',
+                action: pass ? 'PASS' : 'SUBMIT',
+                ...(pass ? {} : { answerText: text }),
+              });
+            }}
           />
-        ) : null}
+          {reveal && myReveal ? (
+            <ReactionLine
+              text={reaction(myReveal.correct ? 'correct' : 'wrong', `${roomId}:${question.questionIndex}`)}
+              tone={myReveal.correct ? 'good' : 'bad'}
+            />
+          ) : null}
+        </StageViewport>
       </Screen>
     );
   }

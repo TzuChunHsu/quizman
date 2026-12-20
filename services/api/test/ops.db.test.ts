@@ -236,7 +236,7 @@ describe('ops projection (config.ops)', () => {
     const player = uid();
     const tok = await token(h, player);
     await call(h, 'GET', '/v1/me', { token: tok });
-    await call(h, 'POST', '/v1/me/nickname', { token: tok, body: { nickname: '測試玩家' } });
+    await call(h, 'POST', '/v1/me/nickname', { token: tok, idem: idemKey(), body: { nickname: '測試玩家' } });
     const del = await call(h, 'POST', '/v1/me/delete', { token: tok, body: { confirm: 'DELETE' } });
     expect(del.status, JSON.stringify(del.body.error)).toBe(200);
     const p1 = await signedCall(

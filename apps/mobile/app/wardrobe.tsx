@@ -210,6 +210,7 @@ export default function WardrobeScreen() {
     ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
     : null;
   const items = slotItems(w, current).filter((i) => !ownedOnly || i.owned);
+  const shown = items.length > 0 || ownedOnly;
   const titleName = art.title?.name;
 
   return (
@@ -220,7 +221,9 @@ export default function WardrobeScreen() {
             <Button
               label={`前往造型館（${toBuy.length} 件還沒擁有）`}
               kind="secondary"
-              onPress={() => router.push({ pathname: '/shop', params: { item: toBuy[0]!.itemId } })}
+              onPress={() =>
+                router.push({ pathname: '/shop', params: { item: toBuy[0]!.itemId, category: toBuy[0]!.type } })
+              }
             />
           )}
           <Button
@@ -318,8 +321,9 @@ export default function WardrobeScreen() {
           />
         ))}
       </Sheet>
-      {items.length === 0 ? (
-        <EmptyView text="這一類還沒有造型。" />
+      {ownedOnly && items.length === 0 ? <EmptyView text="這個部位還沒有收藏，仍可使用預設造型。" /> : null}
+      {!shown ? (
+        <EmptyView text="這個部位目前沒有其他造型。" />
       ) : (
         <View style={styles.grid}>
           <SlotTile

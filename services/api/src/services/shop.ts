@@ -93,6 +93,7 @@ async function catalogRows(
   now: number,
   page?: CatalogPageRequest,
   allowThemes = false,
+  selectedIds?: readonly string[],
 ) {
   const cursor = page?.cursor;
   return sql<CatalogRow[]>`
@@ -102,6 +103,7 @@ async function catalogRows(
       coalesce((to_jsonb(i) ->> 'unlock_only')::boolean, false) AS unlock_only,
       to_jsonb(i) -> 'acquisition' AS acquisition, to_jsonb(i) ->> 'shop_section' AS shop_section
     ${visibleCatalog(sql, releaseId, userId, now, page?.allowThemes ?? allowThemes)}
+    ${selectedIds ? sql`AND i.item_id = ANY(${selectedIds}::text[])` : sql``}
     ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
     ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
     ORDER BY i.sort, i.item_id
@@ -110,6 +112,19 @@ async function catalogRows(
 
 export async function listShop(sql: Sql, releaseId: string, userId: string | null, now: number, allowThemes = false) {
   return (await catalogRows(sql, releaseId, userId, now, undefined, allowThemes)).map(catalogItem);
+}
+
+/** The rotation supplies only its config-bounded picks (at most 30), never arbitrary client IDs. */
+export async function listRotationCards(
+  sql: Sql,
+  releaseId: string,
+  userId: string,
+  now: number,
+  allowThemes: boolean,
+  selectedIds: readonly string[],
+) {
+  if (!selectedIds.length) return [];
+  return (await catalogRows(sql, releaseId, userId, now, undefined, allowThemes, selectedIds)).map(catalogItem);
 }
 
 export async function listCatalogPage(

@@ -20,7 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon } from './cosmetics';
+import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
@@ -356,10 +356,27 @@ export function StudentId({
         ) : (
           avatar
         )}
-        <View style={{ flex: 1, gap: 4 }}>
-          <Display size={font.title} color={palette.white} numberOfLines={1}>
-            {name}
-          </Display>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn) ? (
+            <CosmeticNameplate
+              name={name}
+              art={outfit?.nameplate?.art}
+              cdn={outfit?.cdn}
+              title={outfit?.title?.name}
+              titleIcon={<CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={12} />}
+            />
+          ) : (
+            <>
+              <Display size={font.title} color={palette.white} numberOfLines={1}>
+                {name}
+              </Display>
+              {outfit?.title?.name ? (
+                <Text style={styles.embroideryDark} numberOfLines={1}>
+                  {outfit.title.name}
+                </Text>
+              ) : null}
+            </>
+          )}
           <Text style={styles.embroideryDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
             {alias}
           </Text>
@@ -377,13 +394,6 @@ export function StudentId({
           </Pressable>
         ) : null}
       </View>
-      <CosmeticNameplate
-        name={name}
-        art={outfit?.nameplate?.art}
-        cdn={outfit?.cdn}
-        title={outfit?.title?.name}
-        titleIcon={<CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={12} />}
-      />
       <View style={styles.sidXp}>
         <Text style={styles.sidXpText}>{xpLabel}</Text>
         <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
@@ -658,11 +668,13 @@ export function VsBanner({ left, right, caption }: { left: ReactNode; right: Rea
 export function Sheet({
   visible,
   onClose,
+  onDismiss,
   title,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
   title: string;
   children: ReactNode;
 }) {
@@ -670,7 +682,13 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const reduce = useGameplayReduceMotion();
   return (
-    <Modal visible={visible} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduce ? 'none' : 'slide'}
+      onRequestClose={onClose}
+      onDismiss={onDismiss}
+    >
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
         <ScrollView
