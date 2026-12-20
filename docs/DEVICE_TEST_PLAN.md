@@ -8,7 +8,7 @@ PASS only when it was run on a physical phone and the evidence below was saved.
 
 | Evidence                                               | Status                                                                                                                                                                  |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Android emulator (`QuizMan_Pixel_8`, x86_64 debug APK) | Built, installed, signed in with a dev player (Codex, `reports/windows-local-verification.md`). Campus UI walked through on 2026-12-10: see the emulator results below. |
+| Android emulator (`QuizMan_Pixel_8`, x86_64 debug APK) | Built, installed, signed in with a dev player (Codex, [local report][win]). Campus UI walked through on 2026-12-10: see the emulator results below.                     |
 | Physical Android phone                                 | NOT RUN                                                                                                                                                                 |
 | Physical iPhone                                        | NOT RUN (needs macOS/EAS and an Apple developer account)                                                                                                                |
 | OAuth (Google, Apple, Facebook) on device              | NOT RUN (needs provider apps and redirect allowlists)                                                                                                                   |
@@ -169,3 +169,5 @@ maestro test -e APP_ID=<installed-bundle-or-package-id> apps/mobile/.maestro/low
 ```
 
 Record the OS, device, build, release, app text scale and system accessibility settings. Verify the long text plus 16:9 fixture, four visible answer targets, reduced motion, short countdown, Traditional Chinese IME input, SFX, haptics and the system's privacy settings. The low-power toggle makes gameplay effects static and pauses background music, while the usual countdown and input remain interactive. No native-device test, frame-pacing benchmark or power measurement is recorded for these flows yet.
+
+[win]: https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/reports/windows-local-verification.md
