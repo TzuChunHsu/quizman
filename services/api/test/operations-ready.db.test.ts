@@ -3,7 +3,7 @@
  * home banner and a login popup, and unlock-only shop items. Rewards land in the append-only ledgers once, guests
  * never receive 汪鑽, and nothing here trusts a client-sent amount.
  */
-import { ACHIEVEMENTS, LEGACY_ACHIEVEMENT_IDS, type AchievementDef, type MissionDef } from '@ka/shared';
+import { ACHIEVEMENTS, type AchievementDef, type MissionDef } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { syntheticPublishBody, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { clearConfigCache, loadActiveConfig } from '../src/services/config-provider';
@@ -59,9 +59,9 @@ beforeAll(async () => {
     { expectedActive: null },
   );
   const m = b.manifest as typeof b.manifest & Record<string, unknown>;
-  // the 16 original achievements are on record as published, so a release may add to them but never drop them
+  // the built-in achievements are on record as published, so a release may add to them but never drop them
   m.achievements = [
-    ...ACHIEVEMENTS.filter((a) => (LEGACY_ACHIEVEMENT_IDS as readonly string[]).includes(a.id)).map((a) => ({
+    ...ACHIEVEMENTS.map((a) => ({
       ...a,
       reward: null, // their launch items live in the real catalog, not in this synthetic release
     })),
@@ -118,8 +118,8 @@ async function player(guest = false) {
 }
 
 const unlock = (userId: string, awardId: string) =>
-  h.admin`INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at, source_event)
-          VALUES (${userId}, ${awardId}, 'ACHIEVEMENT', 1, ${new Date(h.clock.now())}, 'test')`;
+  h.admin`INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at, source_event,unlock_release_id,definition_snapshot)
+          SELECT ${userId}, ${awardId}, 'ACHIEVEMENT', 1, ${new Date(h.clock.now())}, 'test',release_id,d FROM content.release_catalogs CROSS JOIN LATERAL jsonb_array_elements(payload) d WHERE release_id=${RELEASE} AND kind='ACHIEVEMENTS' AND d->>'id'=${awardId}`;
 
 const ledger = (userId: string, source: string) =>
   h.admin<{ currency: string; amount: number }[]>`
@@ -285,4 +285,64 @@ describe('lobby notices and unlock-only items', () => {
     );
     expect(item).toMatchObject({ unlockOnly: true, acquisition: ['ACHIEVEMENT'] });
   });
+});
+
+it('freezes earned rewards across a reprice and retirement, counts typing across modes and deduplicates runs', async () => {
+  const { recordStats, metricReader } = await import('../src/services/stats');
+  const p = await player();
+  const play = (mode: 'RANKED' | 'TOPIC', eventKey: string) =>
+    h.api.begin((tx) =>
+      recordStats(
+        tx,
+        { userId: p.userId, eventKey, mode, answerMode: 'TEXT_ENTRY', correct: 10, questions: 10 },
+        h.clock.now(),
+      ),
+    );
+  const ranked = await play('RANKED', 'match:' + uid());
+  expect(ranked).toContain('ops_coins');
+  expect(ranked).not.toContain('first_exam');
+  const key = 'run:' + uid();
+  expect(await play('TOPIC', key)).toEqual(expect.arrayContaining(['first_exam', 'perfect_1']));
+  expect(await play('TOPIC', key)).toEqual([]);
+  const read = await metricReader(h.api, p.userId);
+  expect(read('typedCorrect', 'ALL')).toBe(20);
+  expect(read('perfectSolo', 'ALL')).toBe(1);
+  const { canonicalJson, sha256 } = await import('@ka/shared');
+  const next = async (version: number) => {
+    const b = await syntheticPublishBody(
+      {
+        releaseId: 'r-ops-2',
+        seq: 2,
+        config: { ...TEST_CONFIG_LAYER, flags: { missions: true, achievementRewards: true } },
+      },
+      { expectedActive: RELEASE },
+    );
+    const m = {
+      ...b.manifest,
+      achievements: [
+        ...ACHIEVEMENTS.map((a) => ({ ...a, reward: null })),
+        { ...achievement('ops_coins', { coins: 25 }, 10), version },
+      ],
+    };
+    return publish(h.api, { ...b, manifest: m, manifestHash: await sha256(canonicalJson(m)) } as never, {
+      poolGate: 'warn',
+      reuseContentBanks: false,
+      activate: { expectedActive: RELEASE },
+      actor: 'test',
+      now: h.clock.now(),
+    });
+  };
+  await expect(next(1)).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  await next(2);
+  clearConfigCache();
+  const view = await call(h, 'GET', '/v1/me/achievements', { token: p.tok });
+  expect(view.body.data.claimableCount).toBe(2);
+  for (const id of ['ops_coins', 'ops_gems']) {
+    const claim = await call(h, 'POST', '/v1/me/achievements/' + id + '/claim', { token: p.tok, idem: idemKey() });
+    expect(claim.body.data).toMatchObject(
+      id === 'ops_coins' ? { coins: 100, credits: 1 } : { gems: 5, items: { granted: ['title_scholar'] } },
+    );
+  }
+  const claims = await h.admin`SELECT release_id FROM game.achievement_claims WHERE user_id=${p.userId}`;
+  expect(claims.map((r) => r.release_id)).toEqual([RELEASE, RELEASE]);
 });

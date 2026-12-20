@@ -30,6 +30,7 @@ export async function payReward(
   reward: RewardSpec,
   src: PayoutSource,
   now: number,
+  itemReleaseId?: string,
 ): Promise<RewardPaid> {
   const coins = reward.coins ?? 0;
   const credits = reward.credits ?? 0;
@@ -49,7 +50,7 @@ export async function payReward(
   }
   let items: RewardPaid['items'] = { granted: [], duplicates: [], skipped: [] };
   if (reward.items?.length) {
-    const releaseId = await activeReleaseId(tx);
+    const releaseId = itemReleaseId ?? (await activeReleaseId(tx));
     items = releaseId
       ? await grantItems(tx, releaseId, p.user_id, reward.items, 'REWARD')
       : { granted: [], duplicates: [], skipped: [...reward.items] };

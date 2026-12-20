@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
-  LEGACY_ACHIEVEMENT_IDS,
   LEGENDARY_ACHIEVEMENT_ITEMS,
   MILESTONES,
   catalogProblems,
@@ -14,15 +13,17 @@ describe('achievement and milestone definitions', () => {
   it('are well formed', () => {
     expect(definitionProblems()).toEqual([]);
   });
-  it('keep every original achievement id', () => {
-    const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
-    for (const id of LEGACY_ACHIEVEMENT_IDS) expect(ids.has(id)).toBe(true);
-    expect(LEGACY_ACHIEVEMENT_IDS.length).toBe(16);
+  it('protects all 120 distinct challenges and rejects stale definitions', () => {
+    expect(ACHIEVEMENTS).toHaveLength(120);
+    expect(new Set(ACHIEVEMENTS.map((a) => JSON.stringify(a.condition))).size).toBe(120);
+    expect(catalogProblems(ACHIEVEMENTS.slice(0, -1))).toContain(
+      'wardrobe_30: a published achievement cannot be removed',
+    );
+    expect(catalogProblems(ACHIEVEMENTS.map((a) => ({ ...a, version: 2 })))).toHaveLength(120);
   });
-  it('carry about fifty achievements with tiered rewards (operations-ready §1)', () => {
-    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(45);
-    expect(ACHIEVEMENTS.length).toBeLessThanOrEqual(60);
-    for (const a of ACHIEVEMENTS) {
+  it('keeps the 51 budgeted rewards', () => {
+    expect(ACHIEVEMENTS.filter((a) => a.reward)).toHaveLength(51);
+    for (const a of ACHIEVEMENTS.slice(0, 51)) {
       expect(a.reward, a.id).not.toBeNull();
       const r = a.reward!;
       if (a.rarity === 'common') {
