@@ -417,7 +417,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     const policy = cfg.rewards.classicV2;
     const chest = completed ? topicChest(t.questionCount, run.score, cfg.topic.starThresholdsPct) : 0;
     out.score = run.score;
-    if (policy) out.chestTier = chest;
+    out.chestTier = chest;
     const second = policy ? cfg.topic.firstClearCoins[base.difficulty] : 0;
     if (policy && completed) {
       const repeat = policy.repeats[base.difficulty][chest]!;

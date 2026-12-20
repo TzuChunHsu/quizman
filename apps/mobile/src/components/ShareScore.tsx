@@ -6,20 +6,30 @@ import { cardCopy, type CardResult } from '../lib/stage.logic';
 import { Button } from './ui';
 
 export function ShareScore({ result }: { result: CardResult }) {
+  return <StageShare copy={cardCopy(result)} />;
+}
+export function StageShare({ copy, profile = false }: { copy: ReturnType<typeof cardCopy>; profile?: boolean }) {
   const card = useRef<ComponentRef<typeof View>>(null);
   const [ready, setReady] = useState(false);
+  const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const copy = cardCopy(result);
-  const message = `我在 QuizMan ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
+
+  const message = profile
+    ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
+    : `我在考考你 ${copy.title}拿到 ${copy.value} ${copy.unit}，${copy.detail}。換你挑戰！`;
   const share = async () => {
     setBusy(true);
     let uri: string | undefined;
     try {
-      if (ready && card.current && (await Sharing.isAvailableAsync())) {
+      if (ready && backgroundReady && card.current && (await Sharing.isAvailableAsync())) {
         // iOS renders at device scale. Android's native module accepts pixels.
         const scale = Platform.OS === 'ios' ? PixelRatio.get() : 1;
         uri = await captureRef(card, { format: 'png', width: 1080 / scale, height: 1920 / scale, result: 'tmpfile' });
-        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: '分享成績' });
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          UTI: 'public.png',
+          dialogTitle: profile ? '分享玩家名片' : '分享戰報',
+        });
       } else await Share.share({ message });
     } catch {
       Alert.alert('無法分享圖卡', '可以改用文字分享。', [
@@ -42,12 +52,18 @@ export function ShareScore({ result }: { result: CardResult }) {
         style={s.hidden}
       >
         <View ref={card} collapsable={false} style={s.card}>
+          <Image
+            source={require('../../assets/p0/ranked-season-arena.webp')}
+            onLoad={() => loaded(true)}
+            style={[StyleSheet.absoluteFill, { opacity: 0.38 }]}
+            fadeDuration={0}
+          />
           <View style={s.top}>
             <Text allowFontScaling={false} style={s.brand}>
-              QuizMan
+              考考你
             </Text>
             <Text allowFontScaling={false} style={s.tag}>
-              考考你
+              {profile ? '玩家名片' : '本局戰報'}
             </Text>
           </View>
           <View style={s.paper}>
@@ -72,11 +88,17 @@ export function ShareScore({ result }: { result: CardResult }) {
             fadeDuration={0}
           />
           <Text allowFontScaling={false} style={s.call}>
-            換你挑戰，能超越我嗎？
+            {profile ? '加我好友，下一局一起玩！' : '換你挑戰，能超越我嗎？'}
           </Text>
         </View>
       </View>
-      <Button label="分享成績" kind="quiet" icon="share" busy={busy} onPress={() => void share()} />
+      <Button
+        label={profile ? '分享玩家名片與好友碼' : '分享戰報'}
+        kind="quiet"
+        icon="share"
+        busy={busy}
+        onPress={() => void share()}
+      />
     </View>
   );
 }
@@ -93,12 +115,21 @@ const s = StyleSheet.create({
   top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { fontSize: 26, color: '#F5C451', fontWeight: '900', letterSpacing: -1 },
   tag: { color: '#F6F4EF', fontSize: 15, fontWeight: '700', letterSpacing: 2 },
-  paper: { width: '100%', backgroundColor: '#F6F4EF', borderRadius: 22, padding: 20, alignItems: 'center', gap: 8 },
-  title: { fontSize: 20, color: '#9A2E14', fontWeight: '800', letterSpacing: 3 },
-  value: { fontSize: 68, width: '100%', textAlign: 'center', color: '#141824', fontWeight: '900', letterSpacing: -2 },
-  unit: { fontSize: 17, color: '#555B66', fontWeight: '600' },
+  paper: {
+    width: '100%',
+    backgroundColor: '#10233FEF',
+    borderColor: '#CA9C53',
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: { fontSize: 20, color: '#FFE7AE', fontWeight: '800', letterSpacing: 3 },
+  value: { fontSize: 68, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
+  unit: { fontSize: 17, color: '#D6EBF9', fontWeight: '600' },
   line: { height: 3, width: 36, borderRadius: 2, backgroundColor: '#C8401F', marginVertical: 10 },
-  detail: { fontSize: 16, color: '#141824', fontWeight: '700' },
+  detail: { textAlign: 'center', fontSize: 16, color: '#FFE4A2', fontWeight: '700' },
   mascot: { width: 124, height: 124 },
   call: { fontSize: 18, color: '#F6F4EF', fontWeight: '700' },
 });

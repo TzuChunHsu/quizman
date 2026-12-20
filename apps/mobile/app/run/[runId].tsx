@@ -173,6 +173,8 @@ function RunScreen({ runId }: { runId: string }) {
   useEffect(() => {
     if (!complete) return;
     let active = true;
+    if (run?.mode === 'TOPIC') void qc.invalidateQueries({ queryKey: ['topics'], refetchType: 'none' });
+    void qc.invalidateQueries({ queryKey: ['me', 'stats'], refetchType: 'none' });
     void qc.invalidateQueries({ queryKey: ['liveops'] });
     void qc.invalidateQueries({ queryKey: ['missions'] });
     void qc
@@ -186,7 +188,7 @@ function RunScreen({ runId }: { runId: string }) {
     return () => {
       active = false;
     };
-  }, [complete, qc]);
+  }, [complete, qc, run?.mode]);
 
   useEffect(() => {
     if (complete) cue(won ? 'victory' : 'defeat');

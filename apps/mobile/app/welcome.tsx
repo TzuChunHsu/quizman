@@ -34,7 +34,7 @@ function Lockup() {
       />
       <StageMark />
       <View style={styles.mascotWrap}>
-        <Image source={mascot} style={styles.mascot} accessibilityLabel="QuizMan 的柯基主持人" />
+        <Image source={mascot} style={styles.mascot} accessibilityLabel="考考你的柯基主持人" />
       </View>
       <Text style={[styles.tagline, { color: '#FFE4AA' }]}>燈亮了，換你上場。</Text>
     </View>

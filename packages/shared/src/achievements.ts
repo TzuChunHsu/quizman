@@ -218,7 +218,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     'classic_level_20',
     'CLASSIC',
     'legendary',
-    '鐵人考生',
+    '闖關鐵人',
     '經典模式單局通過 20 關。',
     c('bestLevels', 'CLASSIC', 20),
     { items: [LEGENDARY_ACHIEVEMENT_ITEMS.classic_level_20, 'title-iron-examinee'] },
@@ -283,7 +283,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     },
   ),
   // ---- 好友房與逛三園
-  a('room_first', 'SOCIAL', 'common', '同學會', '完成第一場好友房。', c('games', 'ROOM', 1), { coins: 60 }),
+  a('room_first', 'SOCIAL', 'common', '好友開局', '完成第一場好友房。', c('games', 'ROOM', 1), { coins: 60 }),
   a('room_10', 'SOCIAL', 'rare', '班上風雲人物', '完成 10 場好友房。', c('games', 'ROOM', 10), {
     coins: 200,
     items: ['title-class-star'],
@@ -296,8 +296,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   }),
   // ---- 成長：連續遊玩、任務、累積
   a('login_3', 'GROWTH', 'common', '三天打卡', '連續 3 天上線遊玩。', c('loginStreakBest', 'ALL', 3), { coins: 60 }),
-  a('login_7', 'GROWTH', 'rare', '一週全勤', '連續 7 天上線遊玩。', c('loginStreakBest', 'ALL', 7), { coins: 200 }),
-  a('login_30', 'GROWTH', 'epic', '全勤獎', '連續 30 天上線遊玩。', c('loginStreakBest', 'ALL', 30), {
+  a('login_7', 'GROWTH', 'rare', '連戰七日', '連續 7 天上線遊玩。', c('loginStreakBest', 'ALL', 7), { coins: 200 }),
+  a('login_30', 'GROWTH', 'epic', '三十日不缺席', '連續 30 天上線遊玩。', c('loginStreakBest', 'ALL', 30), {
     gems: 30,
     items: ['title-attendance'],
   }),

@@ -204,7 +204,7 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
   {
     id: 'title-geography',
-    name: '地理小老師',
+    name: '地圖行家',
     rarity: 'common',
     acquisition: ['SHOP'],
     description: '縣市首都一清二楚',
@@ -219,7 +219,7 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
   {
     id: 'title-thousand-right',
-    name: '千題學霸',
+    name: '千題達人',
     rarity: 'rare',
     acquisition: ['ACHIEVEMENT'],
     description: '累積答對 1,000 題',
@@ -247,7 +247,7 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
   {
     id: 'title-iron-examinee',
-    name: '鋼鐵考生',
+    name: '鋼鐵選手',
     rarity: 'legendary',
     acquisition: ['ACHIEVEMENT'],
     description: '經典模式闖過第 20 關',
@@ -261,7 +261,7 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
   {
     id: 'title-nine-star',
-    name: '九星考生',
+    name: '九星選手',
     rarity: 'epic',
     acquisition: ['ACHIEVEMENT'],
     description: '精通 5 個主題的九顆星',
@@ -296,7 +296,7 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
   {
     id: 'title-attendance',
-    name: '全勤考生',
+    name: '天天登場',
     rarity: 'epic',
     acquisition: ['ACHIEVEMENT'],
     description: '連續登入 30 天',
@@ -330,10 +330,10 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
     acquisition: ['MISSION'],
     description: '完成全部週任務的輪替獎勵之一',
   },
-  { id: 'title-early-bird', name: '早起考生', rarity: 'rare', acquisition: ['EVENT'], description: '活動限定' },
-  { id: 'title-night-owl', name: '夜貓考生', rarity: 'rare', acquisition: ['EVENT'], description: '活動限定' },
+  { id: 'title-early-bird', name: '晨間先鋒', rarity: 'rare', acquisition: ['EVENT'], description: '活動限定' },
+  { id: 'title-night-owl', name: '深夜玩家', rarity: 'rare', acquisition: ['EVENT'], description: '活動限定' },
   { id: 'title-festival', name: '節慶玩家', rarity: 'rare', acquisition: ['EVENT'], description: '節慶活動限定' },
-  { id: 'title-founder', name: '初代考生', rarity: 'limited', acquisition: ['EVENT'], description: '上線紀念活動限定' },
+  { id: 'title-founder', name: '初代玩家', rarity: 'limited', acquisition: ['EVENT'], description: '上線紀念活動限定' },
   { id: 'title-lucky', name: '今天手氣好', rarity: 'common', acquisition: ['EVENT'], description: '活動限定' },
   { id: 'title-community', name: '社群夥伴', rarity: 'rare', acquisition: ['REDEEM'], description: '社群兌換碼限定' },
   {
