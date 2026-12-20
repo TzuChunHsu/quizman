@@ -45,7 +45,7 @@ function toReveal(step: TutorialStep): Reveal {
     correctOptionId: step.kind === 'choice' ? step.correctId : null,
     officialAnswer: step.kind === 'text' ? (step.accepted[0] ?? null) : null,
     explanation: step.explanation,
-    source: { text: 'QuizMan 遊戲規則', url: null },
+    source: { text: '考考你遊戲規則', url: null },
   };
 }
 
@@ -138,7 +138,7 @@ export default function Tutorial() {
             <CorgiArt pose="tutorialPointing" size={56} />
             <Text style={styles.tipText}>{step.lesson}</Text>
           </View>
-          {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式考試超時會算答錯。" />}
+          {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式挑戰超時會算答錯。" />}
           <QuestionView
             key={step.id}
             question={question}

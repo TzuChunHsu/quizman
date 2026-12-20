@@ -77,12 +77,12 @@ export function PlayerRecord() {
       ) : stats.error ? (
         <ErrorView text={errorText(stats.error)} onRetry={() => void stats.refetch()} />
       ) : !stats.data || stats.data.scopes.length === 0 ? (
-        <EmptyView text="還沒有完成的考試。考完一場，成績會登記在這裡。" />
+        <EmptyView text="完成第一場挑戰後，就能在這裡看戰績。" />
       ) : (
         <View style={styles.report}>
           {all && (
             <View style={styles.tiles}>
-              <StatTile value={count(all.games)} label="考試場次" />
+              <StatTile value={count(all.games)} label="對局場次" />
               <StatTile value={count(all.correct)} label="答對題數" accent={palette.correct} />
               <StatTile value={pctText(all.accuracyPct)} label="正確率" />
               <StatTile value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" accent={palette.buzzer} />
@@ -259,7 +259,10 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
   return (
     <View
-      style={[styles.badge, bare && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: size }]}
+      style={[
+        styles.badge,
+        bare && { flex: 0, flexBasis: size, minWidth: size, width: size, height: size, alignSelf: 'center' },
+      ]}
       accessible={!bare}
       accessibilityLabel={`${title}，${RARITY_LABEL[a.rarity]}，${on ? '已解鎖' : progress ? `進度 ${progress}` : '未解鎖'}`}
     >
@@ -267,7 +270,7 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
         style={[
           styles.badgeDisc,
           { width: size, height: size, borderRadius: size / 2, borderColor: on ? rim : palette.line },
-          on ? { backgroundColor: palette.plaster } : styles.badgeOff,
+          on ? { backgroundColor: 'transparent', borderWidth: 0 } : styles.badgeOff,
         ]}
       >
         {a.hidden && !on ? (
@@ -355,7 +358,7 @@ const useStyles = makeThemedStyles((palette) =>
     badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
     badge: { flex: 1, alignItems: 'center', gap: 4 },
     badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
-    badgeOff: { backgroundColor: 'transparent', borderStyle: 'dashed' },
+    badgeOff: { borderWidth: 0, backgroundColor: 'transparent', borderStyle: 'dashed' },
     badgeArtLocked: { opacity: 0.6 },
     badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },

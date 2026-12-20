@@ -41,7 +41,7 @@ const ach = (
 describe('profile record formatting', () => {
   it('labels scopes and shows no record instead of 0 %', () => {
     expect(scopeLabel('ALL', labels)).toBe('全部');
-    expect(scopeLabel('TOPIC:TEXT_ENTRY', labels)).toBe('主題考試・打字');
+    expect(scopeLabel('TOPIC:TEXT_ENTRY', labels)).toBe('主題挑戰・打字');
     expect(pctText(null)).toBe('尚無紀錄');
     expect(pctText(0)).toBe('0%');
   });

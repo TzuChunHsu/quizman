@@ -80,7 +80,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="shop" options={{ title: '造型館', headerTitle: '造型館' }} />
       <Tabs.Screen
         name="profile"
-        options={{ title: '我的', headerTitle: '我的', headerRight: () => <SettingsGear /> }}
+        options={{ title: '玩家', headerTitle: '玩家中心', headerRight: () => <SettingsGear /> }}
       />
     </Tabs>
   );

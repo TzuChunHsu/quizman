@@ -76,12 +76,6 @@ export type RenameState =
 
 /** What the sheet shows and what its main button does, for one quote. */
 export function renameState(q: RenameQuote, now: number): RenameState {
-  if (q.free)
-    return {
-      kind: 'free',
-      text: q.enabled && q.freeLeft > 0 ? `這次改名免費（還有 ${q.freeLeft} 次免費機會）。` : '這次改名免費。',
-      button: '免費改名',
-    };
   if (q.cooldownUntil && Date.parse(q.cooldownUntil) > now) {
     const t = new Date(q.cooldownUntil);
     return {
@@ -90,6 +84,12 @@ export function renameState(q: RenameQuote, now: number): RenameState {
       button: '知道了',
     };
   }
+  if (q.free)
+    return {
+      kind: 'free',
+      text: q.enabled && q.freeLeft > 0 ? `這次改名免費（還有 ${q.freeLeft} 次免費機會）。` : '這次改名免費。',
+      button: '免費改名',
+    };
   const name = currencyName(q.currency);
   if (q.guestMustLink)
     return { kind: 'link', text: `改名需要 ${q.price} ${name}。綁定帳號後才能付費改名。`, button: '去綁定' };

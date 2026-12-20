@@ -10,7 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { TrialEntry } from '../src/components/TrialEntry';
@@ -273,7 +273,7 @@ function LinkReminder() {
   );
 }
 
-/** 停課公告: the published maintenance flag or a MAINTENANCE answer covers the app until the flag is lifted. */
+/** 維護公告: the published maintenance flag or a MAINTENANCE answer covers the app until the flag is lifted. */
 function MaintenanceScreen() {
   const styles = useStyles();
   const on = useService((x) => x.maintenance);
@@ -281,33 +281,40 @@ function MaintenanceScreen() {
   if (!on) return null;
   return (
     <View accessibilityViewIsModal style={StyleSheet.absoluteFill}>
-      <Floor style={{ justifyContent: 'center', padding: 32, gap: 16, alignItems: 'center' }}>
-        <View style={styles.notice}>
-          <Text style={styles.noticeHead}>停課公告</Text>
-          <Image
-            source={STATE_ART.offline}
-            style={{ width: 160, height: 160 }}
-            contentFit="contain"
-            accessible={false}
-          />
-          <Title>系統維護中</Title>
-          <Body style={{ textAlign: 'center' }}>
-            遊戲內容或伺服器正在準備中，完成後就能繼續。已經入帳的獎勵和紀錄都會保留。
-          </Body>
-        </View>
-        <TrialEntry />
-        <Button
-          label="重新查看"
-          kind="secondary"
-          icon="refresh"
-          busy={busy}
-          onPress={() => {
-            setBusy(true);
-            void queryClient
-              .refetchQueries({ queryKey: configKey, exact: true, type: 'active' }, { cancelRefetch: false })
-              .finally(() => setBusy(false));
-          }}
+      <Floor style={{ backgroundColor: '#0E1B31' }}>
+        <Image
+          source={require('../assets/battle/stage-default.webp')}
+          style={[StyleSheet.absoluteFill, { opacity: 0.78 }]}
+          accessible={false}
         />
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 26, gap: 18, alignItems: 'center' }}
+        >
+          <View style={styles.notice}>
+            <Text style={styles.noticeHead}>維護公告</Text>
+            <Image
+              source={STATE_ART.offline}
+              style={{ width: 160, height: 160 }}
+              contentFit="contain"
+              accessible={false}
+            />
+            <Title>系統維護中</Title>
+            <Body style={{ textAlign: 'center' }}>我們正在調整舞台。稍後再回來，你的戰績和已入帳的獎勵都會保留。</Body>
+          </View>
+          <TrialEntry />
+          <Button
+            label="重新連線"
+            kind="secondary"
+            icon="refresh"
+            busy={busy}
+            onPress={() => {
+              setBusy(true);
+              void queryClient
+                .refetchQueries({ queryKey: configKey, exact: true, type: 'active' }, { cancelRefetch: false })
+                .finally(() => setBusy(false));
+            }}
+          />
+        </ScrollView>
       </Floor>
     </View>
   );
@@ -339,7 +346,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderWidth: 1,
       borderColor: palette.line,
       borderTopWidth: 8,
-      borderTopColor: palette.buzzer,
+      borderTopColor: palette.chalk,
       padding: 24,
     },
     noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.buzzerDeep, letterSpacing: 8 },

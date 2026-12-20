@@ -10,7 +10,7 @@ export const STUDIO_CONTACT = {
 } as const;
 
 export function supportMailUrl(appVersion: string, publicAlias: string | null): string {
-  const subject = 'QuizMan 考考你 問題回報';
+  const subject = '考考你 問題回報';
   const body = [
     '請描述發生的事、時間和畫面上的訊息：',
     '',

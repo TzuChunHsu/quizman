@@ -5,7 +5,7 @@
 export const API_ERROR_TEXT: Readonly<Record<string, string>> = {
   INSUFFICIENT_FUNDS: '餘額不足。',
   POOL_UNAVAILABLE: '題庫暫時不足，這個難度先休息一下。',
-  ACTIVE_RUN_EXISTS: '你還有一場未完成的考試。',
+  ACTIVE_RUN_EXISTS: '你還有一場未完成的挑戰。',
   QUEUE_CLOSED: '排位目前未開放，請看開放時段。',
   MODE_DISABLED: '此功能暫時關閉。',
   MAINTENANCE: '系統維護中。',

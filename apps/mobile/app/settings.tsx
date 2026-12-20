@@ -196,7 +196,7 @@ export default function SettingsScreen() {
                 label="音量"
                 options={VOLUME_STEPS}
                 value={settings.volume ?? 100}
-                disabled={!soundOn && !settings.bgm}
+                disabled={!soundOn && !toggleValue(settings, display, 'bgm')}
                 onChange={(v) => void patch('volume', v)}
               />
             )}
@@ -261,7 +261,7 @@ export default function SettingsScreen() {
         <MenuRow first icon="logout" label="登出" onPress={() => void supabase.auth.signOut()} />
         <MenuRow icon="trash" label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
       </MenuGroup>
-      <Text style={styles.version}>QuizMan 考考你　版本 {version}</Text>
+      <Text style={styles.version}>考考你　版本 {version}</Text>
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
         <Body>帳號、暱稱、收藏與紀錄會被刪除，無法復原。交易紀錄依法保留去識別化資料。</Body>

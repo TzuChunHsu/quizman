@@ -90,7 +90,7 @@ export default function History() {
         <EmptyView
           text={
             tab === 'SOLO'
-              ? '還沒有單人紀錄。玩一場經典闖關或主題考試吧。'
+              ? '還沒有單人紀錄。玩一場經典闖關或主題挑戰吧。'
               : tab === 'SURVIVAL'
                 ? '近七天沒有逛三園紀錄。'
                 : '還沒有對戰紀錄。開個好友房試試？'

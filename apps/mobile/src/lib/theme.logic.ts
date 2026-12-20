@@ -27,7 +27,7 @@ const shared = {
 export const PALETTES = {
   light: {
     ...shared,
-    floor: '#F6F4EF',
+    floor: '#EBEFF5',
     plaster: '#FFFFFF',
     wainscot: '#EEEAE2',
     wainscotDeep: '#1F7A55',
@@ -42,7 +42,7 @@ export const PALETTES = {
     buzzerSoft: '#FBE7E1',
     buzzerFill: '#9A2E14',
     chalkDeep: '#7D5F00',
-    board: '#141824',
+    board: '#102440',
     boardDeep: '#0C0F17',
     gold: '#8C6D33',
     goldSoft: '#F7EEDB',
@@ -59,8 +59,8 @@ export const PALETTES = {
   },
   dark: {
     ...shared,
-    floor: '#101216',
-    plaster: '#191C22',
+    floor: '#091426',
+    plaster: '#162740',
     wainscot: '#22262F',
     wainscotDeep: '#62CC98',
     navy: '#C7D1EC',
@@ -74,7 +74,7 @@ export const PALETTES = {
     buzzerSoft: '#3A1E17',
     buzzerFill: '#A8361A',
     chalkDeep: '#E6BC4A',
-    board: '#0B0D12',
+    board: '#08172E',
     boardDeep: '#06070A',
     gold: '#CFAE6B',
     goldSoft: '#332A1A',

@@ -5,6 +5,8 @@
 import { type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -53,16 +55,21 @@ export function Screen({
   return (
     <Floor>
       {backdrop}
-      <SafeAreaView style={{ flex: 1 }} edges={edges}>
-        {scroll ? (
-          <ScrollView contentContainerStyle={[pad, contentColumn]} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
-        )}
-        {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
-      </SafeAreaView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
+        <SafeAreaView style={{ flex: 1 }} edges={edges}>
+          {scroll ? (
+            <ScrollView
+              contentContainerStyle={[pad, contentColumn, { flexGrow: 1 }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
+          )}
+          {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Floor>
   );
 }
@@ -409,6 +416,11 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     card: {
+      shadowColor: '#071A32',
+      shadowOpacity: 0.13,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
       borderRadius: radius.tile,
       padding: space.lg,
       borderWidth: 1,

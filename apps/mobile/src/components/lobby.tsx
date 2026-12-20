@@ -1,3 +1,4 @@
+import { StageMark } from './StageMark';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -10,8 +11,9 @@ import { usePalette, DISPLAY_FONT } from '../theme';
 import { ProgressBar } from './campus';
 
 const modes = {
+  board: require('../../assets/p0/badge-ranked-wins-100.webp'),
   topics: require('../../assets/p0/mode-topic.webp'),
-  ranked: require('../../assets/p0/mode-ranked.webp'),
+  ranked: require('../../assets/battle/state-matchmaking.webp'),
   room: require('../../assets/p0/mode-friends.webp'),
   duel: require('../../assets/p0/mode-duel.webp'),
   survival: require('../../assets/p0/mode-survival.webp'),
@@ -46,7 +48,7 @@ export function ModeCard({
       })}
     >
       <Image source={modes[mode]} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      <View style={{ paddingBottom: small ? 8 : 6, paddingHorizontal: 2 }}>
+      <View style={{ backgroundColor: '#0A1A3299', paddingTop: 5, paddingBottom: small ? 8 : 6, paddingHorizontal: 2 }}>
         <Text
           adjustsFontSizeToFit
           numberOfLines={1}
@@ -95,12 +97,7 @@ export function Hero({
         accessible={false}
       />
       <View style={{ width: '45%', marginLeft: '4%', gap: compact ? 6 : 10 }}>
-        <Image
-          source={require('../../assets/p0/quizman-wordmark-light.webp')}
-          style={{ width: '90%', aspectRatio: 10 / 3 }}
-          contentFit="contain"
-          accessibilityLabel="QuizMan"
-        />
+        <StageMark compact />{' '}
         {!compact && (
           <Text style={[s.label, { fontSize: 13, textAlign: 'left' }]} numberOfLines={1}>
             經典闖關 · {cost}

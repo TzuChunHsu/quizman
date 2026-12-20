@@ -128,7 +128,7 @@ export async function signInWithProvider(provider: Provider) {
   return exclusive.run(async () => {
     const out = await runProvider(provider, (await currentSession())?.user.is_anonymous === true);
     if (out.kind === 'error') throw new Error(out.message);
-    if (out.kind === 'identity_exists') throw new Error('這個帳號已經綁在另一個 QuizMan 帳號上。');
+    if (out.kind === 'identity_exists') throw new Error('這個帳號已經綁在另一個 考考你帳號上。');
     return out.kind === 'linked';
   });
 }

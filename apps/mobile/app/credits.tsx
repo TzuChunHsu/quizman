@@ -125,13 +125,19 @@ export default function CreditsScreen() {
         accessible
         accessibilityLabel={`免費${pc} ${c.free} 個，上限 ${c.freeCap}；備用 ${c.reserve} 個`}
       >
-        <Text style={styles.cardTitle}>{pc}集點卡</Text>
-        <View style={styles.slots}>
-          {Array.from({ length: c.freeCap }, (_, i) => (
-            <View key={i} style={[styles.slot, i < c.free ? styles.slotOn : null]}>
-              {i < c.free ? <ResourceIcon kind="play_credit" size={30} /> : null}
-            </View>
-          ))}
+        <ResourceIcon kind="play_credit" size={58} />
+        <Text style={styles.cardTitle}>
+          {pc}
+          {c.free >= c.freeCap ? '已回滿' : '充能中'}
+        </Text>
+        <View style={{ width: '100%', height: 12, borderRadius: 8, backgroundColor: palette.line, overflow: 'hidden' }}>
+          <View
+            style={{
+              width: `${100 * Math.min(1, c.free / Math.max(1, c.freeCap))}%`,
+              height: 12,
+              backgroundColor: palette.chalk,
+            }}
+          />
         </View>
         <Text style={styles.count}>
           免費 <Text style={styles.big}>{c.free}</Text> / {c.freeCap}
@@ -140,11 +146,11 @@ export default function CreditsScreen() {
           <View style={styles.timer}>
             <Icon name="clock" size={16} color={palette.navy} />
             <Text style={styles.timerText}>
-              下一個免費{pc}：{formatDuration(next)}
+              讓大腦喘口氣，再過 {formatDuration(next)} 恢復 1 點{pc}
             </Text>
           </View>
         ) : c.free >= c.freeCap ? (
-          <Text style={styles.timerText}>免費的已經集滿了，先去考一場吧。</Text>
+          <Text style={styles.timerText}>靈感滿了，來挑戰一局吧！</Text>
         ) : null}
         {c.fullAt ? (
           <Text style={styles.note}>
@@ -272,8 +278,8 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     offerPressed: { borderBottomWidth: 1, marginTop: lip.md },
-    offerSide: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+    offerSide: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.xs },
     offerNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-    offerNote: { marginLeft: 'auto', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
+    offerNote: { flexShrink: 1, textAlign: 'right', color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
   }),
 );

@@ -373,7 +373,7 @@ export default function Room() {
 }
 
 export async function shareInvite(code: string, url: string) {
-  await Share.share({ message: `來 QuizMan 考考你一起比賽！房號 ${code}\n${url}` });
+  await Share.share({ message: `來 考考你一起比賽！房號 ${code}\n${url}` });
 }
 
 const useStyles = makeThemedStyles((palette) =>

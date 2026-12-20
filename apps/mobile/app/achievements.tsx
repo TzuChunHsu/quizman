@@ -86,7 +86,6 @@ export default function AchievementsScreen() {
 
   const refreshAfterClaim = async () => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ['me', 'achievements'] }),
       qc.invalidateQueries({ queryKey: ['me'] }),
       qc.invalidateQueries({ queryKey: ['credits'] }),
       qc.invalidateQueries({ queryKey: ['wardrobe'] }),
@@ -112,6 +111,8 @@ export default function AchievementsScreen() {
       setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
       await refreshAfterClaim();
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'INVALID_STATE')
+        void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
       setClaiming(null);
@@ -151,6 +152,8 @@ export default function AchievementsScreen() {
       });
       await refreshAfterClaim();
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'INVALID_STATE')
+        void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
       setClaiming(null);
@@ -367,7 +370,13 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.sm,
       paddingHorizontal: space.md,
     },
-    row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, alignItems: 'flex-start' },
+    row: {
+      paddingHorizontal: 6,
+      flexDirection: 'row',
+      gap: space.md,
+      paddingVertical: space.md,
+      alignItems: 'flex-start',
+    },
     rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
     title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },

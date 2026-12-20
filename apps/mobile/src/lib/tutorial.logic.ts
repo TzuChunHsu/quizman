@@ -57,7 +57,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   {
     kind: 'choice',
     id: 't-lock',
-    lesson: '時間條跑完前作答。正式考試超時會算答錯。',
+    lesson: '時間條跑完前作答。正式挑戰超時會算答錯。',
     prompt: '按下送出之後，答案還能改嗎？',
     options: [
       { id: 'a', text: '時間到之前都能改' },

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { SpeechBubble } from '../src/components/campus';
+import { StageMark } from '../src/components/StageMark';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
 import { friendCodeInput, normalizeFriendCode } from '../src/lib/social.logic';
@@ -19,30 +19,24 @@ import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
-import { DISPLAY_FONT, font, useScheme, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const mascot = require('../assets/feedback/onboarding_corgi_buzzer.webp');
 
 function Lockup() {
-  const scheme = useScheme();
   const styles = useStyles();
   return (
     <View style={styles.lockup}>
-      <SpeechBubble text="讓我考考你！" size={font.hero + 4} />
+      <Image
+        source={require('../assets/p0/ranked-season-arena.webp')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
+        accessible={false}
+      />
+      <StageMark />
       <View style={styles.mascotWrap}>
         <Image source={mascot} style={styles.mascot} accessibilityLabel="QuizMan 的柯基主持人" />
       </View>
-      <Image
-        source={
-          scheme === 'dark'
-            ? require('../assets/p0/quizman-wordmark-light.webp')
-            : require('../assets/p0/quizman-wordmark.webp')
-        }
-        accessibilityLabel="QuizMan 考考你"
-        style={{ width: 180, height: 54 }}
-        contentFit="contain"
-      />
-      <Text style={styles.tagline}>懂得多，不如答得快。</Text>
+      <Text style={[styles.tagline, { color: '#FFE4AA' }]}>燈亮了，換你上場。</Text>
     </View>
   );
 }
@@ -224,7 +218,15 @@ export default function Welcome() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    lockup: { alignItems: 'center', paddingTop: space.xxl, gap: space.xs },
+    lockup: {
+      backgroundColor: '#172A46',
+      borderRadius: 24,
+      overflow: 'hidden',
+      padding: 20,
+      alignItems: 'center',
+      paddingTop: space.xxl,
+      gap: space.xs,
+    },
     appleButton: { height: 48, width: '100%' },
     wordmark: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.display, letterSpacing: 2 },
     mascotWrap: {
