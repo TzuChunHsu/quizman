@@ -1,0 +1,11 @@
+# Fitting studio: optional artwork
+
+Existing bundled stages and player cosmetic art are functional. These are distinct upgrade compositions, not required to deploy. Use flattened sRGB WebP and keep an editable 2× master. No words, badges, UI frames or player names baked into the image.
+
+| Suggested filename            | Delivery                        | Subject and framing                                                                                                                                          | Overlay safe area                                                                                                    |
+| ----------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `wardrobe-fit-stage.webp`     | 1200 × 600, opaque, ≤ 125 KB    | Low camera, slightly off-axis view across a private TV green-room platform. Amber floor bounce, midnight blue velvet, a brushed metal rail, no mascot.       | Keep x:30–70% and y:14–76% dark and clear for the player avatar and nameplate. Side lighting stays outside x:22–78%. |
+| `wardrobe-sticker-stage.webp` | 960 × 480, opaque, ≤ 95 KB      | Top-down view of a broadcast desk, subtle warm faders/sound panel, avoid the portrait shot from the fitting stage.                                           | Quiet center x:18–82%, with no patterns behind stickers and labels.                                                  |
+| `wardrobe-match-rival.webp`   | 512 × 512, transparent, ≤ 65 KB | Distinct challenger corgi in right-facing three-quarter profile, one focused eye and a red team scarf. No buzzer or repeat of the lobby's front-facing grin. | Keep muzzle, eyes, and ears inside centered 78% circle; no hard white matte.                                         |
+
+Keep warm highlights below the avatar or on the outer edges. Check 320px and 430px phone crops. Never place text over uncovered highlights; labels use opaque game chrome for contrast.

@@ -1,3 +1,5 @@
+import { ArenaTile } from '../../src/components/arena-stage';
+import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { Hero, ModeCard, Goal } from '../../src/components/lobby';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -177,12 +179,13 @@ function HomeContent({ night }: { night?: boolean }) {
   return (
     <Floor>
       <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          {homeRankedOptions.map(({ mode, title, art }) => (
-            <ModeCard
+        <View style={{ gap: space.sm }}>
+          {homeRankedOptions.map(({ mode, title }) => (
+            <ArenaTile
               key={mode}
-              mode={art}
+              variant={mode === 'TEXT_ENTRY' ? 'duel' : 'quick'}
               title={title}
+              disabled={mode === 'TEXT_ENTRY' && !d.quizDuel.ranked}
               caption={m.isGuest ? '需綁定帳號' : mode === 'TEXT_ENTRY' && !d.quizDuel.ranked ? '尚未開放' : '排位賽'}
               onPress={() => {
                 if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
@@ -308,7 +311,9 @@ function HomeContent({ night }: { night?: boolean }) {
               onPress={() => router.push('/missions')}
               accessibilityRole="button"
               style={{
-                backgroundColor: palette.plaster,
+                backgroundColor: ink.panel,
+                borderWidth: 1,
+                borderColor: ink.seam,
                 borderRadius: 16,
                 paddingHorizontal: 16,
                 flexDirection: 'row',
@@ -316,7 +321,7 @@ function HomeContent({ night }: { night?: boolean }) {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ color: palette.ink, fontSize: 18, fontWeight: '800' }}>每日任務　›</Text>
+              <Text style={{ color: ink.ink, fontSize: 18, fontWeight: '800' }}>每日任務　›</Text>
               <Image
                 source={require('../../assets/p0/daily-mission-board.webp')}
                 style={{ width: 112, height: 75 }}
@@ -386,6 +391,7 @@ function HomeContent({ night }: { night?: boolean }) {
               <TopicCard
                 key={t.topicId}
                 topic={t}
+                stage
                 width={184}
                 lowData={lowData}
                 onPress={() => router.push(`/topic/${t.topicId}`)}

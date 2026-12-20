@@ -169,6 +169,8 @@ export const SettingsPatchZ = z.strictObject({
   feverSfx: z.boolean().optional(),
   lockSfx: z.boolean().optional(),
   volume: z.number().int().min(0).max(100).optional(),
+  bgmVolume: z.number().int().min(0).max(100).optional(),
+  sfxVolume: z.number().int().min(0).max(100).optional(),
   haptics: z.boolean().optional(),
   reduceMotion: z.boolean().optional(),
   lowPowerMode: z.boolean().optional(),

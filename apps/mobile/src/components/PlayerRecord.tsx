@@ -1,6 +1,6 @@
 /**
- * Profile record (handoff D, NEW-PROF-01..04): server statistics, achievements and milestones, drawn as a school
- * report card (成績單), a badge board and progress rulers. Presentation only: every number comes from
+ * Profile record (handoff D, NEW-PROF-01..04): server statistics, achievements and milestones, drawn as a broadcast
+ * scoreboard, a badge board and progress rulers. Presentation only: every number comes from
  * GET /v1/me/stats and GET /v1/me/achievements.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,6 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { api, errorText } from '../lib/api';
 import {
   RARITY_LABEL,
-  collectionText,
   milestoneText,
   orderedScopes,
   pctText,
@@ -27,10 +26,10 @@ import { legendBadges } from '../lib/legend-badges';
 import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
-import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from './campus';
-import { StatTile } from './game';
-import { Icon } from './icons';
-import { Body, Button } from './ui';
+import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
+import { stageChrome as ink } from '../lib/stage-chrome';
+import { Icon, type IconName } from './icons';
+import { Body } from './ui';
 
 /** The profile shows the first few (unlocked newest first, then closest to done); the rest are on /achievements. */
 const PREVIEW_COUNT = 4;
@@ -71,7 +70,12 @@ export function PlayerRecord() {
 
   return (
     <>
-      <SectionTitle>戰績</SectionTitle>
+      <View style={styles.section}>
+        <Icon name="flag" size={22} color={ink.gold} />
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          戰績
+        </Text>
+      </View>
       {stats.isLoading ? (
         <SkeletonRows rows={3} />
       ) : stats.error ? (
@@ -82,10 +86,21 @@ export function PlayerRecord() {
         <View style={styles.report}>
           {all && (
             <View style={styles.tiles}>
-              <StatTile value={count(all.games)} label="對局場次" />
-              <StatTile value={count(all.correct)} label="答對題數" accent={palette.correct} />
-              <StatTile value={pctText(all.accuracyPct)} label="正確率" />
-              <StatTile value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" accent={palette.buzzer} />
+              <ScoreCell value={count(all.games)} label="對局場次" color={ink.gold} icon="flag" />
+              <ScoreCell value={count(all.correct)} label="答對題數" color={ink.ice} icon="check" />
+              <ScoreCell
+                value={pctText(all.accuracyPct)}
+                label="正確率"
+                color={ink.ice}
+                icon="sparkle"
+                accuracy={all.accuracyPct}
+              />
+              <ScoreCell
+                value={all.bestStreak ? count(all.bestStreak) : '—'}
+                label="最高連對"
+                color={ink.flame}
+                icon="medal"
+              />
             </View>
           )}
           <View style={styles.table} accessibilityLabel="各模式戰績">
@@ -101,27 +116,32 @@ export function PlayerRecord() {
           </View>
           <View style={styles.reportFoot}>
             <Text style={styles.footText}>主題三星 {stats.data.threeStarTiers} 個難度</Text>
-            {collectionText(stats.data.collection) ? (
-              <Text style={styles.footText}>{collectionText(stats.data.collection)}</Text>
-            ) : null}
           </View>
-          <Button
-            label={showAll ? '收起作答方式細項' : '依作答方式細分'}
-            kind="quiet"
-            onPress={() => setShowAll((v) => !v)}
-          />
+          {scopes.some((scope) => scope.scope.includes(':')) && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAll }}
+              onPress={() => setShowAll((value) => !value)}
+              style={styles.splitButton}
+            >
+              <Text style={styles.splitText}>{showAll ? '收起作答方式' : '查看各作答方式'}</Text>
+              <Icon name="chevron" size={17} color={ink.gold} />
+            </Pressable>
+          )}
         </View>
       )}
 
-      <SectionTitle
-        right={
-          awards.data ? (
-            <Text style={styles.count}>{`${awards.data.unlockedCount} / ${awards.data.total}`}</Text>
-          ) : undefined
-        }
-      >
-        成就徽章
-      </SectionTitle>
+      <View style={styles.section}>
+        <Icon name="medal" size={22} color={ink.gold} />
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { flex: 1 }]}>
+          成就徽章
+        </Text>
+        {awards.data ? (
+          <Text style={styles.count}>
+            {awards.data.unlockedCount} / {awards.data.total}
+          </Text>
+        ) : null}
+      </View>
       {awards.isLoading ? (
         <SkeletonRows rows={2} />
       ) : awards.error ? (
@@ -150,7 +170,9 @@ export function PlayerRecord() {
             </View>
           </Pressable>
 
-          <SectionTitle>里程碑</SectionTitle>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            里程碑
+          </Text>
           <View style={styles.report}>
             {awards.data.milestones.map((m) => (
               <View key={m.id} style={{ gap: 6 }}>
@@ -171,6 +193,38 @@ export function PlayerRecord() {
         </>
       ) : null}
     </>
+  );
+}
+
+function ScoreCell({
+  value,
+  label,
+  color,
+  icon,
+  accuracy,
+}: {
+  value: string;
+  label: string;
+  color: string;
+  icon: IconName;
+  accuracy?: number | null;
+}) {
+  const styles = useStyles();
+  return (
+    <View style={styles.scoreCell} accessible accessibilityLabel={`${label} ${value}`}>
+      <View style={styles.scoreLabel}>
+        <Icon name={icon} size={15} color={color} />
+        <Text style={styles.footText}>{label}</Text>
+      </View>
+      <Text style={[styles.scoreValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      {typeof accuracy === 'number' ? (
+        <View style={styles.accuracyTrack}>
+          <View style={[styles.accuracyFill, { width: `${Math.max(0, Math.min(100, accuracy))}%` }]} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -315,40 +369,60 @@ export function Badge({ a, size = 56, bare }: { a: AchievementView; size?: numbe
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     report: {
-      backgroundColor: palette.plaster,
+      backgroundColor: ink.panel,
       borderRadius: radius.tile,
       borderWidth: 1,
-      borderColor: palette.line,
+      borderColor: ink.seam,
       borderBottomWidth: 1 + lip.sm,
       padding: space.md,
       gap: space.md,
     },
-    tiles: {
-      flexDirection: 'row',
-      borderBottomWidth: 2,
-      borderBottomColor: palette.buzzer,
-      paddingBottom: space.sm,
+    section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 3 },
+    sectionTitle: { color: ink.ink, fontSize: font.title, fontFamily: DISPLAY_FONT },
+    tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm },
+    scoreCell: {
+      flexBasis: '48%',
+      minHeight: 78,
+      gap: 5,
+      backgroundColor: ink.panelInset,
+      borderRadius: radius.md,
+      padding: space.sm,
+      borderWidth: 1,
+      borderColor: ink.seam,
     },
+    scoreLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    scoreValue: { fontSize: 27, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    accuracyTrack: { height: 4, backgroundColor: ink.seam, borderRadius: 3, overflow: 'hidden' },
+    accuracyFill: { height: '100%', backgroundColor: ink.ice },
+    splitButton: {
+      minHeight: 44,
+      alignSelf: 'flex-end',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 6,
+    },
+    splitText: { color: ink.gold, fontWeight: '800' },
     table: { gap: 0 },
     tr: {
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: 36,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: palette.line,
+      borderBottomColor: ink.seam,
       gap: space.xs,
     },
     th: { minHeight: 28 },
-    thText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '800' },
+    thText: { color: ink.soft, fontSize: font.caption, fontWeight: '800' },
     cName: { flex: 1.4 },
     cNum: { flex: 0.8, textAlign: 'right' },
     cBest: { flex: 1.3, textAlign: 'right' },
-    td: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
-    tdSub: { color: palette.inkSoft, fontWeight: '500', paddingLeft: space.sm },
-    tdNum: { color: palette.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+    td: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
+    tdSub: { color: ink.soft, fontWeight: '500', paddingLeft: space.sm },
+    tdNum: { color: ink.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
     reportFoot: { gap: 2 },
-    footText: { color: palette.inkSoft, fontSize: font.small },
-    count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    footText: { color: ink.soft, fontSize: font.small },
+    count: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.body },
     badgeBoard: {
       backgroundColor: palette.wainscot,
       borderRadius: radius.tile,
@@ -368,7 +442,7 @@ const useStyles = makeThemedStyles((palette) =>
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
     boardLinkText: { color: palette.navy, fontSize: font.small, fontWeight: '800' },
-    msTitle: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
-    msValue: { color: palette.inkSoft, fontSize: font.small, fontFamily: DISPLAY_FONT },
+    msTitle: { color: ink.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
+    msValue: { color: ink.soft, fontSize: font.small, fontFamily: DISPLAY_FONT },
   }),
 );

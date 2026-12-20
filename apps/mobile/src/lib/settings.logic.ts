@@ -11,6 +11,8 @@ export interface SettingsLike {
   feverSfx?: boolean;
   lockSfx?: boolean;
   volume?: number;
+  bgmVolume?: number;
+  sfxVolume?: number;
   haptics?: boolean;
   reduceMotion?: boolean;
   lowPowerMode?: boolean;
@@ -118,17 +120,21 @@ export function toggleDisabled(s: SettingsLike, d: DisplayConfig, t: ToggleDef):
   return !!t.needsSound && !toggleValue(s, d, 'sfx');
 }
 
-export const VOLUME_STEPS = [
-  { value: 25, label: '小' },
-  { value: 50, label: '中' },
-  { value: 75, label: '大' },
-  { value: 100, label: '最大' },
-] as const;
+export const VOLUME_STEPS = [0, 25, 50, 75, 100] as const;
+export type AudioChannel = 'bgm' | 'sfx';
 
-/** Player volume 0–100 (server schema) → 0–1 for the audio player; unset means full volume. */
-export function volumeFraction(s: SettingsLike): number {
-  const v = s.volume;
-  return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) / 100 : 1;
+type MixerSettings = Pick<SettingsLike, 'volume' | 'bgmVolume' | 'sfxVolume'>;
+
+/** Each channel inherits the saved master level until adjusted. Explicit zero always wins. */
+export function volumePercent(s: MixerSettings, channel: AudioChannel): number {
+  const level = [channel === 'bgm' ? s.bgmVolume : s.sfxVolume, s.volume].find(
+    (v): v is number => typeof v === 'number' && Number.isFinite(v),
+  );
+  return Math.min(100, Math.max(0, level ?? 100));
+}
+
+export function volumeFraction(s: MixerSettings, channel: AudioChannel = 'sfx'): number {
+  return volumePercent(s, channel) / 100;
 }
 
 /**

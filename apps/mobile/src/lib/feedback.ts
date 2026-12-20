@@ -2,7 +2,7 @@
  * Sound & haptics (plan §05 Fever/audio). Preloaded, independently switchable, respects reduce-motion/settings.
  * Failures are swallowed: feedback must never block answering or submitting.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useSegments } from 'expo-router';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
@@ -88,6 +88,7 @@ export function useGameAudio() {
   const signedIn = useSession((s) => s.signedIn);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [resultRoute, setResultRoute] = useState<string | null>(null);
+  const musicPlayer = useRef<AudioPlayer | null>(null);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false }).catch(() => undefined);
     for (const name of ['lock', 'correct', 'wrong', 'fever'] as const) {
@@ -118,20 +119,36 @@ export function useGameAudio() {
   }, [route]);
   const track = route && resultRoute === route ? 'results' : route === 'match' || route === 'run' ? 'stage' : 'lobby';
   const enabled = !ids || ids.includes('bgm_' + track);
-  const volume = volumeFraction(settings);
+  const volume = volumeFraction(settings, 'bgm');
+  const shouldCreate = enabled && active && signedIn && musicOn && !settings.lowPowerMode;
   useEffect(() => {
-    if (!enabled || !active || !signedIn || !musicOn || settings.lowPowerMode || !volume) return;
-    let p: AudioPlayer | undefined;
+    if (!shouldCreate) return;
     try {
-      p = createAudioPlayer(music[track]);
+      const p = createAudioPlayer(music[track]);
+      musicPlayer.current = p;
       p.loop = true;
-      p.volume = volume * 0.28;
-      p.play();
     } catch {
       /* gameplay works without audio */
     }
-    return () => p?.remove();
-  }, [enabled, active, signedIn, musicOn, settings.lowPowerMode, track, volume]);
+    return () => {
+      const p = musicPlayer.current;
+      musicPlayer.current = null;
+      p?.remove();
+    };
+  }, [shouldCreate, track]);
+
+  // Gain changes don't destroy the native player or restart the loop.
+  useEffect(() => {
+    const p = musicPlayer.current;
+    if (!p || !shouldCreate) return;
+    try {
+      p.volume = volume * (track === 'stage' ? 0.27 : 0.32);
+      if (volume === 0) p.pause();
+      else if (!p.playing) p.play();
+    } catch {
+      /* gameplay works without audio */
+    }
+  }, [shouldCreate, track, volume]);
 }
 let onResult: ((done: boolean) => void) | undefined;
 export function resultMusic(done: boolean) {
@@ -158,7 +175,7 @@ export function cue(c: Cue) {
   try {
     if (ch.sound && AppState.currentState === 'active' && (!ids || ids.includes(assetNames[c] ?? c))) {
       const p = player(c);
-      p.volume = volumeFraction(settings);
+      p.volume = volumeFraction(settings, 'sfx');
       void p
         .seekTo(0)
         .then(() => {

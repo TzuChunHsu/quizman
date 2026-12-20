@@ -19,6 +19,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useAppTabsOwnBottomInset } from './app-navigation-shell';
 import { Image } from 'expo-image';
+import { stageChrome as broadcast } from '../lib/stage-chrome';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
 import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
@@ -253,7 +254,7 @@ export function Button({
       </Pressable>
     );
   }
-  const fg = kind === 'danger' ? palette.wrong : palette.navy;
+  const fg = kind === 'danger' ? palette.wrong : kind === 'secondary' ? broadcast.ink : palette.navy;
   return (
     <Pressable
       accessibilityRole="button"
@@ -264,7 +265,7 @@ export function Button({
       disabled={off}
       style={({ pressed }) => [
         kind === 'quiet' ? styles.quiet : styles.plate,
-        kind === 'danger' && { borderColor: palette.wrong },
+        kind === 'danger' && { borderColor: palette.wrong, backgroundColor: palette.plaster },
         compact && { minHeight: 40 },
         pressed && !off && (kind === 'quiet' ? { backgroundColor: palette.navySoft } : styles.platePressed),
         off && { opacity: 0.45 },
@@ -398,30 +399,30 @@ const useStyles = makeThemedStyles((palette) =>
     body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
     buzzerBase: {
       minHeight: 58 + lip.md,
-      borderRadius: radius.lg,
-      backgroundColor: palette.buzzerFill,
+      borderRadius: radius.md,
+      backgroundColor: '#591B13',
       paddingBottom: lip.md,
     },
     buzzerFace: {
       minHeight: 58,
-      borderRadius: radius.lg,
-      backgroundColor: palette.buzzer,
+      borderRadius: radius.md,
+      backgroundColor: broadcast.action,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: space.sm,
       paddingHorizontal: space.xl,
       borderTopWidth: 2,
-      borderTopColor: '#E85A5A',
+      borderTopColor: '#FE9674',
     },
     buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
     plate: {
       minHeight: touch,
-      borderRadius: radius.tile,
-      borderWidth: 2,
-      borderColor: palette.navy,
-      backgroundColor: palette.plaster,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: broadcast.seam,
+      backgroundColor: broadcast.panel,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -429,7 +430,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.lg,
       borderBottomWidth: 2 + lip.sm,
     },
-    platePressed: { backgroundColor: palette.navySoft, borderBottomWidth: 2, marginTop: lip.sm },
+    platePressed: { transform: [{ translateY: 2 }], opacity: 0.85 },
     plateText: { fontWeight: '700' },
     quiet: {
       minHeight: 40,

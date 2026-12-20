@@ -46,6 +46,6 @@ describe('rename sheet', () => {
   });
   it('a malformed quote is not treated as free', () => {
     expect(parseRenameQuote({ price: 0 })).toBeNull();
-    expect(parseRenameQuote({ ...base, currency: 'other' })?.currency).toBe('gems');
+    expect(parseRenameQuote({ ...base, currency: 'other' })).toBeNull();
   });
 });

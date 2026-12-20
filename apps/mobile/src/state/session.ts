@@ -7,6 +7,8 @@ export interface Settings {
   feverSfx?: boolean;
   lockSfx?: boolean;
   volume?: number;
+  bgmVolume?: number;
+  sfxVolume?: number;
   haptics?: boolean;
   reduceMotion?: boolean;
   lowPowerMode?: boolean;

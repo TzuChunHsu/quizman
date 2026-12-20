@@ -1,3 +1,4 @@
+import { stageChrome as broadcast } from '../lib/stage-chrome';
 /**
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
@@ -64,29 +65,40 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
   const rise = gain && feedbackMotion(settings.feedback, reduce).animate ? gain.id : undefined;
   const inner = (
     <>
-      <ResourceIcon kind={r.kind} size={22} />
-      <Pop event={rise} style={{ flexShrink: 1, justifyContent: 'center' }}>
+      <View style={styles.hudResourceLabel}>
+        <ResourceIcon kind={r.kind} size={18} />
         <Text
-          style={[styles.hudNum, f, { color: dark ? palette.white : palette.ink }]}
           numberOfLines={1}
           adjustsFontSizeToFit
+          style={[styles.hudUnit, { color: dark ? broadcast.soft : palette.inkSoft }]}
         >
-          {r.value}
+          {r.label}
         </Text>
-      </Pop>
+      </View>
+      <View style={styles.hudValueRow}>
+        <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
+          <Text
+            style={[styles.hudNum, f, { color: dark ? broadcast.ink : palette.ink }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {r.value}
+          </Text>
+        </Pop>
+        {r.onPress ? (
+          <View style={styles.hudPlus}>
+            <Icon name="plus" size={11} color={broadcast.panelInset} strokeWidth={3.5} />
+          </View>
+        ) : null}
+      </View>
       {gain ? (
         <Text
-          style={styles.hudGain}
+          style={[styles.hudGain, dark && { color: broadcast.ice }]}
           accessibilityLiveRegion="polite"
           accessibilityLabel={`${r.label}增加 ${gain.amount}`}
         >
           +{gain.amount}
         </Text>
-      ) : null}
-      {r.onPress ? (
-        <View style={styles.hudPlus}>
-          <Icon name="plus" size={11} color={palette.navy} strokeWidth={3.5} />
-        </View>
       ) : null}
     </>
   );
@@ -817,15 +829,18 @@ const useStyles = makeThemedStyles((palette) =>
     hudRow: { flexDirection: 'row', gap: space.sm },
     hudCounter: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      borderRadius: radius.pill,
-      paddingLeft: 6,
-      paddingRight: 6,
-      minHeight: 38,
+      minWidth: 0,
+      justifyContent: 'center',
+      gap: 4,
+      borderRadius: 10,
+      paddingHorizontal: 7,
+      paddingVertical: 5,
+      minHeight: 54,
     },
-    hudCounterDark: { backgroundColor: palette.navyFill },
+    hudResourceLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    hudUnit: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700' },
+    hudValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    hudCounterDark: { backgroundColor: broadcast.panelInset, borderColor: broadcast.seam, borderWidth: 1 },
     hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
     hudNum: {
       textAlignVertical: 'center',
@@ -838,7 +853,7 @@ const useStyles = makeThemedStyles((palette) =>
       width: 18,
       height: 18,
       borderRadius: 9,
-      backgroundColor: palette.chalk,
+      backgroundColor: broadcast.gold,
       alignItems: 'center',
       justifyContent: 'center',
     },

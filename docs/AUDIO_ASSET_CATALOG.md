@@ -108,14 +108,17 @@ Product labels are player-facing and stay in Traditional Chinese.
 
 ### Music loops (3)
 
-Original score titles: **Before the Lights** (lobby), **The Open Question** (stage) and **After the Applause**
-(results). Asset IDs are unchanged, so existing Directus allowlists and saved settings remain valid.
+Original score titles: **Sign-on Lights**, **Lights Locked**, and **Scoreboard Cut**. Their distinct cues are offbeat
+cabinet keys, a forward kick/snare and bass hook, and a compact outcome-neutral closing loop, respectively.
+Asset IDs stay unchanged for existing Directus sound allowlists and saved settings. The mixer's independent
+music and FX levels use the existing player settings JSON. Unset channels inherit the previous volume; channel
+switches, iOS silent mode, app backgrounding and low-power music suppression still take precedence.
 
-| ID            | Product label (zh-TW) | Spec item                 | File              | Structure             | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------------------- | ----------------- | --------------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 100 BPM, 8 bars       | 19,200        | 114,730      | `abe14404a020cb4a`    |
-| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 117.1875 BPM, 12 bars | 24,576        | 146,503      | `7792ef49e70957bb`    |
-| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 93.75 BPM, 8 bars     | 20,480        | 122,329      | `08e9f06a0d887b00`    |
+| ID            | Product label (zh-TW) | Spec item                 | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | ------------------------- | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
+| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 128 BPM, 16 bars | 30,000        | 192,760      | `4e8237c71b08300e`    |
+| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
 
 ## Feedback event mapping (section 5)
 

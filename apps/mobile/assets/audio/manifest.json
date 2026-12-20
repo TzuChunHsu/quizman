@@ -404,28 +404,28 @@
       "label": "大廳配樂（循環）",
       "kind": "music",
       "file": "bgm_lobby.m4a",
-      "durationMs": 19200,
-      "pcmSha256": "3e101fbe39d3bd90",
-      "bytes": 114730,
-      "fileSha256": "abe14404a020cb4a"
+      "durationMs": 18462,
+      "pcmSha256": "083f5dc29696713e",
+      "bytes": 118051,
+      "fileSha256": "8845914411168254"
     },
     "bgm_stage": {
       "label": "競技舞台配樂（循環）",
       "kind": "music",
       "file": "bgm_stage.m4a",
-      "durationMs": 24576,
-      "pcmSha256": "a756573efbe40f1b",
-      "bytes": 146503,
-      "fileSha256": "7792ef49e70957bb"
+      "durationMs": 30000,
+      "pcmSha256": "db896f9215461a06",
+      "bytes": 192760,
+      "fileSha256": "4e8237c71b08300e"
     },
     "bgm_results": {
       "label": "結算配樂（循環）",
       "kind": "music",
       "file": "bgm_results.m4a",
-      "durationMs": 20480,
-      "pcmSha256": "a35954620148f077",
-      "bytes": 122329,
-      "fileSha256": "08e9f06a0d887b00"
+      "durationMs": 8727,
+      "pcmSha256": "83cdd42cd8bddaab",
+      "bytes": 49913,
+      "fileSha256": "a1e96dfaf7ffbba7"
     }
   }
 }

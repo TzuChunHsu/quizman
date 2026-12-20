@@ -10,7 +10,7 @@ import Constants from 'expo-constants';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { StageMark } from '../src/components/StageMark';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
@@ -23,7 +23,13 @@ import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.l
 import { APP_CONFIG } from '../src/lib/config';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
 import { redeemEntryVisible } from '../src/lib/redeem.logic';
-import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../src/lib/settings.logic';
+import {
+  toggleDisabled,
+  toggleValue,
+  visibleSettingGroups,
+  volumePercent,
+  VOLUME_STEPS,
+} from '../src/lib/settings.logic';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
@@ -42,7 +48,6 @@ export default function SettingsScreen() {
   const { settings, patch, saving } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const soundOn = toggleValue(settings, display, 'sfx');
   const scheme = useScheme();
   const version = Constants.expoConfig?.version ?? '—';
   const qc = useQueryClient();
@@ -109,6 +114,71 @@ export default function SettingsScreen() {
         />
       )}
       {msg && <Banner kind={msg.kind} text={msg.text} />}
+
+      <View style={mixerStyles.deck}>
+        <View style={mixerStyles.deckHeader}>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={mixerStyles.levels}>
+            {[8, 16, 11, 21].map((height) => (
+              <View key={height} style={[mixerStyles.level, { height }]} />
+            ))}
+          </View>
+          <View style={mixerStyles.deckTitle}>
+            <Text style={mixerStyles.kicker}>舞台控制台 · CHANNEL 01 / 02</Text>
+            <Text accessibilityRole="header" style={mixerStyles.heading}>
+              聲音設定
+            </Text>
+          </View>
+        </View>
+        {(['bgm', 'sfx'] as const).map((channel) => {
+          const label = channel === 'bgm' ? '背景音樂' : '遊戲音效';
+          const key = channel === 'bgm' ? 'bgmVolume' : 'sfxVolume';
+          const on = toggleValue(settings, display, channel);
+          const level = volumePercent(settings, channel);
+          return (
+            <View key={channel} style={mixerStyles.channel}>
+              <View style={mixerStyles.channelHeader}>
+                <View style={mixerStyles.channelInfo}>
+                  <Text style={mixerStyles.channelTitle}>{label}</Text>
+                  <Text style={mixerStyles.levelText}>{`${level}%${on ? '' : ' · 已關閉'}`}</Text>
+                </View>
+                <Switch
+                  accessibilityLabel={label}
+                  disabled={saving === channel}
+                  value={on}
+                  trackColor={{ false: '#465B78', true: '#CC9540' }}
+                  thumbColor="#FFF4DB"
+                  onValueChange={(value) => void patch(channel, value)}
+                />
+              </View>
+              <View style={mixerStyles.steps}>
+                {VOLUME_STEPS.map((step) => {
+                  const selected = step === level;
+                  return (
+                    <Pressable
+                      key={step}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label}，${step}%`}
+                      accessibilityState={{ selected, disabled: saving !== null }}
+                      disabled={saving !== null}
+                      onPress={() => {
+                        if (!selected) void patch(key, step);
+                      }}
+                      style={({ pressed }) => [
+                        mixerStyles.step,
+                        selected && mixerStyles.selectedStep,
+                        pressed && mixerStyles.pressedStep,
+                      ]}
+                    >
+                      <Text style={[mixerStyles.stepText, selected && mixerStyles.selectedStepText]}>{step}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
+        {!!settings.lowPowerMode && <Text style={mixerStyles.note}>省電模式已暫停背景音樂。</Text>}
+      </View>
 
       {me?.isGuest && (
         <>
@@ -179,28 +249,21 @@ export default function SettingsScreen() {
       </MenuGroup>
       {GROUPS.map((g) => (
         <View key={g.title} style={{ gap: space.sm }}>
-          <SectionTitle>{g.title}</SectionTitle>
+          <SectionTitle>{g.volume ? '進階音效與震動' : g.title}</SectionTitle>
           <View style={styles.panel}>
-            {g.toggles.map((t, i) => (
-              <SwitchRow
-                key={t.key}
-                first={i === 0}
-                label={t.label}
-                effect={t.effect}
-                value={toggleValue(settings, display, t.key)}
-                disabled={toggleDisabled(settings, display, t)}
-                onChange={(v) => void patch(t.key, v)}
-              />
-            ))}
-            {g.volume && (
-              <Segmented
-                label="音量"
-                options={VOLUME_STEPS}
-                value={settings.volume ?? 100}
-                disabled={!soundOn && !toggleValue(settings, display, 'bgm')}
-                onChange={(v) => void patch('volume', v)}
-              />
-            )}
+            {g.toggles
+              .filter(({ key }) => key !== 'bgm' && key !== 'sfx')
+              .map((t, i) => (
+                <SwitchRow
+                  key={t.key}
+                  first={i === 0}
+                  label={t.label}
+                  effect={t.effect}
+                  value={toggleValue(settings, display, t.key)}
+                  disabled={toggleDisabled(settings, display, t)}
+                  onChange={(v) => void patch(t.key, v)}
+                />
+              ))}
             {g.textSize && (
               <View style={g.toggles.length > 0 ? styles.ruleTop : undefined}>
                 <Segmented
@@ -291,3 +354,57 @@ const useStyles = makeThemedStyles((palette) =>
     version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
   }),
 );
+
+const mixerStyles = StyleSheet.create({
+  deck: {
+    backgroundColor: '#101C30',
+    borderColor: '#795D32',
+    borderWidth: 1,
+    borderBottomWidth: 4,
+    borderRadius: 18,
+    padding: 14,
+    gap: 12,
+  },
+  deckHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  deckTitle: { flex: 1, gap: 2 },
+  levels: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 4,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#263653',
+  },
+  level: { width: 3, backgroundColor: '#ECC875', borderRadius: 2 },
+  kicker: { color: '#EAC371', fontWeight: '800', fontSize: 11, letterSpacing: 0.6 },
+  heading: { color: '#FDF4E4', fontWeight: '900', fontSize: 22 },
+  channel: {
+    borderWidth: 1,
+    borderColor: '#3E536E',
+    borderRadius: 12,
+    backgroundColor: '#192A43',
+    padding: 10,
+    gap: 8,
+  },
+  channelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
+  channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  channelTitle: { color: '#FDF4E4', fontSize: 16, fontWeight: '800' },
+  levelText: { color: '#F1C872', fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  steps: { flexDirection: 'row', gap: 5 },
+  step: {
+    flex: 1,
+    minHeight: 44,
+    backgroundColor: '#253A59',
+    borderColor: '#5B7293',
+    borderRadius: 7,
+    borderWidth: 1,
+    borderBottomWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedStep: { backgroundColor: '#F1C872', borderColor: '#BF893D' },
+  pressedStep: { opacity: 0.8 },
+  stepText: { fontSize: 14, color: '#F8F2E8', fontWeight: '900', fontVariant: ['tabular-nums'] },
+  selectedStepText: { color: '#16243C' },
+  note: { color: '#EECF9C', fontSize: 13 },
+});

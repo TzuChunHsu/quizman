@@ -72,3 +72,49 @@ describe('rename rules from the back office', () => {
     expect(stale.body.error?.code).toBe('PRICE_CHANGED');
   });
 });
+
+describe('owner-enabled gems rename', () => {
+  it('quotes the configured default gems price and debits it once after the free change', async () => {
+    await publishSynthetic(
+      h,
+      {
+        releaseId: 'r-v8-rn-gems',
+        seq: 3,
+        config: { flags: { paidRename: true }, user: { nicknameChangeCooldownMs: 0 } },
+      } as never,
+      'r-v8-rn-2',
+    );
+    const p = await player();
+    expect(await quote(p.tok)).toMatchObject({ enabled: true, free: true, freeLeft: 1 });
+    expect((await rename(p.tok, '登台玩家')).body.data).toMatchObject({ kind: 'FREE', charged: 0 });
+    expect(await quote(p.tok)).toMatchObject({
+      free: false,
+      freeLeft: 0,
+      price: 30,
+      currency: 'gems',
+      affordable: false,
+    });
+    await h.api.begin((tx) =>
+      credit(tx, p.id, 'gems', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
+    );
+    const q = await quote(p.tok);
+    expect(q).toMatchObject({ free: false, currency: 'gems', price: 30, balance: 50, affordable: true });
+    const wrong = await rename(p.tok, '聚光玩家', { price: q.price, currency: 'coins', expiresAt: q.expiresAt });
+    expect(wrong.body.error?.code).toBe('PRICE_CHANGED');
+    const opts = {
+      token: p.tok,
+      idem: idemKey(),
+      body: { nickname: '聚光玩家', expect: { price: q.price, currency: q.currency, expiresAt: q.expiresAt } },
+    };
+    const first = await call(h, 'POST', '/v1/me/nickname', opts);
+    const replay = await call(h, 'POST', '/v1/me/nickname', opts);
+    expect(first.status).toBe(200);
+    expect(first.body.data).toMatchObject({ nickname: '聚光玩家', kind: 'PAID', charged: 30, currency: 'gems' });
+    expect(replay.status).toBe(200);
+    expect(replay.body.data).toEqual(first.body.data);
+    expect(await quote(p.tok)).toMatchObject({ balance: 20, currency: 'gems' });
+    const receipts = await h.admin<{ currency: string; price: number }[]>`
+      SELECT currency, price FROM game.nickname_changes WHERE user_id = ${p.id} AND kind = 'PAID'`;
+    expect(receipts).toEqual([{ currency: 'gems', price: 30 }]);
+  });
+});

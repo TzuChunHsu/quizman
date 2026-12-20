@@ -82,6 +82,18 @@ describe('settings page (NEW-UI-04)', () => {
     expect(cueChannels({ sfx: true, volume: 25 }, FALLBACK_DISPLAY, 'correct').sound).toBe(true);
   });
 
+  it('mixes music and effects independently without forgetting the saved legacy volume', () => {
+    const settings = { bgm: true, sfx: true, volume: 50, bgmVolume: 0, sfxVolume: 75 };
+    expect(volumeFraction(settings, 'bgm')).toBe(0);
+    expect(volumeFraction(settings, 'sfx')).toBe(0.75);
+    expect(volumeFraction({ volume: 25 }, 'bgm')).toBe(0.25);
+    expect(volumeFraction({ volume: 50, sfxVolume: Number.NaN }, 'sfx')).toBe(0.5);
+    expect(cueChannels(settings, FALLBACK_DISPLAY, 'correct').sound).toBe(true);
+    const mutedEffects = { ...settings, bgmVolume: 100, sfxVolume: 0 };
+    expect(cueChannels(mutedEffects, FALLBACK_DISPLAY, 'correct').sound).toBe(false);
+    expect(cueChannels({ ...settings, sfx: false, sfxVolume: 100 }, FALLBACK_DISPLAY, 'correct').sound).toBe(false);
+  });
+
   it('stops background refetching in low-data mode', () => {
     expect(queryPolicy(false)).toEqual({ staleTime: 15_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
     expect(queryPolicy(true)).toEqual({ staleTime: 120_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
