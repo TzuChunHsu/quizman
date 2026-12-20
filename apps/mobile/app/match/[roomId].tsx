@@ -91,6 +91,7 @@ import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
+import { lockBeat, revealBeat } from '../../src/lib/arena-motion.logic';
 import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
@@ -190,6 +191,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const [locked, setLocked] = useState(false);
+  const [rankedLock, setRankedLock] = useState<ReturnType<typeof lockBeat>>(null);
   const [lockedIds, setLockedIds] = useState<ReadonlySet<string>>(new Set());
   const [myOption, setMyOption] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealMsg | null>(null);
@@ -235,6 +237,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     locked: new Set<string>(),
     streaks: new Map<string, number>(),
     lastThree: false,
+    ownBeat: -1,
   });
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const modeLabels = useDisplay((s) => s.display.ui.answerModeLabels);
@@ -379,6 +382,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             }
             setMyOption(snap.reveal?.results.find((x) => x.userId === live.current.me?.userId)?.optionId ?? null);
             setLocked(!!snap.myAnswer?.locked);
+            setRankedLock(null);
+            setTurn(null);
+            if (snap.myAnswer?.locked) prev.ownBeat = prev.index;
             setReveal(snap.reveal ?? null);
             setLockedIds(new Set(snap.lockedUserIds ?? []));
             break;
@@ -418,6 +424,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setMyOption(null);
             setReveal(null);
             setTurn(null);
+            setRankedLock(null);
             break;
           }
           case 'PLAYER_LOCKED': {
@@ -427,13 +434,31 @@ function MatchScreen({ roomId }: { roomId: string }) {
             if (!fresh.length) break;
             state.locked = new Set([...state.locked, ...fresh]);
             setLockedIds(state.locked);
-            if (fresh.some((uid) => uid !== live.current.me?.userId) && !live.current.settings.hideOthersEffects)
-              cue('buzz_in');
+            const theirLock = fresh.some((uid) => uid !== live.current.me?.userId);
+            if (theirLock && !live.current.settings.hideOthersEffects) cue('buzz_in');
+            if (theirLock && ticket.kind === 'RANKED' && typeof p.questionIndex === 'number') {
+              const effect = lockBeat(p.questionIndex, state.index, false, !!live.current.settings.hideOthersEffects);
+              if (effect) setRankedLock(effect);
+            }
             break;
           }
-          case 'ANSWER_ACK':
+          case 'ANSWER_ACK': {
             setLocked(true);
+            const state = played.current;
+            if (
+              ticket.kind === 'RANKED' &&
+              p.locked === true &&
+              typeof p.questionIndex === 'number' &&
+              p.questionIndex !== state.ownBeat
+            ) {
+              const effect = lockBeat(p.questionIndex, state.index, true, false);
+              if (effect) {
+                state.ownBeat = p.questionIndex;
+                setRankedLock(effect);
+              }
+            }
             break;
+          }
           case 'DEADLINE_REVISION':
             setQuestion((q) => (q ? { ...q, deadlineAt: p.deadlineAt as number } : q));
             break;
@@ -1056,6 +1081,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
               revealed={!!reveal}
               points={myReveal?.points}
               burst={turn}
+              impact={
+                ranked
+                  ? reveal
+                    ? revealBeat(question.questionIndex, turn, myReveal?.correct)
+                    : rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                      ? null
+                      : rankedLock
+                  : null
+              }
               sticker={visibleSticker}
             />
             <View style={styles.progressRow}>

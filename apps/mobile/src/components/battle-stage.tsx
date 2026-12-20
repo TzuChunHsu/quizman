@@ -11,8 +11,9 @@ import { countdownLeft, RESULT_VERDICT, type ResultOutcome } from '../lib/battle
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { multiplierLabel } from '../lib/campus.logic';
 import { DISPLAY_FONT, font, space } from '../theme';
+import { useArenaMotion } from './ArenaMotion';
 import { CosmeticAvatar } from './cosmetics';
-import { GOLD, useGameplayReduceMotion } from './play-feedback';
+import { GOLD, Pop } from './play-feedback';
 
 export interface IntroPlayer {
   nickname: string;
@@ -34,22 +35,32 @@ export function MatchIntro({
   caption: string;
   countdownMs?: number;
 }) {
-  const reduce = useGameplayReduceMotion();
+  const motion = useArenaMotion();
   const [width, setWidth] = useState(0);
   const [startedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(startedAt);
-  const slide = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const slide = useRef(new Animated.Value(1)).current;
+  const didAnimate = useRef(false);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (reduce) return;
-    const a = Animated.spring(slide, { toValue: 1, useNativeDriver: true, friction: 7, tension: 60 });
-    a.start();
-    return () => a.stop();
-  }, [reduce, slide]);
-  const left = countdownLeft(startedAt, now, countdownMs);
+    if (!motion || width === 0) {
+      slide.setValue(1);
+      return;
+    }
+    if (didAnimate.current) {
+      slide.setValue(1);
+      return;
+    }
+    didAnimate.current = true;
+    slide.setValue(0);
+    const intro = Animated.spring(slide, {
+      toValue: 1,
+      useNativeDriver: true,
+      isInteraction: false,
+      friction: 7,
+      tension: 60,
+    });
+    intro.start();
+    return () => intro.stop();
+  }, [motion, slide, width]);
   // slots scale with the banner: centres at 17.5% and 82.5% of the width, diameter 25% of the width
   const scale = width / VS_STAGE_SLOTS.width;
   const avatar = Math.round(VS_STAGE_SLOTS.radius * 2 * scale * 0.78);
@@ -80,12 +91,7 @@ export function MatchIntro({
     </View>
   );
   return (
-    <View
-      style={styles.intro}
-      accessible
-      accessibilityLiveRegion="polite"
-      accessibilityLabel={`${me.nickname} 對 ${rival.nickname}，${left} 秒後開始`}
-    >
+    <View style={styles.intro} accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}>
       <Text style={styles.caption}>{caption}</Text>
       <View style={styles.banner} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
         <Image source={VS_STAGE} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
@@ -105,8 +111,32 @@ export function MatchIntro({
           {rival.nickname}
         </Text>
       </View>
-      <Text style={styles.count}>{left}</Text>
+      <IntroCount startedAt={startedAt} countdownMs={countdownMs} motion={motion} />
       <Text style={styles.ready}>準備搶答！</Text>
+    </View>
+  );
+}
+
+function IntroCount({ startedAt, countdownMs, motion }: { startedAt: number; countdownMs: number; motion: boolean }) {
+  const [left, setLeft] = useState(() => countdownLeft(startedAt, Date.now(), countdownMs));
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const seconds = countdownLeft(startedAt, Date.now(), countdownMs);
+      setLeft(seconds);
+      if (seconds <= 1) clearInterval(timer);
+    }, 150);
+    return () => clearInterval(timer);
+  }, [startedAt, countdownMs]);
+  return (
+    <View style={styles.countSlot} accessibilityLiveRegion="polite" accessibilityLabel={`${left} 秒後開始`}>
+      <View style={styles.countLamps} pointerEvents="none" accessibilityElementsHidden>
+        {[1, 2, 3].map((number) => (
+          <View key={number} style={[styles.lamp, left <= number && styles.lampOn]} />
+        ))}
+      </View>
+      <Pop event={motion ? left : undefined}>
+        <Text style={styles.count}>{left}</Text>
+      </Pop>
     </View>
   );
 }
@@ -130,11 +160,19 @@ export function ClimaxRibbon({ tenths }: { tenths: number }) {
 
 /** The verdict ribbon at the top of a finished 1v1 match. */
 export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
+  const motion = useArenaMotion();
   return (
-    <View style={styles.result} accessible accessibilityRole="header" accessibilityLabel={RESULT_VERDICT[outcome]}>
-      <Image source={RESULT_BANNER[outcome]} style={StyleSheet.absoluteFill} contentFit="contain" accessible={false} />
-      <Text style={[styles.resultText, outcome === 'win' && styles.resultWin]}>{RESULT_VERDICT[outcome]}</Text>
-    </View>
+    <Pop event={motion ? outcome : undefined} style={styles.resultWrap}>
+      <View style={styles.result} accessible accessibilityRole="header" accessibilityLabel={RESULT_VERDICT[outcome]}>
+        <Image
+          source={RESULT_BANNER[outcome]}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          accessible={false}
+        />
+        <Text style={[styles.resultText, outcome === 'win' && styles.resultWin]}>{RESULT_VERDICT[outcome]}</Text>
+      </View>
+    </Pop>
   );
 }
 
@@ -173,13 +211,17 @@ const styles = StyleSheet.create({
   name: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
   nameMine: { textAlign: 'left', color: '#FFB4AA' },
   nameRival: { textAlign: 'right', color: '#BFD2F5' },
+  countSlot: { gap: 0, marginTop: space.lg },
+  countLamps: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  lamp: { width: 28, height: 4, borderRadius: 2, backgroundColor: '#384B64' },
+  lampOn: { backgroundColor: GOLD },
+  resultWrap: { alignItems: 'center' },
   count: {
     color: GOLD,
     fontFamily: DISPLAY_FONT,
     fontSize: font.mega + 16,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
-    marginTop: space.lg,
   },
   ready: { color: '#E8ECF5', fontSize: font.body, textAlign: 'center', fontWeight: '700' },
   climax: {

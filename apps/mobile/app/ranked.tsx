@@ -3,7 +3,7 @@ import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
+import { RankedQueueArt } from '../src/components/ArenaMotion';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
 import { arenaQueueState, rankedAutoEntry, rankedAutoState } from '../src/lib/arena-stage.logic';
@@ -211,12 +211,7 @@ export default function Ranked() {
       {err && <Banner kind="error" text={err} />}
       {searching || preparing ? (
         <View style={styles.search} accessibilityLiveRegion="polite">
-          <Image
-            source={require('../assets/round2/arena-queue-wait.webp')}
-            style={styles.searchArt}
-            contentFit="contain"
-            accessible={false}
-          />
+          <RankedQueueArt searching={searching} />
           <Text style={styles.searchTitle}>{searching ? '正在找實力相近的對手' : '準備進入配對'}</Text>
           <Text style={styles.searchBody}>{labels[mode]}</Text>
           {searching && (
@@ -331,7 +326,6 @@ const styles = StyleSheet.create({
   time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   timeText: { color: arenaInk.soft, fontSize: font.small, fontWeight: '700', flex: 1 },
   search: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
-  searchArt: { width: 180, height: 180 },
   searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: arenaInk.text, textAlign: 'center' },
   searchBody: { color: arenaInk.text, fontSize: font.body, textAlign: 'center' },
   searchHint: { color: arenaInk.soft, fontSize: font.small, textAlign: 'center' },
