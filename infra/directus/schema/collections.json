@@ -175,7 +175,8 @@
           ],
           "sort": 3,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -225,7 +226,8 @@
           ],
           "sort": 6,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -316,7 +318,8 @@
           ],
           "sort": 4,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -341,7 +344,11 @@
           ],
           "sort": 8,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "related-values",
+          "display_options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -367,7 +374,11 @@
           ],
           "sort": 9,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "related-values",
+          "display_options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -448,7 +459,11 @@
           ],
           "sort": 1,
           "width": "full",
-          "group": "grp_stats"
+          "group": "grp_stats",
+          "display": "related-values",
+          "display_options": {
+            "template": "{{window}} {{topic_name}} {{answer_mode}} {{difficulty}}"
+          }
         },
         "schema": null
       },
@@ -468,7 +483,11 @@
           ],
           "sort": 2,
           "width": "full",
-          "group": "grp_stats"
+          "group": "grp_stats",
+          "display": "related-values",
+          "display_options": {
+            "template": "{{window}} {{answer_mode}} {{difficulty}}"
+          }
         },
         "schema": null
       }
@@ -658,7 +677,8 @@
           ],
           "sort": 4,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -856,7 +876,8 @@
           ],
           "sort": 10,
           "width": "full",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {
           "default_value": "HUMAN"
@@ -938,7 +959,8 @@
           ],
           "sort": 2,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "display": "labels"
         },
         "schema": {}
       },
@@ -974,7 +996,8 @@
           ],
           "sort": 3,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "display": "labels"
         },
         "schema": {}
       },
@@ -1069,7 +1092,8 @@
           "sort": 6,
           "width": "full",
           "group": null,
-          "interface": "select-multiple-dropdown"
+          "interface": "select-multiple-dropdown",
+          "display": "labels"
         },
         "schema": {}
       },
@@ -1107,7 +1131,8 @@
           ],
           "sort": 5,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -1129,7 +1154,11 @@
           ],
           "sort": 9,
           "width": "full",
-          "group": "grp_advanced"
+          "group": "grp_advanced",
+          "display": "related-values",
+          "display_options": {
+            "template": "{{window}} {{answer_mode}} {{difficulty}}"
+          }
         },
         "schema": null
       },
@@ -1151,7 +1180,11 @@
           ],
           "sort": 2,
           "width": "full",
-          "group": null
+          "group": null,
+          "display": "related-values",
+          "display_options": {
+            "template": "{{text}}"
+          }
         },
         "schema": null
       },
@@ -1173,7 +1206,11 @@
           ],
           "sort": 3,
           "width": "full",
-          "group": null
+          "group": null,
+          "display": "related-values",
+          "display_options": {
+            "template": "{{answer_preview}}"
+          }
         },
         "schema": null
       }
@@ -1278,7 +1315,8 @@
           ],
           "sort": 1,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -1332,7 +1370,11 @@
               "hidden": true,
               "options": {}
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -1488,7 +1530,11 @@
           ],
           "sort": 1,
           "width": "half",
-          "group": "grp_variant_adv"
+          "group": "grp_variant_adv",
+          "display": "related-values",
+          "display_options": {
+            "template": "{{text}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_prompts",
@@ -1525,7 +1571,8 @@
           ],
           "sort": 2,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -1559,7 +1606,8 @@
           ],
           "sort": 3,
           "width": "half",
-          "group": null
+          "group": null,
+          "display": "labels"
         },
         "schema": {}
       },
@@ -1785,7 +1833,11 @@
               "hidden": true,
               "options": {}
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{option_key}}. {{text}} {{correct}}"
+          }
         },
         "schema": null
       }
@@ -2190,7 +2242,11 @@
               "language": "zh-TW",
               "translation": "題目"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "v{{version}} {{status}}｜{{prompt_preview}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_questions",
@@ -2394,7 +2450,8 @@
               "language": "zh-TW",
               "translation": "類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "image"
@@ -2413,7 +2470,11 @@
               "language": "zh-TW",
               "translation": "縮圖"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_media"
@@ -2603,7 +2664,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "pending"
@@ -2734,7 +2796,8 @@
               "language": "zh-TW",
               "translation": "類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3049,7 +3112,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -3258,7 +3322,8 @@
               "language": "zh-TW",
               "translation": "稀有度"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3285,7 +3350,8 @@
               "language": "zh-TW",
               "translation": "幣別"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3449,7 +3515,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -3524,7 +3591,8 @@
               "language": "zh-TW",
               "translation": "取得方式"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3560,7 +3628,8 @@
               "language": "zh-TW",
               "translation": "商城分區"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3601,7 +3670,11 @@
               "language": "zh-TW",
               "translation": "素材版本"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{asset_id}} v{{version}} {{status}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_cosmetic_assets"
@@ -3678,7 +3751,8 @@
               "language": "zh-TW",
               "translation": "平台"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -3862,7 +3936,8 @@
               "language": "zh-TW",
               "translation": "分類"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "NOTICE"
@@ -3947,7 +4022,8 @@
               "language": "zh-TW",
               "translation": "適用對象"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "ALL"
@@ -3977,7 +4053,8 @@
               "language": "zh-TW",
               "translation": "適用平台"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4075,7 +4152,8 @@
               "language": "zh-TW",
               "translation": "跳轉頁面"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4095,7 +4173,11 @@
               "language": "zh-TW",
               "translation": "圖片"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{alt}} {{width}}×{{height}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_media",
@@ -4179,7 +4261,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -4282,7 +4365,8 @@
               "language": "zh-TW",
               "translation": "分類"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4318,7 +4402,8 @@
               "language": "zh-TW",
               "translation": "稀有度"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4488,7 +4573,8 @@
               "language": "zh-TW",
               "translation": "統計指標"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4630,7 +4716,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -4692,7 +4779,8 @@
               "language": "zh-TW",
               "translation": "週期"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4782,7 +4870,8 @@
               "language": "zh-TW",
               "translation": "統計指標"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -4822,7 +4911,8 @@
               "language": "zh-TW",
               "translation": "適用範圍"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "ANY"
@@ -4966,7 +5056,8 @@
               "language": "zh-TW",
               "translation": "狀態"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -5132,7 +5223,8 @@
               "language": "zh-TW",
               "translation": "類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -5231,7 +5323,8 @@
               "language": "zh-TW",
               "translation": "適用對象"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -5552,7 +5645,8 @@
               "language": "zh-TW",
               "translation": "兌換碼類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -5591,7 +5685,8 @@
               "language": "zh-TW",
               "translation": "用途"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -6413,7 +6508,8 @@
               "translation": "狀態"
             }
           ],
-          "note": "首次建立請先儲存草稿。送審後核對預覽，前往「發布核准」確認，再回來選「已核准」。"
+          "note": "首次建立請先儲存草稿。送審後核對預覽，前往「發布核准」確認，再回來選「已核准」。",
+          "display": "labels"
         },
         "schema": {
           "default_value": "draft"
@@ -6646,6 +6742,10 @@
           ],
           "special": ["m2o"],
           "options": {
+            "template": "{{release_id}}"
+          },
+          "display": "related-values",
+          "display_options": {
             "template": "{{release_id}}"
           }
         },
@@ -6945,7 +7045,8 @@
               "language": "zh-TW",
               "translation": "群組"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {
           "is_primary_key": true,
@@ -7905,7 +8006,8 @@
               "language": "zh-TW",
               "translation": "操作"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -8146,7 +8248,8 @@
               "language": "zh-TW",
               "translation": "決定"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -8268,7 +8371,8 @@
               "language": "zh-TW",
               "translation": "決定"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -8705,7 +8809,8 @@
               "language": "zh-TW",
               "translation": "營運模式"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -8888,7 +8993,11 @@
               "language": "zh-TW",
               "translation": "主題"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{name}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_topics"
@@ -9568,7 +9677,11 @@
               "language": "zh-TW",
               "translation": "主題"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{name}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_topics"
@@ -9767,7 +9880,11 @@
               "language": "zh-TW",
               "translation": "主題"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{name}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_topics"
@@ -9791,7 +9908,11 @@
               "language": "zh-TW",
               "translation": "題目"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{prompt_preview}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_questions"
@@ -10225,7 +10346,11 @@
               "language": "zh-TW",
               "translation": "主題"
             }
-          ]
+          ],
+          "display": "related-values",
+          "display_options": {
+            "template": "{{name}}"
+          }
         },
         "schema": {
           "foreign_key_table": "ka_topics"
@@ -10258,7 +10383,8 @@
               "language": "zh-TW",
               "translation": "作答方式"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -10290,7 +10416,8 @@
               "language": "zh-TW",
               "translation": "難度"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -10322,7 +10449,8 @@
               "language": "zh-TW",
               "translation": "媒體類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -10354,7 +10482,8 @@
               "language": "zh-TW",
               "translation": "適用對象"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
@@ -10386,7 +10515,8 @@
               "language": "zh-TW",
               "translation": "玩家類型"
             }
-          ]
+          ],
+          "display": "labels"
         },
         "schema": {}
       },
