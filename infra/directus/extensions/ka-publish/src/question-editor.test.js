@@ -182,3 +182,49 @@ test('the 所屬主題 dropdown lists every topic by name and slug, with the id 
     ],
   );
 });
+
+test('bulk approval limits reads and rejects a cross-question prompt in the last chunk', async () => {
+  const { mountQuestionEditor } = await import('./question-editor-hook.js');
+  const keys = Array.from({ length: 543 }, (_, i) => String(i));
+  const filters = new Map();
+  let reads = 0;
+  let invalid = false;
+  class ItemsService {
+    constructor(name) {
+      this.name = name;
+    }
+    async readByQuery({ filter, fields }) {
+      reads++;
+      const ids = Object.values(filter)[0]._in;
+      assert.ok(ids.length <= 500);
+      if (this.name === 'ka_questions') return ids.map((id) => ({ id, status: 'draft' }));
+      if (this.name === 'ka_options') return [];
+      assert.ok(fields.includes('question'));
+      if (this.name === 'ka_prompts')
+        return ids.map((question) => ({ question, id: 'p' + question, type: 'TEXT', text: 'Prompt' }));
+      return ids.map((question) => ({
+        question,
+        id: 'v' + question,
+        answer_mode: 'TEXT_ENTRY',
+        canonical: 'Answer',
+        prompt: invalid && question === '542' ? 'p541' : 'p' + question,
+      }));
+    }
+  }
+  mountQuestionEditor({
+    filter: (key, fn) => filters.set(key, fn),
+    action: () => {},
+    services: { ItemsService },
+    refuse: (message) => new Error(message),
+  });
+  const approve = () =>
+    filters.get('ka_questions.items.update')(
+      { status: 'approved' },
+      { keys },
+      { accountability: { user: 'editor' }, schema: {} },
+    );
+  await approve();
+  assert.equal(reads, 8);
+  invalid = true;
+  await assert.rejects(approve, /542:/);
+});

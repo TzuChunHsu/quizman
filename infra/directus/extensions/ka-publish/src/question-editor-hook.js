@@ -142,10 +142,7 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
       if (p) throw refuse(p);
     }
     if (['in_review', 'approved'].includes(payload?.status)) {
-      for (const id of keys) {
-        const text = structureText(await structureOf(id, context));
-        if (text) throw refuse(text);
-      }
+      for (const part of chunks(uniq(keys))) await checkStructures(part, context);
     }
     return payload;
   });
@@ -157,13 +154,13 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
     return payload;
   });
 
-  async function structureOf(questionId, context) {
-    const prompts = await readIn('ka_prompts', 'question', [questionId], ['id', 'type', 'text', 'media'], context);
+  async function checkStructures(ids, context) {
+    const prompts = await readIn('ka_prompts', 'question', ids, ['id', 'question', 'type', 'text', 'media'], context);
     const variants = await readIn(
       'ka_variants',
       'question',
-      [questionId],
-      ['id', 'prompt', 'answer_mode', 'canonical'],
+      ids,
+      ['id', 'question', 'prompt', 'answer_mode', 'canonical'],
       context,
     );
     const options = variants.length
@@ -175,7 +172,20 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
           context,
         )
       : [];
-    return structureProblems({ prompts, variants, options });
+    // Keep each question isolated even when a variant references another question's prompt.
+    const byQuestion = new Map(ids.map((id) => [id, { prompts: [], variants: [], options: [] }]));
+    const byVariant = new Map();
+    for (const p of prompts) byQuestion.get(String(p.question)).prompts.push(p);
+    for (const v of variants) {
+      const group = byQuestion.get(String(v.question));
+      group.variants.push(v);
+      byVariant.set(String(v.id), group);
+    }
+    for (const o of options) byVariant.get(String(o.variant)).options.push(o);
+    for (const [id, group] of byQuestion) {
+      const text = structureText(structureProblems(group));
+      if (text) throw refuse(`${id}: ${text}`);
+    }
   }
 
   // ------------------------------------------------------------------ previews
@@ -372,10 +382,15 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
     const fields = new services.FieldsService({ schema });
     const field = await fields.readOne('ka_questions', 'topics').catch(() => null);
     const choices = topicChoices(topics);
-    if (JSON.stringify(field?.meta?.options?.choices ?? null) === JSON.stringify(choices)) return 0;
+    const current = (options) => JSON.stringify(options?.choices ?? null) === JSON.stringify(choices);
+    if (current(field?.meta?.options) && current(field?.meta?.display_options)) return 0;
     await fields.updateField('ka_questions', {
       field: 'topics',
-      meta: { options: { ...(field?.meta?.options ?? {}), choices } },
+      meta: {
+        options: { ...(field?.meta?.options ?? {}), choices },
+        display: 'labels',
+        display_options: { ...(field?.meta?.display_options ?? {}), choices, format: false },
+      },
     });
     return choices.length;
   }
