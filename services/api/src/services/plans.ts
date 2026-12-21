@@ -346,6 +346,7 @@ async function selectOrLoad(
   users: string[],
   rules: Omit<SelectionRequest, 'candidates'>,
   revoked: Set<string>,
+  mixedRoom = false,
 ) {
   const fast = await selectBounded(sql, cfg, filter, users, rules);
   if (fast) return fast;
@@ -356,7 +357,40 @@ async function selectOrLoad(
     users,
     candidates.map((candidate) => candidate.factFamilyId),
   );
-  return selectQuestions({ ...rules, ...longTerm, candidates });
+  const request = { ...rules, ...longTerm, candidates };
+  try {
+    return selectQuestions(request);
+  } catch (e) {
+    if (!mixedRoom || !(e instanceof PoolUnavailableError)) throw e;
+    // Only the difficulty distribution is flexible in an ordinary mixed room.
+    // Keep the original topic, approval, exposure, distinct-family and size constraints.
+    const families = new Set<string>();
+    const capacity = { EASY: 0, NORMAL: 0, HARD: 0 };
+    for (const c of candidates) {
+      if (
+        families.has(c.factFamilyId) ||
+        rules.excludeFamilies?.has(c.factFamilyId) ||
+        rules.excludeQuestionIds?.has(c.questionId)
+      )
+        continue;
+      families.add(c.factFamilyId);
+      capacity[c.difficulty]++;
+    }
+    if (families.size < rules.count) throw e;
+    const quota = { EASY: 0, NORMAL: 0, HARD: 0 };
+    let left = rules.count;
+    for (const d of DIFFICULTIES) {
+      quota[d] = Math.min(capacity[d], rules.difficultyQuota[d] ?? 0);
+      left -= quota[d];
+    }
+    if (!left) throw e;
+    for (const d of ['NORMAL', 'EASY', 'HARD'] as const) {
+      const add = Math.min(left, capacity[d] - quota[d]);
+      quota[d] += add;
+      left -= add;
+    }
+    return selectQuestions({ ...request, difficultyQuota: quota });
+  }
 }
 
 /** Topic: exactly N questions from the chosen difficulty; never cross topic or difficulty. */
@@ -598,6 +632,7 @@ async function planMatchOnce(sql: AnySql, cfg: GameConfig, rng: Rng, p: Paramete
         rng,
       },
       revoked,
+      !ranked && p.difficulty === 'MIXED' && !p.difficultyWeights && !p.minQuestions,
     );
     const plan = await withOptions(sql, r.picks, p.answerMode, rng, r.fallbackReason);
     p.onSelection?.(r);

@@ -1,4 +1,5 @@
 import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
+import { roomStartBlock } from '../../src/lib/ws.logic';
 import { showPrize } from '../../src/components/RewardChest';
 /**
  * Lobby + live match over WebSocket. Everything shown comes from server envelopes; the client never computes scores.
@@ -209,6 +210,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [myOption, setMyOption] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealMsg | null>(null);
   const [end, setEnd] = useState<{
+    matchId?: string;
     status: string;
     standings: { userId: string; nickname: string; total: number; rank: number }[];
   } | null>(null);
@@ -348,7 +350,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
         resultMusic(true);
         setCsEnd({ status, standings: parseStandings(result.standings) });
       } else if (Array.isArray(result.standings)) {
-        setEnd({ status, standings: result.standings });
+        setEnd({
+          status,
+          matchId: typeof result.matchId === 'string' ? result.matchId : undefined,
+          standings: result.standings,
+        });
       }
     };
     const s = new MatchSocket(
@@ -404,7 +410,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           }
           case 'LOBBY':
             setLobby(p as unknown as Lobby);
-            setErr(null); // newer room state supersedes an earlier refusal (e.g. "need 2 players")
+            // A failed plan sends ERROR immediately followed by LOBBY. Keep it visible until retry.
             break;
           case 'MATCH_START': {
             resultMusic(false);
@@ -668,12 +674,42 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return groups;
   }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
+  const [receipt, setReceipt] = useState<{ coins: number; xp: number } | null>(null);
   useEffect(() => {
-    if (end?.status === 'COMPLETED' && !chestShown.current) {
+    const uid = me?.userId;
+    if (!uid || end?.status !== 'COMPLETED' || chestShown.current) return;
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function read(attempt: number) {
+      let paid: { coins: number; xp: number } | null = null;
+      try {
+        if (end?.matchId)
+          paid = (
+            await api<{ receipt: typeof receipt }>(`/v1/me/matches/${end.matchId}/rewards`, { signal: abort.signal })
+          ).receipt;
+      } catch {
+        /* Settlement may still be processing. Never infer a payout from rank. */
+      }
+      if (abort.signal.aborted || useSession.getState().me?.userId !== uid || chestShown.current) return;
+      if (!paid && end?.matchId && attempt < 4) {
+        timer = setTimeout(() => void read(attempt + 1), 350 * 2 ** attempt);
+        return;
+      }
       chestShown.current = true;
-      showPrize(myRank ? `本場第 ${myRank} 名 · 共 ${end.standings.length} 人` : '本場已結束', {}, '對局結算');
+      setReceipt(paid);
+      if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
+      const lines = paid
+        ? [paid.coins ? `柯基幣 ×${paid.coins}` : '', paid.xp ? `經驗值 +${paid.xp}` : ''].filter(Boolean).join('　') ||
+          '本場沒有新增獎勵'
+        : '尚未取得結算，請稍後查看戰績。';
+      showPrize((myRank ? `本場第 ${myRank} 名\n` : '') + lines, paid ?? {}, '對局結算');
     }
-  }, [end, myRank]);
+    void read(0);
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [end, me?.userId, myRank, qc]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = lobby?.kind === 'RANKED';
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
@@ -1005,7 +1041,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
             { label: '名次', value: myRank !== undefined ? `${myRank}` : '—' },
             { label: '參賽', value: `${end.standings.length} 人` },
           ]}
-          rewards={[]}
+          rewards={[
+            ...(receipt?.coins ? [{ label: '柯基幣', value: '+' + receipt.coins, resource: 'coins' as const }] : []),
+            ...(receipt?.xp ? [{ label: '經驗值', value: '+' + receipt.xp + ' XP' }] : []),
+          ]}
           emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
           note={duelText ? (duelText.reason ?? undefined) : allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
         >
@@ -1052,7 +1091,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
               <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
             </ResultActionRow>
-            <QuestionReport context={roomId} seen={seen} />
+            <QuestionReport context={end.matchId ?? roomId} seen={seen} />
           </ResultActionDeck>
         </Certificate>
       </Screen>
@@ -1202,14 +1241,18 @@ function MatchScreen({ roomId }: { roomId: string }) {
       </View>
     );
 
+  const startBlock = lobby ? roomStartBlock(lobby.phase, lobby.players, lobby.hostId, entry?.status) : null;
   const footer = lobby ? (
     <>
       {lobby.kind === 'ROOM' && isHost && (
         <Button
-          label="開始比賽"
-          disabled={status !== 'open' || (!!entry && entry.status !== 'HELD')}
+          label={status !== 'open' ? '連線中…' : (startBlock ?? '開始比賽')}
+          disabled={status !== 'open' || !!startBlock}
           icon="buzzer"
-          onPress={() => sock.current?.send('START', {})}
+          onPress={() => {
+            setErr(null);
+            sock.current?.send('START', {});
+          }}
           accessibilityHint="至少兩人，且其他人都已準備"
         />
       )}
@@ -1218,7 +1261,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
           label={myReady ? '取消準備' : '我準備好了'}
           kind={myReady ? 'secondary' : 'primary'}
           icon={myReady ? 'close' : 'check'}
-          onPress={() => sock.current?.send('READY', { ready: !myReady })}
+          disabled={status !== 'open' || lobby.phase !== 'LOBBY'}
+          onPress={() => {
+            setErr(null);
+            sock.current?.send('READY', { ready: !myReady });
+          }}
         />
       )}
       <Button label={ranked ? '離開配對' : '離開房間'} kind="quiet" onPress={leave} />
@@ -1233,7 +1280,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
       {entry && (
         <View accessibilityLiveRegion="polite">
-          <SectionTitle>本局闖關券</SectionTitle>
+          <SectionTitle>全房入場費</SectionTitle>
           <Body>
             {entry.status === 'OPEN'
               ? '任一人支付一次，全房就能開賽。'
@@ -1249,7 +1296,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 <Button label="先不要" kind="quiet" onPress={() => setQuote(null)} />
               </>
             ) : (
-              <Button label="查看費用" busy={quoting} onPress={() => void getQuote()} />
+              <Button label={`查看並支付 ${entry.cost} 點靈感`} busy={quoting} onPress={() => void getQuote()} />
             ))}
         </View>
       )}
@@ -1308,7 +1355,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
           {lobby.kind === 'ROOM' && (
             <Body muted small>
-              {isHost ? '其他人都按下準備後，就可以開始。' : '按下準備，等房主開始。'}
+              {isHost ? '確認全員準備好後，由你開始比賽。' : '按下準備，等房主開始。'}
               右邊的按鈕可以靜音某位玩家的表情，只影響你的畫面。
             </Body>
           )}

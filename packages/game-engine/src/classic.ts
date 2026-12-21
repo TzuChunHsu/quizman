@@ -150,6 +150,8 @@ export interface SegmentState {
 }
 
 export interface ClassicState {
+  earnedXp?: number;
+  earnedItems?: string[];
   format?: 'TEN' | 'SURVIVAL';
   answerMode: AnswerMode;
   status: ClassicStatus;

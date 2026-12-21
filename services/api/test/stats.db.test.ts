@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
+import { planMatch } from '../src/services/plans';
+import { loadActiveConfig } from '../src/services/config-provider';
 import { recordStats } from '../src/services/stats';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -23,14 +25,14 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 
-async function topicRun(tok: string, answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY', rightCount: number) {
+async function topicRun(tok: string, answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY', rightCount: number, ten = false) {
   const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
     token: tok,
-    body: { mode: 'TOPIC', answerMode, topicId, difficulty: 'EASY' },
+    body: ten ? { mode: 'CLASSIC', answerMode } : { mode: 'TOPIC', answerMode, topicId, difficulty: 'EASY' },
   });
   const r = await call(h, 'POST', '/v1/solo/runs', {
     token: tok,
-    body: { quoteId: q.body.data.quoteId },
+    body: { quoteId: q.body.data.quoteId, ...(ten ? { format: 'TEN' } : {}) },
     idem: idemKey('c'),
   });
   expect(r.status, JSON.stringify(r.body.error)).toBe(201);
@@ -67,6 +69,57 @@ async function topicRun(tok: string, answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY
 }
 
 describe('player stats and awards', () => {
+  it('mixed friend rooms can fill a short tier without reducing size or loosening fixed difficulty', async () => {
+    const { config, releaseId } = await loadActiveConfig(h.api, h.clock.now());
+    const p = {
+      kind: 'ROOM',
+      releaseId,
+      topicIds: [topicId],
+      answerMode: 'MULTIPLE_CHOICE',
+      difficulty: 'MIXED',
+      questionCount: 70,
+      userIds: [uid(), uid()],
+      at: h.clock.now(),
+    } as const;
+    const plan = (difficulty: 'MIXED' | 'NORMAL', questionCount: number) =>
+      planMatch(h.api, config, h.rng, {
+        ...p,
+        topicIds: [topicId],
+        userIds: [...p.userIds],
+        difficulty,
+        questionCount,
+      });
+    const mixed = await plan('MIXED', 70);
+    expect(new Set(mixed.map((q) => q.candidate.factFamilyId)).size).toBe(70);
+    await expect(plan('NORMAL', 31)).rejects.toMatchObject({ code: 'POOL_UNAVAILABLE' });
+    await expect(plan('MIXED', 91)).rejects.toMatchObject({ code: 'POOL_UNAVAILABLE' });
+  });
+
+  it('ten questions finish despite mistakes and only the qualifying stage grants XP', async () => {
+    const user = uid(),
+      tok = await token(h, user);
+    const { run, settlement } = await topicRun(tok, 'MULTIPLE_CHOICE', 3, true);
+    expect(run.classic.format).toBe('TEN');
+    expect(run.correct).toBe(3);
+    expect(settlement!.xp).toBe(10);
+    const best = await h.admin`SELECT run_id FROM game.personal_bests WHERE user_id=${user}`;
+    expect(best).toHaveLength(0);
+  });
+  it('unsettled match returns no inferred earnings', async () => {
+    const u = uid(),
+      tok = await token(h, u),
+      match = uid();
+    const path = `/v1/me/matches/${match}/rewards`;
+    const r = await call(h, 'GET', path, { token: tok });
+    expect(r.body.data).toEqual({ receipt: null });
+    await h.admin`INSERT INTO game.matches(match_id,kind,answer_mode,ruleset_hash,status,question_count,ended_at,summary_hash) VALUES (${match},'ROOM','MULTIPLE_CHOICE','test','COMPLETED',10,now(),'test')`;
+    await h.admin`INSERT INTO game.match_players(match_id,user_id,total,correct,rank,abandoned,valid_for_reward,coins_awarded,xp_awarded) VALUES (${match},${u},10,1,1,false,true,20,5)`;
+    expect((await call(h, 'GET', path, { token: tok })).body.data).toEqual({ receipt: { coins: 20, xp: 5 } });
+    expect((await call(h, 'GET', path, { token: await token(h, uid()) })).body.data).toEqual({ receipt: null });
+    await h.admin`DELETE FROM game.match_players WHERE match_id=${match}`;
+    await h.admin`DELETE FROM game.matches WHERE match_id=${match}`;
+  });
+
   it('a finished run updates ALL, mode and mode:answer rows and unlocks achievements once', async () => {
     const user = uid();
     const tok = await token(h, user);

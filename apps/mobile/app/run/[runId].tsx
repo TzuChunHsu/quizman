@@ -73,6 +73,7 @@ const chestArt = [
 ] as const;
 
 interface Settlement {
+  items?: string[];
   chestTier?: number;
   classicCoins?: number;
   duplicateCoins?: number;
@@ -196,11 +197,18 @@ function RunScreen({ runId }: { runId: string }) {
       (settlement.secondCoins ?? 0) +
       (settlement.firstClearCoins ?? 0) +
       (settlement.firstThreeStarCoins ?? 0);
-    const lines = [coins ? `柯基幣 ×${coins}` : '', settlement.xp ? `經驗值 +${settlement.xp}` : ''].filter(Boolean);
+    const lines = [
+      ...(settlement.items ?? []),
+      coins ? `柯基幣 ×${coins}` : '',
+      settlement.xp ? `經驗值 +${settlement.xp}` : '',
+    ].filter(Boolean);
     showPrize(lines.join('　') || '本局沒有新增獎勵', { coins }, '挑戰結算', () => setReadyForBadges(true));
   }, [summaryVisible, settlement]);
 
-  const won = (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
+  const won =
+    run?.classic?.format === 'TEN'
+      ? run.correct >= 6
+      : (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
   const fever = disp.presentation.feverTiers[0];
   useEffect(() => {
@@ -554,7 +562,7 @@ function RunScreen({ runId }: { runId: string }) {
   const finished = summaryVisible || run.state === 'CANCELLED';
   const canAdvance = run.state === 'NEXT_READY' || run.state === 'REVEAL';
 
-  const rewards: ResultReward[] = [];
+  const rewards: ResultReward[] = (settlement?.items ?? []).map((value) => ({ label: '新外觀', value }));
   if (settlement?.chestTier)
     rewards.push({
       label: '速度寶箱',
@@ -845,27 +853,40 @@ function RunScreen({ runId }: { runId: string }) {
           {summaryVisible && (
             <Certificate
               heading={run.topic ? '主題挑戰回顧' : run.classic?.format === 'TEN' ? '經典十題' : '生存挑戰'}
-              stamp={resultStamp({
-                isTopic: run.mode === 'TOPIC',
-                stars: run.topic?.stars ?? null,
-                levelsCleared: run.classic?.levelsCleared ?? null,
-              })}
+              stamp={
+                ten
+                  ? run.correct === 10
+                    ? '完美十題'
+                    : won
+                      ? '表現亮眼'
+                      : '再接再厲'
+                  : resultStamp({
+                      isTopic: run.mode === 'TOPIC',
+                      stars: run.topic?.stars ?? null,
+                      levelsCleared: run.classic?.levelsCleared ?? null,
+                    })
+              }
               big={String(run.score)}
               outcome={won ? 'win' : 'lose'}
               unit="分"
               stars={run.topic ? (run.topic.stars ?? 0) : undefined}
               stats={
-                run.classic
+                ten
                   ? [
-                      { label: '通過關卡', value: String(run.classic.levelsCleared) },
-                      { label: '答對', value: String(run.correct) },
-                      { label: '復活', value: String(run.classic.revivesUsed) },
+                      { label: '答對', value: run.correct + '/10' },
+                      { label: '正確率', value: run.correct * 10 + '%' },
                     ]
-                  : [
-                      { label: '答對', value: String(run.topic?.correct ?? run.correct) },
-                      { label: '題數', value: String(run.topic?.questionCount ?? total) },
-                      { label: '星星', value: String(run.topic?.stars ?? 0) },
-                    ]
+                  : run.classic
+                    ? [
+                        { label: '通過關卡', value: String(run.classic.levelsCleared) },
+                        { label: '答對', value: String(run.correct) },
+                        { label: '復活', value: String(run.classic.revivesUsed) },
+                      ]
+                    : [
+                        { label: '答對', value: String(run.topic?.correct ?? run.correct) },
+                        { label: '題數', value: String(run.topic?.questionCount ?? total) },
+                        { label: '星星', value: String(run.topic?.stars ?? 0) },
+                      ]
               }
               rewards={rewards}
               emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}

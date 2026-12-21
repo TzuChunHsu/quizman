@@ -368,6 +368,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     }
     out.score = s.score;
     out.pure = pure;
+    if (s.earnedXp) out.xp = s.earnedXp;
+    if (s.earnedItems?.length) out.items = s.earnedItems;
   } else {
     const t = run.engine_state as TopicEngineState;
     const completed = t.answered === t.questionCount;
@@ -486,8 +488,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       mode: run.mode,
       answerMode: run.answer_mode,
       ...answered,
-      score: isClassic(run) ? run.engine_state.score : null,
-      levels: isClassic(run) ? run.engine_state.levelsCleared : null,
+      score: isClassic(run) ? run.score : null,
+      levels: isClassic(run) ? run.levels_cleared : null,
       bestStreak: streakRow?.best ?? 0,
       playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
       missionExtras: {
@@ -527,6 +529,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
 }
 
 /** Apply engine events side effects (XP per cleared level, checkpoint chests). */
+function recordClassicReceipt(state: ClassicState, events: Record<string, unknown>[]) {
+  for (const e of events) {
+    if (e.type === 'LEVEL_CLEARED' && typeof e.xp === 'number') state.earnedXp = (state.earnedXp ?? 0) + e.xp;
+    const item = (e.chest as { drop?: { name?: string } } | undefined)?.drop?.name;
+    if (item) state.earnedItems = [...(state.earnedItems ?? []), item];
+  }
+}
 async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, events: ClassicEvent[], now: number) {
   const rewards: Record<string, unknown>[] = [];
   for (const e of events) {
@@ -596,6 +605,7 @@ async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, n
     const r = applyClassicAnswer(cfg.classic, run.engine_state, j);
     events = await applyClassicEvents(tx, cfg, run, r.events, now);
     const s = r.state;
+    recordClassicReceipt(s, events);
     const state: RunState =
       s.status === 'FINISHED' ? 'FINISHED' : s.status === 'REVIVE_OFFER' ? 'REVIVE_OFFER' : 'REVEAL';
     run = await saveRun(
@@ -607,7 +617,7 @@ async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, n
         question_index: run.question_index + 1,
         score: s.score,
         correct: s.correctAnswers,
-        levels_cleared: s.levelsCleared,
+        levels_cleared: s.format === 'TEN' ? 0 : s.levelsCleared,
         revive_deadline_at: state === 'REVIVE_OFFER' ? new Date(now + cfg.classic.revive.windowMs) : null,
         finished_at: state === 'FINISHED' ? new Date(now) : null,
         finish_reason: state === 'FINISHED' ? (s.finishReason ?? null) : null,
@@ -1170,6 +1180,7 @@ export async function revive(
     events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
     charged = { currency: 'gems', amount: r.price };
   }
+  recordClassicReceipt(next, events);
   const finished = next.status === 'FINISHED';
   run = await saveRun(
     tx,

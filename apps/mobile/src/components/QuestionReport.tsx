@@ -64,9 +64,9 @@ export function QuestionReport({ seen, context }: { seen: Seen[]; context: strin
           if (!busy) setOpen(false);
         }}
       >
-        <Body small>請選擇題目並說明問題。綁定帳號後，經查證屬實且為首位有效回報者，將由官方信箱發送 5 汪鑽。</Body>
+        <Body small>請選擇題目並說明問題。綁定帳號後，經查證屬實且為首位有效回報者，將由官方信箱發送 15 汪鑽。</Body>
         <ScrollView nestedScrollEnabled style={{ maxHeight: 160 }} keyboardShouldPersistTaps="handled">
-          {seen.map((q, i) => (
+          {seen.map((q) => (
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: id === q.questionId }}
@@ -76,7 +76,7 @@ export function QuestionReport({ seen, context }: { seen: Seen[]; context: strin
               style={{ padding: 12, borderRadius: 10, backgroundColor: q.questionId === id ? ink.selected : ink.shell }}
             >
               <Text numberOfLines={2} style={{ color: q.questionId === id ? ink.gold : ink.ink }}>
-                {sent.includes(q.questionId) ? '已送出 · ' : ''}第 {i + 1} 題　{q.promptText || '圖片題'}
+                {sent.includes(q.questionId) ? '已送出 · ' : ''}第 {q.questionIndex + 1} 題　{q.promptText || '圖片題'}
               </Text>
             </Pressable>
           ))}

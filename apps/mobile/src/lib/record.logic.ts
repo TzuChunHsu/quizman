@@ -64,6 +64,7 @@ export interface AwardsView {
   showcaseSlots?: number;
   unlockedCount: number;
   /** operations-ready §1; absent from older servers */
+  achievementRewardsEnabled?: boolean;
   claimableCount?: number;
   rewardItems?: Record<string, { name: string; type: string }>;
   total: number;

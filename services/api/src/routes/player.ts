@@ -172,7 +172,7 @@ const viewerOf = (c: C) =>
   );
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
-const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId') => {
+const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId' | 'matchId') => {
   const r = uuid.safeParse(c.req.param(name));
   if (!r.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
   return r.data;
@@ -411,6 +411,18 @@ export function playerRoutes() {
   });
 
   // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.
+  // MATCH_END can arrive before the settlement transaction commits. Return only the caller's receipt.
+  r.get('/me/matches/:matchId/rewards', async (c) => {
+    const d = c.get('deps');
+    const matchId = idParam(c, 'matchId');
+    const [receipt] = await d.sql`
+ SELECT mp.coins_awarded::int + COALESCE((SELECT sum(l.delta) FROM economy.ledger l
+ WHERE l.user_id=mp.user_id AND l.source_type='STREAK_BREAKER' AND l.source_id=mp.match_id::text AND l.currency='coins'),0)::int AS coins,
+ mp.xp_awarded AS xp FROM game.match_players mp
+ WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
+    return ok(c, { receipt: receipt ?? null });
+  });
+
   r.get('/me/stats', async (c) => {
     const d = c.get('deps');
     const { releaseId } = await loadActiveConfig(d.sql, d.now());

@@ -168,7 +168,13 @@ export default function AchievementsScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
-      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+      setMsg({
+        kind: 'error',
+        text:
+          e instanceof ApiError && (e.details as { reason?: string } | null)?.reason === 'ITEM_UNAVAILABLE'
+            ? '這份外觀尚無法發放，整份獎勵已保留，請稍後重試。'
+            : claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)),
+      });
     } finally {
       claimInFlight.current = false;
       setClaiming(null);
@@ -183,10 +189,11 @@ export default function AchievementsScreen() {
     setClaiming('*');
     setMsg(null);
     try {
-      const r = await api<{ claimed: (RewardPaidView & { awardId: string })[]; waiting: string[] }>(
-        '/v1/me/achievements/claim-all',
-        { method: 'POST', idempotencyKey: key },
-      );
+      const r = await api<{
+        claimed: (RewardPaidView & { awardId: string })[];
+        waiting: string[];
+        unavailable?: string[];
+      }>('/v1/me/achievements/claim-all', { method: 'POST', idempotencyKey: key });
       if (useSession.getState().me?.userId !== userId) return;
       keys.current.delete('*'); // the next "全部領取" is a new request
       for (const c of r.claimed) announce(`achievement:${c.awardId}`, c);
@@ -205,8 +212,10 @@ export default function AchievementsScreen() {
         }),
         { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] } },
       );
-      if (paid.length) showPrize(claimedText(total, names, itemNames), total);
-      const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
+
+      const retry = r.unavailable?.length ? `${r.unavailable.length} 份造型尚未開放，保留到下次領取。` : '';
+      const waiting = retry + (r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '');
+      if (paid.length) showPrize([claimedText(total, names, itemNames), waiting].filter(Boolean).join('\n'), total);
       if (!paid.length || waiting)
         setMsg({ kind: 'success', text: waiting || (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。') });
       await refreshAfterClaim(
@@ -216,7 +225,13 @@ export default function AchievementsScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
-      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+      setMsg({
+        kind: 'error',
+        text:
+          e instanceof ApiError && (e.details as { reason?: string } | null)?.reason === 'ITEM_UNAVAILABLE'
+            ? '這份外觀尚無法發放，整份獎勵已保留，請稍後重試。'
+            : claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)),
+      });
     } finally {
       claimInFlight.current = false;
       setClaiming(null);
@@ -336,8 +351,13 @@ export default function AchievementsScreen() {
                     </Text>
                   ) : null}
                   {a.state === 'UNLOCKED' && a.reward && !a.claimedAt && !a.claimable ? (
-                    <Text style={styles.desc}>這份獎勵目前無法領取，解鎖紀錄會保留。</Text>
+                    <Text style={styles.desc}>
+                      {awards.data?.achievementRewardsEnabled === false
+                        ? '成就獎勵尚未開放，解鎖紀錄會保留。'
+                        : '缺少解鎖時的獎勵紀錄，請聯絡客服。'}
+                    </Text>
                   ) : null}
+                  {a.state === 'UNLOCKED' && !a.reward && <Text style={styles.desc}>紀念徽章 · 已收藏</Text>}
                   {a.claimable && needsLink(a) ? (
                     <Text style={styles.desc}>綁定帳號後即可領取含汪鑽的獎勵。</Text>
                   ) : a.claimable ? (

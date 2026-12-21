@@ -322,8 +322,10 @@ export function QuestionView({
         ) : null}
         {!!(fever || q.categoryLabel) && (
           <View style={styles.boardMeta}>
+            <View style={styles.ruleLine} />
             {fever ? <Text style={styles.fever}>Fever · 連對 {streak} 題</Text> : null}
             {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
+            <View style={styles.ruleLine} />
           </View>
         )}
         {q.media && (
@@ -406,13 +408,7 @@ export function QuestionView({
                     <View style={[styles.oval, layout.twoColumns && styles.columnOval, isMine && styles.ovalFilled]}>
                       <Text style={[styles.ovalKey, isMine && { color: ink.shell }]}>{KEYS[i]}</Text>
                     </View>
-                    <Text
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                      style={[styles.optionText, fOption, layout.twoColumns && columnFont]}
-                    >
-                      {o.text}
-                    </Text>
+                    <Text style={[styles.optionText, fOption, layout.twoColumns && columnFont]}>{o.text}</Text>
                     {reveal && isCorrect ? (
                       <View style={styles.markWrap}>
                         <GradeMark ok size={21} />
@@ -538,7 +534,8 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 6,
     },
     tightBoard: { padding: 8, gap: 4 },
-    boardMeta: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 5 },
+    ruleLine: { flex: 1, height: 1, backgroundColor: GOLD, opacity: 0.45 },
+    boardMeta: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9 },
     fever: { color: GOLD, fontSize: 11, fontWeight: '800' },
     trackStack: { flex: 1 },
     timerReadout: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 5 },

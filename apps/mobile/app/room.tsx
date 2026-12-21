@@ -9,7 +9,7 @@ import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
+import { activeRunOf, api, errorText } from '../src/lib/api';
 import { playableModes, type TopicCatalog } from '../src/lib/topics.logic';
 import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
 import {
@@ -95,6 +95,7 @@ export default function Room() {
   const seats = playerSteps(opts.maxPlayers);
   const [maxPlayers, setMaxPlayers] = useState<number>(seats.includes(8) ? 8 : (seats[seats.length - 1] ?? 2));
   const [code, setCode] = useState('');
+  const [resume, setResume] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const pending = useRef(false);
   const [busy, setBusy] = useState<'join' | 'create' | null>(null);
@@ -145,6 +146,7 @@ export default function Room() {
       });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
+      setResume(activeRunOf(e));
       setErr(errorText(e));
     } finally {
       pending.current = false;
@@ -164,6 +166,7 @@ export default function Room() {
       setTicket({ kind: 'ROOM', roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
+      setResume(activeRunOf(e));
       setErr(errorText(e));
     } finally {
       pending.current = false;
@@ -194,7 +197,13 @@ export default function Room() {
         />
       }
     >
-      {err && <Banner kind="error" text={err} />}
+      {err && (
+        <Banner
+          kind="error"
+          text={err}
+          action={resume ? { label: '回到未完成的挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
+        />
+      )}
 
       <SectionTitle>有房號？直接進去</SectionTitle>
       <View style={styles.join}>
@@ -204,7 +213,7 @@ export default function Room() {
           autoCapitalize="characters"
           autoCorrect={false}
           autoComplete="off"
-          maxLength={6}
+          maxLength={32}
           placeholder="6 碼房號"
           placeholderTextColor={palette.inkSoft}
           accessibilityLabel="房號，6 碼英文和數字"
