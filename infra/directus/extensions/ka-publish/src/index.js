@@ -50,6 +50,7 @@ import {
   OTP_FORMAT,
   otpReplayGuard,
   publishProblem,
+  releaseSigners,
   releaseConfirmProblem,
   releasePhrase,
   releasePreview,
@@ -992,10 +993,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (problem) throw refuse(problem);
   }
   filter('ka_releases.items.create', async (payload) => {
+    if (payload?.status && !['draft', 'in_review'].includes(payload.status))
+      throw refuse('新發布單只能儲存草稿或送審。');
     if (payload?.status === 'in_review') await artSubmitCheck(payload);
     return payload;
   });
   filter('ka_releases.items.update', async (payload, meta) => {
+    if (['published', 'failed'].includes(payload?.status)) throw refuse('發布結果由系統填寫，請勿手動指定。');
     if (payload?.status !== 'in_review') return payload;
     const releases = await svc('ka_releases');
     for (const id of meta?.keys ?? []) await artSubmitCheck({ ...(await releases.readOne(id)), ...payload });
@@ -1022,7 +1026,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       if (!rel.user_created || !rel.date_created) {
         await releases.updateOne(
           id,
-          { status: 'failed', publish_result: { error: 'release has no server-stamped creator/date' } },
+          { status: 'failed', publish_result: { error: '發布單缺少系統記錄的建立者或建立時間。' } },
           { emitEvents: false },
         );
         continue;
@@ -1034,14 +1038,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         : { mode: 'MULTI_APPROVER' };
       // art that changes for owners needs the high-risk path (ASSET-11): two approvals, or an Owner confirmation that
       // was made with the authenticator code. Owner counts can grow after review, so it is checked again here.
-      const art = usesArt(manifest) ? artPreview(await validateRelease(manifest), manifest) : undefined;
-      const artProblem = !art
-        ? null
-        : !art.checked
-          ? '無法向 API 檢查這次發布的外觀素材，請稍後再發布。'
-          : art.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk
-            ? '送審後有玩家買了換圖的物品，這次發布現在需要高風險確認：請改回草稿後重新送審。'
-            : null;
+      const validation = usesArt(manifest) ? await validateRelease(manifest) : null;
+      const art = validation ? artPreview(validation, manifest) : undefined;
+      const artProblem =
+        artSubmitProblem(validation, manifest) ??
+        (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk
+          ? '送審後有玩家買了換圖的物品，這次發布現在需要高風險確認。請改回草稿後重新送審。'
+          : null);
       if (artProblem) {
         await releases.updateOne(
           id,
@@ -1062,6 +1065,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         await releases.updateOne(id, { status: 'failed', publish_result: { error: problem } }, { emitEvents: false });
         continue;
       }
+      manifest.approvedBy = releaseSigners(rel, rows, mode, contentHash(manifest));
       const manifestHash = sha256(canonicalJson(manifest));
       const r = await signedFetch(env, 'POST', '/internal/releases/publish', {
         manifest,
@@ -1114,6 +1118,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     delete payload.otp;
     const rel = await (await svc('ka_releases')).readOne(payload.release).catch(() => null);
     if (!rel) throw refuse('找不到這個發布。');
+    if (rel.status !== 'in_review') throw refuse('請先在發布單選擇「送審中」，再新增發布核准。');
     if (rel.user_created !== user) {
       delete payload.confirm_phrase;
       pending.set(`approval:${user}:${rel.id}`, { kind: 'APPROVAL' });

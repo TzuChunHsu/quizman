@@ -432,9 +432,7 @@ export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop
 export function approvalProblem(release, cfgGroupsChanged, minApprovals) {
   const approvers = [...new Set(release.approvals ?? [])].filter((u) => u !== release.user_created);
   const need = Math.max(minApprovals, cfgGroupsChanged.some((g) => HIGH_RISK.includes(g)) ? 2 : 1);
-  return approvers.length >= need
-    ? null
-    : `needs ${need} approval(s) from users other than the creator (has ${approvers.length})`;
+  return approvers.length >= need ? null : `需要 ${need} 位建立者以外的核准人，目前有 ${approvers.length} 位。`;
 }
 
 export function signRequest(secret, method, path, body, ts) {

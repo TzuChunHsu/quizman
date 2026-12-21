@@ -76,7 +76,7 @@ import { auditStorage, syncRevokedStorage } from '../services/cosmetic-revoke';
 import type { Deps } from '../deps';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
-import { activate, ManifestZ, publish, validateManifest } from '../services/releases';
+import { activate, PreviewManifestZ, publish, validateManifest } from '../services/releases';
 import { cosmeticManifestProblems, cosmeticStoreReview } from '../services/cosmetic-release';
 import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
 import { settleMatch } from '../services/settlement';
@@ -192,7 +192,7 @@ export function internalRoutes() {
   r.post('/releases/validate', async (c) => {
     const d = c.get('deps');
     const raw = await body(c, z.object({ manifest: z.unknown() }));
-    const m = ManifestZ.safeParse(raw.manifest);
+    const m = PreviewManifestZ.safeParse(raw.manifest);
     if (!m.success)
       return ok(c, {
         ok: false,

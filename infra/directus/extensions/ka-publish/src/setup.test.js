@@ -469,3 +469,37 @@ test('a dropdown choice the schema also lists takes its label (draft → 草稿)
   ]);
   assert.equal(missingChoices(wanted, wanted), null);
 });
+
+test('every CMS field has a Traditional Chinese label and picker relations are defined', () => {
+  for (const c of collections)
+    for (const f of c.fields) {
+      const label = c.collection + '.' + f.field;
+      assert.ok(
+        f.meta.translations?.some((t) => t.language === 'zh-TW' && /[一-鿿]/u.test(t.translation)),
+        label,
+      );
+      if (f.meta.interface === 'select-dropdown-m2o') assert.ok(f.schema?.foreign_key_table, label);
+      for (const option of f.meta.options?.choices ?? [])
+        assert.match(option.text, /[一-鿿]|^(?:Android|iOS|[A-D])$/u, label);
+    }
+});
+test('repair missing release picker on existing installs without deleting approval history', () => {
+  const cur = fullyApplied();
+  cur.relations = cur.relations.filter((r) => r.collection !== 'ka_release_approvals');
+  const op = planSetup({ collections, dashboards }, cur).find(
+    (o) => o.op === 'createRelation' && o.body.field === 'release',
+  );
+  assert.equal(op.body.related_collection, 'ka_releases');
+  assert.equal(op.body.schema.on_delete, 'RESTRICT');
+});
+
+test('only four approval inputs remain and no operator can edit the publish result in the form', () => {
+  const fields = (name) => collections.find((c) => c.collection === name).fields;
+  assert.deepEqual(
+    fields('ka_release_approvals')
+      .filter((f) => !f.meta.hidden)
+      .map((f) => f.field),
+    ['release', 'comment', 'confirm_phrase', 'otp'],
+  );
+  assert.equal(fields('ka_releases').find((f) => f.field === 'publish_result').meta.readonly, true);
+});

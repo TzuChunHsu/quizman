@@ -493,7 +493,19 @@ const MAX_LISTED = 10;
 
 /** The refusal shown on the release form, or null when there is nothing to refuse. */
 export function artSubmitProblem(validate, manifest) {
-  if (!validate?.ok) return usesArt(manifest) ? '無法向 API 檢查這次發布的外觀素材，請稍後再送審。' : null;
+  if (!validate?.ok) {
+    const status = Number.isInteger(validate?.status) ? '（HTTP ' + validate.status + '）' : '';
+    return usesArt(manifest) ? '無法向 API 檢查這次發布的外觀素材' + status + '，請檢查服務狀態後再送審。' : null;
+  }
+  if (!validate.data?.cosmetics && validate.data?.ok === false && Array.isArray(validate.data.errors)) {
+    const fields = validate.data.errors
+      .map((e) => String(e).split(':')[0])
+      .filter((s) => /^[a-zA-Z0-9_.]{1,100}$/.test(s))
+      .slice(0, 5);
+    return '發布清單格式錯誤，請檢查欄位：' + (fields.join('、') || '發布內容');
+  }
+  if (usesArt(manifest) && !validate.data?.cosmetics && !validate.data?.cosmeticErrors?.length)
+    return '未收到外觀素材檢查結果，請確認 API 版本與回應格式。';
   const errs = validate.data?.cosmeticErrors ?? [];
   if (!errs.length) return null;
   const shown = errs.slice(0, MAX_LISTED).join('；');

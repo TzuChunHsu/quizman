@@ -504,7 +504,13 @@ test('a release with art is refused when the API cannot check it or reports cosm
   assert.equal(usesArt({ cosmeticAssets: [{}], shopItems: [] }), true);
   assert.match(artSubmitProblem({ ok: false }, art), /無法向 API 檢查/);
   assert.equal(artSubmitProblem({ ok: false }, plain), null);
-  assert.equal(artSubmitProblem({ ok: true, data: { cosmeticErrors: [] } }, art), null);
+  assert.equal(artSubmitProblem({ ok: true, data: { cosmetics: {}, cosmeticErrors: [] } }, art), null);
+  assert.match(
+    artSubmitProblem({ ok: true, data: { ok: false, errors: ['approvedBy: too small'] } }, art),
+    /格式錯誤.*approvedBy/,
+  );
+  assert.match(artSubmitProblem({ ok: false, status: 503 }, art), /503/);
+  assert.match(artSubmitProblem({ ok: true, data: {} }, art), /未收到/);
   const many = Array.from({ length: 12 }, (_, i) => `shop x${i}: bad`);
   const msg = artSubmitProblem({ ok: true, data: { cosmeticErrors: many } }, plain);
   assert.match(msg, /shop x0: bad/);
