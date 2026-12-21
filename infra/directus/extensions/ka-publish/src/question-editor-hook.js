@@ -382,10 +382,15 @@ export function mountQuestionEditor({ filter, action, services, getSchema, logge
     const fields = new services.FieldsService({ schema });
     const field = await fields.readOne('ka_questions', 'topics').catch(() => null);
     const choices = topicChoices(topics);
-    if (JSON.stringify(field?.meta?.options?.choices ?? null) === JSON.stringify(choices)) return 0;
+    const current = (options) => JSON.stringify(options?.choices ?? null) === JSON.stringify(choices);
+    if (current(field?.meta?.options) && current(field?.meta?.display_options)) return 0;
     await fields.updateField('ka_questions', {
       field: 'topics',
-      meta: { options: { ...(field?.meta?.options ?? {}), choices } },
+      meta: {
+        options: { ...(field?.meta?.options ?? {}), choices },
+        display: 'labels',
+        display_options: { ...(field?.meta?.display_options ?? {}), choices, format: false },
+      },
     });
     return choices.length;
   }
