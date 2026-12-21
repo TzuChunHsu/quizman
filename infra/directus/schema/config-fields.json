@@ -1620,6 +1620,96 @@
       "default": 600
     },
     {
+      "key": "rewards.rankedChests.firstWinCoins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 50
+    },
+    {
+      "key": "rewards.rankedChests.bronze.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 100
+    },
+    {
+      "key": "rewards.rankedChests.bronze.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 5
+    },
+    {
+      "key": "rewards.rankedChests.silver.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 200
+    },
+    {
+      "key": "rewards.rankedChests.silver.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 10
+    },
+    {
+      "key": "rewards.rankedChests.gold.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 300
+    },
+    {
+      "key": "rewards.rankedChests.gold.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 15
+    },
+    {
+      "key": "rewards.rankedChests.repeat.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 50
+    },
+    {
+      "key": "rewards.rankedChests.repeat.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 3
+    },
+    {
       "key": "rewards.friendMatch",
       "group": "rewards",
       "groupLabel": "獎勵與日上限",
@@ -4044,7 +4134,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5000,
-      "default": null
+      "default": 200
     },
     {
       "key": "missions.weeklyChest.credits",
