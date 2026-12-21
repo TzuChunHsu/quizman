@@ -21,6 +21,8 @@ import { newId } from '../lib/ids';
 import { rateLimit } from '../lib/ratelimit';
 import type { ProfileRow } from './profiles';
 import { assertRegistered } from './profiles';
+import { tierFor } from '@ka/game-engine';
+import { activeSeason } from './settlement';
 
 const DAY = 86_400_000;
 
@@ -332,6 +334,7 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
   assertRegistered(p);
   const after = decodeCursor(cursor);
   const limit = cfg.social.pageSize;
+  const season = await activeSeason(sql, now);
   const rows = await sql<
     {
       user_id: string;
@@ -343,10 +346,12 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
       seen_at: Date | null;
       show_presence: boolean | null;
       allow_room_invites: boolean | null;
+      best_rating: number | null;
     }[]
   >`
     SELECT f.other AS user_id, pr.nickname, pr.level, f.created_at AS since, ps.state, ps.seen_at,
            ss.show_presence, ss.allow_room_invites,
+           ${season ? sql`(SELECT max(rt.rating) FROM game.ratings rt WHERE rt.season_id = ${season.season_id} AND rt.user_id = f.other AND rt.games > 0)` : sql`NULL::int`} AS best_rating,
  COALESCE((SELECT json_agg(json_build_object('id',a.award_id,'title',a.definition_snapshot->>'title','category',a.definition_snapshot->>'category','rarity',a.definition_snapshot->>'rarity') ORDER BY array_position(pr.showcase,a.award_id))
  FROM game.player_awards a WHERE a.user_id=f.other AND a.award_id=ANY(pr.showcase) AND a.kind='ACHIEVEMENT' AND a.definition_snapshot IS NOT NULL),'[]'::json) AS badges
     FROM (SELECT CASE WHEN user_lo = ${p.user_id} THEN user_hi ELSE user_lo END AS other, created_at
@@ -368,6 +373,7 @@ export async function listFriends(sql: AnySql, cfg: GameConfig, p: ProfileRow, c
       since: r.since.toISOString(),
       presence: presenceState(r, cfg, now),
       acceptsInvites: r.allow_room_invites !== false,
+      tier: r.best_rating == null ? null : tierFor(cfg.tiers, r.best_rating),
     })),
     nextCursor: rows.length > limit && last ? encodeCursor(last.since, last.user_id) : null,
   };

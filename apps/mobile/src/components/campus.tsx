@@ -433,7 +433,16 @@ export function ChargeProgress({
         >
           {runner && !reduce && (
             <>
-              <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.35)' }} />
+              <View
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: '45%',
+                  backgroundColor: 'rgba(255,255,255,0.35)',
+                }}
+              />
               <Animated.View
                 style={{
                   position: 'absolute',
@@ -441,7 +450,10 @@ export function ChargeProgress({
                   bottom: 0,
                   width: 28,
                   backgroundColor: 'rgba(255,255,255,0.55)',
-                  transform: [{ translateX: shimmer.interpolate({ inputRange: [0, 1], outputRange: [-40, 360] }) }, { skewX: '-20deg' }],
+                  transform: [
+                    { translateX: shimmer.interpolate({ inputRange: [0, 1], outputRange: [-40, 360] }) },
+                    { skewX: '-20deg' },
+                  ],
                 }}
               />
             </>
@@ -450,7 +462,15 @@ export function ChargeProgress({
         {runner && !reduce && (
           <Animated.View
             pointerEvents="none"
-            style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#FFF3C4', opacity: flash }}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              backgroundColor: '#FFF3C4',
+              opacity: flash,
+            }}
           />
         )}
       </View>

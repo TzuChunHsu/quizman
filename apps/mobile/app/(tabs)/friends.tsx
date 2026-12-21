@@ -8,7 +8,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { Chip, CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
+import { RankBadge } from '../../src/components/rank-badge';
+import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { Badge } from '../../src/components/PlayerRecord';
 import type { AchievementView } from '../../src/lib/record.logic';
 import { Image } from 'expo-image';
@@ -39,6 +41,8 @@ interface Friend {
   since: string;
   presence: Presence;
   acceptsInvites: boolean;
+  /** best rank tier this season, null before a ranked game */
+  tier?: string | null;
 }
 interface Req {
   requestId: string;
@@ -212,20 +216,52 @@ function FriendsList({
         <View style={styles.panel}>
           {list.map((f, i) => (
             <View key={f.userId} style={[styles.item, i > 0 && styles.itemRule]}>
-              <View style={{ padding: 14, borderRadius: 18, gap: 10, overflow: 'hidden', backgroundColor: '#10243D' }}>
+              <View style={styles.friendCard}>
                 <Image
                   source={require('../../assets/p0/profile-achievement-showcase.webp')}
-                  style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
+                  style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
+                  contentFit="cover"
                   accessible={false}
                 />
-                <Text style={{ color: '#FFF4D8', fontWeight: '900', fontSize: 19 }}>{f.nickname}</Text>
-                <Text style={{ color: '#EDF4FA' }}>
-                  Lv.{f.level} · {presenceText(f.presence)} · {taipeiDate(f.since)} 成為好友
-                </Text>
-                {!!f.badges?.length && (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={styles.friendHead}>
+                  <View style={styles.friendAvatar}>
+                    <CorgiArt pose="classicReady" size={46} />
+                    <View
+                      style={[
+                        styles.presenceDot,
+                        { backgroundColor: f.presence === 'OFFLINE' ? '#6B7A96' : '#3DDC84' },
+                      ]}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.friendName} numberOfLines={1}>
+                      {f.nickname}
+                    </Text>
+                    <Text style={styles.friendMeta} numberOfLines={1}>
+                      Lv.{f.level} · {presenceText(f.presence)}
+                    </Text>
+                    <Text style={styles.friendSince} numberOfLines={1}>
+                      {taipeiDate(f.since)} 成為好友
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    {f.tier ? (
+                      <RankBadge tier={f.tier} size={52} />
+                    ) : (
+                      <Image
+                        source={require('../../assets/stage/emblem-unranked.webp')}
+                        style={{ width: 46, height: 46 }}
+                        contentFit="contain"
+                        accessible={false}
+                      />
+                    )}
+                    <Text style={styles.friendTier}>{f.tier ? (rankTierLabel(f.tier) ?? '排位') : '未定級'}</Text>
+                  </View>
+                </View>
+                {f.badges?.length ? (
+                  <View style={styles.showcase}>
                     {f.badges.map((b) => (
-                      <View key={b.id} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                      <View key={b.id} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
                         <Badge
                           a={{
                             ...b,
@@ -235,15 +271,17 @@ function FriendsList({
                             progress: null,
                             unlockedAt: null,
                           }}
-                          size={52}
+                          size={48}
                           bare
                         />
-                        <Text numberOfLines={2} style={{ fontWeight: '700', color: '#FFDEA0' }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.badgeTitle}>
                           {b.title}
                         </Text>
                       </View>
                     ))}
                   </View>
+                ) : (
+                  <Text style={styles.noBadges}>還沒有展示的成就徽章</Text>
                 )}
               </View>
               <View style={styles.actions}>
@@ -624,6 +662,52 @@ function Blocked({ act }: { act: (fn: () => Promise<unknown>, success?: string) 
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    friendCard: {
+      padding: 14,
+      borderRadius: 18,
+      gap: 12,
+      overflow: 'hidden',
+      backgroundColor: '#0F213F',
+      borderTopWidth: 2,
+      borderTopColor: 'rgba(245,196,81,0.6)',
+      borderBottomWidth: 4,
+      borderBottomColor: '#060D20',
+    },
+    friendHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    friendAvatar: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      backgroundColor: '#1B3260',
+      borderWidth: 2,
+      borderColor: '#F5C451',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    presenceDot: {
+      position: 'absolute',
+      right: 0,
+      bottom: 2,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 2,
+      borderColor: '#0F213F',
+    },
+    friendName: { color: '#FFF4D8', fontFamily: DISPLAY_FONT, fontSize: 19 },
+    friendMeta: { color: '#EDF4FA', fontWeight: '700', fontSize: font.small },
+    friendSince: { color: '#9FB0CC', fontSize: font.caption },
+    friendTier: { color: '#FFE7B4', fontSize: font.caption, fontWeight: '800' },
+    showcase: {
+      flexDirection: 'row',
+      gap: 8,
+      backgroundColor: 'rgba(6,13,32,0.55)',
+      borderRadius: 14,
+      paddingVertical: 10,
+      paddingHorizontal: 6,
+    },
+    badgeTitle: { fontWeight: '700', color: '#FFDEA0', fontSize: font.caption },
+    noBadges: { color: '#9FB0CC', fontSize: font.small, textAlign: 'center' },
     tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
     codeCard: {
       backgroundColor: palette.plaster,
