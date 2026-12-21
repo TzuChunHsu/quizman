@@ -38,11 +38,7 @@ function RunnerBar() {
   }, [reduce, width, x]);
   const runner = 34;
   return (
-    <View
-      style={styles.barWrap}
-      accessibilityRole="progressbar"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-    >
+    <View style={styles.barWrap} accessibilityRole="progressbar" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={styles.track}>
         {reduce ? (
           <View style={[styles.fill, { width: '100%', opacity: 0.5 }]} />
@@ -50,7 +46,10 @@ function RunnerBar() {
           <Animated.View
             style={[
               styles.fill,
-              { width: width, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }] },
+              {
+                width: width,
+                transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }],
+              },
             ]}
           />
         )}
@@ -123,7 +122,12 @@ export function LoadingScene({
   const clean = title.replace(/[.．…]+$/u, '');
   return (
     <View style={styles.root} accessibilityLiveRegion="polite" accessibilityLabel={clean}>
-      <Image source={LOADING_SCENES[pick.scene]} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+      <Image
+        source={LOADING_SCENES[pick.scene]}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        accessible={false}
+      />
       {/* a top and bottom fade so the logo and the panel sit on the picture, not on a box */}
       <View style={styles.fadeTop} pointerEvents="none" />
       <View style={styles.fadeBottom} pointerEvents="none" />

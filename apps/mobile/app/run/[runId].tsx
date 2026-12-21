@@ -710,7 +710,9 @@ function RunScreen({ runId }: { runId: string }) {
             })}
           </>
         )}
-        {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到了！這題先放過，下一題扳回來" />}
+        {run.state === 'REVEAL' && !result && timeUp && (
+          <Banner kind="error" text="時間到了！這題先放過，下一題扳回來" />
+        )}
 
         {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
           <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />

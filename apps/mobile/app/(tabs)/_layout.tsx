@@ -88,22 +88,49 @@ export default function TabsLayout() {
       <Tabs.Screen name="classic" options={{ href: null, headerTitle: '經典闖關', headerLeft: () => <BackButton /> }} />
       <Tabs.Screen name="ranked" options={{ href: null, headerTitle: '排位對戰', headerLeft: () => <BackButton /> }} />
       <Tabs.Screen name="room" options={{ href: null, headerTitle: '好友房', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="credits" options={{ href: null, headerTitle: playCreditName, headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="leaderboard" options={{ href: null, headerTitle: '排行榜', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="credits"
+        options={{ href: null, headerTitle: playCreditName, headerLeft: () => <BackButton /> }}
+      />
+      <Tabs.Screen
+        name="leaderboard"
+        options={{ href: null, headerTitle: '排行榜', headerLeft: () => <BackButton /> }}
+      />
       <Tabs.Screen name="history" options={{ href: null, headerTitle: '對局紀錄', headerLeft: () => <BackButton /> }} />
       <Tabs.Screen name="friends" options={{ href: null, headerTitle: '好友', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="referral" options={{ href: null, headerTitle: '好友集結大作戰', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="referral"
+        options={{ href: null, headerTitle: '好友集結大作戰', headerLeft: () => <BackButton /> }}
+      />
       <Tabs.Screen name="settings" options={{ href: null, headerTitle: '設定', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="profile-edit" options={{ href: null, headerTitle: '編輯個人資料', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="wardrobe" options={{ href: null, headerTitle: '我的衣櫃', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="achievements" options={{ href: null, headerTitle: '成就', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="profile-edit"
+        options={{ href: null, headerTitle: '編輯個人資料', headerLeft: () => <BackButton /> }}
+      />
+      <Tabs.Screen
+        name="wardrobe"
+        options={{ href: null, headerTitle: '我的衣櫃', headerLeft: () => <BackButton /> }}
+      />
+      <Tabs.Screen
+        name="achievements"
+        options={{ href: null, headerTitle: '成就', headerLeft: () => <BackButton /> }}
+      />
       <Tabs.Screen name="missions" options={{ href: null, headerTitle: '任務', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="announcements" options={{ href: null, headerTitle: '公告中心', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="announcements"
+        options={{ href: null, headerTitle: '公告中心', headerLeft: () => <BackButton /> }}
+      />
       <Tabs.Screen name="mail" options={{ href: null, headerTitle: '官方信箱', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="mail-history" options={{ href: null, headerTitle: '領取紀錄', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="mail-history"
+        options={{ href: null, headerTitle: '領取紀錄', headerLeft: () => <BackButton /> }}
+      />
       <Tabs.Screen name="redeem" options={{ href: null, headerTitle: '兌換碼', headerLeft: () => <BackButton /> }} />
       <Tabs.Screen name="store" options={{ href: null, headerTitle: '儲值與禮包', headerLeft: () => <BackButton /> }} />
-      <Tabs.Screen name="topic/[topicId]" options={{ href: null, headerTitle: '主題', headerLeft: () => <BackButton /> }} />
+      <Tabs.Screen
+        name="topic/[topicId]"
+        options={{ href: null, headerTitle: '主題', headerLeft: () => <BackButton /> }}
+      />
     </Tabs>
   );
 }

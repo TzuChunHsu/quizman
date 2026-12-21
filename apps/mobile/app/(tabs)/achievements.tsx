@@ -191,7 +191,11 @@ export default function AchievementsScreen() {
   const visible = sortAchievements(inCategory(list, category));
   return (
     <Screen>
-      <View style={styles.hero} accessible accessibilityLabel={`成就 ${awards.data.unlockedCount} / ${awards.data.total}`}>
+      <View
+        style={styles.hero}
+        accessible
+        accessibilityLabel={`成就 ${awards.data.unlockedCount} / ${awards.data.total}`}
+      >
         <Image source={ACHIEVEMENT_BADGE.CLASSIC} style={styles.heroArt} contentFit="contain" accessible={false} />
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={styles.heroKicker}>成就殿堂</Text>

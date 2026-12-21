@@ -577,7 +577,15 @@ const useStyles = makeThemedStyles((palette) =>
       fontWeight: '900',
     },
     qnum: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 13 },
-    burstWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+    burstWrap: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     burstText: {
       fontFamily: DISPLAY_FONT,
       fontSize: 38,
