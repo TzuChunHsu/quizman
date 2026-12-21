@@ -176,7 +176,40 @@
           "sort": 3,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "生活（life）",
+                "value": "life"
+              },
+              {
+                "text": "地理（geography）",
+                "value": "geography"
+              },
+              {
+                "text": "科學（science）",
+                "value": "science"
+              },
+              {
+                "text": "歷史文化（history_culture）",
+                "value": "history_culture"
+              },
+              {
+                "text": "娛樂（entertainment）",
+                "value": "entertainment"
+              },
+              {
+                "text": "運動（sports）",
+                "value": "sports"
+              },
+              {
+                "text": "科技（technology）",
+                "value": "technology"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -227,7 +260,20 @@
           "sort": 6,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "選擇題",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "打字作答（極限攻防要勾）",
+                "value": "TEXT_ENTRY"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -319,7 +365,24 @@
           "sort": 4,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已封存",
+                "value": "archived"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -678,7 +741,40 @@
           "sort": 4,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "生活",
+                "value": "life"
+              },
+              {
+                "text": "地理",
+                "value": "geography"
+              },
+              {
+                "text": "科學",
+                "value": "science"
+              },
+              {
+                "text": "歷史文化",
+                "value": "history_culture"
+              },
+              {
+                "text": "娛樂",
+                "value": "entertainment"
+              },
+              {
+                "text": "運動",
+                "value": "sports"
+              },
+              {
+                "text": "科技",
+                "value": "technology"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -877,7 +973,24 @@
           "sort": 10,
           "width": "full",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "人工撰寫（HUMAN）",
+                "value": "HUMAN"
+              },
+              {
+                "text": "AI 草稿，未查證（AI_DRAFT）",
+                "value": "AI_DRAFT"
+              },
+              {
+                "text": "版面測試用（PLACEHOLDER）",
+                "value": "PLACEHOLDER"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "HUMAN"
@@ -960,7 +1073,16 @@
           "sort": 2,
           "width": "half",
           "group": "grp_classic",
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "通過大眾題審核（approved）",
+                "value": "approved"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -997,7 +1119,24 @@
           "sort": 3,
           "width": "half",
           "group": "grp_classic",
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "一般大眾（general）",
+                "value": "general"
+              },
+              {
+                "text": "粉絲（fan）",
+                "value": "fan"
+              },
+              {
+                "text": "專家（expert）",
+                "value": "expert"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -1132,7 +1271,28 @@
           "sort": 5,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "送審中",
+                "value": "in_review"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已下架",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -1316,7 +1476,24 @@
           "sort": 1,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "文字題",
+                "value": "TEXT"
+              },
+              {
+                "text": "看圖題（只有圖）",
+                "value": "IMAGE"
+              },
+              {
+                "text": "看圖題（圖＋文字）",
+                "value": "IMAGE_TEXT"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -1572,7 +1749,20 @@
           "sort": 2,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "選擇題",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "填空／打字作答",
+                "value": "TEXT_ENTRY"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -1607,7 +1797,24 @@
           "sort": 3,
           "width": "half",
           "group": null,
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "簡單",
+                "value": "EASY"
+              },
+              {
+                "text": "普通",
+                "value": "NORMAL"
+              },
+              {
+                "text": "困難",
+                "value": "HARD"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -2451,7 +2658,24 @@
               "translation": "類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "主題封面（16:9＋縮圖）",
+                "value": "cover"
+              },
+              {
+                "text": "題目圖片",
+                "value": "image"
+              },
+              {
+                "text": "封面縮圖（自動）",
+                "value": "thumb"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "image"
@@ -2665,7 +2889,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "待處理",
+                "value": "pending"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已拒絕",
+                "value": "rejected"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "pending"
@@ -2797,7 +3038,56 @@
               "translation": "類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "頭像",
+                "value": "avatar"
+              },
+              {
+                "text": "頭像框",
+                "value": "frame"
+              },
+              {
+                "text": "名牌",
+                "value": "nameplate"
+              },
+              {
+                "text": "稱號",
+                "value": "title"
+              },
+              {
+                "text": "表情包",
+                "value": "emote_pack"
+              },
+              {
+                "text": "個人頁背景",
+                "value": "profile_background"
+              },
+              {
+                "text": "對戰背景",
+                "value": "battle_background"
+              },
+              {
+                "text": "對戰橫幅",
+                "value": "vs_banner"
+              },
+              {
+                "text": "答題特效",
+                "value": "answer_effect"
+              },
+              {
+                "text": "勝利動畫",
+                "value": "victory_animation"
+              },
+              {
+                "text": "禮包",
+                "value": "bundle"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3113,7 +3403,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿 draft",
+                "value": "draft"
+              },
+              {
+                "text": "核准 approved",
+                "value": "approved"
+              },
+              {
+                "text": "停用 retired",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -3323,7 +3630,32 @@
               "translation": "稀有度"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "普通",
+                "value": "common"
+              },
+              {
+                "text": "稀有",
+                "value": "rare"
+              },
+              {
+                "text": "史詩",
+                "value": "epic"
+              },
+              {
+                "text": "傳說",
+                "value": "legendary"
+              },
+              {
+                "text": "限定",
+                "value": "limited"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3351,7 +3683,20 @@
               "translation": "幣別"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "柯基幣",
+                "value": "coins"
+              },
+              {
+                "text": "汪鑽",
+                "value": "gems"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3516,7 +3861,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已下架",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -3592,7 +3954,48 @@
               "translation": "取得方式"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENT"
+              },
+              {
+                "text": "任務",
+                "value": "MISSION"
+              },
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              },
+              {
+                "text": "官方信件",
+                "value": "MAIL"
+              },
+              {
+                "text": "新手禮包",
+                "value": "STARTER_PACK"
+              },
+              {
+                "text": "等級獎勵",
+                "value": "LEVEL"
+              },
+              {
+                "text": "邀請好友",
+                "value": "REFERRAL"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3629,7 +4032,28 @@
               "translation": "商城分區"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "常駐",
+                "value": "PERMANENT"
+              },
+              {
+                "text": "精選輪替",
+                "value": "ROTATION"
+              },
+              {
+                "text": "限時活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "組合包",
+                "value": "BUNDLE"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3752,7 +4176,20 @@
               "translation": "平台"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "App商店",
+                "value": "app_store"
+              },
+              {
+                "text": "Google商店",
+                "value": "play_store"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -3937,7 +4374,28 @@
               "translation": "分類"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "一般公告",
+                "value": "NOTICE"
+              },
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "維護",
+                "value": "MAINTENANCE"
+              },
+              {
+                "text": "版本更新",
+                "value": "UPDATE"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "NOTICE"
@@ -4023,7 +4481,24 @@
               "translation": "適用對象"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "所有玩家（含訪客）",
+                "value": "ALL"
+              },
+              {
+                "text": "已綁定帳號的玩家",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "尚未綁定的訪客",
+                "value": "GUESTS"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "ALL"
@@ -4054,7 +4529,20 @@
               "translation": "適用平台"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "Android",
+                "value": "android"
+              },
+              {
+                "text": "iOS",
+                "value": "ios"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4153,7 +4641,60 @@
               "translation": "跳轉頁面"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "主題挑戰",
+                "value": "TOPICS"
+              },
+              {
+                "text": "對戰",
+                "value": "BATTLE"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "經典模式",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "信箱",
+                "value": "MAIL"
+              },
+              {
+                "text": "排行榜",
+                "value": "LEADERBOARD"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENTS"
+              },
+              {
+                "text": "任務",
+                "value": "MISSIONS"
+              },
+              {
+                "text": "造型館",
+                "value": "WARDROBE"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              },
+              {
+                "text": "好友",
+                "value": "FRIENDS"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4262,7 +4803,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已封存",
+                "value": "archived"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -4366,7 +4924,44 @@
               "translation": "分類"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "新手",
+                "value": "NEWCOMER"
+              },
+              {
+                "text": "知識",
+                "value": "KNOWLEDGE"
+              },
+              {
+                "text": "經典",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "主題",
+                "value": "TOPIC"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "好友",
+                "value": "SOCIAL"
+              },
+              {
+                "text": "成長",
+                "value": "GROWTH"
+              },
+              {
+                "text": "收藏",
+                "value": "COLLECTION"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4403,7 +4998,28 @@
               "translation": "稀有度"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "普通",
+                "value": "common"
+              },
+              {
+                "text": "稀有",
+                "value": "rare"
+              },
+              {
+                "text": "史詩",
+                "value": "epic"
+              },
+              {
+                "text": "傳說",
+                "value": "legendary"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4574,7 +5190,100 @@
               "translation": "統計指標"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "答對題數",
+                "value": "correct"
+              },
+              {
+                "text": "作答題數",
+                "value": "questions"
+              },
+              {
+                "text": "遊玩場次",
+                "value": "games"
+              },
+              {
+                "text": "勝場",
+                "value": "wins"
+              },
+              {
+                "text": "最高分",
+                "value": "bestScore"
+              },
+              {
+                "text": "單人完賽",
+                "value": "soloGames"
+              },
+              {
+                "text": "打字正解",
+                "value": "typedCorrect"
+              },
+              {
+                "text": "單人十題以上全對",
+                "value": "perfectSolo"
+              },
+              {
+                "text": "單場最高連答",
+                "value": "bestStreak"
+              },
+              {
+                "text": "每日寶箱",
+                "value": "dailyChests"
+              },
+              {
+                "text": "逛三園勝場",
+                "value": "survivalWins"
+              },
+              {
+                "text": "逛三園通過答案",
+                "value": "survivalAnswers"
+              },
+              {
+                "text": "經典最高關卡",
+                "value": "bestLevels"
+              },
+              {
+                "text": "三星難度數",
+                "value": "threeStarTiers"
+              },
+              {
+                "text": "九星精通主題數",
+                "value": "nineStarMasteries"
+              },
+              {
+                "text": "逛三園場次",
+                "value": "survivalGames"
+              },
+              {
+                "text": "活躍天數",
+                "value": "activeDays"
+              },
+              {
+                "text": "最長連續登入天數",
+                "value": "loginStreakBest"
+              },
+              {
+                "text": "完成任務數",
+                "value": "missionsCompleted"
+              },
+              {
+                "text": "完成週任務數",
+                "value": "weeklyMissionsCompleted"
+              },
+              {
+                "text": "終結連勝次數",
+                "value": "streakBreaks"
+              },
+              {
+                "text": "擁有外觀數",
+                "value": "ownedCosmetics"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4717,7 +5426,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "核准",
+                "value": "approved"
+              },
+              {
+                "text": "停用",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -4780,7 +5506,20 @@
               "translation": "週期"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "每日",
+                "value": "DAILY"
+              },
+              {
+                "text": "每週",
+                "value": "WEEKLY"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4871,7 +5610,52 @@
               "translation": "統計指標"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "遊玩場次",
+                "value": "games"
+              },
+              {
+                "text": "答對題數",
+                "value": "correct"
+              },
+              {
+                "text": "打字答對題數",
+                "value": "typedCorrect"
+              },
+              {
+                "text": "主題星數",
+                "value": "topicStars"
+              },
+              {
+                "text": "排位勝場",
+                "value": "rankedWins"
+              },
+              {
+                "text": "好友房場次",
+                "value": "roomGames"
+              },
+              {
+                "text": "逛三園場次",
+                "value": "survivalGames"
+              },
+              {
+                "text": "看獎勵廣告",
+                "value": "rewardedAds"
+              },
+              {
+                "text": "免費復活",
+                "value": "freeRevives"
+              },
+              {
+                "text": "終結連勝",
+                "value": "streakBreaks"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -4912,7 +5696,32 @@
               "translation": "適用範圍"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "不限",
+                "value": "ANY"
+              },
+              {
+                "text": "經典",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "主題",
+                "value": "TOPIC"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "好友房",
+                "value": "ROOM"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "ANY"
@@ -5057,7 +5866,24 @@
               "translation": "狀態"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "核准",
+                "value": "approved"
+              },
+              {
+                "text": "停用",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -5224,7 +6050,24 @@
               "translation": "類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "官方通知（無附件）",
+                "value": "NOTICE"
+              },
+              {
+                "text": "活動獎勵",
+                "value": "EVENT_REWARD"
+              },
+              {
+                "text": "維護補償",
+                "value": "MAINTENANCE_COMPENSATION"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -5324,7 +6167,32 @@
               "translation": "適用對象"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "所有已綁定玩家（發送當下已註冊者）",
+                "value": "ALL_REGISTERED"
+              },
+              {
+                "text": "所有玩家（含發送前已完成過一局的訪客）",
+                "value": "ALL_PLAYERS"
+              },
+              {
+                "text": "指定玩家",
+                "value": "USER_LIST"
+              },
+              {
+                "text": "所有人含訪客（僅通知）",
+                "value": "NOTICE_ALL"
+              },
+              {
+                "text": "指定族群（已綁定玩家，依註冊期間／等級）",
+                "value": "COHORT"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -5646,7 +6514,20 @@
               "translation": "兌換碼類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "公開兌換碼（一組碼多人用，可限總數）",
+                "value": "PUBLIC"
+              },
+              {
+                "text": "一次性兌換碼（批次產生，每組只能用一次）",
+                "value": "GENERATED"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -5686,7 +6567,32 @@
               "translation": "用途"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "活動",
+                "value": "EVENT"
+              },
+              {
+                "text": "新玩家",
+                "value": "NEW_PLAYER"
+              },
+              {
+                "text": "社群",
+                "value": "COMMUNITY"
+              },
+              {
+                "text": "合作夥伴",
+                "value": "PARTNER"
+              },
+              {
+                "text": "補償",
+                "value": "COMPENSATION"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -6509,7 +7415,32 @@
             }
           ],
           "note": "首次建立請先儲存草稿。送審後核對預覽，前往「發布核准」確認，再回來選「已核准」。",
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "送審中",
+                "value": "in_review"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已發布（系統填寫）",
+                "value": "published"
+              },
+              {
+                "text": "失敗（系統填寫）",
+                "value": "failed"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "default_value": "draft"
@@ -7046,7 +7977,136 @@
               "translation": "群組"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "全域",
+                "value": "global"
+              },
+              {
+                "text": "經典模式",
+                "value": "classic"
+              },
+              {
+                "text": "主題",
+                "value": "topic"
+              },
+              {
+                "text": "玩家對戰",
+                "value": "pvp"
+              },
+              {
+                "text": "房間",
+                "value": "room"
+              },
+              {
+                "text": "配對",
+                "value": "matchmaking"
+              },
+              {
+                "text": "排位賽",
+                "value": "ranked"
+              },
+              {
+                "text": "積分",
+                "value": "rating"
+              },
+              {
+                "text": "級別",
+                "value": "tiers"
+              },
+              {
+                "text": "經驗值",
+                "value": "xp"
+              },
+              {
+                "text": "獎勵",
+                "value": "rewards"
+              },
+              {
+                "text": "靈感",
+                "value": "credits"
+              },
+              {
+                "text": "題池",
+                "value": "pool"
+              },
+              {
+                "text": "文字",
+                "value": "text"
+              },
+              {
+                "text": "商城",
+                "value": "shop"
+              },
+              {
+                "text": "表情",
+                "value": "emotes"
+              },
+              {
+                "text": "使用者",
+                "value": "user"
+              },
+              {
+                "text": "排行榜",
+                "value": "leaderboard"
+              },
+              {
+                "text": "功能開關",
+                "value": "flags"
+              },
+              {
+                "text": "資源",
+                "value": "resources"
+              },
+              {
+                "text": "使用者介面",
+                "value": "ui"
+              },
+              {
+                "text": "顯示設定",
+                "value": "presentation"
+              },
+              {
+                "text": "介面文案",
+                "value": "copy"
+              },
+              {
+                "text": "營運",
+                "value": "ops"
+              },
+              {
+                "text": "逛三園",
+                "value": "survival"
+              },
+              {
+                "text": "經驗值",
+                "value": "experience"
+              },
+              {
+                "text": "外觀",
+                "value": "cosmetics"
+              },
+              {
+                "text": "社交",
+                "value": "social"
+              },
+              {
+                "text": "任務",
+                "value": "missions"
+              },
+              {
+                "text": "身分驗證",
+                "value": "auth"
+              },
+              {
+                "text": "極限攻防",
+                "value": "quizDuel"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {
           "is_primary_key": true,
@@ -8007,7 +9067,132 @@
               "translation": "操作"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "停權",
+                "value": "ban"
+              },
+              {
+                "text": "解除停權",
+                "value": "unban"
+              },
+              {
+                "text": "重設暱稱",
+                "value": "nickname_reset"
+              },
+              {
+                "text": "補發靈感",
+                "value": "credit_compensation"
+              },
+              {
+                "text": "補發柯基幣",
+                "value": "coin_compensation"
+              },
+              {
+                "text": "gem_compensation（汪鑽補償）",
+                "value": "gem_compensation"
+              },
+              {
+                "text": "退還入場費",
+                "value": "entry_refund"
+              },
+              {
+                "text": "停用主題級別",
+                "value": "disable_topic_tier"
+              },
+              {
+                "text": "調整功能開關",
+                "value": "set_flag"
+              },
+              {
+                "text": "發布信件",
+                "value": "mail_publish"
+              },
+              {
+                "text": "取消寄送",
+                "value": "mail_cancel"
+              },
+              {
+                "text": "analytics_exclude（統計排除）",
+                "value": "analytics_exclude"
+              },
+              {
+                "text": "analytics_include（恢復統計）",
+                "value": "analytics_include"
+              },
+              {
+                "text": "grant_clawback（錯誤獎勵回收）",
+                "value": "grant_clawback"
+              },
+              {
+                "text": "redeem_activate（兌換碼活動啟用，需他人核准）",
+                "value": "redeem_activate"
+              },
+              {
+                "text": "redeem_pause（兌換碼緊急暫停）",
+                "value": "redeem_pause"
+              },
+              {
+                "text": "redeem_resume（兌換碼恢復）",
+                "value": "redeem_resume"
+              },
+              {
+                "text": "redeem_cancel（兌換碼取消，不能復原）",
+                "value": "redeem_cancel"
+              },
+              {
+                "text": "announcement_withdraw（立即撤回公告，所有版本都隱藏）",
+                "value": "announcement_withdraw"
+              },
+              {
+                "text": "announcement_restore（恢復已撤回的公告，需他人核准）",
+                "value": "announcement_restore"
+              },
+              {
+                "text": "cosmetic_revoke（版權下架外觀素材，Owner 專用；目標填素材版本那一列的 ID）",
+                "value": "cosmetic_revoke"
+              },
+              {
+                "text": "cosmetic_unrevoke（恢復已下架的外觀素材，Owner 專用）",
+                "value": "cosmetic_unrevoke"
+              },
+              {
+                "text": "iap_tester_add（加入 Sandbox 測試帳號，Owner 專用；目標填玩家 ID）",
+                "value": "iap_tester_add"
+              },
+              {
+                "text": "iap_tester_remove（移除 Sandbox 測試帳號，Owner 專用，立即生效）",
+                "value": "iap_tester_remove"
+              },
+              {
+                "text": "referral_activate（好友集結大作戰啟用，需他人核准）",
+                "value": "referral_activate"
+              },
+              {
+                "text": "referral_suspend（好友集結大作戰緊急暫停）",
+                "value": "referral_suspend"
+              },
+              {
+                "text": "referral_resume（好友集結大作戰恢復，需他人核准）",
+                "value": "referral_resume"
+              },
+              {
+                "text": "referral_end（好友集結大作戰結束，不能復原）",
+                "value": "referral_end"
+              },
+              {
+                "text": "referral_review_approve（邀請審核：核准並發獎，需他人核准；目標填審核案 ID）",
+                "value": "referral_review_approve"
+              },
+              {
+                "text": "referral_review_reject（邀請審核：駁回，不發獎）",
+                "value": "referral_review_reject"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -8249,7 +9434,20 @@
               "translation": "決定"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "核准",
+                "value": "APPROVE"
+              },
+              {
+                "text": "駁回",
+                "value": "REJECT"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -8372,7 +9570,20 @@
               "translation": "決定"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "確認執行",
+                "value": "CONFIRM"
+              },
+              {
+                "text": "取消",
+                "value": "CANCEL"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -8810,7 +10021,20 @@
               "translation": "營運模式"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "單人營運（預設）",
+                "value": "SINGLE_OWNER"
+              },
+              {
+                "text": "多人審批",
+                "value": "MULTI_APPROVER"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -10384,7 +11608,20 @@
               "translation": "作答方式"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "選擇題",
+                "value": "MULTIPLE_CHOICE"
+              },
+              {
+                "text": "打字題",
+                "value": "TEXT_ENTRY"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -10417,7 +11654,24 @@
               "translation": "難度"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "簡單",
+                "value": "EASY"
+              },
+              {
+                "text": "普通",
+                "value": "NORMAL"
+              },
+              {
+                "text": "困難",
+                "value": "HARD"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -10450,7 +11704,24 @@
               "translation": "媒體類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "文字題",
+                "value": "TEXT"
+              },
+              {
+                "text": "看圖題",
+                "value": "IMAGE"
+              },
+              {
+                "text": "圖文題",
+                "value": "IMAGE_TEXT"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -10483,7 +11754,24 @@
               "translation": "適用對象"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "全部",
+                "value": "ALL"
+              },
+              {
+                "text": "正式帳號",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "訪客",
+                "value": "GUEST"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
@@ -10516,7 +11804,24 @@
               "translation": "玩家類型"
             }
           ],
-          "display": "labels"
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "全部",
+                "value": "ALL"
+              },
+              {
+                "text": "第一次挑戰",
+                "value": "FIRST_TIME"
+              },
+              {
+                "text": "回訪",
+                "value": "RETURNING"
+              }
+            ],
+            "format": false
+          }
         },
         "schema": {}
       },
