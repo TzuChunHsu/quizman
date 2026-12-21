@@ -1,13 +1,13 @@
 /** The broadcast overlays stay high-contrast independently of the player's background/theme. */
 export const stageChrome = {
-  shell: '#101927',
-  panel: '#1C293B',
-  panelInset: '#131F2F',
-  seam: '#48566A',
+  shell: '#0C1422',
+  panel: '#162235',
+  panelInset: '#101A2B',
+  seam: 'rgba(223, 194, 141, 0.28)',
   ink: '#F5EFE4',
   soft: '#C1CAD7',
-  gold: '#DFC28D',
+  gold: '#E5C483',
   ice: '#9CCDD8',
   flame: '#E4AFA5',
-  action: '#873A30',
+  action: '#B93B20',
 } as const;

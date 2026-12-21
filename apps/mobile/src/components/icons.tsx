@@ -207,7 +207,7 @@ export function StarMark({ on, size = 18 }: { on: boolean; size?: number }) {
   );
 }
 
-/** Red-pen grading mark: ◯ for right, ✕ for wrong, drawn as a teacher would. */
+/** Answer feedback keeps distinct shapes as well as semantic colors. */
 export function GradeMark({ ok, size = 40 }: { ok: boolean; size?: number }) {
   const palette = usePalette();
   return (
@@ -215,13 +215,13 @@ export function GradeMark({ ok, size = 40 }: { ok: boolean; size?: number }) {
       {ok ? (
         <Path
           d="M20 5c9 0 15.5 6 15.5 14.5S29 35 19.5 35 4.5 29 4.5 20.5C4.5 12 11 6.5 22 6"
-          stroke={palette.buzzer}
+          stroke={palette.correct}
           strokeWidth={4}
           strokeLinecap="round"
           fill="none"
         />
       ) : (
-        <G stroke={palette.buzzer} strokeWidth={4.5} strokeLinecap="round">
+        <G stroke={palette.wrong} strokeWidth={4.5} strokeLinecap="round">
           <Path d="M9 8.5 31 32" />
           <Path d="M31.5 8 8.5 31.5" />
         </G>

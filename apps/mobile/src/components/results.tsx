@@ -3,6 +3,7 @@
  * outcome stamped in red ink, one big number, the stat line and the reward list. The stamp animates once and can
  * be skipped by tapping; the displayed score counts up to the settled value and rewards use the server's totals.
  */
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
@@ -112,11 +113,12 @@ export function Certificate({
             >
               <View
                 style={{
-                  borderLeftWidth: 4,
+                  borderLeftWidth: 3,
                   borderLeftColor: stampColor,
                   paddingVertical: 5,
                   paddingHorizontal: 10,
-                  backgroundColor: '#081930',
+                  backgroundColor: ink.panelInset,
+                  borderRadius: radius.sm,
                 }}
               >
                 <Text style={{ fontSize: font.lead, color: stampColor, fontWeight: '900' }}>{stamp}</Text>
@@ -175,27 +177,20 @@ export function Certificate({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    outer: {
-      backgroundColor: palette.floor,
-      borderRadius: radius.plate,
-      borderWidth: 0,
-      borderColor: palette.gold,
-      padding: 5,
-      gap: space.md,
-    },
+    outer: { backgroundColor: 'transparent', gap: space.md },
     inner: {
       overflow: 'hidden',
-      borderBottomWidth: 5,
+      borderBottomWidth: 2,
       borderWidth: 1,
-      borderColor: palette.gold,
+      borderColor: 'rgba(229, 196, 131, 0.45)',
       borderRadius: 22,
       padding: space.lg,
       gap: space.md,
       alignItems: 'center',
-      backgroundColor: '#132844',
+      backgroundColor: ink.panel,
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.md, alignSelf: 'stretch' },
-    heading: { flex: 1, fontFamily: DISPLAY_FONT, fontSize: font.display, color: '#FFF8E9', letterSpacing: 4 },
+    heading: { flex: 1, fontFamily: DISPLAY_FONT, fontSize: font.display, color: ink.ink, letterSpacing: 1.5 },
     scoreRow: { alignItems: 'center', gap: space.sm },
     big: {
       fontFamily: DISPLAY_FONT,
@@ -203,25 +198,25 @@ const useStyles = makeThemedStyles((palette) =>
       color: palette.chalk,
       fontVariant: ['tabular-nums'],
     },
-    unit: { fontSize: font.title, color: '#BBD0E7' },
+    unit: { fontSize: font.title, color: ink.soft },
     stats: {
       flexDirection: 'row',
       alignSelf: 'stretch',
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: palette.line,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: ink.seam,
       paddingVertical: space.sm,
     },
     stat: { flex: 1, alignItems: 'center', gap: 2 },
-    statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: '#FFF8E9', fontVariant: ['tabular-nums'] },
-    statLabel: { fontSize: font.caption, color: '#BBD0E7' },
+    statValue: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: ink.ink, fontVariant: ['tabular-nums'] },
+    statLabel: { fontSize: font.caption, color: ink.soft },
     rewards: { alignSelf: 'stretch', gap: space.xs },
     rewardsTitle: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.body },
     reward: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.corgi, marginHorizontal: 7 },
-    rewardLabel: { flex: 1, color: '#FFF8E9', fontSize: font.body },
-    rewardValue: { fontFamily: DISPLAY_FONT, color: '#FFF8E9', fontSize: font.lead, fontVariant: ['tabular-nums'] },
-    empty: { color: '#BBD0E7', fontSize: font.small },
+    rewardLabel: { flex: 1, color: ink.ink, fontSize: font.body },
+    rewardValue: { fontFamily: DISPLAY_FONT, color: ink.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    empty: { color: ink.soft, fontSize: font.small },
     actions: { gap: space.sm, padding: space.xs },
   }),
 );

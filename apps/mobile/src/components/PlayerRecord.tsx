@@ -26,9 +26,10 @@ import { legendBadges } from '../lib/legend-badges';
 import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, HomePaletteContext, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
+import { PALETTES } from '../lib/theme.logic';
 import { Icon } from './icons';
 import { SCOREBOARD_ASPECT, SCOREBOARD_TEXT_FRAME } from '../lib/scoreboard-frame.logic';
 
@@ -185,10 +186,12 @@ export function PlayerRecord() {
                 {showcase.map((a) => a.title).join('、')}
               </Text>
             )}
-            <BadgePreview items={preview} />
+            <HomePaletteContext.Provider value={PALETTES.dark}>
+              <BadgePreview items={preview} />
+            </HomePaletteContext.Provider>
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
-              <Icon name="chevron" size={16} color={palette.navy} />
+              <Icon name="chevron" size={16} color={ink.gold} />
             </View>
           </Pressable>
 
@@ -440,7 +443,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     accuracyHidden: { opacity: 0 },
     accuracyTrack: { alignSelf: 'stretch', height: 4, backgroundColor: ink.seam, borderRadius: 3, overflow: 'hidden' },
-    accuracyFill: { height: '100%', backgroundColor: '#D4BA88' },
+    accuracyFill: { height: '100%', backgroundColor: ink.gold },
     splitButton: {
       minHeight: 44,
       alignSelf: 'flex-end',
@@ -477,15 +480,15 @@ const useStyles = makeThemedStyles((palette) =>
     footText: { color: ink.soft, fontSize: font.small },
     count: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.body },
     badgeBoard: {
-      backgroundColor: palette.wainscot,
+      backgroundColor: ink.panel,
       borderRadius: radius.tile,
       borderWidth: 1,
-      borderColor: palette.wainscotDeep,
+      borderColor: ink.seam,
       borderBottomWidth: 1 + lip.sm,
       padding: space.md,
       gap: space.sm,
     },
-    boardNote: { color: palette.wainscotDeep, fontSize: font.small, fontWeight: '700' },
+    boardNote: { color: ink.gold, fontSize: font.small, fontWeight: '700' },
     badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
     badge: { flex: 1, alignItems: 'center', gap: 4 },
     badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
@@ -494,7 +497,7 @@ const useStyles = makeThemedStyles((palette) =>
     badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
-    boardLinkText: { color: palette.navy, fontSize: font.small, fontWeight: '800' },
+    boardLinkText: { color: ink.gold, fontSize: font.small, fontWeight: '800' },
     msTitle: { color: ink.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
     msValue: { color: ink.soft, fontSize: font.small, fontFamily: DISPLAY_FONT },
   }),

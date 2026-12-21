@@ -192,8 +192,8 @@ export default function SettingsScreen() {
                     accessibilityLabel={label}
                     disabled={saving === channel}
                     value={on}
-                    trackColor={{ false: '#465B78', true: '#CC9540' }}
-                    thumbColor="#FFF4DB"
+                    trackColor={{ false: '#61718A', true: ink.gold }}
+                    thumbColor={ink.ink}
                     onValueChange={(value) => void patch(channel, value)}
                   />
                 </View>
@@ -442,8 +442,8 @@ const mixerStyles = StyleSheet.create({
   selectorText: { color: ink.soft, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   selectorTextActive: { color: ink.gold },
   deck: {
-    backgroundColor: '#101C30',
-    borderColor: '#795D32',
+    backgroundColor: ink.panelInset,
+    borderColor: ink.seam,
     borderWidth: 1,
     borderBottomWidth: 4,
     borderRadius: 18,
@@ -468,38 +468,38 @@ const mixerStyles = StyleSheet.create({
     gap: 4,
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#263653',
+    backgroundColor: ink.panel,
   },
-  level: { width: 3, backgroundColor: '#ECC875', borderRadius: 2 },
-  kicker: { color: '#EAC371', fontWeight: '800', fontSize: 11, letterSpacing: 0.6 },
-  heading: { color: '#FDF4E4', fontWeight: '900', fontSize: 22 },
+  level: { width: 3, backgroundColor: ink.gold, borderRadius: 2 },
+  kicker: { color: ink.gold, fontWeight: '800', fontSize: 11, letterSpacing: 0.6 },
+  heading: { color: ink.ink, fontWeight: '900', fontSize: 22 },
   channel: {
     borderWidth: 1,
-    borderColor: '#3E536E',
+    borderColor: ink.seam,
     borderRadius: 12,
-    backgroundColor: '#192A43',
+    backgroundColor: ink.panel,
     padding: 10,
     gap: 8,
   },
   channelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
   channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  channelTitle: { color: '#FDF4E4', fontSize: 16, fontWeight: '800' },
-  levelText: { color: '#F1C872', fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  channelTitle: { color: ink.ink, fontSize: 16, fontWeight: '800' },
+  levelText: { color: ink.gold, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   steps: { flexDirection: 'row', gap: 5 },
   step: {
     flex: 1,
     minHeight: 44,
-    backgroundColor: '#253A59',
-    borderColor: '#5B7293',
+    backgroundColor: ink.panelInset,
+    borderColor: ink.seam,
     borderRadius: 7,
     borderWidth: 1,
     borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selectedStep: { backgroundColor: '#F1C872', borderColor: '#BF893D' },
+  selectedStep: { backgroundColor: ink.gold, borderColor: ink.gold },
   pressedStep: { opacity: 0.8 },
-  stepText: { fontSize: 14, color: '#F8F2E8', fontWeight: '900', fontVariant: ['tabular-nums'] },
-  selectedStepText: { color: '#16243C' },
-  note: { color: '#EECF9C', fontSize: 13 },
+  stepText: { fontSize: 14, color: ink.ink, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  selectedStepText: { color: ink.shell },
+  note: { color: ink.soft, fontSize: 13 },
 });

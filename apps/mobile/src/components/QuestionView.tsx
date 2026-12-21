@@ -7,6 +7,7 @@
  * a return press that confirms an IME candidate does not submit (lib/ime.logic.ts), empty input is not a submission.
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
+import { stageChrome as ink } from '../lib/stage-chrome';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useDisplay } from '../state/display';
 import { cue } from '../lib/feedback';
@@ -289,7 +290,7 @@ export function QuestionView({
           { minHeight: layout.boardMinimum, justifyContent: 'center' },
           layout.tight && styles.tightBoard,
           fever && { borderColor: GOLD },
-          reveal && answerCorrect !== undefined && { borderColor: answerCorrect ? '#82E7C4' : '#E69882' },
+          reveal && answerCorrect !== undefined && { borderColor: answerCorrect ? palette.correct : palette.wrong },
         ]}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
@@ -298,7 +299,7 @@ export function QuestionView({
               <RadialGradient id="spot" cx="50%" cy="0%" rx="65%" ry="108%">
                 <Stop
                   offset="0"
-                  stopColor={reveal && answerCorrect ? '#82E7C4' : fever ? GOLD : '#90B9FF'}
+                  stopColor={reveal && answerCorrect ? palette.correct : fever ? GOLD : ink.gold}
                   stopOpacity={0.25}
                 />
                 <Stop offset="1" stopColor={palette.board} stopOpacity={0} />
@@ -517,7 +518,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: radius.tile,
       overflow: 'hidden',
       borderWidth: 1.5,
-      borderColor: '#414D69',
+      borderColor: ink.seam,
       padding: 10,
       gap: 6,
     },
@@ -545,7 +546,7 @@ const useStyles = makeThemedStyles((palette) =>
     voterLabel: { color: palette.white, fontSize: 11, fontWeight: '800' },
     spark: { position: 'absolute', right: 8, top: -14, flexDirection: 'row', alignItems: 'center' },
     fast: {
-      color: palette.ink,
+      color: ink.shell,
       overflow: 'hidden',
       borderRadius: 7,
       backgroundColor: GOLD,
@@ -570,7 +571,7 @@ const useStyles = makeThemedStyles((palette) =>
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
     timerHud: {
       backgroundColor: palette.board,
-      borderColor: '#414D69',
+      borderColor: ink.seam,
       borderWidth: 1,
       paddingHorizontal: 10,
       paddingVertical: 6,
@@ -626,7 +627,7 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    ovalFilled: { backgroundColor: '#3B3F45', borderColor: '#3B3F45' },
+    ovalFilled: { backgroundColor: palette.buzzer, borderColor: palette.buzzer },
     ovalKey: { fontFamily: DISPLAY_FONT, color: palette.buzzer, fontSize: font.body },
     optionText: { flex: 1, color: palette.ink },
     markWrap: { alignItems: 'center' },
@@ -653,17 +654,17 @@ const useStyles = makeThemedStyles((palette) =>
     },
     answerActions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     reveal: {
-      backgroundColor: '#162D47',
+      backgroundColor: ink.panel,
       borderRadius: radius.tile,
       padding: space.md,
       paddingLeft: space.lg,
       gap: space.xs,
       borderTopWidth: 3,
-      borderTopColor: '#8BA8C5',
+      borderTopColor: ink.gold,
       borderWidth: 1,
-      borderColor: palette.line,
+      borderColor: ink.seam,
     },
-    revealWin: { borderTopColor: '#82E7C4' },
+    revealWin: { borderTopColor: palette.correct },
     revealHeader: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -672,20 +673,20 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 6,
     },
     verdict: { fontWeight: '800', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
-    verdictWin: { color: '#B8F5DB', backgroundColor: '#235143' },
-    verdictMiss: { color: '#FFD1C2', backgroundColor: '#583836' },
+    verdictWin: { color: palette.correct, backgroundColor: palette.correctSoft },
+    verdictMiss: { color: palette.wrong, backgroundColor: palette.wrongSoft },
     answerHighlight: {
       alignSelf: 'stretch',
       paddingVertical: 8,
       paddingHorizontal: 10,
       gap: 3,
       borderRadius: 8,
-      backgroundColor: '#0F2237',
+      backgroundColor: ink.panelInset,
     },
-    answerEyebrow: { color: '#9CB6CC', fontSize: font.caption, fontWeight: '700' },
-    revealTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    official: { color: '#F6FAFF', fontWeight: '700' },
-    body: { lineHeight: 25, color: '#F6FAFF' },
-    source: { fontSize: font.small, color: '#BCD0E0' },
+    answerEyebrow: { color: ink.gold, fontSize: font.caption, fontWeight: '700' },
+    revealTitle: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    official: { color: ink.ink, fontWeight: '700' },
+    body: { lineHeight: 25, color: ink.ink },
+    source: { fontSize: font.small, color: ink.soft },
   }),
 );

@@ -228,17 +228,16 @@ export function HudIconButton({
   );
 }
 
-/** Round avatar with the level badge sewn on like a uniform patch. */
+/** Round avatar with an optional equipped frame and a level marker. */
 export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: number; size?: number; frame?: string }) {
-  const palette = usePalette();
-  const frame = inputframe === undefined ? palette.corgi : inputframe;
   const styles = useStyles();
   return (
     <View style={{ width: size, height: size }}>
       <View
         style={[
           styles.avatar,
-          { width: size, height: size, borderRadius: size / 2, borderColor: frame, borderWidth: size > 44 ? 3 : 2 },
+          { width: size, height: size, borderRadius: size / 2 },
+          inputframe ? { borderColor: inputframe, borderWidth: size > 44 ? 2.5 : 2 } : null,
         ]}
       >
         <Image
@@ -389,7 +388,7 @@ export function StudentId({
               ) : null}
             </>
           )}
-          <Text style={styles.embroideryDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
+          <Text style={styles.aliasDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
             {alias}
           </Text>
           {tags ? <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>{tags}</View> : null}
@@ -591,7 +590,11 @@ export function PlayerCard({
   return (
     <View style={[styles.card, compact && { padding: space.sm }]}>
       <View style={[styles.cardStripe, { backgroundColor: stripe }]} />
-      <AvatarRing level={level} size={compact ? 40 : 52} frame={stripe} />
+      <AvatarRing
+        level={level}
+        size={compact ? 40 : 52}
+        frame={side === 'red' || side === 'white' ? stripe : undefined}
+      />
       <View style={{ flex: 1, gap: 2 }}>
         <Display size={compact ? font.body : font.lead} color={palette.ink} numberOfLines={1}>
           {name}
@@ -652,7 +655,6 @@ export function Tag({
 
 /** 運動會紅白對抗: the VS banner for ranked and room matches. Red team left, white team right. */
 export function VsBanner({ left, right, caption }: { left: ReactNode; right: ReactNode; caption?: string }) {
-  const palette = usePalette();
   const styles = useStyles();
   return (
     <View style={styles.vs}>
@@ -664,7 +666,7 @@ export function VsBanner({ left, right, caption }: { left: ReactNode; right: Rea
       />
       <View style={[styles.vsSide, { backgroundColor: 'rgba(58,12,9,0.50)' }]}>{left}</View>
       <View style={styles.vsMid}>
-        <Display size={font.display} color={palette.navy}>
+        <Display size={font.display} color={broadcast.gold}>
           VS
         </Display>
         {caption ? <Text style={styles.vsCaption}>{caption}</Text> : null}
@@ -793,12 +795,14 @@ export { Button };
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     hud: {
-      backgroundColor: palette.navyFill,
+      backgroundColor: broadcast.panel,
       paddingHorizontal: space.lg,
       paddingBottom: space.md,
       gap: space.md,
       borderBottomLeftRadius: radius.sheet,
       borderBottomRightRadius: radius.sheet,
+      borderBottomWidth: 1,
+      borderBottomColor: broadcast.seam,
     },
     hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     hudPlayer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
@@ -820,12 +824,12 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: 10,
       backgroundColor: palette.buzzer,
       borderWidth: 2,
-      borderColor: palette.navy,
+      borderColor: broadcast.panel,
       alignItems: 'center',
       justifyContent: 'center',
     },
     hudBadgeText: { color: palette.white, fontSize: 11, fontWeight: '900' },
-    hudXp: { color: palette.navySoft, fontSize: font.caption },
+    hudXp: { color: broadcast.soft, fontSize: font.caption },
     hudRow: { flexDirection: 'row', gap: space.sm },
     hudCounter: {
       flex: 1,
@@ -865,14 +869,14 @@ const useStyles = makeThemedStyles((palette) =>
       minWidth: 24,
       height: 22,
       paddingHorizontal: 4,
-      borderRadius: 6,
-      backgroundColor: palette.chalk,
+      borderRadius: radius.pill,
+      backgroundColor: broadcast.gold,
       borderWidth: 2,
-      borderColor: palette.navyDeep,
+      borderColor: broadcast.panelInset,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    levelText: { fontFamily: DISPLAY_FONT, color: palette.navyDeep, fontSize: 12 },
+    levelText: { fontFamily: DISPLAY_FONT, color: broadcast.panelInset, fontSize: 12 },
     plate: {
       flex: 1,
       minHeight: 124,
@@ -883,7 +887,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.md,
       overflow: 'hidden',
     },
-    platePressed: { borderBottomWidth: 1, marginTop: lip.md },
+    platePressed: { transform: [{ translateY: 1 }], opacity: 0.9 },
     plateStripe: { height: 5 },
     plateTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: space.sm },
     plateRoundel: {
@@ -901,7 +905,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: 6,
       paddingVertical: 1,
     },
-    plateBadgeText: { color: palette.navyDeep, fontSize: 11, fontWeight: '900' },
+    plateBadgeText: { color: broadcast.panelInset, fontSize: 11, fontWeight: '900' },
     plateBody: { paddingHorizontal: space.sm, paddingBottom: space.sm, gap: 2 },
     plateCaption: { color: palette.inkSoft },
     switchRow: {
@@ -926,13 +930,13 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       borderRadius: radius.md - 3,
     },
-    segOn: { backgroundColor: palette.navyFill, borderBottomWidth: 3, borderBottomColor: palette.navyDeep },
+    segOn: { backgroundColor: palette.navyFill },
     segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
     sid: {
-      backgroundColor: palette.navyFill,
+      backgroundColor: broadcast.panel,
       borderRadius: radius.lg,
-      borderBottomWidth: lip.md,
-      borderBottomColor: palette.navyDeep,
+      borderWidth: 1,
+      borderColor: broadcast.seam,
       overflow: 'hidden',
     },
     sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
@@ -946,8 +950,9 @@ const useStyles = makeThemedStyles((palette) =>
       marginRight: -space.xs,
     },
     sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
-    sidXpText: { color: palette.navySoft, fontSize: font.caption, fontWeight: '700' },
-    embroideryDark: { color: palette.chalk, fontSize: font.small, fontWeight: '700', letterSpacing: 1 },
+    sidXpText: { color: broadcast.soft, fontSize: font.caption, fontWeight: '700' },
+    embroideryDark: { color: broadcast.gold, fontSize: font.small, fontWeight: '700', letterSpacing: 0.5 },
+    aliasDark: { color: broadcast.soft, fontSize: font.small, fontWeight: '600', letterSpacing: 0.5 },
     tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
     tileValue: {
       fontFamily: DISPLAY_FONT,
@@ -987,7 +992,7 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       gap: space.md,
       padding: space.md,
-      paddingLeft: space.md + 6,
+      paddingLeft: space.md + 4,
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,
       borderWidth: 1,
@@ -995,19 +1000,16 @@ const useStyles = makeThemedStyles((palette) =>
       borderBottomWidth: 1 + lip.sm,
       overflow: 'hidden',
     },
-    cardStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
+    cardStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
     embroidery: {
-      color: palette.navy,
+      color: palette.inkSoft,
       fontSize: font.small,
-      fontWeight: '700',
-      letterSpacing: 1,
-      textDecorationLine: 'underline',
-      textDecorationStyle: 'dashed',
-      textDecorationColor: palette.navySoft,
+      fontWeight: '600',
+      letterSpacing: 0.5,
     },
     tag: { borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
     tagText: { fontSize: font.caption, fontWeight: '800' },
-    vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120 },
+    vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120, borderRadius: radius.lg, overflow: 'hidden' },
     vsSide: {
       flex: 1,
       borderRadius: radius.tile,
@@ -1017,13 +1019,12 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.xs,
     },
     vsMid: {
-      backgroundColor: palette.floor,
-      borderRadius: radius.tile,
-      width: 56,
+      backgroundColor: broadcast.shell,
+      width: 52,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    vsCaption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
+    vsCaption: { color: broadcast.soft, fontSize: font.caption, textAlign: 'center' },
     scrim: { flex: 1, backgroundColor: palette.scrim },
     sheet: {
       backgroundColor: palette.plaster,

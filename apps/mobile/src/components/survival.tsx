@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PlaySprite, Pop } from './play-feedback';
-import { SurvivalIcon } from './SurvivalIcon';
 import { serverClock } from '../lib/api';
 import { returnShouldSubmit } from '../lib/ime.logic';
 import {
@@ -233,7 +232,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
   return (
     <View style={styles.wrap}>
       <View style={styles.board} accessibilityRole="header" accessibilityLabel={`本局分類：${p.category}`}>
-        <SurvivalIcon name={p.category} />
         {view.players.some((pl) => pl.id === meId && !pl.alive) && <PlaySprite kind="elimination" size={54} />}
         <Text style={styles.boardKicker}>逛三園・{outcomeLabel(view.settings.outcome)}</Text>
         <Text style={styles.boardTitle} numberOfLines={2} adjustsFontSizeToFit>
@@ -432,7 +430,7 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       gap: space.xs,
     },
-    boardKicker: { color: palette.chalkDeep, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
+    boardKicker: { color: palette.chalk, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
     boardTitle: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.hero, textAlign: 'center' },
     duel: {
       marginTop: space.xs,

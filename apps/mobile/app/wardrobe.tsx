@@ -405,8 +405,11 @@ function FittingTile({
       onPress={onPress}
     >
       <View style={styles.art}>
-        <Icon name={icon} size={28} color={c.brass} />
-        {art && isArtType(art.type) && <CosmeticImage type={art.type} assetId={art.assetId} art={art.art} cdn={cdn} />}
+        {art && isArtType(art.type) ? (
+          <CosmeticImage type={art.type} assetId={art.assetId} art={art.art} cdn={cdn} />
+        ) : (
+          <Icon name={icon} size={28} color={c.brass} />
+        )}
         {locked && (
           <View style={styles.lock}>
             <Icon name="lock" size={14} color={c.brass} />
@@ -477,16 +480,15 @@ const styles = StyleSheet.create({
   tile: {
     width: '47%',
     flexBasis: '47%',
-    minHeight: 126,
+    minHeight: 152,
     borderRadius: 10,
     borderWidth: 1,
-    borderBottomWidth: 3,
     borderColor: c.rim,
     backgroundColor: c.panel,
     overflow: 'hidden',
   },
   selected: { borderColor: c.brass, backgroundColor: c.raised },
-  art: { width: '100%', height: 75, alignItems: 'center', justifyContent: 'center', backgroundColor: '#253956' },
+  art: { width: '100%', height: 108, alignItems: 'center', justifyContent: 'center', backgroundColor: c.raised },
   lock: {
     position: 'absolute',
     top: 4,

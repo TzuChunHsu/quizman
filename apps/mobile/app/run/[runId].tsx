@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { rewardUnit } from '../../src/lib/rewarded';
 /**
  * Solo run: NEXT_READY → open → answer (server judges) → reveal → … → revive offer / report card.
@@ -610,9 +611,9 @@ function RunScreen({ runId }: { runId: string }) {
                     paddingHorizontal: 3,
                     borderRadius: 9,
                     borderWidth: 1,
-                    borderColor: reached ? color : '#48566A',
+                    borderColor: reached ? color : ink.seam,
                     paddingVertical: 2,
-                    backgroundColor: reached ? '#31374A' : '#202E41',
+                    backgroundColor: reached ? ink.panel : ink.panelInset,
                   }}
                 >
                   <Image
@@ -687,7 +688,6 @@ function RunScreen({ runId }: { runId: string }) {
       <Stack.Screen
         options={{
           title: finished ? '對局回顧' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
-          ...(run.topic ? { headerStyle: { backgroundColor: '#192638' }, headerTintColor: '#F5EFE4' } : {}),
         }}
       />
       <Screen
@@ -697,7 +697,7 @@ function RunScreen({ runId }: { runId: string }) {
           <SceneBackdrop
             uri={battleBg ?? STAGE_DEFAULT}
             scrim={question && !finished ? (run.topic ? 0.78 : 0.48) : 0.9}
-            scrimColor={run.topic ? '#172333' : palette.floor}
+            scrimColor={ink.shell}
           />
         }
       >
@@ -889,7 +889,7 @@ function RunScreen({ runId }: { runId: string }) {
                       challenge.quote.balance.free + challenge.quote.balance.reserve,
                     )}
                     detail={
-                      <Text style={[styles.costChipText, { color: '#17243A' }]}>
+                      <Text style={[styles.costChipText, { color: ink.shell }]}>
                         {names.play_credit} ×{challenge.quote.cost}
                       </Text>
                     }
@@ -907,9 +907,7 @@ function RunScreen({ runId }: { runId: string }) {
                     detail={
                       <View style={styles.costChip}>
                         <ResourceIcon kind="play_credit" size={18} />
-                        <Text style={[styles.costChipText, !challenge && { color: '#17243A' }]}>
-                          ×{again.quote.cost}
-                        </Text>
+                        <Text style={styles.costChipText}>×{again.quote.cost}</Text>
                       </View>
                     }
                   />
@@ -1142,7 +1140,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.sm,
       paddingVertical: 2,
     },
-    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    costChipText: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.body },
     note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
   }),
 );

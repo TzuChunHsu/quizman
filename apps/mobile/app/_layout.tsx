@@ -35,6 +35,7 @@ import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { AppNavigationShell } from '../src/components/app-navigation-shell';
+import { stageChrome as stage } from '../src/lib/stage-chrome';
 import { DISPLAY_FONT, useScheme, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
@@ -372,6 +373,8 @@ const useStyles = makeThemedStyles((palette) =>
 export default function RootLayout() {
   useGameAudio();
   const scheme = useScheme();
+  const segments = useSegments();
+  const darkStatusSurface = scheme === 'dark' || segments[0] === '(tabs)' || segments[0] === 'welcome';
   useEffect(() => {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
@@ -387,7 +390,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+          <StatusBar style={darkStatusSurface ? 'light' : 'dark'} />
           <PublicConfig />
           <AuthGate />
           <PresenceHeartbeat />
@@ -395,10 +398,14 @@ export default function RootLayout() {
           <AppNavigationShell>
             <Stack
               screenOptions={{
-                headerTintColor: palette.navy,
-                headerStyle: { backgroundColor: palette.floor },
+                headerTintColor: scheme === 'dark' ? stage.ink : palette.navy,
+                headerStyle: { backgroundColor: scheme === 'dark' ? stage.shell : palette.floor },
                 headerShadowVisible: false,
-                headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
+                headerTitleStyle: {
+                  fontFamily: DISPLAY_FONT,
+                  fontSize: 19,
+                  color: scheme === 'dark' ? stage.ink : palette.ink,
+                },
                 headerBackTitle: '返回',
                 contentStyle: { backgroundColor: palette.floor },
               }}

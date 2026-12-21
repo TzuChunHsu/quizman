@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -27,8 +28,8 @@ import type { ConditionalValue } from '../src/lib/request-optimizer';
 import { useSession } from '../src/state/session';
 import { font, makeThemedStyles, radius, space, touch, usePalette } from '../src/theme';
 
-const STAGE_INK = '#112139';
-const STAGE_BRASS = '#F3CD88';
+const STAGE_INK = ink.panel;
+const STAGE_BRASS = ink.gold;
 
 export default function Announcements() {
   const accountId = useSession((s) => s.me?.userId);
@@ -241,7 +242,7 @@ const useStyles = makeThemedStyles((p) =>
       backgroundColor: STAGE_INK,
       overflow: 'hidden',
       borderWidth: 1,
-      borderColor: '#52617B',
+      borderColor: ink.seam,
     },
     marqueeVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(8,18,33,0.68)' },
     marqueeCopy: { gap: space.sm, justifyContent: 'flex-end', padding: space.xl, flexGrow: 1 },
@@ -261,7 +262,7 @@ const useStyles = makeThemedStyles((p) =>
       borderWidth: 1,
       borderBottomWidth: 3,
     },
-    featured: { backgroundColor: STAGE_INK, borderColor: '#52617B', borderBottomColor: '#080F1F' },
+    featured: { backgroundColor: STAGE_INK, borderColor: ink.seam, borderBottomColor: '#080F1F' },
     cue: {
       height: 40,
       width: 40,

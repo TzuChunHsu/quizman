@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 /**
  * Topic cards and covers (NEW-TOPIC-03). A topic shows its own picture, managed in Directus (ka_topics.cover →
  * ka_media, published with the release). Offline or low-data clients can use bundled launch thumbnails.
@@ -20,22 +21,22 @@ import {
 } from '../lib/topics.logic';
 import { round2TopicArt, usesLegacyTopicArt, type Round2TopicArt } from '../lib/topic-display';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lines, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
 
 // A dark stage surface isolates user text from unpredictable saturation in topic cover art.
 export const TOPIC_STAGE = {
-  floor: '#0b1426',
-  panel: '#182943',
-  selected: '#263953',
-  edge: '#536781',
-  ink: '#f8f6ef',
-  secondary: '#c4d2e4',
-  brass: '#ffd487',
-  cyan: '#99e5fb',
-  button: '#a93820',
-  buttonEdge: '#f58b61',
-  buttonLip: '#681b12',
+  floor: ink.shell,
+  panel: ink.panel,
+  selected: '#22314A',
+  edge: ink.seam,
+  ink: ink.ink,
+  secondary: ink.soft,
+  brass: ink.gold,
+  cyan: ink.ice,
+  button: ink.action,
+  buttonEdge: 'rgba(255, 255, 255, 0.28)',
+  buttonLip: '#8F2910',
 } as const;
 
 export function TopicStageFloor() {
@@ -320,17 +321,15 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
       overflow: 'hidden',
     },
     stageCard: {
       backgroundColor: TOPIC_STAGE.panel,
       borderColor: TOPIC_STAGE.edge,
-      borderBottomColor: TOPIC_STAGE.brass,
     },
-    stageMode: { borderColor: TOPIC_STAGE.edge },
+    stageMode: { borderColor: TOPIC_STAGE.edge, backgroundColor: 'rgba(255, 255, 255, 0.06)' },
     cardCategory: { color: TOPIC_STAGE.cyan, fontSize: font.caption, fontWeight: '800' },
-    pressed: { borderBottomWidth: 1, marginTop: lip.md },
+    pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
     off: { opacity: 0.6 },
     mastery: {
       position: 'absolute',
@@ -348,7 +347,13 @@ const useStyles = makeThemedStyles((palette) =>
     body: { padding: space.sm + 2, gap: 6, flexGrow: 1 },
     name: { fontFamily: DISPLAY_FONT, color: palette.ink },
     formats: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-    modeTag: { borderWidth: 1.5, borderColor: palette.navy, borderRadius: radius.sm, paddingHorizontal: 5 },
+    modeTag: {
+      borderWidth: 1,
+      borderColor: palette.navy,
+      borderRadius: radius.sm,
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+    },
     modeTagText: { color: palette.navy, fontSize: font.caption, fontWeight: '800' },
     meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
     stars: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.corgiDeep },

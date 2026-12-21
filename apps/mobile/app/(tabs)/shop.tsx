@@ -456,7 +456,7 @@ export default function ShopScreen() {
                   i.owned || rotation.data?.owned?.includes(i.itemId) ? setPreview(i.itemId) : setChoice(i)
                 }
               >
-                <View style={styles.preview}>
+                <View style={[styles.preview, i.type === 'avatar' && styles.avatarPreview]}>
                   <ShelfFallback type={i.type} />
                   {isArtType(i.type) && (
                     <CosmeticImage
@@ -464,6 +464,7 @@ export default function ShopScreen() {
                       assetId={i.assetId}
                       art={rotation.data?.art?.[i.itemId] ?? i.art}
                       cdn={rotation.data?.cdn ?? cdn}
+                      fit={i.type === 'avatar' ? 'cover' : 'contain'}
                     />
                   )}
                 </View>
@@ -489,9 +490,17 @@ export default function ShopScreen() {
                   accessibilityLabel={`${i.name}${i.owned ? '，已擁有' : ''}`}
                   onPress={() => setPreview(i.itemId)}
                 >
-                  <View style={styles.preview}>
+                  <View style={[styles.preview, i.type === 'avatar' && styles.avatarPreview]}>
                     <ShelfFallback type={i.type} />
-                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} />}
+                    {isArtType(i.type) && (
+                      <CosmeticImage
+                        type={i.type}
+                        assetId={i.assetId}
+                        art={i.art}
+                        cdn={cdn}
+                        fit={i.type === 'avatar' ? 'cover' : 'contain'}
+                      />
+                    )}
                   </View>
                   <Text style={styles.shelfItemName}>{i.name}</Text>
                   {i.owned ? (
@@ -540,19 +549,27 @@ export default function ShopScreen() {
               return (
                 <View key={i.itemId} style={styles.item}>
                   <Pressable
-                    style={styles.preview}
+                    style={[styles.preview, i.type === 'avatar' && styles.avatarPreview]}
                     accessibilityRole="button"
                     accessibilityLabel={`試穿${i.name}`}
                     onPress={() => setPreview(i.itemId)}
                   >
                     <ShelfFallback type={i.type} />
-                    {isArtType(i.type) && <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} />}
+                    {isArtType(i.type) && (
+                      <CosmeticImage
+                        type={i.type}
+                        assetId={i.assetId}
+                        art={i.art}
+                        cdn={cdn}
+                        fit={i.type === 'avatar' ? 'cover' : 'contain'}
+                      />
+                    )}
                   </Pressable>
                   <Text style={styles.shelfItemName}>{i.name}</Text>
                   <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
                     <Text style={styles.itemMeta}>
                       {t?.label ?? i.type}
-                      {r ? ` · ${r.label}` : ''}
+                      {r && i.type !== 'avatar' ? ` · ${r.label}` : ''}
                     </Text>
                     {i.owned && !i.isDefault ? <Text style={styles.ownedMeta}>已擁有</Text> : null}
                   </View>
@@ -979,7 +996,7 @@ function PriceButton({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    floor: { backgroundColor: '#172841' },
+    floor: { backgroundColor: ink.shell },
     status: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -987,7 +1004,7 @@ const useStyles = makeThemedStyles((palette) =>
       flexDirection: 'row',
       gap: 6,
       padding: 12,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
       borderRadius: 8,
     },
     statusCopy: { color: '#E7EEF9', fontSize: font.small, textAlign: 'center', flexShrink: 1 },
@@ -999,7 +1016,7 @@ const useStyles = makeThemedStyles((palette) =>
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 3,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
       padding: 3,
       borderRadius: 8,
       borderWidth: 1,
@@ -1020,7 +1037,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: 8,
       borderWidth: 1,
       borderColor: '#435771',
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
     },
     selectedCurrency: { backgroundColor: '#E6C991' },
     currencyLabel: { color: '#FFF5E1', fontWeight: '800', fontSize: 13, textAlign: 'center' },
@@ -1032,7 +1049,7 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 7,
       paddingHorizontal: 11,
       paddingVertical: 6,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
       borderWidth: 1,
       borderColor: '#435771',
       borderRadius: radius.md,
@@ -1055,7 +1072,7 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 5,
       padding: 6,
       borderRadius: 6,
-      backgroundColor: '#192B44',
+      backgroundColor: ink.panelInset,
     },
     walletText: { flex: 1, gap: 2 },
     walletLabel: { color: '#C8D4E5', fontSize: font.small, fontWeight: '700' },
@@ -1074,7 +1091,7 @@ const useStyles = makeThemedStyles((palette) =>
       flexBasis: '47%',
       maxWidth: '49%',
       minHeight: 220,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
       borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: ink.seam,
@@ -1087,10 +1104,17 @@ const useStyles = makeThemedStyles((palette) =>
       minWidth: 0,
       width: '100%',
       borderRadius: radius.md,
-      backgroundColor: '#192B44',
+      backgroundColor: ink.panelInset,
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    avatarPreview: {
+      aspectRatio: 1,
+      width: '78%',
+      alignSelf: 'center',
+      borderRadius: radius.pill,
+      backgroundColor: 'transparent',
     },
     itemMeta: { color: '#C8D4E5', fontSize: font.caption, fontWeight: '700' },
     ownedMeta: { color: '#A8D5BE', fontSize: font.caption, fontWeight: '800' },
@@ -1123,12 +1147,12 @@ const useStyles = makeThemedStyles((palette) =>
       flexWrap: 'wrap',
       minHeight: 44,
       borderRadius: radius.md,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
       borderWidth: 1,
       borderColor: '#917B55',
     },
     pricePressed: { opacity: 0.8 },
-    confirmArt: { width: 64, height: 64, backgroundColor: '#20334D', borderRadius: 7 },
+    confirmArt: { width: 64, height: 64, backgroundColor: ink.panel, borderRadius: 7 },
     confirmItem: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     shelfHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
     featured: {
@@ -1141,7 +1165,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: ink.seam,
-      backgroundColor: '#20334D',
+      backgroundColor: ink.panel,
     },
   }),
 );

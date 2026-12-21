@@ -1,3 +1,6 @@
+import { useId } from 'react';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { ARENA_MAIN } from '../lib/battle-art';
 import { StageMark } from './StageMark';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -20,6 +23,51 @@ const modes = {
   duel: require('../../assets/p0/mode-duel.webp'),
   survival: require('../../assets/p0/mode-survival.webp'),
 };
+/** Keep the approved stage illustration under a warm, subtle spotlight. */
+export function LobbyBackdrop() {
+  const id = 'lobby-glow-' + useId().replace(/[^a-z0-9]/gi, '');
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: ink.shell }]} pointerEvents="none" accessible={false}>
+      <Image
+        source={ARENA_MAIN}
+        contentFit="cover"
+        style={[StyleSheet.absoluteFill, { opacity: 0.14 }]}
+        accessible={false}
+      />
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="22%" rx="68%" ry="42%">
+            <Stop offset="0" stopColor={ink.gold} stopOpacity={0.14} />
+            <Stop offset="0.6" stopColor={ink.gold} stopOpacity={0.04} />
+            <Stop offset="1" stopColor={ink.shell} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+function GradientScrim({ direction, color = '#0A1220' }: { direction: 'bottom' | 'left'; color?: string }) {
+  const id = 'scrim-' + useId().replace(/[^a-z0-9]/gi, '');
+  const coords =
+    direction === 'left'
+      ? { x1: '0%', y1: '50%', x2: '78%', y2: '50%' }
+      : { x1: '50%', y1: '100%', x2: '50%', y2: '34%' };
+  return (
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" accessible={false}>
+      <Defs>
+        <LinearGradient id={id} {...coords}>
+          <Stop offset="0" stopColor={color} stopOpacity={direction === 'left' ? 0.86 : 0.92} />
+          <Stop offset="0.55" stopColor={color} stopOpacity={direction === 'left' ? 0.48 : 0.42} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
 export function ModeCard({
   mode,
   title,
@@ -44,13 +92,17 @@ export function ModeCard({
         borderRadius: 16,
         overflow: 'hidden',
         aspectRatio: 3 / 4,
-        backgroundColor: '#182844',
+        backgroundColor: ink.panel,
+        borderWidth: 1,
+        borderColor: ink.seam,
         justifyContent: 'flex-end',
-        opacity: pressed ? 0.8 : 1,
+        transform: [{ scale: pressed ? 0.978 : 1 }],
+        opacity: pressed ? 0.92 : 1,
       })}
     >
       <Image source={modes[mode]} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      <View style={{ backgroundColor: '#0A1A3299', paddingTop: 5, paddingBottom: small ? 8 : 6, paddingHorizontal: 2 }}>
+      <GradientScrim direction="bottom" />
+      <View style={{ paddingTop: 18, paddingBottom: small ? 8 : 10, paddingHorizontal: 4 }}>
         <Text
           adjustsFontSizeToFit
           numberOfLines={1}
@@ -88,7 +140,9 @@ export function Hero({
         width: '100%',
         borderRadius: 18,
         overflow: 'hidden',
-        backgroundColor: '#182844',
+        backgroundColor: ink.panel,
+        borderWidth: 1,
+        borderColor: ink.seam,
         justifyContent: 'center',
       }}
     >
@@ -97,11 +151,12 @@ export function Hero({
         source={night ? require('../../assets/p0/home-hero-night.webp') : require('../../assets/p0/home-hero-day.webp')}
         accessible={false}
       />
-      <View style={{ width: '45%', marginLeft: '4%', gap: compact ? 6 : 10 }}>
+      <GradientScrim direction="left" />
+      <View style={{ width: '46%', marginLeft: '4%', gap: compact ? 4 : 8 }}>
         <StageMark compact />
-        {!compact && (
-          <Text style={[s.label, { fontSize: 13, textAlign: 'left' }]} numberOfLines={1}>
-            經典闖關 · {cost}
+        {!preview && !!cost && (
+          <Text style={[s.label, { color: ink.ink, fontSize: compact ? 11 : 13, textAlign: 'left' }]} numberOfLines={1}>
+            {compact ? cost : `經典闖關 · ${cost}`}
           </Text>
         )}
         <Pressable
@@ -114,12 +169,13 @@ export function Hero({
             backgroundColor: ink.action,
             borderRadius: 10,
             borderTopWidth: 1,
-            borderTopColor: '#FE9674',
+            borderTopColor: 'rgba(255, 255, 255, 0.32)',
             borderBottomWidth: 4,
-            borderBottomColor: '#591B13',
+            borderBottomColor: '#8F2910',
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: pressed ? 0.8 : 1,
+            transform: [{ scale: pressed ? 0.978 : 1 }],
+            opacity: pressed ? 0.92 : 1,
           })}
         >
           <Text numberOfLines={1} adjustsFontSizeToFit style={[s.label, { fontFamily: DISPLAY_FONT, fontSize: 18 }]}>
@@ -153,8 +209,6 @@ export function Goal() {
         padding: 14,
         borderWidth: 1,
         borderColor: ink.seam,
-        borderLeftWidth: 4,
-        borderLeftColor: ink.gold,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

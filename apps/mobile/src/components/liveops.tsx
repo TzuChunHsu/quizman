@@ -278,7 +278,7 @@ const liveOpArt = {
 
 function LiveOpArt({ mode }: { mode: keyof typeof liveOpArt }) {
   return (
-    <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, stylesArtwork.wrap]}>
+    <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
       <Image
         source={liveOpArt[mode]}
         style={StyleSheet.absoluteFill}
@@ -286,14 +286,15 @@ function LiveOpArt({ mode }: { mode: keyof typeof liveOpArt }) {
         contentPosition="right"
         accessible={false}
       />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: mode === 'daily' ? '#09162862' : '#1F0C2D65' }]} />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: mode === 'daily' ? 'rgba(12, 20, 34, 0.62)' : 'rgba(28, 20, 42, 0.68)' },
+        ]}
+      />
     </View>
   );
 }
-
-const stylesArtwork = StyleSheet.create({
-  wrap: { height: 86, overflow: 'hidden' },
-});
 
 /** 今日進度: 1 / 3 / 5 plays. */
 export function DailyPlaysCard({
@@ -446,18 +447,18 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       alignSelf: 'flex-start',
       maxWidth: '100%',
-      backgroundColor: '#090F1BCF',
-      paddingHorizontal: 6,
+      backgroundColor: 'rgba(12, 20, 34, 0.86)',
+      paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 6,
     },
     stageKicker: { color: ink.ink, fontSize: font.small, fontWeight: '800', flexShrink: 1 },
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
-    dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam, borderTopColor: ink.ice },
+    dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
     clubWide: { flexBasis: '100%', minWidth: 0 },
     clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
-    clubStage: { overflow: 'hidden', backgroundColor: '#302042', borderColor: '#66547D', borderTopColor: '#E9B9F2' },
+    clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
     of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },
     week: { flexDirection: 'row', gap: 4 },

@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../src/lib/stage-chrome';
 /** Seasonal ranked leaderboards per answer mode. The server remains authoritative for tier and position. */
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -186,13 +187,13 @@ export default function Leaderboard() {
 }
 
 const score = {
-  surface: '#182944',
-  inset: '#223650',
-  line: '#465872',
-  gold: '#ECD19C',
-  text: '#FFF5E0',
-  muted: '#C8D4E5',
-  ink: '#18253C',
+  surface: ink.panel,
+  inset: '#1E2D45',
+  line: ink.seam,
+  gold: ink.gold,
+  text: ink.ink,
+  muted: ink.soft,
+  ink: ink.shell,
 } as const;
 const styles = StyleSheet.create({
   content: { paddingBottom: space.md },

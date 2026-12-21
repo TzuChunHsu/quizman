@@ -17,6 +17,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { stageChrome as broadcast } from '../lib/stage-chrome';
 import { CORGI_POSE, type CorgiPose } from '../lib/brand-art';
 
 import { useSession } from '../state/session';
@@ -32,8 +33,7 @@ const mascot = require('../../assets/brand/mascot-256.png');
 // ---------------------------------------------------------------- surfaces
 
 /**
- * The game stage: the surface for game content (questions, scoreboards, the home sign). Night blue with a row of
- * sign-yellow bulbs along the top, like a quiz-show set or a night-market light box. (Named Chalkboard for history.)
+ * Dark stage surface with a warm light strip. (Named Chalkboard for source compatibility.)
  */
 export function Chalkboard({
   title,
@@ -51,11 +51,7 @@ export function Chalkboard({
   const fSub = useFont(font.small + 1, 20);
   return (
     <View style={s.boardFrame}>
-      <View style={s.bulbs} pointerEvents="none">
-        {BULBS.map((i) => (
-          <View key={i} style={s.bulb} />
-        ))}
-      </View>
+      <View style={s.lightStrip} pointerEvents="none" />
       <View style={s.board}>
         {!!(title || right) && (
           <View style={s.boardHead}>
@@ -76,8 +72,6 @@ export function Chalkboard({
   );
 }
 
-const BULBS = Array.from({ length: 9 }, (_, i) => i);
-
 /** Chalk-coloured text for use inside a Chalkboard. */
 export function Chalk({
   children,
@@ -94,12 +88,11 @@ export function Chalk({
   return <Text style={[s.chalkText, f, yellow && { color: palette.chalk }]}>{children}</Text>;
 }
 
-/** Exam sheet: white answer paper with a faint ruled grid and the red margin. Holds reading content in a run. */
+/** A neutral reading surface for longer game content. */
 export function PaperSheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const s = useStyles();
   return (
     <View style={[s.sheet, style]}>
-      <View pointerEvents="none" style={s.marginLine} />
       <View style={s.sheetBody}>{children}</View>
     </View>
   );
@@ -631,19 +624,13 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     boardFrame: {
-      backgroundColor: palette.boardDeep,
+      backgroundColor: palette.board,
       borderRadius: radius.lg,
-      padding: 4,
-      paddingTop: 0,
+      borderWidth: 1,
+      borderColor: broadcast.seam,
+      overflow: 'hidden',
     },
-    bulbs: {
-      height: 12,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: space.lg,
-    },
-    bulb: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.chalk, opacity: 0.9 },
+    lightStrip: { height: 3, backgroundColor: broadcast.gold, opacity: 0.85 },
     board: {
       backgroundColor: palette.board,
       borderRadius: radius.tile,
@@ -656,21 +643,12 @@ const useStyles = makeThemedStyles((palette) =>
     chalkText: { color: palette.boardText },
     sheet: {
       backgroundColor: palette.plaster,
-      borderRadius: radius.plate,
+      borderRadius: radius.tile,
       borderWidth: 1,
       borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
       overflow: 'hidden',
     },
-    marginLine: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      left: 18,
-      width: 2,
-      backgroundColor: palette.buzzerSoft,
-    },
-    sheetBody: { paddingVertical: space.lg, paddingRight: space.lg, paddingLeft: 32, gap: space.sm },
+    sheetBody: { padding: space.lg, gap: space.sm },
     stampOuter: { borderWidth: 3, borderRadius: radius.md, padding: 3, alignSelf: 'center' },
     stampInner: { borderWidth: 1.5, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: 2 },
     sectionRow: {
@@ -679,7 +657,7 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'space-between',
       marginTop: space.sm,
     },
-    sectionTab: { borderLeftWidth: 5, borderLeftColor: palette.corgi, paddingLeft: space.sm },
+    sectionTab: { borderLeftWidth: 3, borderLeftColor: palette.gold, paddingLeft: space.sm },
     overlay: {
       position: 'absolute',
       top: 0,
@@ -745,9 +723,9 @@ const useStyles = makeThemedStyles((palette) =>
       paddingLeft: 6,
       paddingRight: space.md,
       paddingVertical: 4,
-      minHeight: 34,
+      minHeight: 36,
     },
-    pillPaper: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
+    pillPaper: { backgroundColor: palette.plaster, borderWidth: 1, borderColor: palette.line },
     pillChalk: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.22)' },
     pillValue: { fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
     lives: { flexDirection: 'row', gap: 2 },

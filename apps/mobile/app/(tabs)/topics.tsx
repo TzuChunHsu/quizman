@@ -25,10 +25,11 @@ import {
 } from '../../src/lib/topics.logic';
 import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, radius, space, usePalette } from '../../src/theme';
 
 export default function Topics() {
   const { width, fontScale } = useWindowDimensions();
+  const palette = usePalette();
   const singleColumn = width < 340 || fontScale >= 1.45;
   const lowData = useSession((s) => !!s.settings.lowDataMode);
   const router = useRouter();
@@ -172,15 +173,15 @@ export default function Topics() {
         </View>
         {all.length > 0 && (
           <TextInput
-            style={styles.sheetSearch}
+            style={[styles.sheetSearch, { color: palette.ink }]}
             placeholder="搜尋分類"
             accessibilityLabel="搜尋分類"
-            placeholderTextColor="#606d7f"
+            placeholderTextColor={palette.inkSoft}
             value={search}
             onChangeText={searchFor}
           />
         )}
-        {categories.length === 0 && <Text style={styles.sheetText}>沒有符合的分類</Text>}
+        {categories.length === 0 && <Text style={[styles.sheetText, { color: palette.inkSoft }]}>沒有符合的分類</Text>}
         {categories.map(({ value, label, count }) => (
           <Button
             key={value ?? '*'}
@@ -214,8 +215,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: stage.ink, paddingVertical: space.sm },
-  sheetSearch: { color: '#172641', minHeight: 48, paddingHorizontal: space.sm, fontSize: font.body },
-  sheetText: { color: '#172641', fontSize: font.small },
+  sheetSearch: { minHeight: 48, paddingHorizontal: space.sm, fontSize: font.body },
+  sheetText: { fontSize: font.small },
   sortRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,

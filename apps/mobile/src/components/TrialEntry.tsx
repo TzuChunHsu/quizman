@@ -1,9 +1,9 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { useState } from 'react';
 import { Modal, ScrollView, TextInput, View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Button } from './ui';
-import { SurvivalIcon } from './SurvivalIcon';
 import { PlaySprite } from './play-feedback';
 import { matches, plan, type TrialQuestion, type TrialCategory } from '../lib/trial.logic';
 
@@ -132,7 +132,6 @@ function Trial({ close }: { close: () => void }) {
           <>
             {category ? (
               <>
-                <SurvivalIcon name={category.name} />
                 <Text style={s.title}>
                   {category.name} · {used.length} / 10
                 </Text>
@@ -171,7 +170,7 @@ function Trial({ close }: { close: () => void }) {
                   style={s.field}
                   accessibilityLabel="答案"
                   placeholder="輸入答案"
-                  placeholderTextColor="#667085"
+                  placeholderTextColor={ink.soft}
                   maxLength={80}
                   value={input}
                   autoCorrect={false}
@@ -196,19 +195,19 @@ function Trial({ close }: { close: () => void }) {
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#FFF8E8' },
+  page: { flex: 1, backgroundColor: ink.shell },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   body: { gap: 14, padding: 22, paddingBottom: 48 },
   hero: { width: '100%', aspectRatio: 720 / 270 },
-  title: { fontSize: 24, lineHeight: 34, fontWeight: '800', color: '#14274C' },
-  label: { fontSize: 16, lineHeight: 24, color: '#34435F' },
+  title: { fontSize: 24, lineHeight: 34, fontWeight: '800', color: ink.ink },
+  label: { fontSize: 16, lineHeight: 24, color: ink.soft },
   field: {
     fontSize: 19,
     padding: 14,
-    backgroundColor: 'white',
-    borderColor: '#395786',
+    backgroundColor: ink.panel,
+    borderColor: ink.seam,
     borderWidth: 1,
     borderRadius: 14,
-    color: '#14274C',
+    color: ink.ink,
   },
 });

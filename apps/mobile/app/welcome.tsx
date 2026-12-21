@@ -201,7 +201,7 @@ export default function Welcome() {
           // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
             cornerRadius={radius.md}
             style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
             onPress={run('apple', () => signInWithProvider('apple'))}
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   lockup: {
     backgroundColor: ink.panel,
     borderWidth: 1,
-    borderColor: '#795C34',
+    borderColor: ink.seam,
     borderRadius: 24,
     overflow: 'hidden',
     width: '100%',
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   },
   appleButton: { height: 48, width: '100%' },
   heroGap: { flex: 1 },
-  heroScrim: { backgroundColor: '#090F1B28' },
+  heroScrim: { backgroundColor: 'rgba(12, 20, 34, 0.2)' },
   liveLine: {
     flexDirection: 'row',
     gap: 7,
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     fontFamily: DISPLAY_FONT,
     fontSize: font.lead,
     textAlign: 'center',
-    backgroundColor: '#090F1BDB',
+    backgroundColor: 'rgba(12, 20, 34, 0.86)',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.tile,
     borderWidth: 1,
-    borderTopColor: '#B88742',
+    borderTopColor: 'rgba(229, 196, 131, 0.5)',
     borderBottomWidth: 4,
     borderColor: ink.seam,
   },

@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { ArenaImpact, useArenaMotion } from './ArenaMotion';
 import { MotionSprite } from './MotionSprite';
 import type { ArenaBeat } from '../lib/arena-motion.logic';
@@ -542,8 +543,8 @@ export function Standings({
             accessible
             accessibilityLabel={`第 ${s.rank} 名 ${s.nickname}${me ? '（你）' : ''} ${s.total} ${unit}`}
           >
-            <View style={[styles.rankDisc, s.rank === 1 && { backgroundColor: palette.gold }]}>
-              <Text style={[styles.rankText, s.rank === 1 && { color: palette.white }]}>{s.rank}</Text>
+            <View style={[styles.rankDisc, s.rank === 1 && { backgroundColor: ink.gold }]}>
+              <Text style={[styles.rankText, s.rank === 1 && { color: ink.shell }]}>{s.rank}</Text>
             </View>
             <Text style={[styles.standName, me && { color: palette.white }]} numberOfLines={1}>
               {s.nickname}
@@ -565,9 +566,9 @@ const useStyles = makeThemedStyles((palette) =>
       height: 56,
       borderRadius: radius.sm + 2,
       backgroundColor: palette.plaster,
-      borderWidth: 2,
-      borderColor: palette.navy,
-      borderBottomWidth: 2 + lip.sm,
+      borderWidth: 1,
+      borderColor: ink.seam,
+      borderBottomWidth: 1 + lip.sm,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -605,10 +606,10 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.sm,
       paddingTop: space.sm,
       paddingBottom: 4,
-      backgroundColor: 'rgba(11,18,32,0.78)',
+      backgroundColor: 'rgba(12, 20, 34, 0.86)',
       borderRadius: radius.tile,
       borderWidth: 1,
-      borderColor: 'rgba(245,196,81,0.35)',
+      borderColor: ink.seam,
       zIndex: 3,
     },
     duelRow: { flexDirection: 'row', alignItems: 'center' },
@@ -665,7 +666,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: 1,
       zIndex: 4,
     },
-    lockLabel: { color: '#271D0A', fontSize: 10, fontWeight: '900' },
+    lockLabel: { color: ink.shell, fontSize: 10, fontWeight: '900' },
     points: {
       position: 'absolute',
       top: -6,
@@ -689,7 +690,7 @@ const useStyles = makeThemedStyles((palette) =>
     roundReached: { backgroundColor: palette.navyFill },
     roundGold: { backgroundColor: GOLD },
     roundActive: { borderWidth: 1, borderColor: '#FFFFFF' },
-    roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: '#271D0A' },
+    roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: ink.shell },
     emoteDock: { position: 'absolute', top: 0, right: 0, zIndex: 9 },
     emoteRow: { paddingRight: 44, justifyContent: 'center', minHeight: 36, zIndex: 9 },
     emoteTrigger: {

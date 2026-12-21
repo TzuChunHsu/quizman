@@ -239,7 +239,7 @@ function FriendCodeCard({
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
+const useStyles = makeThemedStyles(() =>
   StyleSheet.create({
     wardrobe: {
       width: '100%',
@@ -261,10 +261,10 @@ const useStyles = makeThemedStyles((palette) =>
     codeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     card: {
       gap: space.sm,
-      backgroundColor: palette.plaster,
+      backgroundColor: ink.panel,
       borderRadius: radius.tile,
       borderWidth: 1,
-      borderColor: palette.line,
+      borderColor: ink.seam,
       borderBottomWidth: 1 + lip.sm,
       padding: space.md,
     },
@@ -285,7 +285,7 @@ const useStyles = makeThemedStyles((palette) =>
     consoleTitle: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     consoleNote: { color: ink.soft, fontSize: font.small },
     cardText: { flex: 1, minWidth: 0, gap: 2 },
-    label: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    code: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 2 },
+    label: { color: ink.soft, fontSize: font.caption, fontWeight: '700' },
+    code: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 2 },
   }),
 );

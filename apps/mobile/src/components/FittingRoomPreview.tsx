@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,15 +18,15 @@ import { Hero } from './lobby';
 import { PlaySprite, useGameplayReduceMotion } from './play-feedback';
 
 export const fittingColors = {
-  floor: '#090F1B',
-  panel: '#142237',
-  raised: '#1E304A',
-  rim: '#40526E',
-  brass: '#FFD58F',
-  darkBrass: '#674B2B',
-  text: '#F7F4EF',
-  sub: '#C4D0E2',
-  aqua: '#A8E9E3',
+  floor: ink.shell,
+  panel: ink.panel,
+  raised: '#203049',
+  rim: ink.seam,
+  brass: ink.gold,
+  darkBrass: 'rgba(229, 196, 131, 0.35)',
+  text: ink.ink,
+  sub: ink.soft,
+  aqua: ink.ice,
 };
 
 const f = fittingColors;

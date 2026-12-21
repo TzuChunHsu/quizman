@@ -4,6 +4,7 @@
  * correctness), fixed rules shown before the first question, final-question multiplier badge, emotes that the
  * player can mute per opponent.
  */
+import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter, type NativeStackNavigationOptions } from 'expo-router';
@@ -803,20 +804,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
       params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
     });
 
-  // the live stage is a dark studio: its header joins the stage; every other phase uses the light paper header
+  // Keep the broadcast header consistent across phases, including the result view.
   const stageHeader = {
     ...backOptions,
-    headerStyle: { backgroundColor: '#0B1220' },
-    headerTintColor: '#FFFFFF',
-    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: '#FFFFFF' },
+    headerStyle: { backgroundColor: ink.shell },
+    headerTintColor: ink.ink,
+    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: ink.ink },
   };
-  const paperHeader = {
-    ...backOptions,
-    headerStyle: { backgroundColor: palette.floor },
-    headerTintColor: palette.navy,
-    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: palette.ink },
-  };
-  const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor="#0B1220" />;
+  const paperHeader = stageHeader;
+  const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor={ink.shell} />;
 
   if (!ticket)
     return (
@@ -1223,7 +1219,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   ) : undefined;
 
   return (
-    <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={palette.floor} />}>
+    <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={ink.shell} />}>
       <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...paperHeader }} />
       {connection}
       {err && <Banner kind="error" text={err} />}

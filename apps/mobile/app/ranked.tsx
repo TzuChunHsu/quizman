@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
     width: 27,
     height: 27,
     borderRadius: 14,
-    backgroundColor: '#253553',
+    backgroundColor: ink.panel,
     borderColor: arenaInk.brass,
     borderWidth: 1,
     alignItems: 'center',

@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
 import { useId } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -54,10 +55,10 @@ const variants = {
 >;
 
 export const arenaInk = {
-  base: '#0C1426',
-  text: '#FFF6E4',
-  soft: '#CCD7ED',
-  brass: '#FFD684',
+  base: ink.shell,
+  text: ink.ink,
+  soft: ink.soft,
+  brass: ink.gold,
 } as const;
 
 export function ArenaBackdrop() {

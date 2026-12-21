@@ -1,3 +1,4 @@
+import { stageChrome as ink } from '../lib/stage-chrome';
 /** An illustrated intermission with local copy and an indeterminate cue, not a fabricated percentage. */
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
@@ -10,8 +11,8 @@ import { useGameplayReduceMotion } from './play-feedback';
 import { StageMark } from './StageMark';
 import { Button } from './ui';
 
-const INK = '#081221';
-const BRASS = '#F3CD88';
+const INK = ink.shell;
+const BRASS = ink.gold;
 
 function IndeterminateBar() {
   const reduce = useGameplayReduceMotion();
@@ -128,10 +129,10 @@ const styles = StyleSheet.create({
     borderColor: '#ACA17D',
   },
   plate: {
-    backgroundColor: '#112139',
+    backgroundColor: ink.panel,
     borderRadius: radius.tile,
     borderWidth: 1,
-    borderColor: '#52617B',
+    borderColor: ink.seam,
     borderBottomWidth: 4,
     borderBottomColor: '#080F1F',
     padding: space.lg,

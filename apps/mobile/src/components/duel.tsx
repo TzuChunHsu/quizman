@@ -7,6 +7,7 @@
  * line and the answer row. The stage measures itself and the keyboard (its top edge on screen), so the picture
  * shrinks above the keyboard instead of disappearing under it; with the keyboard up the clock board turns compact.
  */
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -59,6 +60,7 @@ export interface DuelStageProps {
 
 function Clock({ view, userId, label, compact }: { view: DuelView; userId: string; label: string; compact?: boolean }) {
   const styles = useStyles();
+  const palette = usePalette();
   const deadline = runningDeadline(view, userId);
   const running = useRemaining(deadline ?? 0, deadline !== null);
   const ms = deadline !== null ? running : (view.clocks[userId] ?? 0);
@@ -84,7 +86,7 @@ function Clock({ view, userId, label, compact }: { view: DuelView; userId: strin
             styles.clockTime,
             on && styles.clockTimeOn,
             compact && styles.clockTimeCompact,
-            urgent && { color: '#AE3117' },
+            urgent && { color: palette.wrong },
           ]}
         >
           {clockText(ms)}
@@ -392,18 +394,18 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     wrap: { flex: 1, gap: space.sm },
     board: {
-      backgroundColor: 'rgba(11,18,32,0.82)',
+      backgroundColor: 'rgba(12, 20, 34, 0.88)',
       borderRadius: radius.lg,
       borderWidth: 1,
-      borderColor: 'rgba(245,196,81,0.35)',
+      borderColor: ink.seam,
       padding: space.md,
       gap: space.xs,
       alignItems: 'center',
     },
     boardCompact: { paddingVertical: space.xs },
-    kicker: { color: '#F5C451', fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
+    kicker: { color: ink.gold, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
     clocks: { flexDirection: 'row', gap: space.md, alignSelf: 'stretch' },
-    // the waiting clock sits back; the running clock is the white card with the gold rim
+    // the waiting clock sits back; the running clock is framed by a gold rim
     clockTile: {
       flex: 1,
       backgroundColor: 'rgba(255,255,255,0.07)',
@@ -418,35 +420,35 @@ const useStyles = makeThemedStyles((palette) =>
     clockTimeCompact: { fontSize: font.lead },
     clockOn: {
       backgroundColor: palette.plaster,
-      borderColor: '#F5C451',
-      shadowColor: '#F5C451',
+      borderColor: ink.gold,
+      shadowColor: ink.gold,
       shadowOpacity: 0.7,
       shadowRadius: 10,
       shadowOffset: { width: 0, height: 0 },
       elevation: 6,
     },
     clockUrgent: { borderColor: palette.wrong, shadowColor: palette.wrong },
-    clockName: { color: '#AEB8CC', fontWeight: '800', fontSize: font.small },
+    clockName: { color: ink.soft, fontWeight: '800', fontSize: font.small },
     clockNameOn: { color: palette.ink },
-    clockTime: { color: '#8F9AB0', fontFamily: DISPLAY_FONT, fontSize: font.hero, fontVariant: ['tabular-nums'] },
+    clockTime: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.hero, fontVariant: ['tabular-nums'] },
     clockTimeOn: { color: palette.navy },
-    legs: { color: '#8F9AB0', fontSize: font.small },
+    legs: { color: ink.soft, fontSize: font.small },
     turnTag: {
       position: 'absolute',
       top: -10,
-      backgroundColor: '#F5C451',
+      backgroundColor: ink.gold,
       borderRadius: radius.pill,
       paddingHorizontal: space.sm,
       paddingVertical: 1,
     },
-    turnTagText: { color: '#271D0A', fontSize: font.caption, fontWeight: '900' },
+    turnTagText: { color: ink.shell, fontSize: font.caption, fontWeight: '900' },
     status: { color: palette.white, fontWeight: '700', fontSize: font.body, textAlign: 'center' },
     phaseBeat: {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'stretch',
       gap: 8,
-      backgroundColor: '#16233C',
+      backgroundColor: ink.panel,
       borderRadius: 8,
       borderLeftWidth: 3,
       paddingHorizontal: 8,
@@ -454,7 +456,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     phaseCopy: { flex: 1, gap: 2 },
     phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
-    phaseDetail: { color: '#E9EDFF', fontSize: font.small, fontWeight: '700' },
+    phaseDetail: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
     coinFace: { width: 39, height: 39 },
     card: {
       backgroundColor: palette.plaster,
@@ -489,16 +491,16 @@ const useStyles = makeThemedStyles((palette) =>
       fontSize: font.lead,
       color: palette.ink,
     },
-    notice: { color: '#FF9C8F', fontWeight: '700' },
+    notice: { color: palette.buzzerDeep, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-    rule: { color: '#C9D1E2', fontSize: font.small },
+    rule: { color: ink.soft, fontSize: font.small },
     ticker: { gap: space.xxs },
     picker: { gap: space.md },
     pickerRule: { color: palette.chalkDeep, fontSize: font.small, textAlign: 'center' },
     pickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     pickerCell: { flexBasis: '47%', flexGrow: 1 },
-    tickerLine: { color: '#FFFFFF', fontSize: font.small, fontWeight: '700' },
-    tickerOld: { color: '#AEB8CC', fontWeight: '400' },
+    tickerLine: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
+    tickerOld: { color: ink.soft, fontWeight: '400' },
   }),
 );
 

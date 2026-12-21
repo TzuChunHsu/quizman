@@ -95,6 +95,7 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     accessibilityRole="tab"
                     accessibilityLabel={tab.label}
                     accessibilityState={{ selected: active }}
+                    aria-selected={active}
                     onPress={() => {
                       if (onTabRoot) {
                         if (!active) router.navigate(tab.href);
@@ -104,20 +105,21 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                         router.dismissTo(tab.href);
                       }
                     }}
-                    style={styles.tab}
+                    style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
                   >
-                    <View pointerEvents="none" style={[styles.indicator, active && { backgroundColor: ink.gold }]} />
-                    <Text
-                      allowFontScaling={false}
-                      numberOfLines={1}
-                      style={{
-                        fontSize: Math.round(14 * Math.min(scale, 1.3)),
-                        fontFamily: DISPLAY_FONT,
-                        color: active ? ink.gold : ink.soft,
-                      }}
-                    >
-                      {tab.label}
-                    </Text>
+                    <View pointerEvents="none" style={[styles.pill, active && styles.pillActive]}>
+                      <Text
+                        allowFontScaling={false}
+                        numberOfLines={1}
+                        style={{
+                          fontSize: Math.round(13 * Math.min(scale, 1.2)),
+                          fontFamily: DISPLAY_FONT,
+                          color: active ? ink.gold : ink.soft,
+                        }}
+                      >
+                        {tab.label}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -130,7 +132,18 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, minHeight: 49, alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
-  indicator: { width: 18, height: 2, borderRadius: 1, marginBottom: 5, backgroundColor: 'transparent' },
+  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
+  tab: { flex: 1, minWidth: 0, minHeight: 49, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
+  tabPressed: { opacity: 0.82 },
+  pill: {
+    maxWidth: '100%',
+    minHeight: 32,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  pillActive: { backgroundColor: 'rgba(229, 196, 131, 0.16)', borderColor: ink.seam },
 });

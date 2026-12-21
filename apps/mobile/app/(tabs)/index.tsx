@@ -1,16 +1,16 @@
 import { ArenaTile } from '../../src/components/arena-stage';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
-import { Hero, ModeCard, Goal } from '../../src/components/lobby';
+import { Hero, ModeCard, Goal, LobbyBackdrop } from '../../src/components/lobby';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, SectionTitle, ProgressBar } from '../../src/components/campus';
+import { ErrorView, ProgressBar } from '../../src/components/campus';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
 import { homeRankedOptions } from '../../src/lib/navigation-shell.logic';
 import { LoadingScene } from '../../src/components/loading-scene';
-import { CostLine, Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
+import { Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
@@ -177,7 +177,8 @@ function HomeContent({ night }: { night?: boolean }) {
   const noCredits = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
 
   return (
-    <Floor>
+    <Floor stage={false} style={{ backgroundColor: ink.shell }}>
+      <LobbyBackdrop />
       <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
         <View style={{ gap: space.sm }}>
           {homeRankedOptions.map(({ mode, title }) => (
@@ -256,7 +257,7 @@ function HomeContent({ night }: { night?: boolean }) {
               <View style={styles.signLight} />
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
-                <Display size={font.title} color={palette.boardText} numberOfLines={2}>
+                <Display size={font.body} color={palette.boardText} numberOfLines={1}>
                   {notice.title}
                 </Display>
               </View>
@@ -270,25 +271,14 @@ function HomeContent({ night }: { night?: boolean }) {
               action={{ label: '綁定', onPress: () => router.push('/settings') }}
             />
           )}
-          <View style={{ gap: space.xs }}>
-            {c ? (
-              noCredits ? (
-                <Text style={styles.costHint}>
-                  {names.play_credit}用完了，
-                  <Text style={styles.link} onPress={() => setLowSparks(true)}>
-                    看看還能做什麼
-                  </Text>
-                </Text>
-              ) : (
-                <CostLine
-                  kind="play_credit"
-                  label={names.play_credit}
-                  cost={d.entryCost.CLASSIC}
-                  left={c.free + c.reserve - d.entryCost.CLASSIC}
-                />
-              )
-            ) : null}
-          </View>
+          {c && noCredits ? (
+            <Text style={styles.costHint}>
+              {names.play_credit}用完了，
+              <Text style={styles.link} onPress={() => setLowSparks(true)}>
+                看看還能做什麼
+              </Text>
+            </Text>
+          ) : null}
 
           <View style={styles.corridor}>
             {modeEntries(home.data?.cards)
@@ -367,15 +357,15 @@ function HomeContent({ night }: { night?: boolean }) {
           )}
 
           {covers.length > 0 && (
-            <SectionTitle
-              right={
-                <Text onPress={() => router.push('/topics')} style={styles.more} accessibilityRole="link">
-                  全部主題
-                </Text>
-              }
-            >
-              熱門主題
-            </SectionTitle>
+            <View style={styles.sectionHead}>
+              <View style={styles.sectionBar} />
+              <Display size={font.lead} color={ink.ink} header style={{ flex: 1 }}>
+                熱門主題
+              </Display>
+              <Text onPress={() => router.push('/topics')} style={styles.more} accessibilityRole="link">
+                全部主題
+              </Text>
+            </View>
           )}
         </View>
 
@@ -456,26 +446,30 @@ function HomeContent({ night }: { night?: boolean }) {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    hudNote: { color: palette.navySoft, fontSize: font.caption, textAlign: 'right' },
+    hudNote: { color: ink.soft, fontSize: font.caption, textAlign: 'right' },
     hudButtons: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    body: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
+    body: { paddingHorizontal: space.lg, paddingTop: space.md, gap: 14 },
     board: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.md,
       backgroundColor: palette.board,
       borderRadius: radius.tile,
-      padding: space.lg,
-      paddingLeft: space.lg + 6,
+      padding: space.md,
+      paddingLeft: space.md + 4,
+      borderWidth: 1,
+      borderColor: ink.seam,
       overflow: 'hidden',
     },
-    signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, backgroundColor: palette.chalk },
+    signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: palette.chalk },
     boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-    costHint: { textAlign: 'center', color: palette.inkSoft, fontSize: font.small },
-    link: { color: palette.navy, fontWeight: '800', textDecorationLine: 'underline' },
+    costHint: { textAlign: 'center', color: ink.soft, fontSize: font.small },
+    link: { color: ink.gold, fontWeight: '800', textDecorationLine: 'underline' },
     corridor: { flexDirection: 'row', gap: 10 },
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    more: { color: palette.navy, fontWeight: '800', padding: space.xs },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
+    sectionBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: ink.gold },
+    more: { color: ink.gold, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   }),
 );
