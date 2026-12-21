@@ -7,6 +7,21 @@ import { newId } from '../lib/ids';
 const thresholds = [10, 25, 50];
 const names = ['bronze', 'silver', 'gold', 'repeat'] as const;
 type Policy = NonNullable<GameConfig['rewards']['rankedChests']>;
+type Chest = (typeof names)[number];
+
+function rewardFor(policy: Policy, chest: Chest) {
+  switch (chest) {
+    case 'bronze':
+      return policy.bronze;
+    case 'silver':
+      return policy.silver;
+    case 'gold':
+      return policy.gold;
+    case 'repeat':
+      return policy.repeat;
+  }
+}
+
 function view(policy: Policy, weekly: number, overflow: number, won: boolean) {
   const tier = thresholds.findIndex((n) => weekly < n);
   const index = tier < 0 ? 3 : tier;
@@ -14,12 +29,7 @@ function view(policy: Policy, weekly: number, overflow: number, won: boolean) {
     weekly,
     won,
     firstWinCoins: policy.firstWinCoins,
-    tiers: [
-      { name: 'bronze', goal: 10, coins: policy.bronze.coins, gems: policy.bronze.gems },
-      { name: 'silver', goal: 25, coins: policy.silver.coins, gems: policy.silver.gems },
-      { name: 'gold', goal: 50, coins: policy.gold.coins, gems: policy.gold.gems },
-      { name: 'repeat', goal: 10, coins: policy.repeat.coins, gems: policy.repeat.gems },
-    ],
+    tiers: names.map((name, i) => ({ name, goal: thresholds[i] ?? 10, ...rewardFor(policy, name) })),
     index,
     remaining: tier < 0 ? 10 - (overflow % 10) : thresholds[index]! - weekly,
   };
@@ -52,9 +62,10 @@ export async function rankedGrant(
   const chest = tier >= 0 ? names[tier] : repeat ? 'repeat' : undefined;
   const both = tier >= 0 && repeat;
   const first = outcome === 'WIN' && (await claimOnce(tx, user, day, 'rank_first'));
-  const coins =
-    (both ? policy.repeat.coins : 0) + (chest ? policy[chest].coins : 0) + (first ? policy.firstWinCoins : 0);
-  const gems = (both ? policy.repeat.gems : 0) + (chest ? policy[chest].gems : 0);
+  const reward = chest ? rewardFor(policy, chest) : undefined;
+  const repeatReward = both ? rewardFor(policy, 'repeat') : undefined;
+  const coins = (reward?.coins ?? 0) + (repeatReward?.coins ?? 0) + (first ? policy.firstWinCoins : 0);
+  const gems = (reward?.gems ?? 0) + (repeatReward?.gems ?? 0);
   if (coins || gems) {
     await ensureWallets(tx, user);
     const source = { sourceType: 'RANKED_TRACK', sourceId: match, transactionGroup: newId(), dayKey: day };
