@@ -79,7 +79,10 @@ export function releaseConfirmProblem({ release, mode, role, phrase, otpVerified
  * creator for exactly this content also passes. An Owner confirmation is never counted as an approval.
  */
 export function publishProblem({ release, approvals, cfgGroups, minApprovals, mode, currentHash }) {
-  const approvers = approvals.filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL').map((a) => a.user_created);
+  const approvers = approvals
+    .filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL')
+    .map((a) => a.user_created)
+    .filter(Boolean);
   const multi = approvalProblem({ ...release, approvals: approvers }, cfgGroups, minApprovals);
   if (!multi) return null;
   if (mode !== 'SINGLE_OWNER' && mode !== 'MULTI_APPROVER') return MODE_UNKNOWN_TEXT;
@@ -88,6 +91,25 @@ export function publishProblem({ release, approvals, cfgGroups, minApprovals, mo
   if (!own.length) return multi;
   if (!own.some((a) => a.confirmed_hash === currentHash)) return '確認後內容有變更，請改回草稿、重新送審並再次確認。';
   return null;
+}
+
+// Called after publishProblem. Never count the Owner as an independent reviewer.
+export function releaseSigners(release, rows, mode, hash) {
+  const ids = new Set();
+  for (const row of rows) {
+    const id = row.user_created;
+    if (!id) continue;
+    if ((row.kind ?? 'APPROVAL') === 'APPROVAL' && id !== release.user_created) ids.add(id);
+    if (
+      mode === 'SINGLE_OWNER' &&
+      row.kind === 'OWNER_CONFIRM' &&
+      id === release.user_created &&
+      row.confirmed_hash &&
+      row.confirmed_hash === hash
+    )
+      ids.add(id);
+  }
+  return [...ids].sort();
 }
 
 /** One authenticator code, once: remembers codes per user for OTP_REPLAY_SECONDS. */
@@ -104,3 +126,17 @@ export function otpReplayGuard(clock = () => Date.now()) {
 }
 
 export const OTP_FORMAT = /^\d{6}$/;
+
+// Owner roles can create drafts but cannot supply release_id or seq. Only fill missing values.
+export function draftNumberPatch(row, lastSeq) {
+  if (row?.status !== 'draft') return {};
+  const patch = {};
+  if (!row.release_id) patch.release_id = 'qm-' + row.id;
+  if (row.seq == null) {
+    const next = Number(lastSeq ?? 0) + 1;
+    if (!Number.isSafeInteger(next) || next < 1 || next > 2147483647)
+      throw new RangeError('Release sequence is out of range');
+    patch.seq = next;
+  }
+  return patch;
+}

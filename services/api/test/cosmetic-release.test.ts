@@ -5,7 +5,7 @@
 import { COSMETIC_TYPE_DATA } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
-import { ManifestZ, manifestHash, validateManifest } from '../src/services/releases';
+import { ManifestZ, PreviewManifestZ, manifestHash, validateManifest } from '../src/services/releases';
 import { cosmeticVersion, shopItem } from './cosmetic-fixtures';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z');
@@ -22,6 +22,14 @@ function manifest(extra: { cosmeticAssets?: unknown[]; shopItems?: unknown[]; fl
     ...(extra.cosmeticAssets ? { cosmeticAssets: extra.cosmeticAssets } : {}),
   });
 }
+
+it('accepts a pending preview but never publishes with zero approvals', () => {
+  const pending = { ...manifest(), approvedBy: [] };
+  expect(PreviewManifestZ.safeParse(pending).success).toBe(true);
+  expect(ManifestZ.safeParse(pending).success).toBe(false);
+  expect(PreviewManifestZ.safeParse({ ...pending, seq: 0 }).success).toBe(false);
+  expect(PreviewManifestZ.safeParse({ ...pending, approvedBy: [false] }).success).toBe(false);
+});
 
 async function cosmeticErrors(m: ReturnType<typeof manifest>) {
   const r = await validateManifest(m, 'warn', NOW);

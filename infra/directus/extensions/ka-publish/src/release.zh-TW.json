@@ -1,0 +1,13 @@
+{
+  "saveDraftFirst": "請先儲存草稿，等系統產生版本代號及發布序號後再送審。",
+  "invalidInitialStatus": "新發布單只能儲存草稿或送審。",
+  "managedStatus": "發布結果由系統填寫，請勿手動指定。",
+  "missingCreatorOrDate": "發布單缺少系統記錄的建立者或建立時間。",
+  "artRiskChanged": "送審後有玩家買了換圖的物品，這次發布現在需要高風險確認。請改回草稿後重新送審。",
+  "reviewBeforeApproval": "請先在發布單選擇「送審中」，再新增發布核准。",
+  "approvalCount": "需要 {need} 位建立者以外的核准人，目前有 {count} 位。",
+  "artServiceUnavailable": "無法向 API 檢查這次發布的外觀素材{status}，請檢查服務狀態後再送審。",
+  "manifestFields": "發布清單格式錯誤，請檢查欄位：{fields}",
+  "manifestContent": "發布內容",
+  "missingArtReport": "未收到外觀素材檢查結果，請確認 API 版本與回應格式。"
+}

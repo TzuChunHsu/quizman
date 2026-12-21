@@ -6,6 +6,8 @@ import {
   MODE_UNKNOWN_TEXT,
   otpReplayGuard,
   publishProblem,
+  releaseSigners,
+  draftNumberPatch,
   releaseConfirmProblem,
   releasePhrase,
   releasePreview,
@@ -94,7 +96,7 @@ const base = { release: rel, cfgGroups: ['topic'], minApprovals: 1, currentHash:
 
 test('MULTI_APPROVER keeps the original rule; an Owner confirmation never counts as an approval', () => {
   const own = [{ kind: 'OWNER_CONFIRM', user_created: 'owner', confirmed_hash: 'H' }];
-  assert.match(publishProblem({ ...base, approvals: own, mode: 'MULTI_APPROVER' }), /needs 1 approval/);
+  assert.match(publishProblem({ ...base, approvals: own, mode: 'MULTI_APPROVER' }), /\b1\b/);
   assert.equal(
     publishProblem({ ...base, approvals: [{ kind: 'APPROVAL', user_created: 'ana' }], mode: 'MULTI_APPROVER' }),
     null,
@@ -102,10 +104,10 @@ test('MULTI_APPROVER keeps the original rule; an Owner confirmation never counts
   // high-risk groups still need two other people in MULTI_APPROVER
   assert.match(
     publishProblem({ ...base, cfgGroups: ['rewards'], approvals: [{ user_created: 'ana' }], mode: 'MULTI_APPROVER' }),
-    /needs 2/,
+    /\b2\b/,
   );
   // an unstamped row (kind missing) from the creator is no approval either
-  assert.match(publishProblem({ ...base, approvals: [{ user_created: 'owner' }], mode: 'MULTI_APPROVER' }), /needs 1/);
+  assert.match(publishProblem({ ...base, approvals: [{ user_created: 'owner' }], mode: 'MULTI_APPROVER' }), /\b1\b/);
 });
 
 test("SINGLE_OWNER accepts the creator's confirmation of exactly this content", () => {
@@ -120,7 +122,7 @@ test("SINGLE_OWNER accepts the creator's confirmation of exactly this content", 
       approvals: [{ kind: 'OWNER_CONFIRM', user_created: 'x', confirmed_hash: 'H' }],
       mode: 'SINGLE_OWNER',
     }),
-    /needs 1/,
+    /\b1\b/,
   );
   // ordinary approvals still work in SINGLE_OWNER
   assert.equal(
@@ -157,4 +159,30 @@ test('V8: an unknown operating mode refuses confirmation and publishing (fail cl
       MODE_UNKNOWN_TEXT,
     );
   }
+});
+
+test('only include a verified Owner for this content after the independent approval gate', () => {
+  const own = { kind: 'OWNER_CONFIRM', user_created: 'owner', confirmed_hash: 'H' };
+  assert.deepEqual(releaseSigners(rel, [own], 'SINGLE_OWNER', 'H'), ['owner']);
+  assert.deepEqual(releaseSigners(rel, [own], 'MULTI_APPROVER', 'H'), []);
+  assert.deepEqual(releaseSigners(rel, [own], 'SINGLE_OWNER', 'changed'), []);
+  assert.deepEqual(
+    releaseSigners(
+      rel,
+      [{ user_created: 'owner' }, { user_created: 'ana' }, { user_created: 'ana' }],
+      'MULTI_APPROVER',
+      'H',
+    ),
+    ['ana'],
+  );
+  assert.ok(publishProblem({ ...base, approvals: [{}], mode: 'MULTI_APPROVER' }));
+});
+
+test('only number missing draft values, preserving explicit versions and every submitted release', () => {
+  const row = { id: '123', status: 'draft' };
+  assert.deepEqual(draftNumberPatch(row, null), { release_id: 'qm-123', seq: 1 });
+  assert.deepEqual(draftNumberPatch({ ...row, release_id: 'manual' }, '41'), { seq: 42 });
+  assert.deepEqual(draftNumberPatch({ ...row, release_id: 'manual', seq: 3 }, 12), {});
+  assert.deepEqual(draftNumberPatch({ ...row, status: 'in_review' }, 41), {});
+  assert.throws(() => draftNumberPatch(row, 2147483647), RangeError);
 });

@@ -1,3 +1,4 @@
+import releaseText from './release.zh-TW.json' with { type: 'json' };
 import { checkSurvivalDraft } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
@@ -50,6 +51,8 @@ import {
   OTP_FORMAT,
   otpReplayGuard,
   publishProblem,
+  releaseSigners,
+  draftNumberPatch,
   releaseConfirmProblem,
   releasePhrase,
   releasePreview,
@@ -968,9 +971,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { emitEvents: false },
     );
   }
-  action('ka_releases.items.create', ({ key, payload }) =>
-    payload?.status === 'in_review' ? run('release review', stampReview(key)) : null,
-  );
+  // Serialize automatic numbering in PostgreSQL after Directus has authorized the draft insert.
+  // The row lock also prevents overwriting an admin edit made while this action was queued.
+  async function numberDraft(id) {
+    await database.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(hashtext('quizman:ka_releases:seq'))");
+      const row = await trx('ka_releases').where({ id }).forUpdate().first('id', 'release_id', 'seq', 'status');
+      if (row?.status !== 'draft') return;
+      const last = row.seq == null ? await trx('ka_releases').max({ seq: 'seq' }).first() : null;
+      const patch = draftNumberPatch(row, last?.seq);
+      if (Object.keys(patch).length) await trx('ka_releases').where({ id }).update(patch);
+    });
+  }
+  action('ka_releases.items.create', ({ key, payload }) => {
+    if (payload?.status === 'in_review') return run('release review', stampReview(key));
+    if (!payload?.release_id || payload?.seq == null) return run('release numbering', numberDraft(key));
+  });
 
   // The API's dry run of a manifest (/internal/releases/validate). Returns { ok:false } when the API cannot be asked.
   async function validateRelease(manifest) {
@@ -984,6 +1000,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // Cosmetic art blocks the submission itself (ASSET-11): an on-sale item of a type the app does not draw, a missing
   // variant or file, a revoked version on sale. A release with art is refused while the API cannot be asked.
   async function artSubmitCheck(rel) {
+    if (!rel.release_id || rel.seq == null) throw refuse(releaseText.saveDraftFirst);
     const { manifest } = await releaseContent(
       { ...rel, date_created: rel.date_created ?? new Date().toISOString() },
       [],
@@ -992,10 +1009,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (problem) throw refuse(problem);
   }
   filter('ka_releases.items.create', async (payload) => {
+    if (payload?.status && !['draft', 'in_review'].includes(payload.status))
+      throw refuse(releaseText.invalidInitialStatus);
     if (payload?.status === 'in_review') await artSubmitCheck(payload);
     return payload;
   });
   filter('ka_releases.items.update', async (payload, meta) => {
+    if (['published', 'failed'].includes(payload?.status)) throw refuse(releaseText.managedStatus);
     if (payload?.status !== 'in_review') return payload;
     const releases = await svc('ka_releases');
     for (const id of meta?.keys ?? []) await artSubmitCheck({ ...(await releases.readOne(id)), ...payload });
@@ -1022,7 +1042,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       if (!rel.user_created || !rel.date_created) {
         await releases.updateOne(
           id,
-          { status: 'failed', publish_result: { error: 'release has no server-stamped creator/date' } },
+          { status: 'failed', publish_result: { error: releaseText.missingCreatorOrDate } },
           { emitEvents: false },
         );
         continue;
@@ -1034,14 +1054,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         : { mode: 'MULTI_APPROVER' };
       // art that changes for owners needs the high-risk path (ASSET-11): two approvals, or an Owner confirmation that
       // was made with the authenticator code. Owner counts can grow after review, so it is checked again here.
-      const art = usesArt(manifest) ? artPreview(await validateRelease(manifest), manifest) : undefined;
-      const artProblem = !art
-        ? null
-        : !art.checked
-          ? '無法向 API 檢查這次發布的外觀素材，請稍後再發布。'
-          : art.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk
-            ? '送審後有玩家買了換圖的物品，這次發布現在需要高風險確認：請改回草稿後重新送審。'
-            : null;
+      const validation = usesArt(manifest) ? await validateRelease(manifest) : null;
+      const art = validation ? artPreview(validation, manifest) : undefined;
+      const artProblem =
+        artSubmitProblem(validation, manifest) ??
+        (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk ? releaseText.artRiskChanged : null);
       if (artProblem) {
         await releases.updateOne(
           id,
@@ -1062,6 +1079,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         await releases.updateOne(id, { status: 'failed', publish_result: { error: problem } }, { emitEvents: false });
         continue;
       }
+      manifest.approvedBy = releaseSigners(rel, rows, mode, contentHash(manifest));
       const manifestHash = sha256(canonicalJson(manifest));
       const r = await signedFetch(env, 'POST', '/internal/releases/publish', {
         manifest,
@@ -1114,6 +1132,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     delete payload.otp;
     const rel = await (await svc('ka_releases')).readOne(payload.release).catch(() => null);
     if (!rel) throw refuse('找不到這個發布。');
+    if (rel.status !== 'in_review') throw refuse(releaseText.reviewBeforeApproval);
     if (rel.user_created !== user) {
       delete payload.confirm_phrase;
       pending.set(`approval:${user}:${rel.id}`, { kind: 'APPROVAL' });

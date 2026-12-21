@@ -1,3 +1,4 @@
+import releaseText from './release.zh-TW.json' with { type: 'json' };
 // Pure manifest builder (no Directus imports) — unit tested with node:test.
 // IDs of immutable game rows are DERIVED from content hashes, so editing an approved question always yields a new
 // version id instead of mutating a published one.
@@ -434,7 +435,7 @@ export function approvalProblem(release, cfgGroupsChanged, minApprovals) {
   const need = Math.max(minApprovals, cfgGroupsChanged.some((g) => HIGH_RISK.includes(g)) ? 2 : 1);
   return approvers.length >= need
     ? null
-    : `needs ${need} approval(s) from users other than the creator (has ${approvers.length})`;
+    : releaseText.approvalCount.replace('{need}', String(need)).replace('{count}', String(approvers.length));
 }
 
 export function signRequest(secret, method, path, body, ts) {

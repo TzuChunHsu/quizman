@@ -262,6 +262,8 @@ export const ManifestZ = z.strictObject({
   achievements: z.array(AchievementDefZ).max(MAX_ACHIEVEMENTS).optional(),
   missions: MissionCatalogZ.optional(),
 });
+// The preview happens before any approver can sign. Publishing still parses with ManifestZ.
+export const PreviewManifestZ = ManifestZ.extend({ approvedBy: z.array(z.string()) });
 export type Manifest = z.infer<typeof ManifestZ>;
 
 type RankedCandidate = { familyId: string; questionId: string; difficulty: Difficulty; category: string };
