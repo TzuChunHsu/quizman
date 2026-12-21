@@ -225,6 +225,10 @@ export function QuestionView({
     viewport.fontScale * textScale,
     q.options?.length ?? 0,
   );
+  // one board size for every question, so the stage doesn't jump between short and long prompts
+  const boardHeight = Math.round(
+    Math.max(Math.min(stageHeight, 166), Math.min(q.media ? 300 : 230, viewport.height * (q.media ? 0.36 : 0.27))),
+  );
   const fPrompt = useFont(layout.tight ? 19 : font.title, layout.line);
   const fOption = useFont(layout.tight ? font.body : font.lead, layout.tight ? 21 : 23);
   const offset = useRef(new Animated.Value(0)).current;
@@ -250,7 +254,7 @@ export function QuestionView({
       <View
         style={[
           styles.board,
-          { minHeight: Math.min(stageHeight, 166), justifyContent: 'center' },
+          { minHeight: boardHeight, justifyContent: 'center' },
           layout.tight && styles.tightBoard,
           fever && { borderColor: GOLD },
         ]}
@@ -437,15 +441,35 @@ export function QuestionView({
       )}
 
       {reveal && !!(reveal.officialAnswer || reveal.explanation || reveal.source.text) && (
-        <View style={styles.reveal}>
-          <Text style={styles.revealTitle}>解題關鍵</Text>
+        <View
+          style={[
+            styles.reveal,
+            answerCorrect === true && { borderTopColor: palette.correct },
+            answerCorrect === false && { borderTopColor: palette.wrong },
+          ]}
+        >
+          <View style={styles.revealHead}>
+            <View style={styles.revealTag}>
+              <Text style={styles.revealTagText}>解析</Text>
+            </View>
+            {answerCorrect !== undefined && (
+              <Text style={[styles.revealVerdict, { color: answerCorrect ? '#7FE3B8' : '#FF9C86' }]}>
+                {answerCorrect ? '答對了，記得這個重點' : '差一點，這題這樣想'}
+              </Text>
+            )}
+          </View>
           {reveal.officialAnswer ? (
-            <Text style={[styles.official, fOption]}>
-              正解 <Text style={{ fontFamily: DISPLAY_FONT, color: '#82E7C4' }}>{reveal.officialAnswer}</Text>
-            </Text>
+            <View style={styles.answerChip}>
+              <Text style={styles.answerChipLabel}>正解</Text>
+              <Text style={[styles.answerChipText, fOption]}>{reveal.officialAnswer}</Text>
+            </View>
           ) : null}
-          {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
-          {reveal.source.text ? <Text style={styles.source}>出處：{reveal.source.text}</Text> : null}
+          {reveal.explanation ? (
+            <View style={styles.explainBox}>
+              <Text style={[styles.body, fBody]}>{reveal.explanation}</Text>
+            </View>
+          ) : null}
+          {reveal.source.text ? <Text style={styles.source}>資料來源 · {reveal.source.text}</Text> : null}
         </View>
       )}
     </View>
@@ -587,19 +611,40 @@ const useStyles = makeThemedStyles((palette) =>
     },
     answerActions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     reveal: {
-      backgroundColor: '#162D47',
-      borderRadius: radius.tile,
+      backgroundColor: '#101D3A',
+      borderRadius: radius.lg,
       padding: space.md,
-      paddingLeft: space.lg,
-      gap: space.xs,
-      borderTopWidth: 3,
-      borderTopColor: palette.chalk,
-      borderWidth: 1,
-      borderColor: palette.line,
+      gap: space.sm,
+      borderTopWidth: 4,
+      borderTopColor: GOLD,
+      borderBottomWidth: 4,
+      borderBottomColor: '#060D20',
+      shadowColor: '#000',
+      shadowOpacity: 0.4,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 5 },
+      elevation: 6,
     },
-    revealTitle: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    official: { color: '#F6FAFF', fontWeight: '700' },
-    body: { lineHeight: 25, color: '#F6FAFF' },
-    source: { fontSize: font.small, color: '#BCD0E0' },
+    revealHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    revealTag: { backgroundColor: GOLD, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+    revealTagText: { color: '#271D0A', fontFamily: DISPLAY_FONT, fontSize: font.small },
+    revealVerdict: { flex: 1, fontWeight: '800', fontSize: font.small },
+    answerChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      alignSelf: 'flex-start',
+      backgroundColor: 'rgba(46,170,120,0.18)',
+      borderWidth: 1.5,
+      borderColor: '#2EAA78',
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      paddingVertical: 4,
+    },
+    answerChipLabel: { color: '#7FE3B8', fontWeight: '900', fontSize: font.small },
+    answerChipText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT },
+    explainBox: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: radius.md, padding: space.md },
+    body: { lineHeight: 25, color: '#EEF3FF' },
+    source: { fontSize: font.small, color: '#9FB0CC' },
   }),
 );
