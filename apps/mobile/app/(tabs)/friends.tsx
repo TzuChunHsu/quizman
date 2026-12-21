@@ -397,11 +397,12 @@ function Requests({
     queryFn: ({ signal }) => api<{ incoming: Req[]; outgoing: Req[] }>('/v1/friends/requests', { signal }),
     enabled: !guest,
   });
+  const lowData = useSession((x) => !!x.settings.lowDataMode);
   const invitations = useQuery({
     queryKey: ['friend-invitations', userId],
     queryFn: ({ signal }) => api<{ invitations: Invitation[] }>('/v1/friends/invitations', { signal }),
     enabled: !guest,
-    refetchInterval: 30_000,
+    refetchInterval: lowData ? false : 30_000,
   });
   if (guest) return <EmptyView text="綁定帳號後就能收到好友申請。" />;
   if (requests.isLoading) return <SkeletonRows rows={3} />;

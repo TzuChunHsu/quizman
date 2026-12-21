@@ -16,7 +16,6 @@ import { api, ApiError, errorText, newKey, serverClock } from '../../src/lib/api
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import type { Credits } from '../../src/lib/types';
-import { pollInterval } from '../../src/lib/settings.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
@@ -43,7 +42,13 @@ export default function CreditsScreen() {
   const q = useQuery({
     queryKey: ['credits'],
     queryFn: () => api<Credits>('/v1/credits'),
-    refetchInterval: pollInterval(lowData, 30_000),
+    // the countdown runs locally; ask the server again only around the next refill (at most every 10 minutes)
+    refetchInterval: (query) => {
+      if (lowData) return false;
+      const at = query.state.data?.nextCreditAt ? Date.parse(query.state.data.nextCreditAt) : NaN;
+      const wait = Number.isFinite(at) ? at - serverClock.now() + 1500 : 600_000;
+      return Math.max(30_000, Math.min(600_000, wait));
+    },
   });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -89,7 +94,10 @@ export default function CreditsScreen() {
       });
       setConfirm(null);
       setMsg({ kind: 'success', text: `換到 ${confirm.credits} 個${pc}，放進備用。` });
-      await qc.invalidateQueries();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['credits'] }),
+        qc.invalidateQueries({ queryKey: ['me'], exact: true }),
+      ]);
     } catch (e) {
       if (e instanceof ApiError && purchaseOutcomeUnknown(e.code, e.status, e.details)) {
         // keep the quote and its Idempotency-Key: confirming again replays the same exchange, never a second charge
