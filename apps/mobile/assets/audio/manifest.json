@@ -404,28 +404,37 @@
       "label": "大廳配樂（循環）",
       "kind": "music",
       "file": "bgm_lobby.m4a",
-      "durationMs": 20870,
-      "pcmSha256": "5775fabdc083863d",
-      "bytes": 172512,
-      "fileSha256": "9fc8e9a0159ab5e5"
+      "durationMs": 34286,
+      "pcmSha256": "34185ee411f6545b",
+      "bytes": 288758,
+      "fileSha256": "218097569b243cb4"
     },
     "bgm_stage": {
       "label": "競技舞台配樂（循環）",
       "kind": "music",
       "file": "bgm_stage.m4a",
-      "durationMs": 16271,
-      "pcmSha256": "44d40f28fd70123c",
-      "bytes": 135747,
-      "fileSha256": "da27ed1c23372320"
+      "durationMs": 27429,
+      "pcmSha256": "926c7bc051f54666",
+      "bytes": 228689,
+      "fileSha256": "46819583e1147c84"
     },
     "bgm_results": {
       "label": "結算配樂（循環）",
       "kind": "music",
       "file": "bgm_results.m4a",
-      "durationMs": 11429,
-      "pcmSha256": "aa10802a49a5ad9c",
-      "bytes": 95183,
-      "fileSha256": "445608bcc47e4bcb"
+      "durationMs": 16000,
+      "pcmSha256": "7af34c5c99ba1fec",
+      "bytes": 132290,
+      "fileSha256": "cfa407d809c5222c"
+    },
+    "bgm_battle": {
+      "label": "決戰配樂（循環）",
+      "kind": "music",
+      "file": "bgm_battle.m4a",
+      "durationMs": 25263,
+      "pcmSha256": "65f494298c6bb86e",
+      "bytes": 209901,
+      "fileSha256": "7090134facdcf5b1"
     }
   }
 }

@@ -545,59 +545,209 @@ def loop_wrap(x: np.ndarray, tail_s: float) -> np.ndarray:
     return body
 
 
-def bgm(bpm: float, bars: int, progression, *, kick, hat, snap, bell_line, pad_gain=0.35, bass_gain=0.4):
-    beat = 60 / bpm
-    bar = beat * 4
-    total = bar * bars
+# Arena music (V2, 2026-12): driving, game-like loops built from additive saw and square voices, punchy drums
+# and a hook melody, replacing the earlier soft bell loops. Same rules: original, deterministic, no samples.
+
+
+def saw(f: float, dur: float, harm: int = 14) -> np.ndarray:
+    t = t_axis(dur)
+    out = np.zeros_like(t)
+    for k in range(1, harm + 1):
+        if f * k > SR / 2.2:
+            break
+        out += np.sin(2 * np.pi * f * k * t) / k
+    return out * 0.55
+
+
+def square(f: float, dur: float, harm: int = 9) -> np.ndarray:
+    t = t_axis(dur)
+    out = np.zeros_like(t)
+    for k in range(1, harm * 2, 2):
+        if f * k > SR / 2.2:
+            break
+        out += np.sin(2 * np.pi * f * k * t) / k
+    return out * 0.7
+
+
+def lead_voice(n: float, dur: float) -> np.ndarray:
+    f = note(n)
+    v = saw(f, dur) + 0.6 * saw(f * 1.006, dur) + 0.6 * saw(f * 0.994, dur)
+    vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * t_axis(dur))
+    v = v * vib
+    return lowpass(v, 3800) * env_adsr(len(v), 0.008, 0.08, 0.7, 0.06) / 2.2
+
+
+def arp_voice(n: float, dur: float) -> np.ndarray:
+    v = square(note(n), dur)
+    return lowpass(v, 2600) * env_perc(len(v), 0.002, dur * 0.55)
+
+
+def stab_voice(notes, dur: float) -> np.ndarray:
+    out = np.zeros(int(SR * dur))
+    for n in notes:
+        out += saw(note(n), dur) + 0.5 * saw(note(n) * 1.005, dur)
+    out = lowpass(out / max(1, len(notes)), 2200)
+    return out * env_adsr(len(out), 0.004, 0.12, 0.35, 0.08)
+
+
+def bass_voice(n: float, dur: float) -> np.ndarray:
+    f = note(n)
+    v = square(f, dur, 5) * 0.6 + sine(f, dur) * 0.8
+    return lowpass(v, 900) * env_adsr(len(v), 0.003, 0.05, 0.8, 0.03)
+
+
+def kick_punch(dur: float = 0.32) -> np.ndarray:
+    body = sine(lambda t: 150 * np.exp(-t * 32) + 48, dur) * env_perc(int(dur * SR), 0.001, 0.16)
+    click = highpass(noise(0.012), 3000) * env_perc(int(0.012 * SR), 0.0002, 0.003)
+    out = body.copy()
+    out[: len(click)] += click * 0.4
+    return out
+
+
+def snare_crack(dur: float = 0.2) -> np.ndarray:
+    n = highpass(noise(dur), 1500) * env_perc(int(dur * SR), 0.0008, 0.07)
+    tone = sine(lambda t: 240 * np.exp(-t * 18) + 170, dur) * env_perc(int(dur * SR), 0.001, 0.05)
+    return n * 0.8 + tone * 0.45
+
+
+def clap(dur: float = 0.18) -> np.ndarray:
+    out = np.zeros(int(SR * dur))
+    for k, off in enumerate((0.0, 0.011, 0.022)):
+        i = int(off * SR)
+        m = len(out) - i
+        burst = highpass(noise(m / SR), 1200)[:m]
+        out[i : i + len(burst)] += burst * env_perc(len(burst), 0.0005, 0.03 if k < 2 else 0.08) * 0.6
+    return out
+
+
+def riser(dur: float) -> np.ndarray:
+    t = t_axis(dur)
+    x = highpass(noise(dur), 800) * (t / dur) ** 2
+    return lowpass(x, 1500 + 8000 * (t / dur)) * 0.6
+
+
+def crash(dur: float = 1.6) -> np.ndarray:
+    return highpass(noise(dur), 4500) * env_perc(int(dur * SR), 0.001, 0.5) * 0.5
+
+
+def arena_track(
+    bpm: float,
+    bars: int,
+    chords,
+    *,
+    melody,
+    kick_steps,
+    snare_steps,
+    hat16: float,
+    arp: bool,
+    stabs: bool,
+    bass_pattern,
+    riser_every: int = 8,
+    peak: float = 0.82,
+):
+    """chords: list of (root_midi, [chord notes]) per bar. melody: (bar, step16, midi, len16) events."""
+    s16 = 60 / bpm / 4
+    bar = s16 * 16
     tail = bar
-    out = canvas(total + tail)
+    out = canvas(bar * bars + tail)
     for b in range(bars):
-        chord_notes = progression[b % len(progression)]
-        place(out, pad([note(n) for n in chord_notes], bar + 0.5), b * bar, pad_gain)
-        root = note(chord_notes[0] - 12)
-        for q in range(4):
-            if q in (0, 2):
-                bl = tri(root, beat * 0.9) * env_adsr(int(beat * 0.9 * SR), 0.005, 0.1, 0.6, 0.15)
-                place(out, lowpass(bl, 700), b * bar + q * beat, bass_gain)
-            if kick and q in kick:
-                place(out, drum_kick(), b * bar + q * beat, 0.6)
-            if snap and q in snap:
-                place(out, drum_snap(), b * bar + q * beat, 0.25)
-            if hat:
-                for e in range(2):
-                    place(out, drum_hat(), b * bar + q * beat + e * beat / 2, hat * (1.0 if e == 0 else 0.6))
-        for step, n in enumerate(bell_line(b, chord_notes)):
-            if n is not None:
-                place(out, fm_bell(note(n), beat * 1.5, 3.0, 0.9, beat * 0.6), b * bar + step * beat / 2, 0.22)
-    return finish(reverb(loop_wrap(out, tail), 0.3, 0.15), 0.7, tail=0)
+        root, notes = chords[b % len(chords)]
+        t0 = b * bar
+        for st in range(16):
+            at = t0 + st * s16
+            if st in kick_steps:
+                place(out, kick_punch(), at, 0.75)
+            if st in snare_steps:
+                place(out, snare_crack(), at, 0.32)
+                place(out, clap(), at, 0.22)
+            if hat16:
+                place(out, drum_hat(0.05 if st % 4 != 2 else 0.09), at, hat16 * (1.0 if st % 2 == 0 else 0.55))
+            bp = bass_pattern[st]
+            if bp is not None:
+                place(out, bass_voice(root - 24 + bp, s16 * 1.8), at, 0.42)
+            if arp:
+                place(out, arp_voice(notes[st % len(notes)] + 12, s16 * 1.4), at, 0.13)
+        if stabs:
+            for st in (0, 6, 12):
+                place(out, stab_voice(notes, s16 * 2.5), t0 + st * s16, 0.2)
+        if riser_every and (b + 1) % riser_every == 0:
+            place(out, riser(bar), t0, 0.35)
+        if riser_every and b % riser_every == 0:
+            place(out, crash(), t0, 0.35)
+    for b, st, n, ln in melody:
+        place(out, lead_voice(n, s16 * ln), b * bar + st * s16, 0.3)
+    return finish(reverb(loop_wrap(out, tail), 0.25, 0.12), peak, tail=0)
+
+
+def _hook(bars_offset: int, phrase):
+    return [(bars_offset + b, st, n, ln) for (b, st, n, ln) in phrase]
 
 
 def bgm_lobby():
-    prog = [(60, 64, 67, 71), (57, 60, 64, 67), (65, 69, 72, 76), (67, 71, 74, 77)]
-
-    def line(b, c):
-        pat = [c[3] + 12, None, c[2] + 12, None, None, c[1] + 12, None, None]
-        return pat if b % 2 == 0 else [None, None, c[2] + 12, None, c[3] + 12, None, None, None]
-
-    return bgm(92, 8, prog, kick=(0,), hat=0.08, snap=(2,), bell_line=line, pad_gain=0.4, bass_gain=0.3)
+    # C major, I-V-vi-IV, 112 bpm: bright and bouncy for the lobby
+    chords = [(60, [60, 64, 67, 72]), (55, [55, 59, 62, 67]), (57, [57, 60, 64, 69]), (53, [53, 57, 60, 65])]
+    phrase = [
+        (0, 0, 76, 3), (0, 4, 79, 2), (0, 6, 76, 2), (0, 8, 74, 4), (0, 12, 72, 4),
+        (1, 0, 74, 3), (1, 4, 74, 2), (1, 6, 76, 2), (1, 8, 79, 6), (1, 14, 77, 2),
+        (2, 0, 76, 3), (2, 4, 72, 2), (2, 6, 76, 2), (2, 8, 81, 4), (2, 12, 79, 4),
+        (3, 0, 77, 3), (3, 4, 76, 2), (3, 6, 74, 2), (3, 8, 72, 8),
+    ]
+    melody = _hook(4, phrase) + _hook(12, phrase)
+    bass = [0, None, 12, None, 0, None, 12, None, 0, None, 12, None, 0, None, 12, 7]
+    return arena_track(
+        112, 16, chords, melody=melody, kick_steps=(0, 4, 8, 12), snare_steps=(4, 12), hat16=0.07,
+        arp=False, stabs=True, bass_pattern=bass,
+    )
 
 
 def bgm_stage():
-    prog = [(57, 60, 64), (57, 60, 64), (53, 57, 60), (55, 59, 62)]
+    # A minor, i-VI-III-VII, 140 bpm: the main battle loop, arpeggio drive and a call-and-response hook
+    chords = [(57, [57, 60, 64, 69]), (53, [53, 57, 60, 65]), (60, [60, 64, 67, 72]), (55, [55, 59, 62, 67])]
+    phrase = [
+        (0, 0, 81, 2), (0, 2, 81, 2), (0, 4, 84, 4), (0, 8, 83, 2), (0, 10, 81, 2), (0, 12, 79, 4),
+        (1, 0, 77, 2), (1, 2, 77, 2), (1, 4, 81, 4), (1, 8, 79, 4), (1, 12, 77, 2), (1, 14, 76, 2),
+        (2, 0, 76, 2), (2, 2, 79, 2), (2, 4, 84, 4), (2, 8, 86, 4), (2, 12, 84, 4),
+        (3, 0, 83, 4), (3, 4, 79, 4), (3, 8, 83, 2), (3, 10, 86, 6),
+    ]
+    melody = _hook(8, phrase) + _hook(12, phrase)
+    bass = [0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 12, 0, 0, 12, 7, 12]
+    return arena_track(
+        140, 16, chords, melody=melody, kick_steps=(0, 4, 8, 12), snare_steps=(4, 12), hat16=0.09,
+        arp=True, stabs=False, bass_pattern=bass,
+    )
 
-    def line(b, c):
-        return [c[0] + 24, None, c[2] + 12, c[0] + 24, None, c[2] + 12, c[1] + 12, None]
 
-    return bgm(118, 8, prog, kick=(0, 1, 2, 3), hat=0.16, snap=(1, 3), bell_line=line, pad_gain=0.25, bass_gain=0.45)
+def bgm_battle():
+    # D minor, 152 bpm: the high-pressure alternative battle loop (music settings 「決戰」)
+    chords = [(62, [62, 65, 69, 74]), (58, [58, 62, 65, 70]), (60, [60, 64, 67, 72]), (57, [57, 61, 64, 69])]
+    phrase = [
+        (0, 0, 86, 2), (0, 3, 86, 1), (0, 4, 89, 2), (0, 6, 88, 2), (0, 8, 86, 4), (0, 12, 81, 4),
+        (1, 0, 82, 2), (1, 3, 82, 1), (1, 4, 86, 2), (1, 6, 84, 2), (1, 8, 82, 4), (1, 12, 77, 4),
+        (2, 0, 79, 2), (2, 2, 84, 2), (2, 4, 88, 4), (2, 8, 91, 4), (2, 12, 88, 4),
+        (3, 0, 85, 4), (3, 4, 88, 4), (3, 8, 89, 8),
+    ]
+    melody = _hook(4, phrase) + _hook(12, phrase)
+    bass = [0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 0, 12, 3, 15, 5, 17]
+    return arena_track(
+        152, 16, chords, melody=melody, kick_steps=(0, 4, 8, 10, 12), snare_steps=(4, 12), hat16=0.1,
+        arp=True, stabs=True, bass_pattern=bass, riser_every=4,
+    )
 
 
 def bgm_results():
-    prog = [(60, 64, 67), (65, 69, 72), (57, 60, 64), (67, 71, 74)]
-
-    def line(b, c):
-        return [c[2] + 12, None, None, c[1] + 12, None, None, c[0] + 12, None]
-
-    return bgm(84, 4, prog, kick=(0,), hat=0.05, snap=None, bell_line=line, pad_gain=0.45, bass_gain=0.25)
+    # F major fanfare, 120 bpm: stabs and a rising lead for the result screen
+    chords = [(65, [65, 69, 72, 77]), (58, [58, 62, 65, 70]), (60, [60, 64, 67, 72]), (65, [65, 69, 72, 77])]
+    phrase = [
+        (0, 0, 77, 2), (0, 2, 81, 2), (0, 4, 84, 6), (0, 10, 81, 2), (0, 12, 84, 4),
+        (1, 0, 82, 4), (1, 4, 81, 2), (1, 6, 79, 2), (1, 8, 77, 8),
+        (2, 0, 79, 2), (2, 2, 81, 2), (2, 4, 84, 4), (2, 8, 88, 8),
+        (3, 0, 89, 12),
+    ]
+    bass = [0, None, None, None, 0, None, 12, None, 0, None, None, None, 0, None, 12, None]
+    return arena_track(
+        120, 8, chords, melody=_hook(0, phrase) + _hook(4, phrase), kick_steps=(0, 8), snare_steps=(4, 12),
+        hat16=0.05, arp=False, stabs=True, bass_pattern=bass, riser_every=0,
+    )
 
 
 # ---------------------------------------------------------------- catalogue
@@ -651,6 +801,7 @@ CATALOG: dict[str, tuple[str, str, object]] = {
     "bgm_lobby": ("大廳配樂（循環）", "music", bgm_lobby),
     "bgm_stage": ("競技舞台配樂（循環）", "music", bgm_stage),
     "bgm_results": ("結算配樂（循環）", "music", bgm_results),
+    "bgm_battle": ("決戰配樂（循環）", "music", bgm_battle),
 }
 
 

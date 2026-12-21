@@ -10,7 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { cueChannels } from './remote-config.logic';
-import { volumeFraction } from './settings.logic';
+import { musicFraction, volumeFraction } from './settings.logic';
 import { LruPool } from './audio-pool.logic';
 
 const effects = {
@@ -79,7 +79,10 @@ const music = {
   lobby: require('../../assets/audio/bgm_lobby.m4a'),
   stage: require('../../assets/audio/bgm_stage.m4a'),
   results: require('../../assets/audio/bgm_results.m4a'),
+  battle: require('../../assets/audio/bgm_battle.m4a'),
 };
+/** counts battle entries so 「每場輪換」 switches loops from one match to the next */
+let battles = 0;
 export function useGameAudio() {
   const route = useSegments()[0];
   const settings = useSession((s) => s.settings);
@@ -116,9 +119,21 @@ export function useGameAudio() {
       onResult = undefined;
     };
   }, [route]);
-  const track = route && resultRoute === route ? 'results' : route === 'match' || route === 'run' ? 'stage' : 'lobby';
-  const enabled = !ids || ids.includes('bgm_' + track);
-  const volume = volumeFraction(settings);
+  const scene = route && resultRoute === route ? 'results' : route === 'match' || route === 'run' ? 'stage' : 'lobby';
+  const choice = settings.battleMusic ?? 'arena';
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (scene === 'stage') setRound(++battles);
+  }, [scene]);
+  const track: keyof typeof music =
+    scene !== 'stage'
+      ? scene
+      : choice === 'showdown' || (choice === 'alternate' && round % 2 === 0)
+        ? 'battle'
+        : 'stage';
+  // the published sound list names the scene loops; the showdown loop rides on the stage entry
+  const enabled = !ids || ids.includes('bgm_' + scene);
+  const volume = musicFraction(settings);
   useEffect(() => {
     if (!enabled || !active || !signedIn || !musicOn || settings.lowPowerMode || !volume) return;
     let p: AudioPlayer | undefined;

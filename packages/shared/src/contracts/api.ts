@@ -169,6 +169,10 @@ export const SettingsPatchZ = z.strictObject({
   feverSfx: z.boolean().optional(),
   lockSfx: z.boolean().optional(),
   volume: z.number().int().min(0).max(100).optional(),
+  /** background music volume, separate from the effects volume; absent means it follows `volume` */
+  musicVolume: z.number().int().min(0).max(100).optional(),
+  /** which loop plays in battle: the arena loop, the showdown loop, or alternate per match */
+  battleMusic: z.enum(['arena', 'showdown', 'alternate']).optional(),
   haptics: z.boolean().optional(),
   reduceMotion: z.boolean().optional(),
   lowPowerMode: z.boolean().optional(),

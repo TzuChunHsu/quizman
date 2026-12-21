@@ -7,6 +7,8 @@ export interface Settings {
   feverSfx?: boolean;
   lockSfx?: boolean;
   volume?: number;
+  musicVolume?: number;
+  battleMusic?: 'arena' | 'showdown' | 'alternate';
   haptics?: boolean;
   reduceMotion?: boolean;
   lowPowerMode?: boolean;

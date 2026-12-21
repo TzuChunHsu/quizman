@@ -11,6 +11,7 @@ export interface SettingsLike {
   feverSfx?: boolean;
   lockSfx?: boolean;
   volume?: number;
+  musicVolume?: number;
   haptics?: boolean;
   reduceMotion?: boolean;
   lowPowerMode?: boolean;
@@ -126,6 +127,18 @@ export const VOLUME_STEPS = [
 ] as const;
 
 /** Player volume 0–100 (server schema) → 0–1 for the audio player; unset means full volume. */
+/** Music volume 0..1: its own setting when set, otherwise the effects volume (the single slider of older builds). */
+export function musicFraction(s: SettingsLike): number {
+  const v = s.musicVolume;
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) / 100 : volumeFraction(s);
+}
+
+export const BATTLE_MUSIC = [
+  { value: 'arena' as const, label: '熱血舞台' },
+  { value: 'showdown' as const, label: '巔峰決戰' },
+  { value: 'alternate' as const, label: '每場輪換' },
+];
+
 export function volumeFraction(s: SettingsLike): number {
   const v = s.volume;
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) / 100 : 1;

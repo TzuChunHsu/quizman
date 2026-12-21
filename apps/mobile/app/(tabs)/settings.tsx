@@ -23,7 +23,13 @@ import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../../src/lib/contac
 import { APP_CONFIG } from '../../src/lib/config';
 import { LINK_REMINDER } from '../../src/lib/link-reminder.logic';
 import { redeemEntryVisible } from '../../src/lib/redeem.logic';
-import { toggleDisabled, toggleValue, visibleSettingGroups, VOLUME_STEPS } from '../../src/lib/settings.logic';
+import {
+  BATTLE_MUSIC,
+  toggleDisabled,
+  toggleValue,
+  visibleSettingGroups,
+  VOLUME_STEPS,
+} from '../../src/lib/settings.logic';
 import { returnToSavedGuest, savedGuest, supabase } from '../../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../../src/lib/text-scale.logic';
 import { useSettingPatch } from '../../src/lib/use-settings';
@@ -192,13 +198,29 @@ export default function SettingsScreen() {
               />
             ))}
             {g.volume && (
-              <Segmented
-                label="音量"
-                options={VOLUME_STEPS}
-                value={settings.volume ?? 100}
-                disabled={!soundOn && !toggleValue(settings, display, 'bgm')}
-                onChange={(v) => void patch('volume', v)}
-              />
+              <>
+                <Segmented
+                  label="音樂音量"
+                  options={VOLUME_STEPS}
+                  value={settings.musicVolume ?? settings.volume ?? 100}
+                  disabled={!toggleValue(settings, display, 'bgm')}
+                  onChange={(v) => void patch('musicVolume', v)}
+                />
+                <Segmented
+                  label="對戰配樂"
+                  options={BATTLE_MUSIC}
+                  value={settings.battleMusic ?? 'arena'}
+                  disabled={!toggleValue(settings, display, 'bgm')}
+                  onChange={(v) => void patch('battleMusic', v)}
+                />
+                <Segmented
+                  label="音效音量"
+                  options={VOLUME_STEPS}
+                  value={settings.volume ?? 100}
+                  disabled={!soundOn}
+                  onChange={(v) => void patch('volume', v)}
+                />
+              </>
             )}
             {g.textSize && (
               <View style={g.toggles.length > 0 ? styles.ruleTop : undefined}>

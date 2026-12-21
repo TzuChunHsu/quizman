@@ -103,13 +103,20 @@ Product labels are player-facing and stay in Traditional Chinese.
 | `cs_first_out`       | 逛三園：第一位淘汰    | §23.8 First Out          | `cs_first_out.m4a`       | 1000          | 7,472        | `d3c2d0b8f02c1f35`    |
 | `cs_record`          | 逛三園：類別紀錄      | §23.8 Category Record    | `cs_record.m4a`          | 1000          | 7,451        | `6c05c8b5e4b2d61a`    |
 
-### Music loops (3)
+### Music loops (4)
 
-| ID            | Product label (zh-TW) | Spec item                 | File              | Structure       | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------------------- | ----------------- | --------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop             | `bgm_lobby.m4a`   | 92 BPM, 8 bars  | 20,870        | 172,512      | `9fc8e9a0159ab5e5`    |
-| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop | `bgm_stage.m4a`   | 118 BPM, 8 bars | 16,271        | 135,747      | `da27ed1c23372320`    |
-| `bgm_results` | 結算配樂（循環）      | §7 Results loop           | `bgm_results.m4a` | 84 BPM, 4 bars  | 11,429        | 95,183       | `445608bcc47e4bcb`    |
+Arena music V2 (2026-12): driving loops with additive saw and square voices, punchy drums, an arpeggio and a hook
+melody, replacing the earlier soft bell loops. Like every cue here they are synthesised from scratch by
+`tools/audio/synth.py` (no samples, no third-party music), so the project owns them outright and no licence or
+attribution applies. The player picks the battle loop in Settings (熱血舞台 `bgm_stage`, 巔峰決戰 `bgm_battle`, or
+每場輪換), and the music volume is separate from the effects volume.
+
+| ID            | Product label (zh-TW) | Spec item                   | File              | Structure                 | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | --------------------------- | ----------------- | ------------------------- | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | §7 Lobby loop               | `bgm_lobby.m4a`   | 112 BPM, 16 bars, C major | 34,286        | 288,758      | `218097569b243cb4`    |
+| `bgm_stage`   | 競技舞台配樂（循環）  | §7 Competitive stage loop   | `bgm_stage.m4a`   | 140 BPM, 16 bars, A minor | 27,429        | 228,689      | `46819583e1147c84`    |
+| `bgm_battle`  | 決戰配樂（循環）      | Music settings 「巔峰決戰」 | `bgm_battle.m4a`  | 152 BPM, 16 bars, D minor | 25,263        | 209,901      | `7090134facdcf5b1`    |
+| `bgm_results` | 結算配樂（循環）      | §7 Results loop             | `bgm_results.m4a` | 120 BPM, 8 bars, F major  | 16,000        | 132,290      | `cfa407d809c5222c`    |
 
 ## Feedback event mapping (section 5)
 
