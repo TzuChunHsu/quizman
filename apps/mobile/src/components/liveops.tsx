@@ -135,10 +135,9 @@ export function SupplyCard({
   if (!w) return null;
   if (w.claimedToday || !w.nextDay) return null;
   return (
-    <View style={s.bento}>
+    <View style={{ width: '100%' }}>
       <Button
         label="領取今日補給"
-        compact
         kind="secondary"
         busy={busy}
         onPress={() => {
@@ -395,7 +394,7 @@ export function ClubCard({
   if (!c) return null;
   if (!c.active)
     return (
-      <Card style={[s.bento, s.clubStage, s.clubWide]} onPress={onOpenStore} label="看看俱樂部月卡">
+      <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
         <LiveOpArt mode="club" />
         <View style={s.stageLabel}>
           <ResourceIcon kind="gems" size={25} />
@@ -407,7 +406,7 @@ export function ClubCard({
       </Card>
     );
   return (
-    <Card style={[s.bento, s.clubStage, s.clubWide]}>
+    <Card style={[s.bento, s.clubStage]}>
       <LiveOpArt mode="club" />
       <View style={s.stageLabel}>
         <ResourceIcon kind="gems" size={25} />
@@ -452,7 +451,7 @@ export function ClubCard({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
-    bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
+    bento: { flexBasis: '100%', minWidth: 0, gap: space.sm, borderRadius: radius.lg },
     stageLabel: {
       flexDirection: 'row',
       gap: 6,
@@ -468,7 +467,6 @@ const useStyles = makeThemedStyles((palette) =>
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
     dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
-    clubWide: { flexBasis: '100%', minWidth: 0 },
     clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
     clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },

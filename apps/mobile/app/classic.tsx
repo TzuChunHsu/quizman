@@ -116,7 +116,7 @@ export default function Classic() {
           source={require('../assets/p0/mode-survival.webp')}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          contentPosition="top"
+          contentPosition={{ top: '42%', left: '50%' }}
           accessible={false}
         />
         <ArenaArtShade color={palette.floor} />
@@ -217,7 +217,7 @@ export default function Classic() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    hero: { height: 210, justifyContent: 'flex-end' },
+    hero: { flexGrow: 1, minHeight: 210, justifyContent: 'flex-end' },
     heroTitle: {
       paddingHorizontal: space.lg,
       textShadowColor: 'rgba(0,0,0,0.65)',

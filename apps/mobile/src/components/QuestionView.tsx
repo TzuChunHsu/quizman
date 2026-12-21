@@ -151,7 +151,7 @@ export function TimerBar({
         accessibilityValue={{ min: 0, max, now: sec }}
         accessibilityLabel={`剩下 ${sec} 秒${zones.map((z) => `，${z.elapsedMs / 1000} 秒內加 ${z.bonus} 分`).join('')}`}
       >
-        <View style={[styles.trackStack, zones.length > 0 && { paddingTop: 12 }]}>
+        <View style={[styles.trackStack, zones.length > 0 && { paddingTop: 15 }]}>
           <View style={styles.timerTrack}>
             <View
               style={[
@@ -412,12 +412,12 @@ export function QuestionView({
                     {reveal && isCorrect ? (
                       <View style={styles.markWrap}>
                         <GradeMark ok size={21} />
-                        {!layout.twoColumns && <Text style={[styles.markText, { color: palette.correct }]}>正解</Text>}
+                        {!layout.twoColumns && <Text style={styles.markText}>正解</Text>}
                       </View>
                     ) : reveal && isMine ? (
                       <View style={styles.markWrap}>
                         <GradeMark ok={false} size={20} />
-                        {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
+                        {!layout.twoColumns && <Text style={styles.markText}>你選的</Text>}
                       </View>
                     ) : isMine && !layout.twoColumns ? (
                       <Text style={styles.locked}>已鎖定</Text>
@@ -546,9 +546,9 @@ const useStyles = makeThemedStyles((palette) =>
     },
     trackStack: { flex: 1 },
     timerReadout: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
-    speedMark: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
+    speedMark: { position: 'absolute', top: 0, alignItems: 'flex-end' },
     speedBest: { transform: [{ scale: 1.15 }] },
-    speedLine: { width: 1, height: 6, backgroundColor: palette.boardText },
+    speedLine: { width: 2, height: 16, backgroundColor: palette.boardText },
     speedText: { color: GOLD, fontWeight: '800', fontSize: 10, lineHeight: 12 },
     voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' },
     columnVoters: { maxWidth: 96 },
@@ -586,7 +586,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: 1,
     },
     media: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: palette.plaster },
-    prompt: { fontFamily: DISPLAY_FONT, color: palette.boardText },
+    prompt: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', textAlign: 'center' },
     hint: { color: palette.chalk, fontSize: font.small },
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
     timerHud: { paddingHorizontal: 2, paddingVertical: 2 },
@@ -657,7 +657,7 @@ const useStyles = makeThemedStyles((palette) =>
       textAlignVertical: 'center',
     },
     markWrap: { alignItems: 'center' },
-    markText: { fontSize: font.caption, fontWeight: '800' },
+    markText: { color: '#FFFFFF', fontSize: font.caption, fontWeight: '800' },
     locked: { color: '#FFFFFF', fontWeight: '800', fontSize: font.small },
     answerPaper: {
       backgroundColor: palette.plaster,

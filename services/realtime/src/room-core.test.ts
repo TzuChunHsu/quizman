@@ -144,7 +144,8 @@ describe('ranked match flow', () => {
     expect(st[0]!.total).toBeGreaterThan(st[1]!.total);
     const sp = settlementPayload(s);
     expect(sp).toMatchObject({ kind: 'RANKED', status: 'COMPLETED', questionCount: 10, seasonId: 's1' });
-    expect(sp.players.find((p) => p.userId === A)!.correct).toBe(10);
+    expect(sp.players.find((p) => p.userId === A)).toMatchObject({ correct: 10, accuracyPct: 100, fastPct: 100 });
+    expect(sp.players.find((p) => p.userId === B)).toMatchObject({ correct: 5, accuracyPct: 50, fastPct: 100 });
     expect(snapshotFor(s, A).result).toMatchObject({ status: 'COMPLETED', standings: st });
   });
 

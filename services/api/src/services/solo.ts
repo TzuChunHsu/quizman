@@ -545,7 +545,10 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
         rewards.push({ ...e, awarded: 0, xp: 0 });
         continue;
       }
-      const income = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
+      const stage = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
+      const perCorrect = cfg.rewards.tenCoinsPerCorrect;
+      const income =
+        stage && e.tenCorrect !== undefined && perCorrect > 0 ? { ...stage, coins: e.tenCorrect * perCorrect } : stage;
       if (income)
         await credit(tx, run.user_id, 'coins', income.coins, {
           sourceType: 'CLASSIC_LEVEL',

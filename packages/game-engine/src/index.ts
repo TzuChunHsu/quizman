@@ -5,6 +5,7 @@ export * from './classic';
 export * from './topic';
 export * from './pvp';
 export * from './elo';
+export * from './ranked-score';
 export * from './credits';
 export * from './xp';
 export * from './matcher';

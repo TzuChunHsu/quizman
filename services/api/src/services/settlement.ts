@@ -5,7 +5,7 @@
  * Consumer of config.rating (Elo K/floor) and rewards caps.
  */
 import type { Sql, TxSql } from '@ka/db';
-import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
+import { outcomeFor, rankScores, ratingChange, type MatchOutcome, type RankedSide } from '@ka/game-engine';
 import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
 import { completeMatchLocks } from './activity-lock';
 import { rankedGrant } from './ranked-track';
@@ -149,16 +149,39 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         else if (b.abandoned && !a.abandoned) outA = 'WIN';
         else outA = outcomeFor(a.total, b.total);
         const outB: MatchOutcome = outA === 'WIN' ? 'LOSS' : outA === 'LOSS' ? 'WIN' : 'DRAW';
-        const elo = eloUpdate(cfg.rating, ra, rb, outA);
         // 終結連勝: the opponents' win streaks before this match (kept on the rating row from migration 0031)
         const streakBefore = new Map<string, number>();
-        for (const r of await tx<{ user_id: string; current_win_streak: number }[]>`
-            SELECT user_id, current_win_streak FROM game.ratings
-            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`)
+        const gamesBefore = new Map<string, number>();
+        for (const r of await tx<{ user_id: string; current_win_streak: number; games: number }[]>`
+            SELECT user_id, current_win_streak, games FROM game.ratings
+            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`) {
           streakBefore.set(r.user_id, Number(r.current_win_streak));
-        for (const [p, out, before, after, delta] of [
-          [a, outA, ra, elo.newA, elo.deltaA],
-          [b, outB, rb, elo.newB, elo.deltaB],
+          gamesBefore.set(r.user_id, Number(r.games));
+        }
+        const side = (p: SettlementReq['players'][0], rating: number): RankedSide => ({
+          rating,
+          games: gamesBefore.get(p.userId) ?? 0,
+          streak: streakBefore.get(p.userId) ?? 0,
+          total: p.total,
+          abandoned: p.abandoned,
+          accuracyPct: p.accuracyPct,
+          fastPct: p.fastPct,
+        });
+        const change = (me: RankedSide, rival: RankedSide, out: MatchOutcome) =>
+          ratingChange(
+            cfg.rating,
+            cfg.rating.performance,
+            cfg.tiers,
+            me,
+            rival,
+            out,
+            cfg.rewards.streakBreaker.minOpponentStreak,
+          );
+        const changeA = change(side(a, ra), side(b, rb), outA);
+        const changeB = change(side(b, rb), side(a, ra), outB);
+        for (const [p, out, before, { after, delta, parts }] of [
+          [a, outA, ra, changeA],
+          [b, outB, rb, changeB],
         ] as const) {
           // The summary (peak, current and best win streak) is kept on the rating row itself (P0-03): a win extends
           // the current streak, a loss or a draw ends it. Elo, the outcome and the counters are unchanged.
@@ -252,6 +275,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             ratingBefore: before,
             ratingAfter: after,
             delta,
+            ratingParts: parts,
             coins: granted,
             ...(bonus ? { bonus } : {}),
             xp: xp.granted,

@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { bundledArt } from '../lib/cosmetics-bundled';
+import { APP_COSMETICS, APP_FRAME_OPENING, APP_PLATES } from '../lib/season-art';
 import {
   frameOpening,
   nameplateSlices,
@@ -40,6 +41,7 @@ export function CosmeticImage({
   const local = bundledArt(
     assetId,
     variantsFor(type, use).map((v) => v.name),
+    APP_COSMETICS,
   );
   const [failed, setFailed] = useState<string[]>([]);
   const candidates = [
@@ -70,6 +72,7 @@ function hasFrame(outfit: EquipmentArt | undefined, use: ArtUse) {
     bundledArt(
       frame?.assetId,
       variantsFor('frame', use).map((v) => v.name),
+      APP_COSMETICS,
     ) !== null || !!pickArt('frame', use, frame?.art, outfit?.cdn)
   );
 }
@@ -87,7 +90,9 @@ export function CosmeticAvatar({
 }) {
   const frame = outfit?.frame;
   const avatar = outfit?.avatar;
-  const opening = hasFrame(outfit, use) ? frameOpening(frame?.art) * size : size;
+  const opening = hasFrame(outfit, use)
+    ? (APP_FRAME_OPENING[frame?.assetId ?? ''] ?? frameOpening(frame?.art)) * size
+    : size;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <View
@@ -134,9 +139,26 @@ export function CosmeticTitleIcon({
   );
 }
 
+/** The three slices of a nameplate as image sources: bundled with the app first, then the server's art. */
+export function plateSlices(
+  art: CosmeticArt | undefined,
+  cdn: string | null | undefined,
+  height: number,
+  assetId?: string,
+) {
+  const own = assetId ? APP_PLATES[assetId] : undefined;
+  if (own) {
+    const k = height / own.height;
+    return { ...own, leftWidth: own.leftWidth * k, rightWidth: own.rightWidth * k, nameX: own.nameX * k };
+  }
+  const s = nameplateSlices(art, cdn, height);
+  const src = (uri: string) => ({ uri, cacheKey: uri });
+  return s && { ...s, left: src(s.left), mid: src(s.mid), right: src(s.right) };
+}
+
 /** Whether CosmeticNameplate will draw anything for this art (the screen otherwise keeps its plain name). */
-export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined) {
-  return nameplateSlices(art, cdn, 17) !== null;
+export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined, assetId?: string) {
+  return plateSlices(art, cdn, 17, assetId) !== null;
 }
 
 /**
@@ -144,6 +166,7 @@ export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | 
  * nameX. Without the slices it draws nothing and the screen keeps its plain name.
  */
 export function CosmeticNameplate({
+  assetId,
   art,
   cdn,
   name,
@@ -151,6 +174,7 @@ export function CosmeticNameplate({
   titleIcon,
   compact,
 }: {
+  assetId?: string;
   art?: CosmeticArt;
   cdn?: string | null;
   name: string;
@@ -160,13 +184,13 @@ export function CosmeticNameplate({
   compact?: boolean;
 }) {
   const height = compact ? 17 : 53;
-  const s = nameplateSlices(art, cdn, height);
+  const s = plateSlices(art, cdn, height, assetId);
   if (!s) return null;
-  const slice = (uri: string, style: object) => (
+  const slice = (source: number | { uri: string }, style: object) => (
     <Image
-      source={{ uri, cacheKey: uri }}
+      source={source}
       style={style}
-      recyclingKey={uri}
+      recyclingKey={typeof source === 'number' ? String(source) : source.uri}
       cachePolicy="memory-disk"
       contentFit="fill"
       transition={0}

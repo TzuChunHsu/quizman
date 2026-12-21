@@ -127,23 +127,6 @@ export function rankProgressText(p: RankedProgress | null | undefined): string {
   return `${tierName(p.tier)}段位，再 ${p.pointsToNext} 分升${tierName(p.nextTier)}`;
 }
 
-/** Settlement highlights: what changed in one ranked result, best news first, at most three lines. */
-export function settlementHighlights(before: RankedProgress | null, after: RankedProgress | null, streak: number) {
-  const out: string[] = [];
-  if (before && after && before.tier !== after.tier) {
-    const order = Object.keys(TIER_NAME);
-    out.push(
-      order.indexOf(after.tier) > order.indexOf(before.tier)
-        ? `升上${tierName(after.tier)}段位！`
-        : `回到${tierName(after.tier)}段位`,
-    );
-  }
-  if (streak >= 3) out.push(`${streak} 連勝中`);
-  if (after?.nextTier && after.pointsToNext !== null && after.pointsToNext <= 30)
-    out.push(`離${tierName(after.nextTier)}只差 ${after.pointsToNext} 分`);
-  return out.slice(0, 3);
-}
-
 // ------------------------------------------------------------------ daily supply popup (§7)
 
 export interface SupplyPopupInput {

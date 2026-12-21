@@ -32,7 +32,7 @@ Defaults are in `packages/shared/src/config/schema.ts`; each flag is a `ka_confi
 | Announcements                     | 5                      | 5            |
 | Starter pack, monthly card, 汪鑽  | 1, 1, 5 store products | see below    |
 
-Buyable item types: 16 avatars, 13 titles, 10 frames, 10 home themes, 8 nameplates, 6 profile backgrounds, 6 VS
+Buyable item types: 16 avatars, 13 titles, 10 frames, 8 nameplates, 6 profile backgrounds, 6 VS
 banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory animations. 幾何霓虹柯基 is the starter
 pack frame and is not sold alone.
 

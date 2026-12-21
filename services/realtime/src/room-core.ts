@@ -1470,6 +1470,21 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
   return times.length ? Math.min(...times) : null;
 }
 
+/** How well a ranked player played, for the points on top of Elo. 極限攻防 has clocks of its own and only accuracy. */
+function performance(s: RoomState, p: RoomState['players'][string]) {
+  if (s.duel) {
+    return p.validSubmissions ? { accuracyPct: Math.min(100, Math.round((p.correct * 100) / p.validSubmissions)) } : {};
+  }
+  const shown = s.exposedQuestions?.[p.userId] ?? s.plan?.questions.length ?? 0;
+  const right = Object.values(p.answers).filter((a) => a?.correct);
+  if (!shown) return {};
+  const fast = right.filter((a) => typeof a?.elapsedMs === 'number' && a.elapsedMs * 3 <= (s.rules?.answerTimeMs ?? 0));
+  return {
+    accuracyPct: Math.min(100, Math.round((p.correct * 100) / shown)),
+    fastPct: right.length ? Math.round((fast.length * 100) / right.length) : 0,
+  };
+}
+
 /** Settlement payload for the API (without summaryHash, which the DO computes over canonical JSON). */
 export function settlementPayload(s: RoomState) {
   return {
@@ -1491,6 +1506,7 @@ export function settlementPayload(s: RoomState) {
         answered: p.answered,
         validSubmissions: p.validSubmissions,
         abandoned: p.abandoned || p.left,
+        ...(s.kind === 'RANKED' ? performance(s, p) : {}),
       })),
   };
 }

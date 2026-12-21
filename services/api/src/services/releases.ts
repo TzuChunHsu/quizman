@@ -153,6 +153,7 @@ export const ACQUISITION_CHANNELS = [
   'STARTER_PACK',
   'LEVEL',
   'REFERRAL',
+  'SEASON',
 ] as const;
 const ShopItemZ = z.strictObject({
   itemId: z.string().regex(/^[a-z0-9_-]{1,64}$/),
@@ -187,7 +188,7 @@ const ShopItemZ = z.strictObject({
   /** obtainable only from achievements, missions, events, codes or mail; never sold, carries no price */
   unlockOnly: z.boolean().optional(),
   /** where players can get it, shown on the item page */
-  acquisition: z.array(z.enum(ACQUISITION_CHANNELS)).min(1).max(9).optional(),
+  acquisition: z.array(z.enum(ACQUISITION_CHANNELS)).min(1).max(10).optional(),
   /** shop section; ROTATION items enter the daily featured pool */
   shopSection: z.enum(['PERMANENT', 'ROTATION', 'EVENT', 'BUNDLE']).optional(),
   /** weight in the daily featured pool (1–100) */

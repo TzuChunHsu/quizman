@@ -4,9 +4,11 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ArenaArtShade, ArenaBackdrop, ArenaTile, arenaInk } from '../../src/components/arena-stage';
 import { RankBadge } from '../../src/components/rank-badge';
+import { SeasonRewardClaim, SeasonRewardStrip } from '../../src/components/season-rewards';
 import { Screen } from '../../src/components/ui';
-import { earnedRankings, rankTierLabel } from '../../src/lib/leaderboard.logic';
+import { earnedRankings } from '../../src/lib/leaderboard.logic';
 import { seasonRemaining } from '../../src/lib/lobby.logic';
+import { rankName } from '../../src/lib/ranked-result.logic';
 import { rankedModeLabels } from '../../src/lib/remote-config.logic';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -52,11 +54,11 @@ export default function Battle() {
                   key={r.answerMode}
                   style={styles.rank}
                   accessible
-                  accessibilityLabel={`${labels[r.answerMode]}，${rankTierLabel(r.tier)}段位`}
+                  accessibilityLabel={`${labels[r.answerMode]}，${rankName(r.tier, r.division)}段位`}
                 >
                   <RankBadge tier={r.tier} size={24} />
                   <Text style={styles.caption}>
-                    {labels[r.answerMode]} · {rankTierLabel(r.tier)}
+                    {labels[r.answerMode]} · {rankName(r.tier, r.division)}
                   </Text>
                 </View>
               ))
@@ -73,6 +75,8 @@ export default function Battle() {
             )}
           </View>
         </View>
+        <SeasonRewardClaim />
+        <SeasonRewardStrip />
         <ArenaTile
           hero
           variant="ranked"

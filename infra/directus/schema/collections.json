@@ -3945,6 +3945,10 @@
               {
                 "text": "邀請好友",
                 "value": "REFERRAL"
+              },
+              {
+                "text": "賽季獎勵",
+                "value": "SEASON"
               }
             ]
           },
@@ -3992,6 +3996,10 @@
               {
                 "text": "邀請好友",
                 "value": "REFERRAL"
+              },
+              {
+                "text": "賽季獎勵",
+                "value": "SEASON"
               }
             ],
             "format": false

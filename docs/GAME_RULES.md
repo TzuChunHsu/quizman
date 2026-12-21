@@ -72,8 +72,17 @@ Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
   fact families as one match may ask of it (the planner fills those quotas exactly). Thinner slices only warn.
 - Matchmaking: ±100 rating, widened by 100 every 10 s up to ±400; avoids an immediate rematch; after 60 s the player
   is asked to keep waiting or cancel. No bots.
-- Elo: initial 1000, K 32, floor 0, symmetric integer delta (ADR 0006). 1000 vs 1000 win → 1016 / 984.
+- Elo: initial 1000, K 32, floor 0 (ADR 0006). An even 1000 vs 1000 win → 1016 / 984.
   Season 60 days; soft reset `1000 + round((r − 1000) × 0.75)`. A match settles in the season it started in.
+- Points for how a match was played (`rating.performance`, `packages/game-engine/src/ranked-score.ts`) are added to Elo:
+  win streak of 3 / 5 / 8 → +2 / +4 / +6; at least 60% of right answers in the first third of the clock → +3;
+  accuracy ≥ 90% → +3, < 40% → −2; a win by ≥ 1.5× → +2; ending a rival's streak → +3; a loss within 10% → +3;
+  leaving → −8. The extra is limited to ±10 and a positive extra is halved from Diamond up. A win always gains and a
+  loss always costs at least 1. The first 5 games of a season move 1.5× as fast. The receipt lists every part.
+- Each tier below Master has three divisions (III, II, I). Dropping below a threshold demotes at once.
+- Season rewards (`rewards.season`, `docs/ECONOMY_CATALOG.md`): written at the rollover for the highest tier reached,
+  after at least 10 games, and opened once by the player.
+- A player who stays when the opponent leaves keeps the win, the medals and the first-win bonus.
 - Tiers: Bronze < 900 ≤ Silver < 1100 ≤ Gold < 1300 ≤ Platinum < 1500 ≤ Diamond < 1700 ≤ Master < 1900 ≤ Grandmaster;
   Legend = top 100 with ≥ 20 games.
 - Leaving, or staying disconnected past the 30 s grace, abandons the match: the abandoning player loses and the match

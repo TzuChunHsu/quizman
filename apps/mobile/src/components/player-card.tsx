@@ -10,24 +10,33 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, t
 import { api, ApiError, errorText, newKey } from '../lib/api';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { useOpponentOutfits } from '../lib/cosmetics';
-import { nameplateSlices, type EquipmentArt, type PlayerLooks } from '../lib/cosmetics.logic';
-import { rankTierLabel } from '../lib/leaderboard.logic';
+import { type EquipmentArt, type PlayerLooks } from '../lib/cosmetics.logic';
+import { rankName } from '../lib/ranked-result.logic';
 import { relationText, socialErrorText, type Relation } from '../lib/social.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font } from '../theme';
-import { CosmeticAvatar, CosmeticTitleIcon } from './cosmetics';
+import { CosmeticAvatar, CosmeticTitleIcon, plateSlices } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
 import { RankBadge } from './rank-badge';
+import { RankPlaceBadge } from './rating-change';
 import { Button } from './ui';
 
 export interface PublicPlayer {
   userId: string;
   nickname: string;
   level: number;
-  ranks: { answerMode: string; rating: number; tier: string; games: number; wins: number; losses: number }[];
+  ranks: {
+    answerMode: string;
+    rating: number;
+    tier: string;
+    division?: 1 | 2 | 3 | null;
+    games: number;
+    wins: number;
+    losses: number;
+  }[];
   badges: { id: string; title: string; category: string; rarity: string }[];
   stats: { games: number; correct: number; accuracyPct: number | null; bestStreak: number | null } | null;
   looks?: PlayerLooks;
@@ -74,6 +83,7 @@ export function PlayerBanner({
   outfit,
   level,
   tier,
+  division,
   side = 'plain',
   note,
   right,
@@ -86,6 +96,7 @@ export function PlayerBanner({
   outfit?: EquipmentArt;
   level?: number;
   tier?: string | null;
+  division?: 1 | 2 | 3 | null;
   side?: BannerSide;
   /** a short line under the name (準備好了, 勝場) */
   note?: ReactNode;
@@ -96,10 +107,10 @@ export function PlayerBanner({
   style?: StyleProp<ViewStyle>;
 }) {
   const tone = SIDE[side];
-  const plate = nameplateSlices(outfit?.nameplate?.art, outfit?.cdn, 72);
+  const plate = plateSlices(outfit?.nameplate?.art, outfit?.cdn, 72, outfit?.nameplate?.assetId);
   const title = outfit?.title?.name;
-  const slice = (uri: string, w: object) => (
-    <Image source={{ uri, cacheKey: uri }} style={[{ height: '100%' }, w]} contentFit="fill" transition={0} />
+  const slice = (source: number | { uri: string }, w: object) => (
+    <Image source={source} style={[{ height: '100%' }, w]} contentFit="fill" transition={0} />
   );
   const body = (
     <>
@@ -135,7 +146,7 @@ export function PlayerBanner({
         ) : null}
         {typeof note === 'string' ? <Text style={styles.note}>{note}</Text> : note}
       </View>
-      {tier ? <RankBadge tier={tier} size={46} /> : null}
+      {tier ? <RankPlaceBadge tier={tier} division={division} size={46} /> : null}
       {right}
     </>
   );
@@ -221,7 +232,13 @@ export function PlayerSheet({
       ) : null}
       {p ? (
         <>
-          <PlayerBanner nickname={p.nickname} level={p.level} outfit={outfit} tier={bestRank(p)?.tier} />
+          <PlayerBanner
+            nickname={p.nickname}
+            level={p.level}
+            outfit={outfit}
+            tier={bestRank(p)?.tier}
+            division={bestRank(p)?.division}
+          />
           {p.badges.length ? (
             <View style={styles.badges} accessibilityLabel="展示的成就">
               {p.badges.slice(0, 4).map((b) => (
@@ -251,7 +268,7 @@ export function PlayerSheet({
             <View key={r.answerMode} style={styles.line}>
               <RankBadge tier={r.tier} size={34} />
               <Text style={styles.lineLabel}>
-                {labels[r.answerMode as keyof typeof labels] ?? r.answerMode}　{rankTierLabel(r.tier) ?? ''}
+                {labels[r.answerMode as keyof typeof labels] ?? r.answerMode}　{rankName(r.tier, r.division)}
               </Text>
               <Text style={styles.lineValue}>
                 {r.wins} 勝 {r.losses} 敗
@@ -265,7 +282,7 @@ export function PlayerSheet({
                   [String(p.stats.games), '對局'],
                   [String(p.stats.correct), '答對'],
                   [p.stats.accuracyPct === null ? '—' : `${p.stats.accuracyPct}%`, '答對率'],
-                  [String(p.stats.bestStreak ?? 0), '最長連對'],
+                  [p.stats.bestStreak === null ? '—' : String(p.stats.bestStreak), '最長連對'],
                 ] as const
               ).map(([value, label]) => (
                 <View key={label} style={styles.stat} accessible accessibilityLabel={`${label} ${value}`}>

@@ -2135,6 +2135,40 @@
       "fill": ["unlock_only", "acquisition"]
     },
     {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-ranked-season",
+        "type": "frame",
+        "name": "賽季榮耀",
+        "description": "賽季結束時達到金牌以上的頭像框。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 219,
+        "asset_id": "frame-ranked-season",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-ranked-season",
+        "type": "nameplate",
+        "name": "賽季榮耀名牌",
+        "description": "賽季結束時達到鑽石以上的名牌。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 319,
+        "asset_id": "nameplate-ranked-season",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
       "collection": "ka_achievements",
       "source": "catalog-seed",
       "item": {

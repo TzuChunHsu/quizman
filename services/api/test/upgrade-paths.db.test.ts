@@ -15,6 +15,7 @@ import { connect, type Sql } from '@ka/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resetSchemaCapsCache } from '../src/services/schema-caps';
 
+import { processDeletions, rolloverSeason } from '../src/jobs/tasks';
 import { clearConfigCache } from '../src/services/config-provider';
 
 import { attach, call, idemKey, publishSynthetic, token, withTestMigrationLock, type Harness } from './helpers';
@@ -94,7 +95,7 @@ afterAll(async () => {
 
 describe('migration upgrade paths', () => {
   it('a fresh database is the reference', async () => {
-    expect(REQUIRED).toBe(LATEST.slice(0, 4));
+    expect(REQUIRED <= LATEST.slice(0, 4)).toBe(true);
     const fresh = await createAt('ka_test_upgrade_fresh', null);
     open.push(fresh);
     reference = await fingerprint(fresh);
@@ -165,6 +166,37 @@ describe('migration upgrade paths', () => {
       expect(fin.status, JSON.stringify(fin.body.error)).toBe(200);
     });
   }
+
+  it('the current API runs on the declared migration, before the newer ones are applied', async () => {
+    const adm = await createAt('ka_test_upgrade_floor', REQUIRED);
+    open.push(adm);
+    await withTestMigrationLock(async () => {
+      await adm.unsafe(`ALTER ROLE ka_api WITH NOLOGIN PASSWORD NULL`);
+      await adm.unsafe(`ALTER ROLE quizman_api WITH PASSWORD 'quizman_api_test'`);
+    });
+    resetSchemaCapsCache();
+    clearConfigCache();
+    const g = await attach('upgrade_floor', { start: Date.now() });
+    harnesses.push(g);
+    await publishSynthetic(g, { releaseId: 'r-up-floor', seq: 1 });
+    await rolloverSeason(g.api, g.clock.now());
+    const [user, rival] = [randomUUID(), randomUUID()];
+    const tok = await token(g, user);
+    expect((await call(g, 'GET', '/v1/me', { token: tok })).status).toBe(200);
+    for (const path of ['/v1/me/season-rewards', '/v1/me/level-rewards', `/v1/shop/catalog`]) {
+      const r = await call(g, 'GET', path, { token: tok });
+      expect(r.status, `${path} ${JSON.stringify(r.body.error)}`).toBe(200);
+    }
+    // a season still ends, and an account is still deleted, without the season rewards table
+    await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${rival}, 'rival', 'rival')`;
+    const [season] = await adm<{ season_id: string; ends_at: Date }[]>`
+      SELECT season_id, ends_at FROM game.seasons WHERE status = 'ACTIVE'`;
+    await adm`INSERT INTO game.ratings (season_id, answer_mode, user_id, rating, games)
+      VALUES (${season!.season_id}, 'MULTIPLE_CHOICE', ${rival}, 1500, 30)`;
+    expect((await rolloverSeason(g.api, season!.ends_at.getTime() + 60_000)).action).toBe('rolled');
+    await adm`INSERT INTO ops.account_deletion_jobs (user_id, status, requested_at) VALUES (${rival}, 'PENDING', now())`;
+    expect(await processDeletions(g.api, g.clock.now())).toEqual({ completed: 1 });
+  });
 
   it('the SQL-editor bundle on a 0026 database gives the same schema and skips what was applied', async () => {
     const adm = await createAt('ka_test_upgrade_bundle', '0026');

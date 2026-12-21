@@ -24,15 +24,14 @@ until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 | VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                |
 | answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                |
 | victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                |
-| home theme         | —                            | 2,500 柯基幣 | 380 汪鑽 | 680 汪鑽         |
 
-Collector home themes (知識王者, 初代紀念) come only from an achievement or an event.
+Home themes were retired on 2026-12-21 (Owner; migration 0063): not sold, not stored, not in the app.
 
 ## Shelves
 
 | Section   | Items                                          | Rule                                                                                                                       |
 | --------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| PERMANENT | common cosmetics, shop titles, home themes     | always listed                                                                                                              |
+| PERMANENT | common cosmetics, shop titles                  | always listed                                                                                                              |
 | ROTATION  | rare (weight 10) and epic (weight 6) cosmetics | daily (6 slots), weekly (3) and featured (2) shelves from config `shop.rotation`, the same for every player all Taipei day |
 | BUNDLE    | the two bundles                                | always listed                                                                                                              |
 | EVENT     | none at launch                                 | for limited events with `available_from` / `available_to`                                                                  |
@@ -69,18 +68,46 @@ About 210 汪鑽 a month is the design target for a player who logs in most days
 
 ## Daily 柯基幣 budget (§3)
 
-Target: a normal player earns about 300–450 柯基幣 a day, a heavy player at most about 800. The latest model run
+Target: a normal player earns about 300–450 柯基幣 a day and a heavy player at most about 1,300, so 18 games a day buy
+the whole 柯基幣 catalog (about 52,700) in a little under one 60-day season. The latest model run
 (`reports/operations-economy.md`, seed 20261218, 84 days):
 
-| Profile                                | 柯基幣 per day   | Free 汪鑽 per 30 days |
-| -------------------------------------- | ---------------- | --------------------- |
-| normal (≈ 4–5 games, a few ads)        | 320 (within)     | 150                   |
-| heavy (≈ 18 games, every ad placement) | 1,108 (**over**) | 415                   |
+| Profile                                | 柯基幣 per day | Free 汪鑽 per 30 days | Days to buy every 柯基幣 item |
+| -------------------------------------- | -------------- | --------------------- | ----------------------------- |
+| normal (≈ 4–5 games, a few ads)        | 383 (within)   | 194                   | about 138                     |
+| heavy (≈ 18 games, every ad placement) | 1,290 (within) | 673                   | about 41                      |
 
-The heavy player is over the band mostly from sources that existed before this work: ranked rewards (≈ 270 a day up to
-the 600 cap) and the result-doubling and free-coin ads (≈ 260 a day). Missions and achievements add ≈ 375. Bringing a
-heavy player under 800 needs an Owner decision on existing economy values, for example `rewards.rankedDailyCap`
-600 → 300 or `shop.ads.placements.resultCoinsDouble.perDay` 3 → 1. Nothing was changed without that decision.
+The heavy profile sits at the limit. If the catalog does not grow each season, lower `rewards.rankedDailyCap` or
+`shop.ads.placements.resultCoinsDouble.perDay` before adding another source.
+
+## Rewards for playing
+
+| Source                  | Amount (default config)                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 經典十題                | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`), at most 20 a game                                    |
+| Ranked and friend match | a win pays more than a draw and a draw more than a loss (`rewards.rankedWin/Draw/Loss`, `friendWin/friendMatch`) |
+| Levels                  | 40 柯基幣 a level; every fifth level 200 柯基幣 and 10 汪鑽 (`xp.levelCoins`, `xp.milestone*`)                   |
+| Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                            |
+| Ranked season           | by the highest tier reached, see below                                                                           |
+
+### Ranked season rewards (`rewards.season`)
+
+One reward per player and season, for the better of the two answer modes, after at least 10 games. The highest tier
+reached counts, so a late drop never takes a reward away; LEGEND is the top of 宗師 on the last day.
+
+| Tier | 柯基幣 | 汪鑽 | Items               |
+| ---- | ------ | ---- | ------------------- |
+| 銅   | 100    | 0    |                     |
+| 銀   | 300    | 10   |                     |
+| 金   | 600    | 20   | season frame        |
+| 白金 | 1,000  | 40   | season frame        |
+| 鑽石 | 1,500  | 70   | frame and nameplate |
+| 大師 | 2,200  | 110  | frame and nameplate |
+| 宗師 | 3,000  | 160  | frame and nameplate |
+| 傳奇 | 4,000  | 240  | frame and nameplate |
+
+`frame-ranked-season` and `nameplate-ranked-season` must be approved and published before a season ends; until then the
+reward pays only the currencies. Their art ships with the app.
 
 ## Titles (40)
 
@@ -135,6 +162,6 @@ that the Owner creates.
 ## Acquisition channels
 
 Every cosmetic lists where it can be obtained (`acquisition`, shown on the item page): `SHOP`, `ACHIEVEMENT`,
-`MISSION`, `EVENT`, `REDEEM`, `MAIL`, `STARTER_PACK`, `LEVEL`, `REFERRAL`. The weekly chest's eight designated items
+`MISSION`, `EVENT`, `REDEEM`, `MAIL`, `STARTER_PACK`, `LEVEL`, `REFERRAL`, `SEASON`. The weekly chest's eight designated items
 (`missions.weeklyDesignatedItems`) also list `MISSION`. Unlock-only items cannot list `SHOP`, carry a price or sit on
 a shelf; the release validation refuses that.

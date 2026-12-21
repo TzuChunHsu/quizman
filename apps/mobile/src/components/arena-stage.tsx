@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { DISPLAY_FONT } from '../theme';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 
 const variants = {
   ranked: {
@@ -13,35 +13,30 @@ const variants = {
     accent: '#FFD684',
     surface: '#302016',
     position: { left: '100%', top: '48%' },
-    icon: 'buzzer',
   },
   room: {
     image: require('../../assets/round2/arena-friends-room.webp') as number,
     accent: '#78DDD3',
     surface: '#133636',
     position: { left: '54%', top: '48%' },
-    icon: 'users',
   },
   board: {
     image: require('../../assets/round2/arena-leaderboard.webp') as number,
     accent: '#EDBCFF',
     surface: '#312044',
     position: { left: '53%', top: '43%' },
-    icon: 'trophy',
   },
   quick: {
     image: require('../../assets/round2/arena-ranked-choices.webp') as number,
     accent: '#9CD6FD',
     surface: '#112D4C',
     position: { left: '100%', top: '53%' },
-    icon: 'buzzer',
   },
   duel: {
     image: require('../../assets/round2/arena-ranked-duel.webp') as number,
     accent: '#FFB9A5',
     surface: '#583024',
     position: { left: '100%', top: '48%' },
-    icon: 'clock',
   },
 } satisfies Record<
   string,
@@ -50,7 +45,6 @@ const variants = {
     accent: string;
     surface: string;
     position: { left: string; top: string };
-    icon: IconName;
   }
 >;
 
@@ -128,10 +122,8 @@ export function ArenaTile({
     >
       <Image source={v.image} style={styles.image} contentFit="cover" contentPosition={v.position} accessible={false} />
       <ArenaArtShade color={v.surface} />
-      <View style={[styles.rail, { backgroundColor: v.accent }]} />
       <View style={styles.copy}>
         <View style={styles.labelRow}>
-          <Icon name={v.icon} size={hero ? 22 : 18} color={v.accent} />
           <Text style={[styles.title, hero && styles.heroTitle]}>{title}</Text>
         </View>
         <Text style={[styles.caption, { color: v.accent }]}>{caption}</Text>
@@ -156,7 +148,6 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.982 }], opacity: 0.91 },
   // Use the whole painting; wide originals already reserve their left caption area.
   image: StyleSheet.absoluteFill,
-  rail: { position: 'absolute', left: 0, top: 18, width: 3, height: 35 },
   copy: { paddingHorizontal: 14, paddingRight: 46, paddingTop: 28, paddingBottom: 13, gap: 3 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 20, flexShrink: 1 },

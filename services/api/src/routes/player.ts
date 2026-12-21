@@ -69,6 +69,8 @@ import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
 import { dayKey as rewardDay } from '@ka/shared';
 import { rankedView } from '../services/ranked-track';
+import { divisionFor, tierFor } from '@ka/game-engine';
+import { claimSeasonReward, seasonRewardView } from '../services/season-rewards';
 import { claimLevels, levelTrack } from '../services/level-track';
 import { publicPlayer } from '../services/players';
 import { activeSeason } from '../services/settlement';
@@ -176,7 +178,7 @@ const viewerOf = (c: C) =>
   );
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
-const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId' | 'matchId') => {
+const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId' | 'matchId' | 'seasonId') => {
   const r = uuid.safeParse(c.req.param(name));
   if (!r.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
   return r.data;
@@ -426,6 +428,19 @@ export function playerRoutes() {
           : null,
     });
   });
+  r.get('/me/season-rewards', async (c) => {
+    const d = c.get('deps');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await seasonRewardView(d.sql, config, releaseId, c.get('user').userId));
+  });
+  r.post('/me/season-rewards/:seasonId/claim', async (c) => {
+    const d = c.get('deps');
+    const seasonId = idParam(c, 'seasonId');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return idem(c, 'season.claim', { seasonId }, async (tx) => ({
+      body: await claimSeasonReward(tx, config, releaseId, c.get('user').userId, seasonId, d.now()),
+    }));
+  });
   r.get('/me/level-rewards', async (c) => {
     const d = c.get('deps');
     const { config } = await loadActiveConfig(d.sql, d.now());
@@ -453,10 +468,35 @@ export function playerRoutes() {
     const [receipt] = await d.sql`
  SELECT mp.coins_awarded::int + COALESCE((SELECT sum(l.delta) FROM economy.ledger l
  WHERE l.user_id=mp.user_id AND l.source_type='STREAK_BREAKER' AND l.source_id=mp.match_id::text AND l.currency='coins'),0)::int AS coins,
- mp.xp_awarded AS xp, (SELECT p->'bonus' FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) AS bonus FROM game.match_players mp
+ mp.xp_awarded AS xp, x.p->'bonus' AS bonus, x.p->'ratingParts' AS "ratingParts", mp.rating_before AS "ratingBefore", mp.rating_after AS "ratingAfter",
+ (SELECT r.current_win_streak FROM game.matches m JOIN game.ratings r ON r.season_id=m.season_id AND r.answer_mode=m.answer_mode
+ AND r.user_id=mp.user_id WHERE m.match_id=mp.match_id) AS streak FROM game.match_players mp
+ LEFT JOIN LATERAL (SELECT p FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) x ON true
  WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
-    if (receipt && !receipt.bonus) delete receipt.bonus;
-    return ok(c, { receipt: receipt ?? null });
+    if (!receipt) return ok(c, { receipt: null });
+    const { bonus, ratingParts, ratingBefore, ratingAfter, streak, ...paid } = receipt;
+    if (ratingAfter === null || ratingAfter === undefined)
+      return ok(c, { receipt: { ...paid, ...(bonus ? { bonus } : {}) } });
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    const place = (rating: number) => ({
+      rating,
+      tier: tierFor(config.tiers, rating),
+      division: divisionFor(config.tiers, rating),
+      progressPct: experience.rankedProgress(config, rating).progressPct,
+      pointsToNext: experience.rankedProgress(config, rating).pointsToNext,
+    });
+    return ok(c, {
+      receipt: {
+        ...paid,
+        ...(bonus ? { bonus } : {}),
+        rating: {
+          before: place(Number(ratingBefore)),
+          after: place(Number(ratingAfter)),
+          parts: ratingParts ?? [],
+          streak: Number(streak ?? 0),
+        },
+      },
+    });
   });
 
   r.get('/me/stats', async (c) => {

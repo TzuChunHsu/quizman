@@ -432,6 +432,7 @@ const useStyles = makeThemedStyles((palette) =>
     join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     code: {
       flex: 1,
+      minWidth: 0,
       minHeight: 56,
       borderWidth: 2,
       borderColor: palette.navy,
@@ -442,7 +443,7 @@ const useStyles = makeThemedStyles((palette) =>
       color: palette.navy,
       fontSize: font.lead,
     },
-    codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 8 },
+    codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 5 },
     panel: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

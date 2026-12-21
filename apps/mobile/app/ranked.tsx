@@ -11,6 +11,7 @@ import { RankedQueueArt } from '../src/components/ArenaMotion';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
 import { arenaQueueState, rankedAutoEntry, rankedAutoState } from '../src/lib/arena-stage.logic';
+import { SeasonRewardClaim, SeasonRewardStrip } from '../src/components/season-rewards';
 import { ResourceIcon } from '../src/components/icons';
 import { RANKED_CHEST } from '../src/components/RewardChest';
 import { tapFeedback } from '../src/lib/tap';
@@ -22,6 +23,7 @@ import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
 import { useSocketWake } from '../src/lib/ws-wake';
 import { renewalIsFinal } from '../src/lib/ws.logic';
+import { RATING_RULE_LINES } from '../src/lib/ranked-result.logic';
 import { queueOpenNow, quizDuelRuleLines, rankedModeLabels, scheduleText } from '../src/lib/remote-config.logic';
 import { DISPLAY_FONT, font, space } from '../src/theme';
 import { useDisplay } from '../src/state/display';
@@ -179,11 +181,11 @@ export default function Ranked() {
     setAutoResolved(true);
   };
   const ruleLines = duelRules
-    ? [...quizDuelRuleLines(quizDuel, true), '中途離開視為落敗']
+    ? [...quizDuelRuleLines(quizDuel, true), ...RATING_RULE_LINES]
     : [
         '一對一，同時出題、伺服器計時',
         '同分為和局，不比毫秒',
-        '中途離開視為落敗',
+        ...RATING_RULE_LINES,
         `${labels.MULTIPLE_CHOICE}與${labels.TEXT_ENTRY}各自計分、各自排行`,
       ];
   useEffect(() => {
@@ -268,7 +270,11 @@ export default function Ranked() {
               style={{ alignSelf: 'center' }}
             />
           </View>
-          <Track />
+          <SeasonRewardClaim />
+          <View style={{ gap: 8 }}>
+            <Track />
+            <SeasonRewardStrip />
+          </View>
           <Sheet visible={rulesVisible} title={`${labels[mode]}規則`} onClose={() => setRulesVisible(false)}>
             <View style={styles.rules}>
               {ruleLines.map((line) => (

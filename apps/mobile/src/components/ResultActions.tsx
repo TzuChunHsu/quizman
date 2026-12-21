@@ -49,6 +49,6 @@ export function ResultActionRow({ children }: { children: ReactNode }) {
 
 const s = StyleSheet.create({
   deck: { gap: 10 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rowAction: { flexGrow: 1, flexBasis: 96 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 },
+  rowAction: { flexGrow: 1, minWidth: 96 },
 });

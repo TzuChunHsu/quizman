@@ -118,6 +118,7 @@ export interface Me {
     answerMode: AnswerMode;
     rating: number;
     tier: string;
+    division?: 1 | 2 | 3 | null;
     wins: number;
     losses: number;
     draws: number;

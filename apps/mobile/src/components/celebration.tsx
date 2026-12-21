@@ -8,6 +8,7 @@ import { ACHIEVEMENT_BADGE } from '../lib/brand-art';
 import { legendBadges } from '../lib/legend-badges';
 import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
+import { DISPLAY_FONT } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
 import { useClaimLevels, useLevelRewards } from './level-rewards';
 import { ResultAction } from './ResultActions';
@@ -123,26 +124,27 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: '#050914CF' },
   scroll: {
     width: '100%',
-    maxWidth: 440,
-    maxHeight: '100%',
+    maxWidth: 350,
+    maxHeight: '88%',
     flexGrow: 0,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#856735',
-    backgroundColor: stageChrome.shell,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: '#FFC93C',
+    borderBottomWidth: 9,
+    borderBottomColor: '#A95A06',
+    backgroundColor: '#1B2D4E',
   },
   dialog: { padding: 16, gap: 12 },
-  title: { color: stageChrome.gold, fontWeight: '900', fontSize: 22, textAlign: 'center' },
+  title: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 26, textAlign: 'center' },
   stage: {
     width: '100%',
-    height: 152,
+    height: 184,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: stageChrome.panelInset,
     borderRadius: 13,
     overflow: 'hidden',
   },
-  badge: { width: 76, height: 76 },
+  badge: { width: 104, height: 104 },
   level: {
     color: stageChrome.ink,
     fontWeight: '800',

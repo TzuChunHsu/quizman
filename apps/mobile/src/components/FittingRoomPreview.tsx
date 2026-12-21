@@ -227,8 +227,9 @@ function Identity({
           />
         }
       />
-      {hasNameplate(plate?.art, outfit?.cdn) ? (
+      {hasNameplate(plate?.art, outfit?.cdn, plate?.assetId) ? (
         <CosmeticNameplate
+          assetId={plate?.assetId}
           art={plate?.art}
           cdn={outfit?.cdn}
           name={name}

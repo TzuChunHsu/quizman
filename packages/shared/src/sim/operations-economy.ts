@@ -10,7 +10,6 @@ import { MISSION_SEED_POOL } from '../catalog-seed';
 import { DEFAULT_CONFIG, type GameConfig } from '../config/schema';
 import { dealMissions, missionCounts, type MissionDef, type MissionEvent } from '../missions';
 
-/** One day of play; normal ≈ 4–5 games and a short ad session, heavy ≈ 18 games and every ad placement. */
 /** One day of play of a profile; counts are means, the model draws each day around them. */
 export interface PlayProfile {
   name: string;
@@ -30,10 +29,13 @@ export interface PlayProfile {
   dailyGemAds: number;
   doubleAds: number;
   freeRevives: number;
+  /** the highest ranked tier reached in a season */
+  seasonTier: 'GOLD' | 'DIAMOND';
   /** share of days the player opens the game */
   activeShare: number;
 }
 
+/** Normal ≈ 4–5 games and a short ad session, heavy ≈ 18 games and every ad placement. */
 export const PROFILES: readonly PlayProfile[] = [
   {
     name: 'normal',
@@ -51,6 +53,7 @@ export const PROFILES: readonly PlayProfile[] = [
     dailyGemAds: 0.6,
     doubleAds: 0.3,
     freeRevives: 0.5,
+    seasonTier: 'GOLD',
     activeShare: 0.85,
   },
   {
@@ -69,6 +72,7 @@ export const PROFILES: readonly PlayProfile[] = [
     dailyGemAds: 1,
     doubleAds: 3,
     freeRevives: 1,
+    seasonTier: 'DIAMOND',
     activeShare: 1,
   },
 ];
@@ -116,6 +120,7 @@ export function simulateOperations(
     achievements: 0,
     'ranked chests': 0,
     'level rewards': 0,
+    'season rewards': 0,
   };
   const gems: Record<string, number> = {
     'weekly supply': 0,
@@ -127,6 +132,7 @@ export function simulateOperations(
     'weekly missions': 0,
     'ranked chests': 0,
     'level rewards': 0,
+    'season rewards': 0,
   };
   const chests = cfg.rewards.rankedChests;
   let medals = 0;
@@ -276,6 +282,10 @@ export function simulateOperations(
     coins['level rewards']! += milestone ? cfg.xp.milestoneCoins : cfg.xp.levelCoins;
     gems['level rewards']! += milestone ? cfg.xp.milestoneGems : 0;
   }
+  // the season reward, spread over the length of a season
+  const seasonShare = days / cfg.rating.seasonDays;
+  coins['season rewards'] = cfg.rewards.season[p.seasonTier].coins * seasonShare;
+  gems['season rewards'] = cfg.rewards.season[p.seasonTier].gems * seasonShare;
   // achievements reached within the window (claimed once), from the cumulative totals above
   const reached = (metric: string, target: number) => {
     const map: Record<string, number | undefined> = {

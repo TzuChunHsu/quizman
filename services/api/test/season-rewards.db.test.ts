@@ -1,0 +1,116 @@
+/**
+ * Ranked points and season rewards: what a match adds or takes away and why, and one reward per player for the best
+ * tier of a finished season.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { canonicalJson, DEFAULT_CONFIG, sha256 } from '@ka/shared';
+import { rolloverSeason } from '../src/jobs/tasks';
+import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
+
+let h: Harness;
+beforeAll(async () => {
+  h = await setup('seasonrewards');
+  await publishSynthetic(h, { releaseId: 'r-season-1', seq: 1 });
+  await rolloverSeason(h.api, h.clock.now());
+});
+afterAll(async () => h?.close());
+
+const activeSeason = async () =>
+  (
+    await h.admin<{ season_id: string; ends_at: Date }[]>`
+      SELECT season_id, ends_at FROM game.seasons WHERE status = 'ACTIVE'`
+  )[0]!;
+const rate = async (user: string, mode: string, rating: number, peak: number, games: number) =>
+  h.admin`
+    INSERT INTO game.ratings (season_id, answer_mode, user_id, rating, peak_rating, games, wins)
+    VALUES (${(await activeSeason()).season_id}, ${mode}, ${user}, ${rating}, ${peak}, ${games}, ${Math.floor(games / 2)})`;
+const player = async () => {
+  const user = uid();
+  const tok = await token(h, user);
+  expect((await call(h, 'GET', '/v1/me', { token: tok })).status).toBe(200);
+  return { user, tok };
+};
+
+it('moves points by result, win streak, speed and accuracy, and tells the player why', async () => {
+  const [a, b] = [await player(), await player()];
+  const { season_id: seasonId } = await activeSeason();
+  const [winner, loser] = [a.user, b.user];
+  await rate(winner, 'MULTIPLE_CHOICE', 1190, 1190, 12);
+  await rate(loser, 'MULTIPLE_CHOICE', 1210, 1210, 12);
+  await h.admin`UPDATE game.ratings SET current_win_streak = 2 WHERE user_id = ${winner}`;
+  const stats = { answered: 10, validSubmissions: 10, abandoned: false };
+  const req = {
+    matchId: randomUUID(),
+    kind: 'RANKED',
+    answerMode: 'MULTIPLE_CHOICE',
+    seasonId,
+    rulesetHash: 'a'.repeat(64),
+    status: 'COMPLETED',
+    questionCount: 10,
+    endedAt: new Date(h.clock.now()).toISOString(),
+    exposedQuestions: { [winner]: 10, [loser]: 10 },
+    players: [
+      { userId: winner, total: 9000, correct: 9, ...stats, accuracyPct: 90, fastPct: 80 },
+      { userId: loser, total: 3000, correct: 3, ...stats, accuracyPct: 30, fastPct: 0 },
+    ],
+  };
+  await h.admin`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan)
+    VALUES (${req.matchId}, 'RANKED', 'MULTIPLE_CHOICE', 'r-season-1', '{}'::jsonb)`;
+  const summaryHash = await sha256(canonicalJson(req));
+  const settled = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
+  expect(settled.status, JSON.stringify(settled.body.error)).toBe(200);
+  const receipt = async (tok: string) =>
+    (await call(h, 'GET', `/v1/me/matches/${req.matchId}/rewards`, { token: tok })).body.data.receipt.rating;
+  const won = await receipt(a.tok);
+  const codes = won.parts.map((p: { code: string }) => p.code);
+  expect(codes).toEqual(expect.arrayContaining(['BASE', 'STREAK', 'FAST', 'ACCURATE', 'DOMINANT']));
+  expect(won.before).toMatchObject({ rating: 1190 });
+  expect(won.streak).toBe(3);
+  const sum = (r: { parts: { points: number }[] }) => r.parts.reduce((n, p) => n + p.points, 0);
+  expect(won.after.rating - won.before.rating).toBe(sum(won));
+  const lost = await receipt(b.tok);
+  expect(lost.after.rating).toBeLessThan(lost.before.rating);
+  expect(lost.after.rating - lost.before.rating).toBe(sum(lost));
+  expect(lost.parts.map((p: { code: string }) => p.code)).toContain('POOR');
+});
+
+it('pays the best tier of a finished season once, and only to players with enough games', async () => {
+  const [gold, fresh] = [await player(), await player()];
+  const s = DEFAULT_CONFIG.rewards.season;
+  const { season_id: seasonId, ends_at: endsAt } = await activeSeason();
+  // fell back to SILVER after peaking in GOLD; the other mode is lower
+  const goldFloor = DEFAULT_CONFIG.tiers.thresholds[1]!;
+  await rate(gold.user, 'MULTIPLE_CHOICE', goldFloor - 50, goldFloor + 10, s.minGames);
+  await rate(gold.user, 'TEXT_ENTRY', 700, 700, 40);
+  await rate(fresh.user, 'MULTIPLE_CHOICE', 2500, 2500, s.minGames - 1);
+
+  const during = (await call(h, 'GET', '/v1/me/season-rewards', { token: gold.tok })).body.data;
+  expect(during).toMatchObject({ ready: [], current: { tier: 'GOLD', qualified: true }, minGames: s.minGames });
+  expect(during.tiers.map((t: { coins: number }) => t.coins)).toEqual(
+    [...during.tiers.map((t: { coins: number }) => t.coins)].sort((x, y) => x - y),
+  );
+
+  h.clock.t = endsAt.getTime() + 60_000;
+  expect((await rolloverSeason(h.api, h.clock.now())).action).toBe('rolled');
+  // two months later the old session has run out
+  gold.tok = await token(h, gold.user);
+  fresh.tok = await token(h, fresh.user);
+  const view = (await call(h, 'GET', '/v1/me/season-rewards', { token: gold.tok })).body.data;
+  expect(view.ready).toHaveLength(1);
+  expect(view.ready[0]).toMatchObject({ seasonId, tier: 'GOLD', coins: s.GOLD.coins, gems: s.GOLD.gems });
+  expect((await call(h, 'GET', '/v1/me/season-rewards', { token: fresh.tok })).body.data.ready).toEqual([]);
+
+  const wallet = async () => (await call(h, 'GET', '/v1/me', { token: gold.tok })).body.data.wallet;
+  const claim = () =>
+    call(h, 'POST', `/v1/me/season-rewards/${seasonId}/claim`, { token: gold.tok, idem: randomUUID() });
+  const before = await wallet();
+  expect((await claim()).body.data).toMatchObject({ alreadyClaimed: false, tier: 'GOLD', coins: s.GOLD.coins });
+  expect((await claim()).body.data).toMatchObject({ alreadyClaimed: true, coins: 0, gems: 0 });
+  const after = await wallet();
+  expect(after.coins - before.coins).toBe(s.GOLD.coins);
+  expect(after.gems - before.gems).toBe(s.GOLD.gems);
+  expect(
+    (await call(h, 'POST', `/v1/me/season-rewards/${seasonId}/claim`, { token: fresh.tok, idem: randomUUID() })).status,
+  ).toBe(404);
+});

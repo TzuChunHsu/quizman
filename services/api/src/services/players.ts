@@ -4,7 +4,7 @@
  * statsVisibility setting.
  */
 import type { AnySql } from '@ka/db';
-import { tierFor } from '@ka/game-engine';
+import { divisionFor, tierFor } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
 import type { ProfileRow } from './profiles';
 import { activeSeason } from './settlement';
@@ -80,6 +80,7 @@ export async function publicPlayer(
       answerMode: r.answer_mode,
       rating: r.rating,
       tier: tierFor(cfg.tiers, r.rating),
+      division: divisionFor(cfg.tiers, r.rating),
       games: r.games,
       wins: r.wins,
       losses: r.losses,

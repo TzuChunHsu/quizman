@@ -280,10 +280,12 @@ function LobbySeat({
   return (
     <View>
       <PlayerBanner
-        nickname={me ? `${player.nickname}（你）` : player.nickname}
+        nickname={player.nickname}
+        label={me ? `${player.nickname}（你）` : undefined}
         outfit={outfit}
         level={card?.level}
         tier={bestRank(card)?.tier}
+        division={bestRank(card)?.division}
         side={me ? 'red' : 'plain'}
         dim={!player.connected}
         onPress={onPress}
@@ -674,7 +676,16 @@ const useStyles = makeThemedStyles((palette) =>
       zIndex: 4,
     },
     lockText: { color: '#4A2300', fontSize: 12, fontFamily: DISPLAY_FONT },
-    callout: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    callout: {
+      position: 'absolute',
+      left: 2,
+      right: 2,
+      top: '14%',
+      bottom: '14%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: 'rgba(8, 12, 26, 0.4)',
+    },
     calloutText: {
       color: '#FFE27A',
       fontFamily: DISPLAY_FONT,

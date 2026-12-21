@@ -10,12 +10,12 @@ import { RESULT_BANNER, VS_STAGE } from '../lib/battle-art';
 import { RESULT_VERDICT, type ResultOutcome } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { cue } from '../lib/feedback';
-import { rankTierLabel } from '../lib/leaderboard.logic';
+import { rankName } from '../lib/ranked-result.logic';
 import { DISPLAY_FONT, font } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
 import { GOLD, Pop } from './play-feedback';
 import { bestRank, PlayerBanner, usePlayer } from './player-card';
-import { RankBadge } from './rank-badge';
+import { RankPlaceBadge } from './rating-change';
 
 export interface IntroPlayer {
   userId: string;
@@ -105,11 +105,11 @@ function Fighter({ player, side, mode }: { player: IntroPlayer; side: 'red' | 'b
         level={card?.level}
         side={side}
         style={{ minHeight: 100 }}
-        right={rank ? <RankBadge tier={rank.tier} size={74} /> : null}
+        right={rank ? <RankPlaceBadge tier={rank.tier} division={rank.division} size={74} /> : null}
       />
       <Text style={styles.record}>
         {rank
-          ? `${rankTierLabel(rank.tier) ?? ''}　${rank.rating} 分　${rank.wins} 勝 ${rank.losses} 敗`
+          ? `${rankName(rank.tier, rank.division)}　${rank.rating} 分　${rank.wins} 勝 ${rank.losses} 敗`
           : card
             ? '本季首戰'
             : ' '}
@@ -164,7 +164,17 @@ export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
 
 const styles = StyleSheet.create({
   intro: { flex: 1, justifyContent: 'center', gap: 10, paddingVertical: 8 },
-  caption: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
+  caption: {
+    color: GOLD,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.title,
+    alignSelf: 'center',
+    backgroundColor: '#0C1422CC',
+    paddingHorizontal: 18,
+    paddingVertical: 5,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   clash: { height: 128, marginHorizontal: -16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   vs: {
     color: '#FFFFFF',

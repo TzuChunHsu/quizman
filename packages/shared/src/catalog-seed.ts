@@ -93,7 +93,8 @@ export type TitleChannel =
   | 'REDEEM'
   | 'MAIL'
   | 'STARTER_PACK'
-  | 'REFERRAL';
+  | 'REFERRAL'
+  | 'SEASON';
 export interface SeedTitle {
   id: string;
   name: string;
@@ -346,6 +347,26 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
 ];
 
+/** Ranked season rewards (config rewards.season): never sold, granted when a season reward is opened. */
+export const SEASON_ITEMS = [
+  {
+    id: 'frame-ranked-season',
+    type: 'frame',
+    name: '賽季榮耀',
+    description: '賽季結束時達到金牌以上的頭像框。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 219,
+  },
+  {
+    id: 'nameplate-ranked-season',
+    type: 'nameplate',
+    name: '賽季榮耀名牌',
+    description: '賽季結束時達到鑽石以上的名牌。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 319,
+  },
+];
+
 /** Where each existing non-title cosmetic can also be obtained besides the shop (operations-ready §5). */
 export const EXTRA_CHANNELS: Record<string, TitleChannel[]> = {
   // the weekly chest's fixed rotation (config missions.weeklyDesignatedItems)
@@ -515,6 +536,7 @@ export function shopTerms(
   item: { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] },
   priceOf: (id: string) => SeedPrice | null,
 ): Record<string, unknown> {
+  if (SEASON_ITEMS.some((x) => x.id === item.id)) return { unlock_only: true, acquisition: ['SEASON'] };
   if (FREE_DEFAULT_ITEMS.includes(item.id)) return { is_default: true, price: null, currency: null };
   const extra = EXTRA_CHANNELS[item.id] ?? [];
   if (item.type === 'bundle') {
@@ -635,7 +657,12 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       status: 'draft',
     } as Record<string, unknown>,
   }));
-  const shopRows: SeedRow[] = [...kept, ...titleRows];
+  const seasonRows = SEASON_ITEMS.filter((x) => !shopIds.has(x.id)).map((x) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: { ...x, asset_id: x.id, status: 'draft' } as Record<string, unknown>,
+  }));
+  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

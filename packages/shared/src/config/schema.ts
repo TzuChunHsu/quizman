@@ -17,6 +17,7 @@ import {
   DEFAULT_CLASSIC_RULES,
   DEFAULT_CREDIT_POLICY,
   DEFAULT_MATCHMAKING_RULES,
+  DEFAULT_PERFORMANCE_RULES,
   DEFAULT_RATING_RULES,
   DEFAULT_TIER_RULES,
   DEFAULT_TOPIC_RULES,
@@ -243,12 +244,71 @@ export const RankedSchema = z
       ctx.addIssue({ code: 'custom', message: 'difficulty weights must sum to 100', path: ['difficultyWeights'] });
   });
 
+const points = int(0, 50);
+const pct = int(0, 200);
+export const PerformanceSchema = z.strictObject({
+  placementGames: int(0, 20),
+  placementKPct: int(100, 300),
+  streak3: points,
+  streak5: points,
+  streak8: points,
+  fastSharePct: pct,
+  fastPoints: points,
+  accuratePct: pct,
+  accuratePoints: points,
+  poorPct: pct,
+  poorPoints: points,
+  closePct: pct,
+  closePoints: points,
+  dominantPct: pct,
+  dominantPoints: points,
+  breakerPoints: points,
+  leavePenalty: points,
+  maxBonus: points,
+  maxMalus: points,
+  highTierPct: pct,
+});
+
+const SeasonPrize = z.strictObject({
+  coins: int(0, 20_000),
+  gems: int(0, 2000),
+  /** cosmetics from the published catalog; an id that is not there is skipped */
+  items: z.array(z.string().regex(/^[a-z0-9_-]{1,64}$/)).max(5),
+});
+export const SeasonRewardSchema = z.strictObject({
+  /** ranked games needed in the season */
+  minGames: int(1, 100),
+  BRONZE: SeasonPrize,
+  SILVER: SeasonPrize,
+  GOLD: SeasonPrize,
+  PLATINUM: SeasonPrize,
+  DIAMOND: SeasonPrize,
+  MASTER: SeasonPrize,
+  GRANDMASTER: SeasonPrize,
+  LEGEND: SeasonPrize,
+});
+const SEASON_FRAME = 'frame-ranked-season';
+const SEASON_PLATE = 'nameplate-ranked-season';
+export const DEFAULT_SEASON_REWARDS: z.infer<typeof SeasonRewardSchema> = {
+  minGames: 10,
+  BRONZE: { coins: 100, gems: 0, items: [] },
+  SILVER: { coins: 300, gems: 10, items: [] },
+  GOLD: { coins: 600, gems: 20, items: [SEASON_FRAME] },
+  PLATINUM: { coins: 1000, gems: 40, items: [SEASON_FRAME] },
+  DIAMOND: { coins: 1500, gems: 70, items: [SEASON_FRAME, SEASON_PLATE] },
+  MASTER: { coins: 2200, gems: 110, items: [SEASON_FRAME, SEASON_PLATE] },
+  GRANDMASTER: { coins: 3000, gems: 160, items: [SEASON_FRAME, SEASON_PLATE] },
+  LEGEND: { coins: 4000, gems: 240, items: [SEASON_FRAME, SEASON_PLATE] },
+};
+
 export const RatingSchema = z.strictObject({
   initial: int(0, 5000),
   k: int(8, 64),
   floor: int(0, 5000),
   softResetFactor: z.number().min(0).max(1),
   seasonDays: int(14, 120),
+  /** how the match was played moves a few points on top of Elo */
+  performance: PerformanceSchema.default(DEFAULT_PERFORMANCE_RULES),
 });
 
 export const TierSchema = z
@@ -301,6 +361,10 @@ export const RewardsSchema = z
       })
       .optional(),
     friendMatch: int(0, 1000),
+    /** 經典十題 pays by correct answers instead of the first survival levels (0 = pay it like a survival level) */
+    tenCoinsPerCorrect: int(0, 100).default(2),
+    /** season-end reward by the highest tier of the season; paid once per player, in the better of the two modes */
+    season: SeasonRewardSchema.default(DEFAULT_SEASON_REWARDS),
     /** first place in a friend room; everyone else gets friendMatch */
     friendWin: int(0, 1000).default(20),
     friendDailyCap: int(0, 10_000),
@@ -1119,7 +1183,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     difficultyWeights: { ...RANKED_DIFFICULTY_WEIGHTS },
     minUniquePerMode: 600,
   },
-  rating: { ...DEFAULT_RATING_RULES },
+  rating: { ...DEFAULT_RATING_RULES, performance: DEFAULT_PERFORMANCE_RULES },
   tiers: { ...DEFAULT_TIER_RULES },
   xp: { ...DEFAULT_XP_RULES },
   rewards: {
@@ -1137,6 +1201,8 @@ export const DEFAULT_CONFIG: GameConfig = {
       repeat: { coins: 50, gems: 3 },
     },
     friendMatch: 5,
+    tenCoinsPerCorrect: 2,
+    season: DEFAULT_SEASON_REWARDS,
     friendWin: 20,
     friendDailyCap: 60,
     firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },

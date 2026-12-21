@@ -690,7 +690,7 @@ function RunScreen({ runId }: { runId: string }) {
     <ResultAction primary label="下一題" onPress={start} busy={busy} />
   ) : canAdvance ? (
     <Button
-      label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel ? '直接下一關' : '下一題'}
+      label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel && !ten ? '前往下一關' : '下一題'}
       onPress={start}
       busy={busy || stamp}
     />

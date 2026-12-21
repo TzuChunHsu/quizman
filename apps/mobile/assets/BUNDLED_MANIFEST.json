@@ -25,6 +25,12 @@
       "origin": "audio"
     },
     {
+      "path": "audio/bgm_final.m4a",
+      "sha256": "55eb541f8b00328192947882b2044e35a80dd4c63796776d924ccef4c08ac919",
+      "bytes": 86499,
+      "origin": "audio"
+    },
+    {
       "path": "audio/bgm_friends.m4a",
       "sha256": "896f0d15951664070802fc405049d2ebb99c96029b21ff09f9fc5da31215864c",
       "bytes": 53636,
@@ -50,8 +56,8 @@
     },
     {
       "path": "audio/bgm_stage.m4a",
-      "sha256": "70d4a17abb3e7d07ee5b5df0129990ae66f3b28a86d0d263d4f8e570ff893bc1",
-      "bytes": 101475,
+      "sha256": "94205c2f4c1a09450edbd1ff1d1e54019015bbc69a334a8b38b1481090b94c31",
+      "bytes": 191735,
       "origin": "audio"
     },
     {
@@ -236,8 +242,8 @@
     },
     {
       "path": "audio/manifest.json",
-      "sha256": "d970b2b5d779e866b4231522f4bfbbbd32b4b843624660eb585f999abd23972e",
-      "bytes": 11926,
+      "sha256": "0496dc84d4a8d3a466f50e2912a17a88c31f6364624ee38dfb8f0722092a6a8b",
+      "bytes": 12173,
       "origin": "audio"
     },
     {
@@ -1009,6 +1015,24 @@
       "origin": "r4"
     },
     {
+      "path": "r4/ranked-season-plate-left.webp",
+      "sha256": "501262a321651433a22a97b1dc2fa242e1fee89689da5b1c2ae02e1325718043",
+      "bytes": 4370,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-season-plate-mid.webp",
+      "sha256": "07fb77bf463fb50b1571361f5e05e92d845ea9a1ee94442d4b2648008e46e63a",
+      "bytes": 1058,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-season-plate-right.webp",
+      "sha256": "c7712dd41903dd79860356270a356e9aeb77c1fef831e0f12185978252aabf7f",
+      "bytes": 13094,
+      "origin": "r4"
+    },
+    {
       "path": "r4/reward-chest-coins.webp",
       "sha256": "5ba99b43b5ab0e6b40c6ba09e66473057f429a03dcc0a5a84a955ed7cdfcee0e",
       "bytes": 59872,
@@ -1228,18 +1252,6 @@
       "path": "round3/arena-queue-alert.still.webp",
       "sha256": "acadea52fe25cc7ac7a53a45fd844efac6e44a10a89e8d5731273f2d470ed90b",
       "bytes": 6216,
-      "origin": "round3"
-    },
-    {
-      "path": "round3/arena-quick-tug.sprite.webp",
-      "sha256": "8aaf4be40321952cf047efd4d073e4e9646d69c1f5d39adf33eb46c0227a2d3d",
-      "bytes": 22498,
-      "origin": "round3"
-    },
-    {
-      "path": "round3/arena-quick-tug.still.webp",
-      "sha256": "6527d049016612a471cf76a52094923c344f6c4d575bb5587a4d5053ec47c59e",
-      "bytes": 3408,
       "origin": "round3"
     },
     {

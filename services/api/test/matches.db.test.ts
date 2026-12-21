@@ -156,7 +156,7 @@ describe('reconnect tickets', () => {
 });
 
 describe('ranked', () => {
-  it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and Elo-symmetric', async () => {
+  it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and moves both ratings', async () => {
     const a = uid();
     const b = uid();
     const locks = [];
@@ -271,9 +271,10 @@ describe('ranked', () => {
     const ratings = await h.admin<
       { user_id: string; rating: number }[]
     >`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`;
-    expect(ratings.map((r) => r.rating)).toEqual([1016, 984]);
+    // Elo ±16, half as much again in placement, and +2 for a win by half as many points again
+    expect(ratings.map((r) => r.rating)).toEqual([1026, 976]);
     const board = await call(h, 'GET', '/v1/leaderboards/ranked?answerMode=MULTIPLE_CHOICE');
-    expect(board.body.data.entries.map((e: any) => e.rating)).toEqual([1016, 984]);
+    expect(board.body.data.entries.map((e: any) => e.rating)).toEqual([1026, 976]);
     expect(JSON.stringify(board.body.data)).not.toContain(a); // no user ids on public boards
     const [{ n } = { n: -1 }] = await h.admin<
       { n: number }[]
@@ -287,8 +288,8 @@ describe('ranked', () => {
         seasonId: season,
         current: true,
         answerMode: 'MULTIPLE_CHOICE',
-        rating: 1016,
-        peakRating: 1016,
+        rating: 1026,
+        peakRating: 1026,
         wins: 1,
         losses: 0,
         winRatePct: 100,
@@ -298,7 +299,7 @@ describe('ranked', () => {
     ]);
     const theirs = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, b) });
     expect(theirs.body.data.seasons[0]).toMatchObject({
-      rating: 984,
+      rating: 976,
       peakRating: 1000,
       winRatePct: 0,
       currentWinStreak: 0,
@@ -306,7 +307,7 @@ describe('ranked', () => {
     const hist = await call(h, 'GET', '/v1/me/history?type=MATCH&mode=RANKED', { token: await token(h, a) });
     expect(hist.body.data.runs).toEqual([]);
     expect(hist.body.data.matches).toEqual([
-      expect.objectContaining({ match_id: matchId, rating_delta: 16, rating_after: 1016, outcome: 'WIN', players: 2 }),
+      expect.objectContaining({ match_id: matchId, rating_delta: 26, rating_after: 1026, outcome: 'WIN', players: 2 }),
     ]);
     expect(JSON.stringify(hist.body.data)).not.toContain(b);
     const stats = await call(h, 'GET', '/v1/me/stats', { token: await token(h, b) });

@@ -5,8 +5,9 @@
  * confirmed before charging. Platform purchases live on the store page (app/store.tsx).
  *
  * Owner 2026-12-21: three small tabs (每日 / 每週 / 常駐, plus 限時 while an event runs) instead of stacked shelves.
- * Tapping a card opens it on the player's current look without changing what is equipped, with the price on the key; after a purchase the player is offered to wear it straight away. The rotating shelves
- * at the top only choose which catalog items to feature; prices, availability and ownership stay the catalog's.
+ * Tapping a card opens it on the player's current look without changing what is equipped, with the price on the key;
+ * after a purchase the player is offered to wear it straight away. The rotating tabs only choose which catalog items
+ * to feature; prices, availability and ownership stay the catalog's.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -930,7 +931,7 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 6,
     },
     itemPressed: { transform: [{ translateY: 3 }], opacity: 0.94 },
-    pedestal: { height: 124, alignItems: 'center', justifyContent: 'center', paddingTop: 10 },
+    pedestal: { height: 124, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 10 },
     preview: { height: '100%', width: '88%', alignItems: 'center', justifyContent: 'center' },
     noArt: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     sale: {

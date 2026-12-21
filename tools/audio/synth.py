@@ -736,15 +736,124 @@ def contest_loop(bpm, style, roots, chord_voicings, hook):
     return loop
 
 
+def power_guitar(n, dur, mute=False):
+    """Root, fifth and octave through a soft clipper: a palm-muted chug or a ringing chord."""
+    t = t_axis(dur)
+    x = np.zeros_like(t)
+    for shift, level in ((0, 1.0), (7, .74), (12, .56)):
+        f = note(n + shift)
+        for cents in (-.0035, .0032):
+            p = 2 * np.pi * f * (1 + cents) * t
+            x += level * sum(np.sin(k * p) / k for k in range(1, 9))
+    x = lowpass(np.tanh(2.6 * x), 2100 if mute else 3700)
+    x = highpass(x, 95)
+    if mute:
+        return x * env_perc(len(x), .003, .060) * env_adsr(len(x), .002, .02, .9, .02)
+    return x * env_adsr(len(x), .004, .09, .78, min(.12, dur * .3))
+
+
+def hero_lead(n, dur):
+    """The tune: a bright double-tracked lead that slides up into the note and opens a late vibrato."""
+    t = t_axis(dur)
+    f = note(n) * (1 - .055 * np.exp(-t * 46)) * (1 + .0052 * np.sin(2 * np.pi * 5.7 * t) * np.clip((t - .14) * 6, 0, 1))
+    p = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(np.sin(k * p) / k for k in range(1, 8)) + .55 * np.sin(p * 1.0045 + .7) + .3 * np.sin(p * 2.006)
+    return lowpass(np.tanh(1.5 * x), 5200) * env_adsr(len(t), .007, .07, .8, min(.10, dur * .3))
+
+
+def crash():
+    d = 1.15
+    x = highpass(noise(d), 2600)
+    return x * env_perc(len(x), .003, .33) * env_adsr(len(x), .002, .1, .9, .2)
+
+
+def battle_loop(bpm, sections, fills):
+    """Driving eighths: galloping guitars and bass, a four-on-the-floor kick under a hard backbeat, and one tune."""
+    beat = 60 / bpm
+    out = canvas(4 * beat * len(sections))
+    lead_bus = np.zeros_like(out)
+    kick, snare, clap, tom, hat, cym = arena_kick(), arena_snare(), contest_clap(), contest_tom(), cymbal_brush(), crash()
+    chug = {}
+    for bar, (root, held, tune) in enumerate(sections):
+        at = 4 * beat * bar
+
+        def put(data, step, gain, target=out):
+            loop_note(target, data, at + step * beat, gain)
+
+        if bar % 4 == 0:
+            put(cym, 0, .34)
+        for step in (0, 1, 2, 3):
+            put(kick, step, .55)
+        for step in ((1.5, 2.75) if bar % 2 else (2.5,)):
+            put(kick, step, .38)
+        for step in (1, 3):
+            put(snare, step, .50)
+            put(clap, step + .006, .26)
+        for i in range(8):
+            put(hat, i * .5, .17 if i % 2 else .10)
+        # the gallop: one eighth and two sixteenths
+        for q in range(4):
+            for sub in (0, .5, .75):
+                key = root
+                chug.setdefault(key, power_guitar(root + 12, beat * .30, mute=True))
+                if not held:
+                    put(chug[key], q + sub, .27 if sub == 0 else .20)
+                put(arena_bass(root, beat * (.44 if sub == 0 else .22), bright=.42), q + sub, .32 if sub == 0 else .22)
+        if held:
+            put(power_guitar(root + 12, beat * 1.9), 0, .20)
+            put(power_guitar(root + 12, beat * 1.4), 2, .20)
+        for step, pitch, length in tune:
+            data = hero_lead(pitch, beat * length)
+            put(data, step, .185, lead_bus)
+            put(hero_lead(pitch - 12, beat * length), step, .065, lead_bus)
+        if bar in fills:
+            for i, step in enumerate((2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75)):
+                put(tom if i < 5 else snare, step, .24 + .030 * i)
+    out += lead_bus + .24 * np.roll(lead_bus, round(SR * beat * .75)) + .10 * np.roll(lead_bus, round(SR * beat * 1.5))
+    loop = np.roll(finish(np.tanh(1.32 * out), .82, tail=0), round(SR * .016))
+    n = round(SR * .012)
+    edge = np.sin(np.linspace(0, np.pi / 2, n)) ** 2
+    loop[:n] *= edge
+    loop[-n:] *= edge[::-1]
+    return loop
+
+
 def bgm_stage():
-    # Redline Round: tournament brass and stop/start drums, with a brief harmony lift at bar nine.
-    roots = (38, 38, 34, 36, 38, 41, 34, 33, 38, 36, 34, 33, 38, 41, 34, 33)
-    brass = ((53, 57, 62), (55, 60, 65), (53, 58, 62), (55, 60, 64))
-    hook = (((.30, 62, .39), (1.25, 65, .35), (2.92, 57, .39)),
-            ((1.48, 60, .27),), ((.30, 62, .35), (1.75, 70, .26), (2.55, 69, .31)), (),
-            ((.30, 62, .39), (1.25, 65, .35), (2.92, 74, .32)),
-            ((.30, 72, .33), (3.18, 69, .30)), ((1.16, 65, .29), (2.70, 62, .30)), ())
-    return contest_loop(148, "ranked", roots, brass, hook)
+    # Red Corner, Blue Corner: D minor, four bars of threat, then the tune climbs for eight and turns back for four.
+    sections = [
+        (38, False, ()),
+        (38, False, ((3.0, 69, .45), (3.5, 72, .45))),
+        (34, False, ((0, 74, 1.4), (1.5, 72, .45), (2, 70, .9), (3, 69, .9))),
+        (36, False, ((0, 72, 1.4), (1.5, 69, .45), (2, 67, 1.8))),
+        (38, True, ((0, 74, .7), (.75, 74, .7), (1.5, 77, .9), (2.5, 76, .45), (3, 74, .9))),
+        (34, True, ((0, 77, .7), (.75, 77, .7), (1.5, 81, 1.4), (3, 79, .9))),
+        (41, True, ((0, 81, .7), (.75, 79, .7), (1.5, 77, .9), (2.5, 79, .45), (3, 81, .9))),
+        (36, True, ((0, 79, 1.4), (1.5, 76, .9), (2.5, 72, 1.4))),
+        (38, True, ((0, 74, .7), (.75, 74, .7), (1.5, 77, .9), (2.5, 79, .45), (3, 81, .9))),
+        (34, True, ((0, 82, 1.4), (1.5, 81, .45), (2, 79, .9), (3, 77, .9))),
+        (43, True, ((0, 79, .7), (.75, 81, .7), (1.5, 82, .9), (2.5, 81, .45), (3, 79, .9))),
+        (33, True, ((0, 81, 1.9), (2, 76, .9), (3, 73, .9))),
+        (38, False, ((0, 74, 1.9),)),
+        (34, False, ((1.5, 70, .45), (2, 74, .9), (3, 77, .9))),
+        (36, False, ((0, 76, 1.4), (1.5, 72, 1.4))),
+        (33, False, ((0, 73, 1.4), (1.5, 76, .45), (2, 69, 1.8))),
+    ]
+    return battle_loop(156, sections, fills=(3, 7, 11, 15))
+
+
+def bgm_final():
+    # Last Pull: the same tune a tone higher and faster, no quiet bars, for the multiplied questions at the end.
+    sections = [
+        (40, True, ((0, 76, .45), (.5, 79, .45), (1, 83, .9), (2, 81, .45), (2.5, 79, .45), (3, 78, .9))),
+        (36, True, ((0, 79, .45), (.5, 81, .45), (1, 84, .9), (2, 83, .45), (2.5, 81, .45), (3, 79, .9))),
+        (43, True, ((0, 83, .7), (.75, 83, .7), (1.5, 86, .9), (2.5, 84, .45), (3, 83, .9))),
+        (38, True, ((0, 81, 1.4), (1.5, 78, .45), (2, 81, .9), (3, 86, .9))),
+        (40, True, ((0, 88, 1.4), (1.5, 86, .45), (2, 83, .9), (3, 79, .9))),
+        (36, True, ((0, 84, .7), (.75, 83, .7), (1.5, 79, .9), (2.5, 81, .45), (3, 83, .9))),
+        (33, True, ((0, 84, .7), (.75, 81, .7), (1.5, 84, .9), (2.5, 86, .45), (3, 88, .9))),
+        (35, True, ((0, 87, 1.4), (1.5, 83, .45), (2, 81, .45), (2.5, 78, .45), (3, 75, .9))),
+    ]
+    return battle_loop(172, sections, fills=(3, 7))
 
 
 def bgm_solo():
@@ -828,7 +937,8 @@ CATALOG: dict[str, tuple[str, str, object]] = {
     "cs_first_out": ("逛三園：第一位淘汰", "sfx", sfx_cs_first_out),
     "cs_record": ("逛三園：類別紀錄", "sfx", sfx_cs_record),
     "bgm_lobby": ("大廳配樂（循環）", "music", bgm_lobby),
-    "bgm_stage": ("排位競技配樂（循環）", "music", bgm_stage),
+    "bgm_stage": ("對戰配樂（循環）", "music", bgm_stage),
+    "bgm_final": ("加倍題配樂（循環）", "music", bgm_final),
     "bgm_solo": ("單人挑戰配樂（循環）", "music", bgm_solo),
     "bgm_friends": ("好友對戰配樂（循環）", "music", bgm_friends),
     "bgm_results": ("結算配樂（循環）", "music", bgm_results),
@@ -849,8 +959,10 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 
 def encode(src: Path, dst: Path, kind: str) -> None:
-    is_gameplay = dst.stem in {"bgm_stage", "bgm_solo", "bgm_friends"}
-    bitrate = "30k" if is_gameplay else "46k" if kind == "music" else "48k"
+    is_gameplay = dst.stem in {"bgm_solo", "bgm_friends"}
+    # distorted guitars and cymbals need more room than the lighter loops
+    is_battle = dst.stem in {"bgm_stage", "bgm_final"}
+    bitrate = "30k" if is_gameplay else "60k" if is_battle else "46k" if kind == "music" else "48k"
     rate = "32000" if kind == "music" and not is_gameplay else "24000"
     dst.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(

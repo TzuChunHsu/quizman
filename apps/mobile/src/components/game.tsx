@@ -198,7 +198,18 @@ export function PlayerHud({
 }
 
 /** A round icon button on the navy HUD with an optional red count badge (the mailbox envelope). */
-export function HudIconButton({ label, badge, onPress }: { label: string; badge: string | null; onPress: () => void }) {
+export function HudIconButton({
+  label,
+  short = label,
+  badge,
+  onPress,
+}: {
+  label: string;
+  /** the two characters printed on the key */
+  short?: string;
+  badge: string | null;
+  onPress: () => void;
+}) {
   const palette = usePalette();
   const styles = useStyles();
   return (
@@ -210,7 +221,7 @@ export function HudIconButton({ label, badge, onPress }: { label: string; badge:
       style={({ pressed }) => [styles.hudIconButton, pressed && { opacity: 0.7 }]}
     >
       <Text allowFontScaling={false} style={styles.hudIconText}>
-        {label.slice(0, 2)}
+        {short}
       </Text>
       {badge ? (
         <View style={styles.hudBadge}>
@@ -300,9 +311,10 @@ export function StudentId({
           avatar
         )}
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn) ? (
+          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId) ? (
             <CosmeticNameplate
               name={name}
+              assetId={outfit?.nameplate?.assetId}
               art={outfit?.nameplate?.art}
               cdn={outfit?.cdn}
               title={outfit?.title?.name}
@@ -845,7 +857,9 @@ const useStyles = makeThemedStyles((palette) =>
     vsCaption: { color: broadcast.soft, fontSize: font.caption, textAlign: 'center' },
     scrim: { flex: 1, backgroundColor: palette.scrim },
     sheet: {
-      backgroundColor: palette.plaster,
+      backgroundColor: '#1B2D4E',
+      borderTopWidth: 3,
+      borderColor: '#5B7DB8',
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,
       padding: space.xl,
@@ -862,12 +876,14 @@ const useStyles = makeThemedStyles((palette) =>
     },
     dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
     dialog: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
+      backgroundColor: '#1B2D4E',
+      borderRadius: 26,
       padding: space.xl,
       gap: space.md,
-      borderBottomWidth: lip.lg,
-      borderBottomColor: palette.navy,
+      borderWidth: 2.5,
+      borderColor: '#5B7DB8',
+      borderBottomWidth: 8,
+      borderBottomColor: '#0D1729',
     },
     cost: {
       flexDirection: 'row',

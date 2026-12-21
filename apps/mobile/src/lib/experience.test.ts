@@ -9,7 +9,6 @@ import {
   parseExperience,
   rankProgressText,
   rotationShelves,
-  settlementHighlights,
   shareText,
   shouldShowSupplyPopup,
   supplyPopupKey,
@@ -165,14 +164,6 @@ describe('ranked progress (§15)', () => {
     expect(rankProgressText({ tier: 'LEGEND', nextTier: null, pointsToNext: null, progressPct: 100 })).toContain(
       '最高',
     );
-  });
-  it('leads with a promotion and keeps at most three lines', () => {
-    const lines = settlementHighlights(
-      { tier: 'SILVER', nextTier: null, pointsToNext: null, progressPct: 0 },
-      { tier: 'GOLD', nextTier: 'PLATINUM', pointsToNext: 20, progressPct: 80 },
-      4,
-    );
-    expect(lines).toEqual(['升上金段位！', '4 連勝中', '離白金只差 20 分']);
   });
 });
 

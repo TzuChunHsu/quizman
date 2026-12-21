@@ -14,6 +14,7 @@ import { Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../..
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
 import { ReferralPrompt } from '../../src/components/referral-entry';
+import { SeasonRewardClaim } from '../../src/components/season-rewards';
 import { LevelRewards } from '../../src/components/level-rewards';
 import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
@@ -189,7 +190,12 @@ export default function HomeScreen() {
                   onPress={() => router.push('/missions' as never)}
                 />
               ) : null}
-              <HudIconButton label="官方信箱" badge={badgeText(mailCount.data)} onPress={() => router.push('/mail')} />
+              <HudIconButton
+                label="官方信箱"
+                short="信箱"
+                badge={badgeText(mailCount.data)}
+                onPress={() => router.push('/mail')}
+              />
             </View>
           }
           note={
@@ -239,12 +245,12 @@ export default function HomeScreen() {
             />
           )}
           {c && noCredits ? (
-            <Text style={styles.costHint}>
-              {names.play_credit}用完了，
-              <Text style={styles.link} onPress={() => setLowSparks(true)}>
-                看看還能做什麼
-              </Text>
-            </Text>
+            <Button
+              label={`${names.play_credit}用完了，看看還能做什麼`}
+              kind="secondary"
+              compact
+              onPress={() => setLowSparks(true)}
+            />
           ) : null}
 
           <View style={styles.corridor}>
@@ -287,14 +293,15 @@ export default function HomeScreen() {
               />
             </Pressable>
           )}
+          <SeasonRewardClaim />
           <LevelRewards />
           <Goal />
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
-              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
               {!m.isGuest && liveops.data.weeklySupply && !liveops.data.weeklySupply.claimedToday && (
                 <SupplyCard liveops={liveops.data} onMessage={setMsg} />
               )}
+              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
               <ClubCard liveops={liveops.data} onOpenStore={() => router.push('/store')} onMessage={setMsg} />
             </View>
           ) : null}
@@ -330,9 +337,7 @@ export default function HomeScreen() {
               <Display size={font.lead} color={ink.ink} header style={{ flex: 1 }}>
                 熱門主題
               </Display>
-              <Text onPress={() => router.push('/topics')} style={styles.more} accessibilityRole="link">
-                全部主題
-              </Text>
+              <Button label="全部主題" kind="quiet" compact onPress={() => router.push('/topics')} />
             </View>
           )}
         </View>
@@ -432,13 +437,10 @@ const useStyles = makeThemedStyles((palette) =>
     },
     signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: palette.chalk },
     boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-    costHint: { textAlign: 'center', color: ink.soft, fontSize: font.small },
-    link: { color: ink.gold, fontWeight: '800', textDecorationLine: 'underline' },
     corridor: { flexDirection: 'row', gap: 10 },
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
     sectionBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: ink.gold },
-    more: { color: ink.gold, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   }),
 );

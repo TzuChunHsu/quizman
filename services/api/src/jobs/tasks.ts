@@ -2,6 +2,7 @@
  * Scheduled maintenance (Worker cron, plan §06 jobs, T02B-07, T05-06, T10-05). Every task is idempotent and bounded,
  * so overlapping or repeated cron invocations are safe. Consumer of config.rating (season length, soft reset) and config.ops.
  */
+import { writeSeasonRewards } from '../services/season-rewards';
 import {
   historyDue,
   reconcileHeld,
@@ -27,7 +28,7 @@ import { backfillFriendCodes, eraseSocial, pruneSocial } from '../services/socia
 import { referralTick } from '../services/referral';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
-import { supportRequestsPresent } from '../services/schema-caps';
+import { seasonRewardsPresent, supportRequestsPresent } from '../services/schema-caps';
 import { revokeAppleTokensForDeletedAccounts } from '../services/apple-signin-tokens';
 import type { AppleSignInClient } from '../services/apple/sign-in';
 import {
@@ -305,6 +306,7 @@ export async function rolloverSeason(sql: Sql, now: number) {
     const end = new Date(start.getTime() + config.rating.seasonDays * DAY);
     const seasonId = newId();
     if (cur) await tx`UPDATE game.seasons SET status = 'FINALIZED' WHERE season_id = ${cur.season_id}`;
+    const rewarded = cur ? await writeSeasonRewards(tx, config, cur.season_id) : 0;
     const n = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM game.seasons`;
     await tx`INSERT INTO game.seasons (season_id, name, starts_at, ends_at, status, ruleset_hash)
              VALUES (${seasonId}, ${`S${(n[0]?.n ?? 0) + 1}`}, ${start}, ${end}, 'ACTIVE', ${configHash})`;
@@ -325,7 +327,7 @@ export async function rolloverSeason(sql: Sql, now: number) {
         carried += res.count;
       }
     }
-    return { action: cur ? ('rolled' as const) : ('created' as const), seasonId, carried };
+    return { action: cur ? ('rolled' as const) : ('created' as const), seasonId, carried, rewarded };
   });
 }
 
@@ -343,6 +345,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await eraseActivity(tx, j.user_id);
       await eraseSocial(tx, j.user_id); // friends, requests, invitations, presence; open referral bindings voided
       await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
+      if (await seasonRewardsPresent(tx)) await tx`DELETE FROM game.season_rewards WHERE user_id = ${j.user_id}`;
       {
         // V7 §21: saved outfits and the rename history are personal and have no legal retention need
         await tx`DELETE FROM game.appearance_presets WHERE user_id = ${j.user_id}`;

@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ARENA_MAIN } from '../lib/battle-art';
+import { Button } from './ui';
 import { StageMark } from './StageMark';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -159,29 +160,13 @@ export function Hero({
             {compact ? cost : `經典闖關 · ${cost}`}
           </Text>
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={'開始經典闖關 ' + (cost ?? '')}
+        <Button
+          label="開始闖關"
+          compact={compact}
           disabled={preview}
-          onPress={onStart}
-          style={({ pressed }) => ({
-            minHeight: 44,
-            backgroundColor: ink.action,
-            borderRadius: 10,
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(255, 255, 255, 0.32)',
-            borderBottomWidth: 4,
-            borderBottomColor: '#8F2910',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transform: [{ scale: pressed ? 0.978 : 1 }],
-            opacity: pressed ? 0.92 : 1,
-          })}
-        >
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[s.label, { fontFamily: DISPLAY_FONT, fontSize: 18 }]}>
-            開始闖關
-          </Text>
-        </Pressable>
+          accessibilityHint={cost ? `經典闖關，${cost}` : undefined}
+          onPress={() => onStart?.()}
+        />
       </View>
     </View>
   );

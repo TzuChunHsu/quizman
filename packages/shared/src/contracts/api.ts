@@ -253,6 +253,9 @@ export const SettlementPlayerZ = z.strictObject({
   answered: z.number().int().min(0),
   validSubmissions: z.number().int().min(0),
   abandoned: z.boolean(),
+  /** ranked quiz: correct share of the questions shown, and the share of correct answers in the first third of the time */
+  accuracyPct: z.number().int().min(0).max(100).optional(),
+  fastPct: z.number().int().min(0).max(100).optional(),
 });
 export const SettlementReqZ = z.strictObject({
   matchId: uuid,

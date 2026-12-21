@@ -385,11 +385,7 @@ export function Banner({
   return (
     <View style={[styles.banner, { backgroundColor: map.bg }]} accessibilityLiveRegion="polite">
       <Text style={[{ color: map.fg, flex: 1, fontWeight: '600' }, f]}>{text}</Text>
-      {action ? (
-        <Text accessibilityRole="button" onPress={action.onPress} style={[styles.bannerAction, { color: map.fg }]}>
-          {action.label}
-        </Text>
-      ) : null}
+      {action ? <Button label={action.label} kind="secondary" compact onPress={action.onPress} /> : null}
     </View>
   );
 }
@@ -539,7 +535,6 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
       paddingVertical: space.sm + 2,
     },
-    bannerAction: { fontWeight: '800', textDecorationLine: 'underline', padding: space.xs },
     stamp: {
       borderWidth: 3,
       borderRadius: radius.md,

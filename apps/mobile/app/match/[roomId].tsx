@@ -18,9 +18,11 @@ import { ErrorView } from '../../src/components/campus';
 import { Dialog } from '../../src/components/game';
 import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
 import { PlayerSheet } from '../../src/components/player-card';
+import { RatingChange } from '../../src/components/rating-change';
 import { VersusReview } from '../../src/components/versus-review';
 import { secondsText } from '../../src/lib/room.logic';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
+import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
   MatchEmotes,
@@ -64,11 +66,9 @@ import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
 import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
-import { cue, resultMusic } from '../../src/lib/feedback';
+import { battleMusic, cue, resultMusic } from '../../src/lib/feedback';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
 import { RankBadge } from '../../src/components/rank-badge';
-import { rankProgressText, settlementHighlights } from '../../src/lib/experience';
-import { useExperience } from '../../src/lib/experience-query';
 import type { RankedSeasonView } from '../../src/lib/history.logic';
 import {
   categoryName,
@@ -118,6 +118,7 @@ type Receipt = {
     remaining: number;
     chest?: 'bronze' | 'silver' | 'gold' | 'repeat';
   };
+  rating?: RatingReceipt;
 };
 interface EntryQuote {
   roomId: string;
@@ -254,15 +255,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
   const [survivalRecord, setSurvivalRecord] = useState(false);
   const [rematching, setRematching] = useState(false);
-  const [rankPromoted, setRankPromoted] = useState<string | null>(null);
-  const [settle, setSettle] = useState<{
-    delta: number;
-    tier: string;
-    pct: number;
-    lines: string[];
-    progress: string;
-  } | null>(null);
-  const rankedProgressOn = useExperience().rankedProgress;
   const endPlayed = useRef(false);
   const initialRatings = useRef(me?.ratings);
   const rulesRef = useRef<MatchRulesView | null>(null);
@@ -697,13 +689,20 @@ function MatchScreen({ roomId }: { roomId: string }) {
       group.push({
         userId: player.userId,
         nickname: player.nickname,
-        color: player.userId === me?.userId ? '#285486' : '#923644',
+        color: player.userId === me?.userId ? '#D34B2E' : '#2F6BDD',
       });
       groups.set(result.optionId, group);
     }
     return groups;
   }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
+  // the battle score runs from the VS screen to the last reveal, and speeds up on multiplied questions
+  const fighting = !end && !csEnd && !duelEnd && (!!question || !!duel || lobby?.phase === 'COUNTDOWN');
+  const finalStretch =
+    !!rules && !!question && climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex) > 10;
+  useEffect(() => {
+    battleMusic(fighting && !cs ? (finalStretch ? 'final' : 'fight') : null);
+  }, [cs, fighting, finalStretch]);
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
@@ -730,6 +729,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
       const bonus = paid?.bonus;
       if (paid && bonus) paid = { ...paid, coins: paid.coins + bonus.coins };
       setReceipt(paid);
+      const move = paid?.rating && rankMove(paid.rating.before, paid.rating.after);
+      if (move === 'TIER_UP' || move === 'STEP_UP') cue('rank_up');
       if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
       const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
       const chest = bonus?.chest;
@@ -798,7 +799,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     };
   }, [csEnd, csCategory, csOutcome, csTurnSeconds, me?.userId]);
 
-  // Settlement may arrive after MATCH_END. Confirm promotion using the server's updated rating, not the score.
+  // Settlement may arrive after MATCH_END: wait for the server's updated ratings, so every other page shows them.
   useEffect(() => {
     if (!ranked || end?.status !== 'COMPLETED' || myRank === undefined) return;
     const mode = question?.answerMode ?? lobby?.settings?.answerMode;
@@ -814,27 +815,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
       if (profile && rating && rating.games > before.games) {
         qc.setQueryData(['me'], profile);
         useSession.getState().setMe(profile);
-        if (myRank === 1 && !allTied && rating.tier !== before.tier && rating.rating > before.rating) {
-          setRankPromoted(rating.tier);
-          cue('rank_up');
-        }
-        // V7 §15: settlement highlights from the server's own season view; the client computes no rating.
-        if (rankedProgressOn) {
-          const view = await api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { retries: 0 }).catch(() => null);
-          const season = view?.seasons.find((x) => x.current && x.answerMode === mode);
-          if (open && season)
-            setSettle({
-              delta: rating.rating - before.rating,
-              tier: rating.tier,
-              pct: Math.max(4, Math.min(100, season.progress?.progressPct ?? 100)),
-              lines: settlementHighlights(
-                { tier: before.tier, nextTier: null, pointsToNext: null, progressPct: 0 },
-                season.progress ?? null,
-                season.currentWinStreak,
-              ),
-              progress: rankProgressText(season.progress),
-            });
-        }
       } else if (++attempt < 4) timer = setTimeout(() => void read(), 900 * attempt);
     };
     timer = setTimeout(() => void read(), 400);
@@ -842,7 +822,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       open = false;
       clearTimeout(timer);
     };
-  }, [allTied, end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked, rankedProgressOn]);
+  }, [end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked]);
 
   async function rematch() {
     if (rematching) return;
@@ -1078,31 +1058,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <Standings rows={end.standings} meId={me?.userId} onOpen={setProfileOf} />
         )}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
-        {ranked && done && settle ? (
-          <View style={styles.rankCard} accessible accessibilityLabel={`排位積分 ${settle.delta}，${settle.progress}`}>
-            <RankBadge tier={settle.tier} size={76} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={[styles.delta, settle.delta < 0 && { color: '#A9C0E4' }]}>
-                積分 {settle.delta >= 0 ? '+' : ''}
-                {settle.delta}
-              </Text>
-              <View style={styles.rankTrack}>
-                <View style={[styles.rankFill, { width: `${settle.pct}%` }]} />
-              </View>
-              {[...settle.lines, settle.progress].filter(Boolean).map((l) => (
-                <Text key={l} style={styles.rankLine}>
-                  {l}
-                </Text>
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {rankPromoted && (
-          <View style={styles.promoted}>
-            <RankBadge tier={rankPromoted} size={120} />
-            <Text style={styles.verdict}>升上{rankTierLabel(rankPromoted) ?? '新段位'}！</Text>
-          </View>
-        )}
+        {ranked && done && receipt?.rating ? <RatingChange rating={receipt.rating} /> : null}
         {receipt && (receipt.coins || receipt.bonus) ? (
           <View style={styles.earned}>
             {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
@@ -1120,8 +1076,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 extra={
                   duelText
                     ? `極限攻防 · ${duelText.score}`
-                    : settle
-                      ? `排位積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`
+                    : receipt?.rating
+                      ? `排位積分 ${signed(receipt.rating.after.rating - receipt.rating.before.rating)}`
                       : `本場最高 ${Math.max(...end.standings.map((x) => x.total), 0)} 分`
                 }
                 result={{
@@ -1483,21 +1439,6 @@ const useStyles = makeThemedStyles((palette) =>
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9 },
     verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
     reason: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
-    rankCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 14,
-      padding: 14,
-      borderRadius: 20,
-      backgroundColor: '#0D182B',
-      borderWidth: 2,
-      borderColor: '#2B3E5E',
-    },
-    delta: { color: '#FFD04F', fontFamily: DISPLAY_FONT, fontSize: font.title },
-    rankTrack: { height: 14, borderRadius: 7, backgroundColor: '#22365A', overflow: 'hidden' },
-    rankFill: { height: 14, borderRadius: 7, backgroundColor: '#FFC02E' },
-    rankLine: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
-    promoted: { alignItems: 'center', gap: 4 },
     earned: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -1509,7 +1450,13 @@ const useStyles = makeThemedStyles((palette) =>
     earnedText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.lead },
     sign: { gap: 10, paddingTop: 4, paddingRight: 0 },
     signLabel: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-    seatHead: { minHeight: 42, justifyContent: 'center', zIndex: 4 },
+    seatHead: {
+      minHeight: 46,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      zIndex: 4,
+    },
     heading: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead + 1 },
     entry: { gap: 8 },
   }),
