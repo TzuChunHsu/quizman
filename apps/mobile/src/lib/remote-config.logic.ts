@@ -349,6 +349,9 @@ export function eventText(c: DisplayConfig, e: { type: string; [k: string]: unkn
       return `里程碑達成！${parts.join('、')} → ${amount(c, 'coins', awarded)} ${coins}${capped}`;
     }
     case 'LEVEL_CLEARED':
+      // 經典十題 closes a level even when it was missed; the reward needs three correct answers
+      if (typeof e.tenCorrect === 'number' && e.tenCorrect < 3)
+        return `這一關答對 ${e.tenCorrect} 題，再多一點就有獎勵`;
       return e.awarded ? `過關！＋${e.awarded} ${coins}` : '過關！';
     case 'LIFE_LOST':
     case 'REVIVE_OFFER':

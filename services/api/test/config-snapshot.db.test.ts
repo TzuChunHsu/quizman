@@ -98,10 +98,10 @@ describe('config snapshot across a release activation (B14)', () => {
     });
     expect(stale.body.error?.code).toBe('QUOTE_EXPIRED');
 
-    // the runner finishes level 1 under release 1's rules: 118, not the 236 release 2 would give
+    // the runner finishes level 1 under release 1's rules: 168, not the 336 release 2 would give
     for (let i = 0; i < 3; i++) run = await answerRight(runner, run, current);
     expect(run.classic.level).toBe(2);
-    expect(run.score).toBe(118);
+    expect(run.score).toBe(168);
     const stored = await h.admin<{ release_id: string }[]>`
       SELECT release_id FROM game.solo_runs WHERE run_id = ${run.runId}`;
     expect(stored[0]!.release_id).toBe('r-snap-1');
@@ -118,6 +118,6 @@ describe('config snapshot across a release activation (B14)', () => {
     expect(r2.status, JSON.stringify(r2.body.error)).toBe(201);
     let run2 = r2.body.data.run;
     for (let i = 0; i < 5; i++) run2 = await answerRight(late, run2, current);
-    expect(run2.score).toBe(236);
+    expect(run2.score).toBe(336);
   });
 });

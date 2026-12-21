@@ -165,7 +165,6 @@ export default function MailScreen() {
         claimable > 1 ? (
           <Button
             label={`全部領取（${claimable} 封）`}
-            icon="gift"
             busy={busy === '*'}
             disabled={busy !== null && busy !== '*'}
             onPress={() => void claimAll()}
@@ -315,7 +314,6 @@ function Letter({
         <Button
           compact
           kind="secondary"
-          icon="gift"
           label="領取附件"
           busy={busy}
           disabled={locked}

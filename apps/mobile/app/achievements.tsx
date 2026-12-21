@@ -303,7 +303,6 @@ export default function AchievementsScreen() {
       )}
 
       <Button
-        icon="grid"
         kind="secondary"
         label={selected.label + '　' + selected.unlocked + ' / ' + selected.total}
         onPress={() => choose(true)}

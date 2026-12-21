@@ -43,7 +43,7 @@ export default function InviteJoin() {
       {err ? (
         <>
           <ErrorView text={err} />
-          <Button label="改用房號加入" kind="secondary" icon="door" onPress={() => router.replace('/room')} />
+          <Button label="改用房號加入" kind="secondary" onPress={() => router.replace('/room')} />
         </>
       ) : null}
     </Screen>

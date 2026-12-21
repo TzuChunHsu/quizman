@@ -50,8 +50,11 @@ export interface RunDto {
     streak: number;
     levelsCleared: number;
     revivesUsed: number;
-    /** correct answers in the current (unfinished) level; shown separately, never part of the formal score */
     levelProgressCorrect?: number;
+    /** points of the current level so far */
+    levelPoints?: number;
+    /** what the last answer earned; total 0 after a miss */
+    lastPoints?: { total: number; base: number; multiplierTenths: number; speed: number } | null;
   };
   topic: null | {
     answered: number;

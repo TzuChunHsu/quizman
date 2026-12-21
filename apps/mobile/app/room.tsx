@@ -11,7 +11,7 @@ import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText } from '../src/lib/api';
 import { playableModes, type TopicCatalog } from '../src/lib/topics.logic';
-import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
+import { isRoomCode, normalizeRoomCode, playerSteps, searchRoomTopics, secondsText } from '../src/lib/room.logic';
 import {
   outcomeHint,
   outcomeLabel,
@@ -83,10 +83,12 @@ export default function Room() {
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
+  const [topicQuery, setTopicQuery] = useState('');
   const [pickedIds, setTopicIds] = useState<string[]>([]);
   const eligible = (topics.data?.topics ?? []).filter((t) =>
     (t.supportedAnswerModes ?? playableModes(t)).includes(duelRoom ? 'TEXT_ENTRY' : mode),
   );
+  const found = searchRoomTopics(eligible, topicQuery).filter((t) => !pickedIds.includes(t.topicId));
   const topicIds = pickedIds.filter((id) => eligible.some((t) => t.topicId === id));
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
     opts.allowedQuestionCounts.includes(10) ? 10 : (opts.allowedQuestionCounts[0] ?? 10),
@@ -176,18 +178,18 @@ export default function Room() {
 
   if (!enabled)
     return (
-      <Screen>
+      <Screen onClose={() => router.dismissTo('/battle')}>
         <Banner kind="info" text="好友房暫停開放，請稍後再試。" />
       </Screen>
     );
   return (
     <Screen
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
         <Button
           label={
             survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : duelRoom ? '開極限攻防房' : '開房'
           }
-          icon="door"
           busy={busy === 'create'}
           disabled={
             busy !== null ||
@@ -366,30 +368,50 @@ export default function Room() {
           <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
             出題範圍
           </SectionTitle>
+          <View style={styles.search}>
+            <TextInput
+              value={topicQuery}
+              onChangeText={setTopicQuery}
+              placeholder="搜尋主題"
+              placeholderTextColor={palette.inkSoft}
+              accessibilityLabel="搜尋主題"
+              autoCorrect={false}
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+            {topicQuery ? (
+              <Button label="清除" kind="quiet" onPress={() => setTopicQuery('')} style={{ alignSelf: 'center' }} />
+            ) : null}
+          </View>
+          {topicIds.length ? (
+            <View style={styles.chips} accessibilityLabel="已選主題">
+              {topicIds.map((id) => (
+                <Chip
+                  key={id}
+                  label={`${eligible.find((t) => t.topicId === id)?.name ?? id}　✕`}
+                  selected
+                  onPress={() => setTopicIds(topicIds.filter((x) => x !== id))}
+                />
+              ))}
+            </View>
+          ) : null}
           <Body muted small>
             {topics.isLoading
               ? '正在載入主題…'
               : eligible.length
-                ? '可混合多個主題，只列出支援本作答方式的主題。'
+                ? found.length
+                  ? '點一下加入，可以混合多個主題。'
+                  : `找不到「${topicQuery.trim()}」，換個字試試。`
                 : '目前沒有支援這種作答方式的主題，請切換模式。'}
           </Body>
           <View style={styles.chips}>
-            {eligible.map((t) => {
-              const on = topicIds.includes(t.topicId);
+            {found.map((t) => {
               return (
                 <Chip
                   key={t.topicId}
                   label={t.name}
-                  selected={on}
-                  onPress={() =>
-                    setTopicIds(
-                      on
-                        ? topicIds.filter((x) => x !== t.topicId)
-                        : topicIds.length >= MAX_TOPICS
-                          ? topicIds
-                          : [...topicIds, t.topicId],
-                    )
-                  }
+                  selected={false}
+                  onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
                 />
               );
             })}
@@ -431,6 +453,18 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.md,
     },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    search: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    searchInput: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: '#506A92',
+      backgroundColor: '#0A1322',
+      paddingHorizontal: space.md,
+      color: palette.ink,
+      fontSize: font.body,
+    },
     count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
   }),
 );

@@ -95,7 +95,6 @@ export function VoiceAnswerButton({
   return (
     <Button
       label={listening ? '停止' : '語音'}
-      icon={listening ? 'stop' : 'mic'}
       kind="quiet"
       compact
       disabled={disabled}

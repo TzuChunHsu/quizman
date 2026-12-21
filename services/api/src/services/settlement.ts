@@ -131,13 +131,14 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
       const completed = req.status === 'COMPLETED';
       if (completed && req.seasonId) {
         const track = cfg.rewards.rankedChests;
-        const eligible =
-          track &&
-          [a, b].every(
-            (x) =>
-              !x.abandoned &&
-              x.validSubmissions >= Math.max(1, Math.ceil((req.exposedQuestions?.[x.userId] ?? req.questionCount) / 2)),
-          ) &&
+        // 勳章 need real play: half of the questions a player saw. A player who stays when the rival walks out has
+        // done their part, so they keep their medals and first win (Owner 2026-12-21); the leaver gets nothing.
+        const played = (x: SettlementReq['players'][0]) =>
+          x.validSubmissions >= Math.max(1, Math.ceil((req.exposedQuestions?.[x.userId] ?? req.questionCount) / 2));
+        const earnsMedals = (p: SettlementReq['players'][0], other: SettlementReq['players'][0]) =>
+          !p.abandoned && played(p) && (other.abandoned || played(other));
+        const registered =
+          !!track &&
           (await tx`SELECT user_id FROM game.profiles WHERE user_id IN (${a.userId},${b.userId}) AND NOT is_guest`)
             .length === 2;
         const ra = await ensureRating(tx, cfg, req.seasonId, req.answerMode, a.userId);
@@ -214,7 +215,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           }
           if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
           const bonus =
-            eligible && track
+            registered && track && earnsMedals(p, other)
               ? await rankedGrant(
                   tx,
                   track,
@@ -225,7 +226,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
                   out,
                 )
               : null;
-          const rank = ranked.find((x) => x.userId === p.userId)!.rank;
+          const rank = out === 'LOSS' ? 2 : 1; // a leaver ranks second even when ahead on points
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
                      , rating_before, rating_after, rating_delta)
                    VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted}

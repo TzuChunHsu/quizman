@@ -356,13 +356,7 @@ export function DuelStage(p: DuelStageProps) {
             </Text>
           ) : null}
           <View style={styles.actions}>
-            <Button
-              label="送出"
-              icon="check"
-              compact
-              onPress={send}
-              disabled={!canSendDuelAnswer(text, p.maxScalars)}
-            />
+            <Button label="送出" compact onPress={send} disabled={!canSendDuelAnswer(text, p.maxScalars)} />
             <Button
               label={`跳過（扣 ${view.rules.skipPenaltyMs / 1000} 秒）`}
               kind="secondary"

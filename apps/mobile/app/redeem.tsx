@@ -144,7 +144,7 @@ export default function RedeemScreen() {
           style={[styles.code, code ? styles.codeFilled : null]}
         />
       </View>
-      <Button label="兌換" icon="gift" busy={busy} disabled={!ready || busy} onPress={() => setConfirming(true)} />
+      <Button label="兌換" busy={busy} disabled={!ready || busy} onPress={() => setConfirming(true)} />
 
       <SectionTitle>兌換紀錄</SectionTitle>
       {history.isLoading ? (
@@ -178,7 +178,7 @@ export default function RedeemScreen() {
         <Text style={styles.readBack} selectable>
           {groupedCode(code)}
         </Text>
-        <Button label="確認兌換" icon="gift" onPress={() => void submit()} />
+        <Button label="確認兌換" onPress={() => void submit()} />
         <Button label="修改" kind="quiet" onPress={() => setConfirming(false)} />
       </Dialog>
     </Screen>

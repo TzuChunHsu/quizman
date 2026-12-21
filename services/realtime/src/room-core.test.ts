@@ -103,6 +103,19 @@ function ranked(now = 0): RoomState {
 }
 
 describe('ranked match flow', () => {
+  it('ranks the player who stayed first when the leader walks out', () => {
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
+    s = answer(cfg, s, A, ans(0, 'a'), RANKED_INTRO_MS + 500).state;
+    s = answer(cfg, s, B, ans(0, 'b'), RANKED_INTRO_MS + 600).state;
+    s = leave(cfg, s, A, RANKED_INTRO_MS + 800).state;
+    const st = standings(s);
+    expect(st.map((x) => [x.userId, x.rank, x.abandoned])).toEqual([
+      [B, 1, false],
+      [A, 2, true],
+    ]);
+    expect(st[1]!.total).toBeGreaterThan(st[0]!.total);
+  });
+
   it('plays 10 questions, scores server-side, answers hidden until reveal, ties are draws', () => {
     let s = ranked(0);
     let now = RANKED_INTRO_MS;

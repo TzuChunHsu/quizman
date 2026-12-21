@@ -87,14 +87,7 @@ export default function History() {
 
       <SectionTitle>{tab === 'SOLO' ? '單人紀錄' : tab === 'SURVIVAL' ? '近七天逛三園紀錄' : '對戰紀錄'}</SectionTitle>
       {(lowData || (pages.data?.pages.length ?? 0) > 1) && pages.data ? (
-        <Button
-          label="更新紀錄"
-          icon="refresh"
-          kind="quiet"
-          compact
-          busy={pages.isRefetching}
-          onPress={() => void pages.refetch()}
-        />
+        <Button label="更新紀錄" kind="quiet" compact busy={pages.isRefetching} onPress={() => void pages.refetch()} />
       ) : null}
       {pages.error && pages.data ? <Banner kind="warn" text="暫時更新不了，先保留已載入的紀錄。" /> : null}
       {pages.isLoading ? (

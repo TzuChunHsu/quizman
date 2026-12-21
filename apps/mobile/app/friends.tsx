@@ -151,7 +151,7 @@ function MyCode({ code, display }: { code: string; display: string }) {
       <Body muted small>
         好友碼永久不變，也是你的推薦邀請碼。長按可以複製，或用分享傳給朋友。
       </Body>
-      <Button label="分享好友碼" kind="secondary" icon="share" compact onPress={() => void shareFriendCode(code)} />
+      <Button label="分享好友碼" kind="secondary" compact onPress={() => void shareFriendCode(code)} />
     </View>
   );
 }
@@ -251,7 +251,6 @@ function FriendsList({
                 {ticket?.code && f.acceptsInvites ? (
                   <Button
                     label="邀請進房"
-                    icon="door"
                     compact
                     kind="secondary"
                     onPress={() =>
@@ -395,7 +394,6 @@ function Requests({
                 <View style={styles.actions}>
                   <Button
                     label="加入"
-                    icon="door"
                     compact
                     onPress={() =>
                       void act(async () => {
@@ -449,12 +447,7 @@ function Requests({
               </Text>
               <Text style={styles.meta}>{taipeiDate(r.sentAt)} 送出</Text>
               <View style={styles.actions}>
-                <Button
-                  label="接受"
-                  icon="check"
-                  compact
-                  onPress={() => void decide(r, 'accept', `已和 ${r.nickname} 成為好友`)}
-                />
+                <Button label="接受" compact onPress={() => void decide(r, 'accept', `已和 ${r.nickname} 成為好友`)} />
                 <Button label="拒絕" compact kind="quiet" onPress={() => void decide(r, 'reject', '已拒絕申請')} />
               </View>
             </View>
@@ -563,7 +556,6 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
       />
       <Button
         label="查詢"
-        icon="search"
         kind="secondary"
         busy={busy && !found}
         disabled={!code || busy}
@@ -584,7 +576,6 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
             ) : found.canRequest || found.relation === 'REQUESTED_YOU' ? (
               <Button
                 label={found.relation === 'REQUESTED_YOU' ? '成為好友' : '送出好友申請'}
-                icon="plus"
                 busy={busy}
                 disabled={busy}
                 onPress={() => void send()}

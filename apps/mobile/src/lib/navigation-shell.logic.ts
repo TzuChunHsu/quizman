@@ -13,7 +13,7 @@ export const homeRankedOptions = [
   { mode: 'TEXT_ENTRY', title: '極限攻防', art: 'duel' },
 ] as const;
 
-const IMMERSIVE_ROUTES = new Set(['welcome', 'run', 'match', 'r']);
+const IMMERSIVE_ROUTES = new Set(['welcome', 'run', 'match', 'r', 'classic', 'ranked', 'room', 'topic', 'tutorial']);
 
 export function showAppTabs(segments: readonly string[], blocked: boolean): boolean {
   return segments.length > 0 && !blocked && !IMMERSIVE_ROUTES.has(segments[0] ?? '');

@@ -1,135 +1,318 @@
+/**
+ * The reward dialog. One queue for the whole app, so a chest never fights another window. Each thing received gets
+ * its own row (picture, name, amount), and a win, a draw and a loss look different: a win opens on gold with the
+ * medal corgi, a loss is a small consolation on slate. Amounts are always the server's receipt.
+ */
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { create } from 'zustand';
-const chests = {
+import { CORGI_POSE } from '../lib/brand-art';
+import { cue } from '../lib/feedback';
+import { stageChrome as ink } from '../lib/stage-chrome';
+import { prizeCaption } from '../lib/prize.logic';
+import { useDisplay } from '../state/display';
+import { useSession } from '../state/session';
+import { DISPLAY_FONT } from '../theme';
+import { ResourceIcon, type ResourceKind } from './icons';
+import { AnimatedNumber, useGameplayReduceMotion } from './play-feedback';
+import { Button } from './ui';
+
+const CHEST = {
   common: require('../../assets/r4/reward-chest-common.webp'),
   mixed: require('../../assets/r4/reward-chest-mixed.webp'),
   gems: require('../../assets/r4/reward-chest-gems.webp'),
   coins: require('../../assets/r4/reward-chest-coins.webp'),
   spark: require('../../assets/r4/reward-chest-spark.webp'),
-  bronze: require('../../assets/r4/ranked-chest-bronze.webp'),
-  silver: require('../../assets/r4/ranked-chest-silver.webp'),
-  gold: require('../../assets/r4/ranked-chest-gold.webp'),
 };
-import { stageChrome as ink } from '../lib/stage-chrome';
-import { useGameplayReduceMotion } from './play-feedback';
-import { ResourceIcon, type ResourceKind } from './icons';
-import { useSession } from '../state/session';
+/** Ranked chests, closed and open. The repeating chest has its own red and gold pair. */
+export const RANKED_CHEST = {
+  bronze: {
+    closed: require('../../assets/r4/ranked-chest-bronze.webp') as number,
+    open: require('../../assets/stage/chest-bronze-open.webp') as number,
+  },
+  silver: {
+    closed: require('../../assets/r4/ranked-chest-silver.webp') as number,
+    open: require('../../assets/stage/chest-silver-open.webp') as number,
+  },
+  gold: {
+    closed: require('../../assets/r4/ranked-chest-gold.webp') as number,
+    open: require('../../assets/stage/chest-gold-open.webp') as number,
+  },
+  repeat: {
+    closed: require('../../assets/stage/chest-gold-closed.webp') as number,
+    open: require('../../assets/stage/chest-gold-open.webp') as number,
+  },
+};
+const MOOD_ART = {
+  win: require('../../assets/r4/ranked-first-win.webp'),
+  draw: CORGI_POSE.resultDraw,
+  lose: CORGI_POSE.resultDefeat,
+};
+const MEDAL = require('../../assets/r4/ranked-medal.webp');
 
-type Prize = {
-  tier?: 'bronze' | 'silver' | 'gold';
-  text: string;
-  resources: ResourceKind[];
-  title: string;
-  user?: string;
-  done?: () => void;
-};
+export type PrizeMood = 'win' | 'draw' | 'lose';
+interface Paid {
+  coins?: number;
+  credits?: number;
+  gems?: number;
+  xp?: number;
+  medals?: number;
+}
+interface PrizeLook {
+  mood?: PrizeMood;
+  chest?: keyof typeof RANKED_CHEST;
+  /** one line under the rows, e.g. how far the next chest is */
+  note?: string;
+}
+type Prize = PrizeLook & { at: number; text: string; paid: Paid; title: string; user?: string; done?: () => void };
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
+
+/** iOS drops a second native modal while the first is still sliding away, so a prize waits for that. */
+const SETTLE_MS = Platform.OS === 'ios' ? 420 : 60;
+
 export function showPrize(
   text: string,
-  paid: { tier?: Prize['tier']; coins?: number; credits?: number; gems?: number } = {},
+  paid: Paid = {},
   title = '獎勵已入帳',
   done?: () => void,
+  look: PrizeLook = {},
 ) {
-  const resources: ResourceKind[] = [];
-  if (paid.coins) resources.push('coins');
-  if (paid.credits) resources.push('play_credit');
-  if (paid.gems) resources.push('gems');
   const user = useSession.getState().me?.userId;
-  usePrizes.setState((s) => ({ queue: [...s.queue, { text, resources, title, user, done, tier: paid.tier }] }));
+  usePrizes.setState((s) => ({
+    queue: [...s.queue, { ...look, text, paid, title, user, done, at: Date.now() + SETTLE_MS }],
+  }));
 }
+
+function chestFor(paid: Paid) {
+  const kinds = [paid.coins, paid.credits, paid.gems].filter(Boolean).length;
+  if (kinds > 1) return CHEST.mixed;
+  if (paid.coins) return CHEST.coins;
+  if (paid.gems) return CHEST.gems;
+  if (paid.credits) return CHEST.spark;
+  return CHEST.common;
+}
+
+function RewardRow({
+  kind,
+  label,
+  amount,
+  delay,
+}: {
+  kind: ResourceKind | 'xp' | 'medal';
+  label: string;
+  amount: number;
+  delay: number;
+}) {
+  const reduce = useGameplayReduceMotion();
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce) {
+      enter.setValue(1);
+      return;
+    }
+    const a = Animated.spring(enter, { toValue: 1, delay, speed: 16, bounciness: 9, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [delay, enter, reduce]);
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel={`${label}加 ${amount}`}
+      style={[
+        styles.row,
+        {
+          opacity: enter,
+          transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+        },
+      ]}
+    >
+      <View style={styles.rowArt}>
+        {kind === 'xp' ? (
+          <Text style={styles.xp}>XP</Text>
+        ) : kind === 'medal' ? (
+          <Image source={MEDAL} style={{ width: 36, height: 36 }} contentFit="contain" accessible={false} />
+        ) : (
+          <ResourceIcon kind={kind} size={34} />
+        )}
+      </View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowPlus}>+</Text>
+      <AnimatedNumber value={amount} skip={false} style={styles.rowAmount} />
+    </Animated.View>
+  );
+}
+
 export function RewardChest() {
   const user = useSession((s) => s.me?.userId);
   const prize = usePrizes((s) => s.queue[0]);
+  const names = useDisplay((s) => s.display.resources.displayNames);
+  const [ready, setReady] = useState<Prize | null>(null);
   const [opened, setOpened] = useState(false);
   const reduce = useGameplayReduceMotion();
   const scale = useRef(new Animated.Value(1)).current;
+  const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!prize) return;
     if (prize.user !== user) {
       usePrizes.setState((s) => ({ queue: s.queue.slice(1) }));
       return;
     }
-    setOpened(reduce);
-    if (reduce) return;
-    const timer = setTimeout(() => setOpened(true), 235);
-    const anim = Animated.sequence([
-      Animated.timing(scale, { toValue: 0.83, duration: 225, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, speed: 15, bounciness: 13, useNativeDriver: true }),
+    setOpened(false);
+    const timers = [setTimeout(() => setReady(prize), Math.max(0, prize.at - Date.now()))];
+    return () => timers.forEach(clearTimeout);
+  }, [prize, user]);
+  const shown = !!ready && ready === prize;
+  useEffect(() => {
+    if (!shown) return;
+    if (reduce) {
+      setOpened(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setOpened(true);
+      cue('gift_open');
+    }, 420);
+    // the chest shakes harder and harder, then bursts open
+    const shake = Animated.sequence([
+      ...[0.96, 1.03, 0.93, 1.06, 0.86].map((toValue) =>
+        Animated.timing(scale, { toValue, duration: 80, useNativeDriver: true }),
+      ),
+      Animated.spring(scale, { toValue: 1, speed: 13, bounciness: 18, useNativeDriver: true }),
     ]);
-    anim.start();
+    shake.start();
+    const rays = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 14000, useNativeDriver: true }));
+    rays.start();
     return () => {
       clearTimeout(timer);
-      anim.stop();
+      shake.stop();
+      rays.stop();
       scale.setValue(1);
     };
-  }, [prize, user, reduce, scale]);
-  if (!prize || prize.user !== user) return null;
+  }, [shown, reduce, scale, spin]);
+  if (!prize || !shown || prize.user !== user) return null;
   const close = () => {
-    usePrizes.setState((s) => ({ queue: s.queue.slice(1) }));
-    if (prize.done) setTimeout(prize.done, 350);
+    setReady(null);
+    usePrizes.setState((s) => ({ queue: s.queue.slice(1).map((p) => ({ ...p, at: Date.now() + SETTLE_MS })) }));
+    if (prize.done) setTimeout(prize.done, SETTLE_MS);
   };
-  const art =
-    chests[
-      prize.tier ??
-        (prize.resources.length > 1
-          ? 'mixed'
-          : prize.resources.includes('coins')
-            ? 'coins'
-            : prize.resources.includes('gems')
-              ? 'gems'
-              : prize.resources.includes('play_credit')
-                ? 'spark'
-                : 'common')
-    ];
+  const { paid, mood, chest } = prize;
+  const rows = (
+    [
+      { kind: 'coins', label: names.coins, amount: paid.coins ?? 0 },
+      { kind: 'gems', label: names.gems, amount: paid.gems ?? 0 },
+      { kind: 'play_credit', label: names.play_credit, amount: paid.credits ?? 0 },
+      { kind: 'medal', label: '排位勳章', amount: paid.medals ?? 0 },
+      { kind: 'xp', label: '經驗值', amount: paid.xp ?? 0 },
+    ] as const
+  ).filter((r) => r.amount > 0);
+  const quiet = mood === 'lose';
+  const art = chest
+    ? RANKED_CHEST[chest][opened ? 'open' : 'closed']
+    : mood
+      ? MOOD_ART[mood]
+      : opened
+        ? chestFor(paid)
+        : CHEST.common;
+  const caption = rows.length ? prizeCaption(prize.text, Object.values(names)) : prize.text;
+  const size = quiet ? 118 : 172;
   return (
     <Modal transparent visible animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
-      <View
-        style={{ flex: 1, backgroundColor: '#040913BF', alignItems: 'center', justifyContent: 'center', padding: 24 }}
-      >
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 340,
-            maxHeight: '90%',
-            backgroundColor: ink.panel,
-            borderRadius: 24,
-            borderWidth: 1,
-            borderColor: ink.gold,
-            padding: 20,
-            gap: 12,
-            alignItems: 'center',
-          }}
-        >
-          <Text accessibilityRole="header" style={{ fontSize: 21, color: ink.gold, fontWeight: '900' }}>
-            {prize.title}
-          </Text>
-          <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 10 }}>
-            <Animated.View style={{ height: 190, width: 210, alignItems: 'center', transform: [{ scale }] }}>
-              <Image source={opened ? art : chests.common} contentFit="contain" style={{ width: 190, height: 190 }} />
-            </Animated.View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {prize.resources.map((kind) => (
-                <ResourceIcon key={kind} kind={kind} size={30} />
-              ))}
-            </View>
-            <Text
-              accessibilityLiveRegion="polite"
-              style={{ textAlign: 'center', color: ink.ink, fontSize: 17, lineHeight: 26 }}
-            >
-              {prize.text}
+      <View style={styles.scrim}>
+        <View style={[styles.panel, quiet && styles.panelQuiet]} accessibilityViewIsModal>
+          <View style={[styles.ribbon, quiet && styles.ribbonQuiet]}>
+            <Text accessibilityRole="header" style={[styles.title, quiet && styles.titleQuiet]}>
+              {prize.title}
             </Text>
+          </View>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={{ height: size, alignItems: 'center', justifyContent: 'center' }}>
+              {quiet || !opened ? null : (
+                <Animated.Image
+                  source={require('../../assets/p0/achievement-unlock-burst.webp')}
+                  style={{
+                    position: 'absolute',
+                    width: size * 1.5,
+                    height: size * 1.5,
+                    transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
+                  }}
+                  resizeMode="contain"
+                  accessible={false}
+                />
+              )}
+              <Animated.View style={{ transform: [{ scale }] }}>
+                <Image source={art} contentFit="contain" style={{ width: size, height: size }} accessible={false} />
+              </Animated.View>
+            </View>
+            {opened ? (
+              <View style={{ alignSelf: 'stretch', gap: 7 }} accessibilityLiveRegion="polite">
+                {rows.map((r, i) => (
+                  <RewardRow key={r.kind} {...r} delay={i * 130} />
+                ))}
+              </View>
+            ) : null}
+            {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+            {prize.note ? <Text style={styles.note}>{prize.note}</Text> : null}
           </ScrollView>
-          <Pressable
-            accessibilityRole="button"
-            onPress={close}
-            style={{ width: '100%', backgroundColor: ink.gold, padding: 14, borderRadius: 14 }}
-          >
-            <Text style={{ textAlign: 'center', fontWeight: '900', color: ink.shell }}>知道了</Text>
-          </Pressable>
+          <Button label={rows.length ? '收下' : '知道了'} kind={quiet ? 'secondary' : 'primary'} onPress={close} />
         </View>
       </View>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: '#030711D9', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  panel: {
+    width: '100%',
+    maxWidth: 350,
+    maxHeight: '88%',
+    backgroundColor: '#1B2D4E',
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: '#FFC93C',
+    borderBottomWidth: 9,
+    borderBottomColor: '#A95A06',
+    padding: 18,
+    paddingTop: 34,
+    gap: 14,
+  },
+  panelQuiet: { backgroundColor: ink.panel, borderColor: '#506A92', borderBottomColor: '#0D1729' },
+  ribbon: {
+    position: 'absolute',
+    top: -24,
+    alignSelf: 'center',
+    minWidth: 190,
+    paddingHorizontal: 22,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: '#FFB31F',
+    borderWidth: 2,
+    borderColor: '#FFE9A3',
+    borderBottomWidth: 6,
+    borderBottomColor: '#A95A06',
+  },
+  ribbonQuiet: { backgroundColor: '#2A3B57', borderColor: '#506A92', borderBottomColor: '#16233A' },
+  title: { fontSize: 22, color: '#4A2300', fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  titleQuiet: { color: '#E6EDF8' },
+  content: { alignItems: 'center', gap: 10 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 50,
+    paddingLeft: 8,
+    paddingRight: 16,
+    borderRadius: 16,
+    backgroundColor: '#0D182B',
+    borderWidth: 1.5,
+    borderColor: '#2B3E5E',
+  },
+  rowArt: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  xp: { fontFamily: DISPLAY_FONT, fontSize: 20, color: '#7FD6FF' },
+  rowLabel: { flex: 1, color: ink.ink, fontSize: 16, fontFamily: DISPLAY_FONT },
+  rowPlus: { color: '#FFD04F', fontSize: 22, fontFamily: DISPLAY_FONT, marginRight: -6 },
+  rowAmount: { color: '#FFD04F', fontSize: 26, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+  caption: { textAlign: 'center', color: ink.ink, fontSize: 15, lineHeight: 23 },
+  note: { textAlign: 'center', color: ink.soft, fontSize: 14, lineHeight: 21 },
+});

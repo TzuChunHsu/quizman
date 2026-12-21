@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { TrialEntry } from '../src/components/TrialEntry';
 import { CorgiArt } from '../src/components/campus';
-import { Body, Button, Floor, Title } from '../src/components/ui';
+import { Body, Button, Floor, PageHeader, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
 import { computeBackoffMs } from '../src/lib/request-optimizer';
 import { publicConfigKey, publicConfigOptions } from '../src/lib/public-config-refresh';
@@ -37,7 +37,7 @@ import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { AppNavigationShell } from '../src/components/app-navigation-shell';
 import { stageChrome as stage } from '../src/lib/stage-chrome';
-import { DISPLAY_FONT, stageHeaderOptions, usePalette, makeThemedStyles } from '../src/theme';
+import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
@@ -313,7 +313,6 @@ function MaintenanceScreen() {
           <Button
             label="重新連線"
             kind="secondary"
-            icon="refresh"
             busy={busy}
             onPress={() => {
               setBusy(true);
@@ -395,18 +394,22 @@ export default function RootLayout() {
           <AppNavigationShell>
             <Stack
               screenOptions={{
-                ...stageHeaderOptions,
-                headerBackTitle: '返回',
+                header: ({ options, navigation }) => (
+                  <PageHeader
+                    title={options.title ?? ''}
+                    onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('(tabs)'))}
+                  />
+                ),
                 contentStyle: { backgroundColor: stage.shell },
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="welcome" options={{ headerShown: false }} />
-              <Stack.Screen name="classic" options={{ title: '經典闖關' }} />
-              <Stack.Screen name="run/[runId]" options={{ title: '作答中', gestureEnabled: false }} />
-              <Stack.Screen name="ranked" options={{ title: '排位對戰' }} />
-              <Stack.Screen name="room" options={{ title: '好友房' }} />
-              <Stack.Screen name="match/[roomId]" options={{ title: '對戰', gestureEnabled: false }} />
+              <Stack.Screen name="classic" options={{ headerShown: false }} />
+              <Stack.Screen name="run/[runId]" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="ranked" options={{ headerShown: false }} />
+              <Stack.Screen name="room" options={{ headerShown: false }} />
+              <Stack.Screen name="match/[roomId]" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="credits" options={{ title: playCreditName }} />
               <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
               <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
@@ -424,7 +427,7 @@ export default function RootLayout() {
               <Stack.Screen name="mail-history" options={{ title: '領取紀錄' }} />
               <Stack.Screen name="redeem" options={{ title: '兌換碼' }} />
               <Stack.Screen name="store" options={{ title: '儲值與禮包' }} />
-              <Stack.Screen name="topic/[topicId]" options={{ title: '主題' }} />
+              <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
               <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
             </Stack>
           </AppNavigationShell>

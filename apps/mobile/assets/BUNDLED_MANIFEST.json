@@ -379,6 +379,12 @@
       "origin": "battle"
     },
     {
+      "path": "battle/tug-rope.webp",
+      "sha256": "ca173041a5caa5dc1655892caec03ea9922ff7c751c419fcaf676ff89b78859c",
+      "bytes": 16770,
+      "origin": "battle"
+    },
+    {
       "path": "battle/tug-sweating.webp",
       "sha256": "907e03eb46213de71dd1a7e0caf6213c056878b26c67b352cc49ad40caaac8dc",
       "bytes": 23006,

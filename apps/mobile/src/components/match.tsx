@@ -1,6 +1,4 @@
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { ArenaImpact, useArenaMotion } from './ArenaMotion';
-import { MotionSprite } from './MotionSprite';
 import type { ArenaBeat } from '../lib/arena-motion.logic';
 /**
  * Match kit (docs/DESIGN_SYSTEM.md §Battle): the room number printed like a classroom door plate, the seating
@@ -11,20 +9,20 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
+import { CosmeticAvatar } from './cosmetics';
 import type { EquipmentArt, PlayerLooks } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
 import { packStickers } from '../lib/cosmetic-scenes.logic';
 import { useSession } from '../state/session';
-import { AvatarRing, Tag } from './game';
+import { AvatarRing } from './game';
 import { Icon } from './icons';
 import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
-import { GOLD, Pop } from './play-feedback';
-import { TUG_CORGI } from '../lib/battle-art';
+import { AnimatedNumber, GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { bestRank, PlayerBanner, usePlayer } from './player-card';
+import { TugOfWar, type TugPull } from './tug-of-war';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
-import { ropeShare, tugMood } from '../lib/battle-stage.logic';
 
 export interface SeatPlayer {
   userId: string;
@@ -191,86 +189,121 @@ export function RoomCode({ code }: { code: string }) {
 }
 
 /**
- * Seating chart: one desk per player in join order. The host wears the 房主 tag, ready players get a green check,
- * disconnected players are dimmed. Muting another player's emotes is a per-desk switch that only affects this phone.
+ * Who is in the room: everyone's own banner in join order, then the seats still open. Tapping a banner opens that
+ * player's page (badges, record, 加好友, sticker mute); tapping an open seat invites someone.
  */
 export function SeatChart({
   players,
   hostId,
   meId,
-  muted,
-  onToggleMute,
   showReady,
   sticker,
   outfits,
+  mine,
+  seats,
+  onOpenPlayer,
+  onInvite,
 }: {
   players: SeatPlayer[];
   hostId: string | null;
   meId?: string;
-  muted: ReadonlySet<string>;
-  onToggleMute: (userId: string) => void;
   showReady: boolean;
   sticker?: MatchSticker | null;
   outfits?: Outfits;
+  /** my own outfit; the room only carries the others' */
+  mine?: EquipmentArt;
+  /** how many the room takes; the rest are drawn as open seats (at most two rows) */
+  seats?: number;
+  onOpenPlayer: (userId: string) => void;
+  onInvite?: () => void;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
+  const open = Math.min(2, Math.max(0, (seats ?? players.length) - players.length));
   return (
-    <View style={styles.seats}>
-      {players.map((p, i) => {
-        const me = p.userId === meId;
-        const host = p.userId === hostId;
-        const quiet = muted.has(p.userId);
-        const outfit = me ? undefined : outfits?.get(p.userId);
-        const ring = <AvatarRing size={40} frame={me ? palette.navy : host ? palette.corgi : palette.line} />;
-        return (
-          <View
-            key={p.userId}
-            style={[styles.desk, me && styles.deskMe, !p.connected && { opacity: 0.55 }]}
-            accessible={false}
-          >
-            <Text style={styles.seatNo}>{String(i + 1).padStart(2, '0')}</Text>
-            <View>
-              {outfit ? <CosmeticAvatar size={40} use="match" outfit={outfit} fallback={ring} /> : ring}
-              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} outfit={outfit} />}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.deskName} numberOfLines={1}>
-                {p.nickname}
-                {me ? '（你）' : ''}
-              </Text>
-              {outfit?.title ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                  <CosmeticTitleIcon slot={outfit.title} cdn={outfit.cdn} size={14} />
-                  <Text style={styles.deskTitle} numberOfLines={1}>
-                    {outfit.title.name}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-                {host ? <Tag text="房主" tone="corgi" /> : null}
-                {!p.connected ? <Tag text="離線" tone="red" /> : null}
-                {showReady && !host && p.connected ? (
-                  <Tag text={p.ready ? '已準備' : '還沒準備'} tone={p.ready ? 'green' : 'navy'} />
-                ) : null}
-              </View>
-            </View>
-            {!me ? (
-              <Pressable
-                onPress={() => onToggleMute(p.userId)}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: quiet }}
-                accessibilityLabel={`${quiet ? '已靜音' : '靜音'} ${p.nickname} 的表情`}
-                accessibilityHint={`只影響你的畫面，不影響 ${p.nickname} 的比賽`}
-                hitSlop={4}
-                style={({ pressed }) => [styles.mute, quiet && styles.muteOn, pressed && { opacity: 0.7 }]}
+    <View style={{ gap: 8 }}>
+      {players.map((p) => (
+        <LobbySeat
+          key={p.userId}
+          player={p}
+          me={p.userId === meId}
+          host={p.userId === hostId}
+          showReady={showReady}
+          sticker={sticker}
+          outfit={p.userId === meId ? mine : outfits?.get(p.userId)}
+          onPress={() => onOpenPlayer(p.userId)}
+        />
+      ))}
+      {Array.from({ length: open }, (_, i) => (
+        <Pressable
+          key={`open-${i}`}
+          disabled={!onInvite}
+          accessibilityRole="button"
+          accessibilityLabel="空位，邀請好友"
+          onPress={onInvite}
+          style={({ pressed }) => [styles.openSeat, pressed && { opacity: 0.75 }]}
+        >
+          <Text style={styles.openSeatText}>{onInvite ? '＋ 邀請好友入座' : '等人入座'}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function LobbySeat({
+  player,
+  me,
+  host,
+  showReady,
+  sticker,
+  outfit,
+  onPress,
+}: {
+  player: SeatPlayer;
+  me: boolean;
+  host: boolean;
+  showReady: boolean;
+  sticker?: MatchSticker | null;
+  outfit?: EquipmentArt;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  const card = usePlayer(player.userId).data;
+  const state = !player.connected
+    ? '離線中'
+    : host
+      ? '房主'
+      : !showReady
+        ? null
+        : player.ready
+          ? '準備好了'
+          : '還沒準備';
+  return (
+    <View>
+      <PlayerBanner
+        nickname={me ? `${player.nickname}（你）` : player.nickname}
+        outfit={outfit}
+        level={card?.level}
+        tier={bestRank(card)?.tier}
+        side={me ? 'red' : 'plain'}
+        dim={!player.connected}
+        onPress={onPress}
+        right={
+          state ? (
+            <Pop event={state}>
+              <Text
+                style={[
+                  styles.seatState,
+                  host && styles.seatHost,
+                  !host && player.ready && player.connected && styles.seatReady,
+                ]}
               >
-                <Icon name={quiet ? 'cross' : 'chat'} size={18} color={quiet ? palette.white : palette.navy} />
-              </Pressable>
-            ) : null}
-          </View>
-        );
-      })}
+                {state}
+              </Text>
+            </Pop>
+          ) : null
+        }
+      />
+      {sticker?.userId === player.userId && <StickerBubble sticker={sticker} outfit={me ? undefined : outfit} />}
     </View>
   );
 }
@@ -288,7 +321,10 @@ export function ScoreStrip({
   points,
   burst,
   impact,
-  rankedMotion = false,
+  gains,
+  question,
+  tenths = 10,
+  tugHeight = 84,
   children,
   outfit,
   outfits,
@@ -301,7 +337,11 @@ export function ScoreStrip({
   points?: number;
   burst?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
   impact?: ArenaBeat | null;
-  rankedMotion?: boolean;
+  /** what each side just scored; decides who pulls the rope at the reveal */
+  gains?: { mine: number; theirs: number } | null;
+  question?: number;
+  tenths?: number;
+  tugHeight?: number;
   children?: React.ReactNode;
   outfit?: EquipmentArt;
   /** other players' outfits (opponent cosmetic sync) */
@@ -309,96 +349,77 @@ export function ScoreStrip({
 }) {
   const palette = usePalette();
   const styles = useStyles();
-  const motion = useArenaMotion();
-  const [tugWidth, setTugWidth] = useState(0);
   const first = players.find((p) => p.userId === meId) ?? players[0];
   const second = players.find((p) => p !== first);
-  const left = first && second ? ropeShare(first.total, second.total) : 0.5;
-  const mood = tugMood(left, !!revealed && !!burst?.overtook);
-  const energy = useRef(new Animated.Value(left)).current;
-  useEffect(() => {
-    if (!motion) {
-      energy.setValue(left);
-      return;
-    }
-    const move = Animated.timing(energy, {
-      toValue: left,
-      duration: 330,
-      useNativeDriver: true,
-      isInteraction: false,
-    });
-    move.start();
-    return () => move.stop();
-  }, [energy, left, motion]);
+  const gainMine = gains?.mine ?? 0;
+  const gainRival = gains?.theirs ?? 0;
+  const lead = first && second ? first.total - second.total : 0;
+  // the rival just passed me when I was ahead before these points and am behind after them
+  const overtaken = revealed && lead < 0 && lead - gainMine + gainRival > 0;
   if (players.length === 2 && first && second) {
-    const markerX = motion ? energy.interpolate({ inputRange: [0, 1], outputRange: [0, tugWidth] }) : left * tugWidth;
-    const fillX = motion
-      ? energy.interpolate({ inputRange: [0, 1], outputRange: [-tugWidth, 0] })
-      : (left - 1) * tugWidth;
-    const myLock = !revealed && answered.has(first.userId);
-    const theirLock = !revealed && answered.has(second.userId);
+    const gap = first.total - second.total;
+    const pull: TugPull | null = revealed
+      ? {
+          key: `reveal:${question ?? 0}`,
+          side: gainMine === gainRival ? 'both' : gainMine > gainRival ? 'mine' : 'theirs',
+          strength: burst?.overtook || overtaken ? 3 : 2,
+        }
+      : impact && 'side' in impact
+        ? { key: impact.key, side: impact.side === 'self' ? 'mine' : 'theirs', strength: 1 }
+        : null;
+    const callout = !revealed
+      ? null
+      : burst?.overtook
+        ? '逆轉超車！'
+        : overtaken
+          ? '被超車了！'
+          : burst?.brokeStreak
+            ? '斷他連勝！'
+            : gainMine > 0 && gainRival > 0
+              ? '互不相讓！'
+              : gainMine > 0
+                ? '拉過來了！'
+                : gainRival > 0
+                  ? '被拉走了！'
+                  : '兩邊都落空！';
     return (
       <View testID="duel-stage" style={styles.duel}>
-        {revealed && (
-          <Pop event={first.total - second.total}>
-            <Text style={{ color: GOLD, textAlign: 'center', fontWeight: '800' }}>
-              {first.total === second.total
-                ? '平手'
-                : `${first.total > second.total ? '領先' : '落後'} ${Math.abs(first.total - second.total)} 分`}
-            </Text>
-          </Pop>
-        )}
         <View style={styles.duelRow}>
           <DuelSide
             player={first}
             mine
             outfit={outfit}
-            leading={Math.sign(first.total - second.total)}
-            tick={myLock}
+            leading={Math.sign(gap)}
+            tick={!revealed && answered.has(first.userId)}
             sticker={sticker}
-            points={points}
-            flare={burst ?? null}
           />
-          <Text style={styles.duelVs} accessible={false}>
-            VS
-          </Text>
           <DuelSide
             player={second}
             outfit={outfits?.get(second.userId)}
-            leading={Math.sign(second.total - first.total)}
-            tick={theirLock}
+            leading={-Math.sign(gap)}
+            tick={!revealed && answered.has(second.userId)}
             sticker={sticker}
           />
         </View>
-        <View
-          style={styles.tug}
-          onLayout={(e) => setTugWidth(Math.round(e.nativeEvent.layout.width))}
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
-        >
-          <View style={styles.rope}>
-            <Animated.View style={[styles.ropeMine, { width: tugWidth, transform: [{ translateX: fillX }] }]} />
-          </View>
-          <Animated.View
-            style={[styles.tugMarker, rankedMotion && styles.rankedTugAnchor, { transform: [{ translateX: markerX }] }]}
-            pointerEvents="none"
-          >
-            {rankedMotion ? (
-              <MotionSprite kind="tug" size={40} play={revealed && !!burst?.overtook} event={burst?.question} />
-            ) : (
-              <Pop event={mood + (burst?.question ?? '')} style={styles.tugCorgiBox}>
-                <Image source={TUG_CORGI[mood]} style={styles.tugCorgi} contentFit="contain" accessible={false} />
-              </Pop>
-            )}
-            {revealed && burst?.overtook ? (
-              <Pop event={burst.question} style={styles.collision}>
-                <Text style={{ color: GOLD, fontSize: 16 }}>✦</Text>
-              </Pop>
-            ) : null}
-          </Animated.View>
+        <View>
+          <TugOfWar
+            mine={first.total}
+            theirs={second.total}
+            label={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
+            pull={pull}
+            heave={!revealed}
+            overtook={revealed && !!burst?.overtook}
+            overtaken={overtaken}
+            tenths={tenths}
+            height={tugHeight}
+          />
+          {callout ? (
+            <Slam event={`reveal:${question ?? 0}`} style={styles.callout}>
+              <Text style={[styles.calloutText, gainMine < gainRival && styles.calloutCold]}>{callout}</Text>
+              {points ? <Text style={styles.calloutPoints}>+{points.toLocaleString('zh-TW')}</Text> : null}
+            </Slam>
+          ) : null}
         </View>
-        {!!impact && <ArenaImpact beat={impact} motion={motion} />}
         {children}
       </View>
     );
@@ -445,14 +466,40 @@ export function ScoreStrip({
   );
 }
 
+/** A word slammed onto the pit at the reveal: it lands big, holds, and stays readable. */
+function Slam({ event, style, children }: { event: string; style?: object; children: React.ReactNode }) {
+  const reduce = useGameplayReduceMotion();
+  const drop = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) {
+      drop.setValue(1);
+      return;
+    }
+    drop.setValue(0);
+    const a = Animated.spring(drop, { toValue: 1, friction: 5, tension: 150, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [drop, event, reduce]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        style,
+        { opacity: drop, transform: [{ scale: drop.interpolate({ inputRange: [0, 1], outputRange: [2.1, 1] }) }] },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** One fighter's plate: red is always me, blue the rival. The leader's plate is lit, a locked-in player's is stamped. */
 function DuelSide({
   player,
   mine,
   leading,
   tick,
-  points,
   sticker,
-  flare,
   outfit,
 }: {
   player: SeatPlayer;
@@ -460,59 +507,43 @@ function DuelSide({
   outfit?: EquipmentArt;
   leading: number;
   tick: boolean;
-  points?: number;
   sticker?: MatchSticker | null;
-  flare?: { question: number; overtook: boolean; brokeStreak: boolean } | null;
 }) {
   const styles = useStyles();
-  const name = player.connected ? player.nickname : `${player.nickname}・離線`;
-  const nameplate = outfit?.nameplate?.art;
+  const name = player.connected ? player.nickname : `${player.nickname}（離線）`;
   return (
     <View
-      style={[styles.duelSide, !mine && styles.duelSideRival, !player.connected && { opacity: 0.58 }]}
+      style={[
+        styles.fighter,
+        mine ? styles.fighterMine : styles.fighterRival,
+        leading > 0 && styles.fighterLead,
+        !player.connected && { opacity: 0.58 },
+      ]}
       accessible
       accessibilityLabel={`${mine ? '你' : '對手'} ${name} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
     >
-      <View style={[styles.metalFrame, !mine && styles.rivalFrame, tick && styles.frameLocked]}>
+      <View>
         <CosmeticAvatar
-          size={40}
+          size={44}
           use="match"
           outfit={outfit}
           fallback={
-            <Image
-              source={AVATAR_DEFAULT}
-              style={{ width: 40, height: 40, borderRadius: 20 }}
-              contentFit="cover"
-              accessible={false}
-            />
+            <Image source={AVATAR_DEFAULT} style={{ width: 44, height: 44 }} contentFit="cover" accessible={false} />
           }
         />
-        {leading > 0 ? <Text style={[styles.leadMark, !mine && styles.leadMarkRival]}>♛</Text> : null}
-        {tick ? (
-          <Pop event={player.userId} style={styles.lockBubble}>
-            <Text style={styles.lockLabel}>{mine ? '已鎖定' : '已搶答'}</Text>
-          </Pop>
-        ) : null}
         {sticker?.userId === player.userId ? (
           <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />
         ) : null}
       </View>
-      <View style={[styles.duelText, !mine && { alignItems: 'flex-end' }]}>
-        {hasNameplate(nameplate, outfit?.cdn) ? (
-          <CosmeticNameplate compact art={nameplate} cdn={outfit?.cdn} name={name} />
-        ) : (
-          <Text style={styles.duelName} numberOfLines={1}>
-            {name}
-          </Text>
-        )}
-        <Text style={[styles.duelScore, !mine && styles.duelScoreRival]}>{player.total.toLocaleString('zh-TW')}</Text>
+      <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
+        <Text style={styles.fighterName} numberOfLines={1}>
+          {name}
+        </Text>
+        <AnimatedNumber value={player.total} skip={false} fromCurrent style={styles.fighterScore} />
       </View>
-      {points !== undefined ? (
-        <Pop event={flare?.question} style={styles.points}>
-          <Text style={styles.pointsText}>
-            {flare?.overtook ? '逆轉超車！ ' : ''}+{points.toLocaleString('zh-TW')}
-          </Text>
-          {flare?.brokeStreak ? <Text style={styles.pointsText}>斷連勝！</Text> : null}
+      {tick ? (
+        <Pop event={player.userId} style={[styles.lockStamp, mine ? { right: 6 } : { left: 6 }]}>
+          <Text style={styles.lockText}>{mine ? '鎖定' : '搶答'}</Text>
         </Pop>
       ) : null}
     </View>
@@ -524,8 +555,10 @@ export function Standings({
   rows,
   meId,
   unit = '分',
+  onOpen,
 }: {
-  rows: { userId: string; nickname: string; total: number; rank: number }[];
+  onOpen?: (userId: string) => void;
+  rows: { correct?: number; userId: string; nickname: string; total: number; rank: number }[];
   meId?: string;
   /** spoken unit for the right-hand number (survival counts answers, not points) */
   unit?: string;
@@ -537,9 +570,11 @@ export function Standings({
       {rows.map((s) => {
         const me = s.userId === meId;
         return (
-          <View
+          <Pressable
             key={s.userId}
             style={[styles.stand, me && styles.standMe]}
+            disabled={!onOpen || me}
+            onPress={() => onOpen?.(s.userId)}
             accessible
             accessibilityLabel={`第 ${s.rank} 名 ${s.nickname}${me ? '（你）' : ''} ${s.total} ${unit}`}
           >
@@ -550,8 +585,9 @@ export function Standings({
               {s.nickname}
               {me ? '（你）' : ''}
             </Text>
+            {s.correct !== undefined ? <Text style={styles.standNote}>答對 {s.correct}</Text> : null}
             <Text style={[styles.standScore, me && { color: palette.chalk }]}>{s.total}</Text>
-          </View>
+          </Pressable>
         );
       })}
     </View>
@@ -573,110 +609,89 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     codeChar: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-    seats: { gap: space.sm },
-    desk: {
+    duel: { gap: 6, zIndex: 3 },
+    duelRow: { flexDirection: 'row', gap: 8 },
+    fighter: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
-      minHeight: touch + 16,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.xs,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
+      gap: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderBottomWidth: 5,
     },
-    deskMe: { borderColor: palette.navy, backgroundColor: palette.navySoft },
-    seatNo: { width: 22, color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.small, textAlign: 'center' },
-    deskName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-    deskTitle: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    mute: {
-      width: touch,
-      height: touch,
-      borderRadius: touch / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1.5,
-      borderColor: palette.line,
-      backgroundColor: palette.plaster,
+    fighterMine: { backgroundColor: '#8E2A16', borderColor: '#C9543A', borderBottomColor: '#4E1206' },
+    fighterRival: {
+      flexDirection: 'row-reverse',
+      backgroundColor: '#1E4A9C',
+      borderColor: '#4479D6',
+      borderBottomColor: '#0C2351',
     },
-    muteOn: { backgroundColor: palette.inkSoft, borderColor: palette.inkSoft },
-    duel: {
-      paddingHorizontal: space.sm,
-      paddingTop: space.sm,
-      paddingBottom: 4,
-      backgroundColor: 'rgba(12, 20, 34, 0.86)',
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      zIndex: 3,
-    },
-    duelRow: { flexDirection: 'row', alignItems: 'center' },
-    duelSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-    duelSideRival: { flexDirection: 'row-reverse' },
-    duelText: { flex: 1, minWidth: 0 },
-    metalFrame: {
-      width: 50,
-      height: 50,
-      borderRadius: 25,
-      borderWidth: 3,
-      borderTopColor: '#FFF3BC',
-      borderRightColor: GOLD,
-      borderLeftColor: GOLD,
-      borderBottomColor: '#9D6C2A',
-      backgroundColor: palette.plaster,
+    fighterLead: { borderColor: '#FFC93C' },
+    openSeat: {
+      minHeight: 58,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderStyle: 'dashed',
+      borderColor: '#4B658F',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    rivalFrame: {
-      borderTopColor: '#F4F9FF',
-      borderLeftColor: '#AFC2D8',
-      borderRightColor: '#AFC2D8',
-      borderBottomColor: '#6B8099',
-    },
-    frameLocked: { shadowColor: GOLD, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
-    leadMark: { position: 'absolute', top: -13, left: -4, color: GOLD, fontSize: 17 },
-    leadMarkRival: { left: undefined, right: -4 },
-    duelName: { color: palette.white, fontWeight: '700', fontSize: 12, maxWidth: '100%' },
-    duelScore: {
-      color: '#FF8A7E',
+    openSeatText: { color: '#A9C0E4', fontFamily: DISPLAY_FONT, fontSize: font.body },
+    seatState: {
+      color: '#D5E0F2',
+      backgroundColor: '#0D182B',
       fontFamily: DISPLAY_FONT,
-      fontSize: 22,
+      fontSize: font.small,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: 10,
+      overflow: 'hidden',
+    },
+    seatHost: { backgroundColor: '#FFC02E', color: '#4A2300' },
+    seatReady: { backgroundColor: '#1E8A4C', color: '#FFFFFF' },
+    fighterCopy: { flex: 1, minWidth: 0 },
+    fighterName: { color: '#FFFFFF', fontWeight: '800', fontSize: 12, maxWidth: '100%' },
+    fighterScore: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 26,
+      lineHeight: 31,
       fontVariant: ['tabular-nums'],
-      lineHeight: 26,
     },
-    duelScoreRival: { color: '#9DB8F0' },
-    duelVs: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 15, marginHorizontal: 6 },
-    tug: { height: 30, justifyContent: 'center', marginTop: 4, marginBottom: 2 },
-    rope: { height: 8, borderRadius: 5, backgroundColor: '#5B7FD0', overflow: 'hidden' },
-    ropeMine: { height: 8, backgroundColor: '#E8564B' },
-    tugMarker: { position: 'absolute', top: -6, left: -20, width: 40, height: 40 },
-    // The official pull point (64, 83) sits directly on the existing rope center.
-    rankedTugAnchor: { top: 15 - (83 * 40) / 128 },
-    tugCorgiBox: { width: 40, height: 40 },
-    tugCorgi: { width: 40, height: 40 },
-    collision: { position: 'absolute', right: -10, top: -6 },
-    lockBubble: {
+    lockStamp: {
       position: 'absolute',
-      bottom: -6,
-      backgroundColor: GOLD,
-      borderRadius: 6,
-      paddingHorizontal: 4,
+      top: -8,
+      backgroundColor: '#FFC02E',
+      borderRadius: 8,
+      paddingHorizontal: 7,
       paddingVertical: 1,
+      borderWidth: 1.5,
+      borderColor: '#4A2300',
       zIndex: 4,
     },
-    lockLabel: { color: ink.shell, fontSize: 10, fontWeight: '900' },
-    points: {
-      position: 'absolute',
-      top: -6,
-      left: 56,
-      borderRadius: 6,
-      paddingHorizontal: 5,
-      backgroundColor: palette.board,
-      zIndex: 4,
+    lockText: { color: '#4A2300', fontSize: 12, fontFamily: DISPLAY_FONT },
+    callout: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+    calloutText: {
+      color: '#FFE27A',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 27,
+      textShadowColor: '#5A1300',
+      textShadowRadius: 6,
+      textShadowOffset: { width: 0, height: 3 },
     },
-    pointsText: { color: GOLD, fontSize: 11, fontWeight: '900' },
+    calloutCold: { color: '#CFE2FF', textShadowColor: '#0A1F4C' },
+    calloutPoints: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 19,
+      textShadowColor: '#000000CC',
+      textShadowRadius: 5,
+      textShadowOffset: { width: 0, height: 2 },
+    },
     groupPoints: { color: palette.chalk, fontSize: 11, fontWeight: '900' },
     groupScore: { paddingRight: 34, zIndex: 3 },
     roundTrack: { flexDirection: 'row', height: 18, gap: 3 },
@@ -691,8 +706,7 @@ const useStyles = makeThemedStyles((palette) =>
     roundGold: { backgroundColor: GOLD },
     roundActive: { borderWidth: 1, borderColor: '#FFFFFF' },
     roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: ink.shell },
-    emoteDock: { position: 'absolute', top: 0, right: 0, zIndex: 9 },
-    emoteRow: { paddingRight: 44, justifyContent: 'center', minHeight: 36, zIndex: 9 },
+    emoteDock: { width: 38, alignSelf: 'flex-end', zIndex: 9 },
     emoteTrigger: {
       width: 36,
       height: 36,
@@ -779,6 +793,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     rankText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
     standName: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    standNote: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
     standScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
   }),
 );

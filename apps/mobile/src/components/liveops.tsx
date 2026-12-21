@@ -85,9 +85,10 @@ export function AdRewardButton({
         credits: amount(receipt.reward.credits),
         gems: amount(receipt.reward.gems),
       };
+      // close the sheet this button sits in before the reward opens over it
+      onDone?.();
       showPrize(supplyDayText(paid, names) || '廣告獎勵已入帳。', paid);
       await refresh();
-      onDone?.();
     } catch (e) {
       onMessage?.({ kind: 'error', text: errorText(e) });
       await refresh();
@@ -101,7 +102,6 @@ export function AdRewardButton({
       <Button
         label={pending.data ? '確認上次獎勵' : b.label}
         kind="secondary"
-        icon={b.kind === 'ticket' ? 'star' : 'play'}
         disabled={!pending.data && b.kind === 'off'}
         busy={busy}
         onPress={() => void go()}
@@ -267,8 +267,8 @@ export function SupplyPopup({
             claimSupply()
               .then((paid) => {
                 cue('gift_open');
-                showPrize(supplyDayText(paid.reward, names), paid.reward);
                 close();
+                showPrize(supplyDayText(paid.reward, names), paid.reward);
               })
               .catch((e: unknown) => setFailure(errorText(e)))
               .finally(() => {
@@ -536,17 +536,10 @@ export function LowSparksSheet({
       ) : null}
       <AdRewardButton liveops={liveops} which="sparksRecharge" onMessage={setMsg} onDone={onClose} />
       {freeModes.ranked ? (
-        <Button label="打一場排位（不用靈感）" kind="secondary" icon="trophy" onPress={() => go('/ranked')} />
+        <Button label="打一場排位（不用靈感）" kind="secondary" onPress={() => go('/ranked')} />
       ) : null}
-      {freeModes.room ? (
-        <Button label="開好友房（不用靈感）" kind="secondary" icon="door" onPress={() => go('/room')} />
-      ) : null}
-      <Button
-        label={`用${names.coins}或${names.gems}兌換`}
-        kind="secondary"
-        icon="refresh"
-        onPress={() => go('/credits')}
-      />
+      {freeModes.room ? <Button label="開好友房（不用靈感）" kind="secondary" onPress={() => go('/room')} /> : null}
+      <Button label={`用${names.coins}或${names.gems}兌換`} kind="secondary" onPress={() => go('/credits')} />
       <Button label="看看月卡與禮包" kind="quiet" onPress={() => go('/store')} />
     </Sheet>
   );

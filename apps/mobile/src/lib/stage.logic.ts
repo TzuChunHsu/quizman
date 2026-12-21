@@ -30,7 +30,7 @@ export function countdownCue(previous: number, current: number, locked: boolean)
 
 // Only result numbers go into the card. Never include room codes, names, IDs or question content.
 export type CardResult =
-  | { mode: 'classic'; score: number; levels: number; revives: number }
+  | { mode: 'classic'; ten?: boolean; score: number; levels: number; revives: number }
   | { mode: 'topic'; score?: number; correct: number; total: number; stars: number }
   | { mode: 'ranked' | 'friends'; score: number; rank: number; players: number; tied: boolean };
 
@@ -41,14 +41,15 @@ export function cardCopy(result: CardResult) {
         title: '經典闖關',
         value: String(result.score),
         unit: '分',
-        detail: `通過 ${result.levels} 關　·　${result.revives ? '使用復活' : '全程零復活'}`,
+        // 經典十題 has no levels to boast about; its line comes from `extra` (答對 x / 10)
+        detail: result.ten ? '' : `通過 ${result.levels} 關　·　${result.revives ? '使用復活' : '全程零復活'}`,
       };
     case 'topic':
       return {
         title: '主題挑戰',
         value: result.score === undefined ? `${result.correct} / ${result.total}` : String(result.score),
         unit: result.score === undefined ? '題答對' : '分',
-        detail: `${result.score === undefined ? '' : `答對 ${result.correct} / ${result.total} 題 · `}獲得 ${result.stars} 顆星`,
+        detail: `獲得 ${result.stars} 顆星`,
       };
     default:
       return {

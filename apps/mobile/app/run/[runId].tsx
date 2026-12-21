@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { Dialog } from '../../src/components/game';
 import { AnimatedNumber, GOLD, Pop } from '../../src/components/play-feedback';
-import { Stack, usePreventRemove, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { usePreventRemove, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
@@ -22,10 +22,11 @@ import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
+import { ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
 import { QuestionCountdown, QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { Certificate, type ResultReward } from '../../src/components/results';
-import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui';
+import { Banner, TransientNotice, Button, CloseButton, Screen } from '../../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
@@ -46,7 +47,7 @@ import {
 } from '../../src/lib/play-stage.logic';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
-import { stageHeaderOptions, DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop, useEquippedScene } from '../../src/components/cosmetic-scenes';
 
 interface AnswerResult {
@@ -121,6 +122,7 @@ function RunScreen({ runId }: { runId: string }) {
   const [checkpointCoins, setCheckpointCoins] = useState(0);
   const [stamp, setStamp] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [leavingClassic, setLeavingClassic] = useState(false);
   const [gain, setGain] = useState(0);
   const allowedExit = useRef(false);
   const activeTopic = shouldConfirmTopicExit(signedIn, run);
@@ -187,6 +189,11 @@ function RunScreen({ runId }: { runId: string }) {
   const complete = run?.state === 'FINISHED';
   const finalReveal = keepFinalTopicReveal(run?.mode, run?.state, !!question && !!result);
   const summaryVisible = complete && !finalReveal;
+
+  const won =
+    run?.classic?.format === 'TEN'
+      ? run.correct >= 6
+      : (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
   useEffect(() => {
     if (!summaryVisible || !settlement || chestShown.current) return;
     chestShown.current = true;
@@ -197,18 +204,15 @@ function RunScreen({ runId }: { runId: string }) {
       (settlement.secondCoins ?? 0) +
       (settlement.firstClearCoins ?? 0) +
       (settlement.firstThreeStarCoins ?? 0);
-    const lines = [
-      ...(settlement.items ?? []),
-      coins ? `柯基幣 ×${coins}` : '',
-      settlement.xp ? `經驗值 +${settlement.xp}` : '',
-    ].filter(Boolean);
-    showPrize(lines.join('　') || '本局沒有新增獎勵', { coins }, '挑戰結算', () => setReadyForBadges(true));
-  }, [summaryVisible, settlement]);
-
-  const won =
-    run?.classic?.format === 'TEN'
-      ? run.correct >= 6
-      : (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
+    showPrize(
+      (settlement.items ?? []).join('、') || (coins || settlement.xp ? '' : '這一局沒有新的獎勵'),
+      { coins, xp: settlement.xp },
+      won ? '挑戰成功！' : '下次再拚',
+      () => setReadyForBadges(true),
+      // a chest art for a good run, the consoling corgi for a bad one
+      won ? {} : { mood: 'lose' },
+    );
+  }, [summaryVisible, settlement, won]);
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
   const fever = disp.presentation.feverTiers[0];
   useEffect(() => {
@@ -556,7 +560,7 @@ function RunScreen({ runId }: { runId: string }) {
   const marks = run.topic
     ? stars.map((at, i) => ({ at, label: `${i + 1}★` }))
     : checkpoint
-      ? [{ at: total * checkpoint, label: '里程碑' }]
+      ? [{ at: total * checkpoint, label: '寶箱' }]
       : [];
   const advancedLevel = result?.events.some((e) => e.type === 'LEVEL_CLEARED');
   const finished = summaryVisible || run.state === 'CANCELLED';
@@ -588,44 +592,41 @@ function RunScreen({ runId }: { runId: string }) {
   if (settlement?.xp) rewards.push({ label: '經驗值', value: `+${settlement.xp} XP` });
 
   const topicBeat = !!run.topic && !!question && !!result && !finished;
+  // during a reveal the index still belongs to the question on screen
+  const shownNumber = Math.min(total, question && result ? (question.questionIndex % total) + 1 : current + 1);
   const progressMeter = !finished ? (
-    <View style={{ gap: 5 }}>
-      {!finished && (
-        <View style={styles.strip}>
-          <View style={{ gap: 6, flex: 1 }}>
-            <Text style={styles.where}>
-              {run.classic?.format === 'TEN'
-                ? `經典十題 · ${Math.min(10, run.questionIndex + 1)}/10`
-                : run.classic
-                  ? `第 ${run.classic.level} 關`
-                  : `答對 ${run.topic?.correct ?? 0} ／ ${total} 題`}
-            </Text>
-            <ChargeProgress
-              runner={!!run.topic}
-              value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
-              total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
-              marks={
-                ten
-                  ? [
-                      { at: 5, label: '半程' },
-                      { at: 10, label: '完成' },
-                    ]
-                  : marks
-              }
-              label={ten ? '答題進度' : run.topic ? '星級進度' : '關卡金幣里程碑'}
-            />
-          </View>
-          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            {run.classic && run.classic.format !== 'TEN' && (
-              <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />
-            )}
-            <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-              <AnimatedNumber value={run.score} skip={false} fromCurrent />
-              <Text style={styles.scoreUnit}> 分</Text>
-            </Text>
-          </View>
-        </View>
-      )}
+    <View style={{ gap: 6 }}>
+      <View style={styles.strip}>
+        <Text style={styles.where} numberOfLines={1}>
+          {ten
+            ? `第 ${shownNumber} 題`
+            : run.classic
+              ? `第 ${run.classic.level} 關`
+              : `答對 ${run.topic?.correct ?? 0}`}
+        </Text>
+        {run.classic && !ten ? <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} /> : null}
+        <View style={{ flex: 1 }} />
+        <Pop event={run.score || undefined}>
+          <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
+            <AnimatedNumber value={run.score} skip={false} fromCurrent />
+            <Text style={styles.scoreUnit}> 分</Text>
+          </Text>
+        </Pop>
+      </View>
+      <ChargeProgress
+        runner={!!run.topic}
+        value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
+        total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
+        marks={
+          ten
+            ? [
+                { at: 5, label: '獎勵' },
+                { at: 10, label: '獎勵' },
+              ]
+            : marks
+        }
+        label={ten ? '答題進度' : run.topic ? '星級進度' : '下一個寶箱'}
+      />
       {run.topic && !finished && chests.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 5 }}>
           {chests.map((threshold, i) => {
@@ -690,7 +691,6 @@ function RunScreen({ runId }: { runId: string }) {
   ) : canAdvance ? (
     <Button
       label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel ? '直接下一關' : '下一題'}
-      icon={run.questionIndex === 0 && !result ? 'play' : 'chevron'}
       onPress={start}
       busy={busy || stamp}
     />
@@ -716,15 +716,20 @@ function RunScreen({ runId }: { runId: string }) {
         <Button label="繼續挑戰" disabled={finishing.current} onPress={() => setLeaving(false)} />
         <Button label="直接結束挑戰" kind="secondary" busy={busy} onPress={() => void exitTopic()} />
       </Dialog>
-      <Stack.Screen
-        options={{
-          ...stageHeaderOptions,
-          title: finished ? '對局回顧' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
-        }}
-      />
+      <Dialog visible={leavingClassic && !finished} title="先離開嗎？" onClose={() => setLeavingClassic(false)}>
+        <Text style={{ color: palette.ink, fontSize: 16, lineHeight: 24 }}>
+          {run.state === 'QUESTION_OPEN'
+            ? '這一題會繼續倒數，超過時間就算答錯。這一局會幫你留著。'
+            : '這一局會幫你留著，之後可以回來接著玩。'}
+        </Text>
+        <Button label="繼續玩" onPress={() => setLeavingClassic(false)} />
+        <Button label="先離開" kind="quiet" onPress={leaveLoading} />
+      </Dialog>
       <Screen
         scroll={false}
         compactStage={!finished && !!question}
+        edges={['top', 'bottom']}
+        onClose={finished ? () => router.dismissTo('/') : undefined}
         backdrop={
           <SceneBackdrop
             uri={battleBg ?? STAGE_DEFAULT}
@@ -739,14 +744,21 @@ function RunScreen({ runId }: { runId: string }) {
           fixed={topicBeat}
           hud={
             <>
+              {!finished ? (
+                <View style={styles.topRow}>
+                  <View style={{ flex: 1 }}>{progressMeter}</View>
+                  <CloseButton
+                    label="離開挑戰"
+                    onPress={() => (activeTopic ? setLeaving(true) : setLeavingClassic(true))}
+                  />
+                </View>
+              ) : null}
               {run.state === 'QUESTION_OPEN' && question ? (
                 <QuestionCountdown question={question} position={Math.min(total, current + 1)} total={total} />
               ) : null}
-              {run.topic && progressMeter}
             </>
           }
         >
-          {!run.topic && progressMeter}
           {err && <Banner kind="error" text={err} />}
 
           {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
@@ -817,6 +829,9 @@ function RunScreen({ runId }: { runId: string }) {
           )}
           {!run.topic && result && question && !finished && (
             <>
+              {run.classic?.lastPoints?.total ? (
+                <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
+              ) : null}
               <QuestionView
                 streak={comboCount}
                 total={total}
@@ -890,13 +905,6 @@ function RunScreen({ runId }: { runId: string }) {
               }
               rewards={rewards}
               emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
-              note={
-                run.classic?.levelProgressCorrect ? (
-                  <Text style={styles.note}>
-                    沒打完的那一關答對 {run.classic.levelProgressCorrect} 題（不算進正式分數）
-                  </Text>
-                ) : null
-              }
             >
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
 
@@ -968,7 +976,7 @@ function RunScreen({ runId }: { runId: string }) {
                 ) : null}
                 <ResultActionRow>
                   <ShareScore
-                    extra={`答對 ${run.correct} / ${run.questionIndex} 題　·　${run.questionIndex ? Math.round((run.correct * 100) / run.questionIndex) : 0}%`}
+                    extra={`答對 ${run.correct} / ${ten ? 10 : run.questionIndex} 題　·　${run.questionIndex ? Math.round((run.correct * 100) / (ten ? 10 : run.questionIndex)) : 0}%`}
                     title={run.classic ? (run.classic.format === 'TEN' ? '經典十題' : '生存挑戰') : undefined}
                     result={
                       run.topic
@@ -981,16 +989,16 @@ function RunScreen({ runId }: { runId: string }) {
                           }
                         : {
                             mode: 'classic',
+                            ten,
                             score: run.score,
                             levels: run.classic?.levelsCleared ?? 0,
                             revives: run.classic?.revivesUsed ?? 0,
                           }
                     }
                   />
-                  <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
                 </ResultActionRow>
-                <QuestionReport context={runId} seen={seen} />
               </ResultActionDeck>
+              <QuestionReport context={runId} seen={seen} />
             </Certificate>
           )}
         </StageViewport>
@@ -1039,7 +1047,6 @@ function ReviveSheet({
         <View style={{ gap: 4 }}>
           <Button
             label={`復活 +${r.restoresLives} 條命`}
-            icon="heart"
             onPress={onGems}
             busy={busy}
             detail={
@@ -1065,7 +1072,6 @@ function ReviveSheet({
                   : `廣告復活 +${r.ad.restoresLives} 條命`
             }
             kind="secondary"
-            icon="play"
             disabled={adOption.kind === 'off'}
             busy={busy}
             onPress={() => onAd(adOption.kind === 'ticket')}
@@ -1140,17 +1146,11 @@ const useStyles = makeThemedStyles((palette) =>
     },
     goalTitle: { color: GOLD, fontWeight: '900', fontSize: font.body },
     goalBody: { color: palette.white, fontSize: font.small },
-    strip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      backgroundColor: palette.navyFill,
-      borderRadius: radius.tile,
-      padding: 7,
-    },
-    where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.body },
-    score: { fontFamily: DISPLAY_FONT, color: palette.chalk, fontSize: font.title, fontVariant: ['tabular-nums'] },
-    scoreUnit: { fontSize: font.small, color: palette.navySoft },
+    topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    strip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
+    where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.lead },
+    score: { fontFamily: DISPLAY_FONT, color: '#FFD84D', fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] },
+    scoreUnit: { fontSize: font.small, color: '#FFE9A3' },
     ready: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, paddingVertical: space.xl },
     readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
     readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },

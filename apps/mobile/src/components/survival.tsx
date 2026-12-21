@@ -318,7 +318,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
             </Text>
           ) : null}
           <View style={styles.actions}>
-            <Button label="送出" icon="check" compact onPress={submit} disabled={!text.trim()} />
+            <Button label="送出" compact onPress={submit} disabled={!text.trim()} />
             <Button
               label={confirmPass ? '確定放棄並出局' : '放棄這回合'}
               kind={confirmPass ? 'danger' : 'quiet'}

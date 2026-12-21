@@ -13,7 +13,7 @@ import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { formatFriendCode, normalizeFriendCode } from '../../src/lib/social.logic';
 import { useDisplay } from '../../src/state/display';
 import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
-import { ReferralEntry, useReferralStatus } from '../referral';
+import { ReferralEntry, useReferralStatus } from '../../src/components/referral-entry';
 
 export default function FriendCodeLink() {
   const styles = useStyles();
@@ -72,7 +72,6 @@ export default function FriendCodeLink() {
       {friendsOn ? (
         <Button
           label="加為好友"
-          icon="plus"
           kind={referralFirst && entry ? 'secondary' : 'primary'}
           onPress={() => router.replace(`/friends?add=${code}`)}
         />

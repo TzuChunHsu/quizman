@@ -13,6 +13,7 @@ import { playerCardCopy } from '../../src/lib/stage.logic';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
+import { LevelRewards } from '../../src/components/level-rewards';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { RenameSheet } from '../../src/components/RenameSheet';
@@ -174,6 +175,7 @@ export default function Profile() {
           }
         />
       ) : null}
+      <LevelRewards track />
       <PlayerRecord />
 
       <Text accessibilityRole="header" style={styles.consoleTitle}>
@@ -181,17 +183,15 @@ export default function Profile() {
       </Text>
       <View>
         <MenuGroup>
-          <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
-          {friendsOn && !social.data ? (
-            <MenuRow icon="users" label="好友" onPress={() => router.push('/friends')} />
-          ) : null}
+          <MenuRow first label="官方信箱" onPress={() => router.push('/mail')} />
+          {friendsOn && !social.data ? <MenuRow label="好友" onPress={() => router.push('/friends')} /> : null}
           {referralsOn ? (
-            <MenuRow icon="gift" label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
+            <MenuRow label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
           ) : null}
-          <MenuRow icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
-          <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
+          <MenuRow label="對局紀錄" onPress={() => router.push('/history')} />
+          <MenuRow label="排行榜" onPress={() => router.push('/leaderboard')} />
 
-          <MenuRow icon="play" label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
+          <MenuRow label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
         </MenuGroup>
       </View>
     </Screen>
@@ -223,18 +223,10 @@ function FriendCodeCard({
           </Text>
         </View>
         {onOpen ? (
-          <Button
-            label={incoming ? `好友（${incoming}）` : '好友'}
-            icon="users"
-            compact
-            kind="secondary"
-            onPress={onOpen}
-          />
+          <Button label={incoming ? `好友（${incoming}）` : '好友'} compact kind="secondary" onPress={onOpen} />
         ) : null}
       </View>
-      {share ?? (
-        <Button label="分享好友碼" icon="share" compact kind="quiet" onPress={() => void shareFriendCode(code)} />
-      )}
+      {share ?? <Button label="分享好友碼" compact kind="quiet" onPress={() => void shareFriendCode(code)} />}
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Rooms, ranked queue tickets, frozen match plans, idempotent settlement and leaderboards (T04-01..08, T05-01..06).
  */
@@ -446,6 +447,61 @@ describe('ranked', () => {
       body: { answerMode: 'TEXT_ENTRY' },
     });
     expect(open.status, JSON.stringify(open.body.error)).toBe(201);
+  });
+
+  it('a rival who walks out costs the player who stayed nothing: win, medals and first win still count', async () => {
+    const [stayed, left, watched] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const id of [stayed, left, watched]) await call(h, 'GET', '/v1/me', { token: await token(h, id) });
+    await h.admin`UPDATE game.profiles SET is_guest = false WHERE user_id = ANY(${[stayed, left, watched]}::uuid[])`;
+    const [season] = await h.admin<{ season_id: string }[]>`SELECT season_id FROM game.seasons WHERE status = 'ACTIVE'`;
+    const settle = async (me: string, submissions: number) => {
+      const req = {
+        matchId: randomUUID(),
+        kind: 'RANKED',
+        answerMode: 'MULTIPLE_CHOICE',
+        seasonId: season!.season_id,
+        rulesetHash: 'a'.repeat(64),
+        status: 'COMPLETED',
+        questionCount: 10,
+        endedAt: new Date(h.clock.now()).toISOString(),
+        exposedQuestions: { [me]: 6, [left]: 5 },
+        players: [
+          // behind on points when the other player quit
+          {
+            userId: me,
+            total: 1200,
+            correct: 1,
+            answered: submissions,
+            validSubmissions: submissions,
+            abandoned: false,
+          },
+          { userId: left, total: 4000, correct: 4, answered: 5, validSubmissions: 5, abandoned: true },
+        ],
+      };
+      await h.admin`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan)
+        VALUES (${req.matchId}, 'RANKED', 'MULTIPLE_CHOICE', 'r-mp-1', '{}'::jsonb)`;
+      const summaryHash = await sha256(canonicalJson(req));
+      const r = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
+      expect(r.status, JSON.stringify(r.body.error)).toBe(200);
+      const rows = await h.admin<{ user_id: string; outcome: string; rank: number }[]>`
+        SELECT user_id, outcome, rank FROM game.match_players WHERE match_id = ${req.matchId}`;
+      const receipt = async (id: string) =>
+        (await call(h, 'GET', `/v1/me/matches/${req.matchId}/rewards`, { token: await token(h, id) })).body.data
+          .receipt;
+      return { rows, mine: await receipt(me), theirs: await receipt(left) };
+    };
+    const won = await settle(stayed, 4);
+    expect(won.rows).toEqual(
+      expect.arrayContaining([
+        { user_id: stayed, outcome: 'WIN', rank: 1 },
+        { user_id: left, outcome: 'LOSS', rank: 2 },
+      ]),
+    );
+    expect(won.mine.bonus).toMatchObject({ medals: 3, first: true });
+    expect(won.theirs.bonus ?? null).toBeNull();
+    expect(won.theirs.coins).toBe(0);
+    // staying without playing is not enough
+    expect((await settle(watched, 2)).mine.bonus ?? null).toBeNull();
   });
 });
 

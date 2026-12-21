@@ -42,8 +42,8 @@ export default function ProfileEdit() {
 
       <SectionTitle>造型</SectionTitle>
       <MenuGroup>
-        <MenuRow first icon="store" label="衣櫃" value="試穿和更換造型" onPress={() => router.push('/wardrobe')} />
-        <MenuRow icon="store" label="造型館" value="買新造型" onPress={() => router.push('/shop')} />
+        <MenuRow first label="衣櫃" value="試穿和更換造型" onPress={() => router.push('/wardrobe')} />
+        <MenuRow label="造型館" value="買新造型" onPress={() => router.push('/shop')} />
       </MenuGroup>
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
     </Screen>

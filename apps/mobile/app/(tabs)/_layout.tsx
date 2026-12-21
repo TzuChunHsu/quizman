@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
-import { stageChrome as ink } from '../../src/lib/stage-chrome';
-import { DISPLAY_FONT, usePalette } from '../../src/theme';
+import { PageHeader } from '../../src/components/ui';
+import { usePalette } from '../../src/theme';
 
 export default function TabsLayout() {
   const palette = usePalette();
@@ -9,10 +9,7 @@ export default function TabsLayout() {
       backBehavior="history"
       tabBar={() => null}
       screenOptions={{
-        headerStyle: { backgroundColor: ink.shell },
-        headerShadowVisible: false,
-        headerTintColor: ink.ink,
-        headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 20, color: ink.ink },
+        header: ({ options }) => <PageHeader title={String(options.headerTitle ?? options.title ?? '')} />,
         sceneStyle: { backgroundColor: palette.floor },
       }}
     >

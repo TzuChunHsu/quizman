@@ -9,6 +9,7 @@ import { legendBadges } from '../lib/legend-badges';
 import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
 import { useGameplayReduceMotion } from './play-feedback';
+import { useClaimLevels, useLevelRewards } from './level-rewards';
 import { ResultAction } from './ResultActions';
 
 function authoredArt(a: AchievementView): number | undefined {
@@ -55,6 +56,8 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
   });
   const unlocked = data.data?.achievements.filter((a) => achievements.includes(a.id) && a.state === 'UNLOCKED') ?? [];
   const art = unlocked.map(authoredArt).find((source) => source !== undefined);
+  const levels = useLevelRewards();
+  const claiming = useClaimLevels();
   const close = () => setClosed(true);
   if (closed || (!level && !ids.length)) return null;
   if (achievements.length > 0 && !art && data.isFetching) return null;
@@ -88,9 +91,20 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
           {ids.length > achievements.length && (
             <Text style={styles.label}>達成 {ids.length - achievements.length} 個里程碑</Text>
           )}
-          {!!ids.length && (
+          {level && (levels.data?.ready ?? []).some((r) => !r.needsLink) ? (
             <ResultAction
               primary
+              label="領取升級獎勵"
+              busy={claiming.busy}
+              onPress={() => {
+                close();
+                void claiming.claim();
+              }}
+            />
+          ) : null}
+          {!!ids.length && (
+            <ResultAction
+              primary={!level}
               label="查看成就"
               onPress={() => {
                 close();

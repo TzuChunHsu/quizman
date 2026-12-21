@@ -1330,6 +1330,9 @@ export function standings(s: RoomState) {
       ...(s.duel || s.cs ? {} : answerSummary(s, p.answers)),
     }));
   list.sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname));
+  // Ranked settlement gives the match to the player who stayed, whatever the score. The review must say the same.
+  if (s.kind === 'RANKED' && list.length === 2 && list[0]!.abandoned !== list[1]!.abandoned)
+    return list.sort((a, b) => Number(a.abandoned) - Number(b.abandoned)).map((e, i) => ({ ...e, rank: i + 1 }));
   let rank = 0;
   let prev: number | null = null;
   return list.map((e, i) => {

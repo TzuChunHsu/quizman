@@ -35,7 +35,7 @@ export function friendLink(host: string | null | undefined, code: string): strin
 
 export function friendShareText(code: string, link: string | null): string {
   const lines = [`來 考考你當我的好友！我的好友碼是 ${formatFriendCode(code)}`];
-  lines.push('新玩家建立角色時，也可以把它填進「推薦邀請碼（選填）」。');
+  lines.push('新玩家登入後，也可以把它填成推薦邀請碼。');
   if (link) lines.push(link);
   return lines.join('\n');
 }

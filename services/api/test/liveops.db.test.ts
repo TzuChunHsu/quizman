@@ -169,7 +169,7 @@ describe('rewarded ads with the mock provider', () => {
       await credit(tx, id, 'coins', 200, { sourceType: 'CHECKPOINT', sourceId: runId, transactionGroup: newId() });
     });
     const s = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
-    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 150 });
+    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 100 });
     const again = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
     expect((await claim(tok, again)).body.error?.code).toBe('INVALID_STATE');
   });

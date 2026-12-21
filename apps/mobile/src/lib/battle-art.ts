@@ -20,6 +20,9 @@ export const TUG_CORGI: Record<TugMood, number> = {
   comeback: require('../../assets/battle/tug-comeback.webp'),
 };
 
+/** A tileable strip of the corgis' rope, 1224×48, cut from tug-even. */
+export const TUG_ROPE = require('../../assets/battle/tug-rope.webp') as number;
+
 /** Climax bars (cui-07 1.5×, cui-08 2×), 720×144 with a transparent edge. */
 export const CLIMAX_BAR = {
   x15: require('../../assets/battle/climax-15x.webp') as number,

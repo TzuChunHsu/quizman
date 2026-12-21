@@ -167,7 +167,6 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
             ) : null}
             <Button
               label={state.button}
-              icon={state.kind === 'paid' || state.kind === 'free' ? 'check' : undefined}
               busy={busy}
               disabled={(state.kind === 'free' || state.kind === 'paid') && !!problem}
               onPress={() => void submit()}

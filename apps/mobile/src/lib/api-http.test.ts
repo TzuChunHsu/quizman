@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  api,
-  fetchAnnouncementsPage,
-  fetchHomeRepresentation,
-  fetchPublicConfig,
-  markAnnouncementRead,
-} from './api';
+import { api, fetchAnnouncementsPage, fetchHomeRepresentation, fetchPublicConfig, markAnnouncementRead } from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,

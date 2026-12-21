@@ -13,6 +13,8 @@ import { LoadingScene } from '../../src/components/loading-scene';
 import { Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
+import { ReferralPrompt } from '../../src/components/referral-entry';
+import { LevelRewards } from '../../src/components/level-rewards';
 import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
 import {
@@ -37,14 +39,7 @@ import { sortTopics, type TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import {
-  contentColumn,
-  font,
-  usePalette,
-  makeThemedStyles,
-  radius,
-  space,
-} from '../../src/theme';
+import { contentColumn, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -93,6 +88,7 @@ export default function HomeScreen() {
   const rankAfterLowSparks = useRef(false);
 
   const [lowSparks, setLowSparks] = useState(false);
+  const [askingReferral, setAskingReferral] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -188,18 +184,12 @@ export default function HomeScreen() {
             <View style={styles.hudButtons}>
               {missions.data?.enabled ? (
                 <HudIconButton
-                  icon="flag"
                   label="任務"
                   badge={missionsBadge(missions.data)}
                   onPress={() => router.push('/missions' as never)}
                 />
               ) : null}
-              <HudIconButton
-                icon="mail"
-                label="官方信箱"
-                badge={badgeText(mailCount.data)}
-                onPress={() => router.push('/mail')}
-              />
+              <HudIconButton label="官方信箱" badge={badgeText(mailCount.data)} onPress={() => router.push('/mail')} />
             </View>
           }
           note={
@@ -297,6 +287,7 @@ export default function HomeScreen() {
               />
             </Pressable>
           )}
+          <LevelRewards />
           <Goal />
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
@@ -386,12 +377,13 @@ export default function HomeScreen() {
         )}
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
+      <ReferralPrompt allowed={!!home.data && !urgent && !lowSparks} onOpenChange={setAskingReferral} />
       <SupplyPopup
         key={m.userId}
         liveops={currentUser === m.userId ? liveops.data : undefined}
         userId={m.userId}
         isGuest={m.isGuest}
-        announcementOpen={!!urgent || !home.data || lowSparks || !!home.data.maintenance}
+        announcementOpen={askingReferral || !!urgent || !home.data || lowSparks || !!home.data.maintenance}
         onMessage={setMsg}
       />
       <LowSparksSheet

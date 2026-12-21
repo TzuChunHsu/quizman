@@ -300,19 +300,11 @@ export function Pill({
 }
 
 export function LivesBar({ lives, cap }: { lives: number; cap: number }) {
-  const palette = usePalette();
   const s = useStyles();
   return (
     <View style={s.lives} accessible accessibilityLabel={`生命 ${lives}/${cap}`}>
       {Array.from({ length: Math.max(0, cap) }, (_, i) => (
-        <Icon
-          key={i}
-          name="heart"
-          size={20}
-          color={i < lives ? palette.buzzerDeep : palette.line}
-          fill={i < lives ? palette.buzzer : 'none'}
-          strokeWidth={1.6}
-        />
+        <Icon key={i} name="heart" size={20} color={i < lives ? '#FF5A48' : '#46597A'} />
       ))}
     </View>
   );
@@ -426,13 +418,6 @@ export function FeverBadge({ level, streak }: { level: 0 | 1 | 2; streak: number
       accessibilityLiveRegion="polite"
       accessibilityLabel={`${level === 2 ? 'Fever 最高' : 'Fever'}，連續答對 ${streak} 題`}
     >
-      <Icon
-        name="flame"
-        size={16}
-        color={level === 2 ? palette.white : palette.buzzerDeep}
-        fill={level === 2 ? palette.chalk : palette.corgi}
-        strokeWidth={1.5}
-      />
       <Text style={[s.badgeText, { color: level === 2 ? palette.white : palette.ink }]}>
         {level === 2 ? `FEVER MAX ${streak} 連對` : `FEVER ${streak} 連對`}
       </Text>
@@ -616,7 +601,7 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
     <View style={[s.state, s.errorBox]} accessibilityLiveRegion="assertive">
       <CorgiArt pose="error" size={80} />
       <Text style={[s.stateText, { color: palette.wrong }]}>{text}</Text>
-      {onRetry && <Button label="再試一次" icon="refresh" kind="secondary" compact onPress={onRetry} />}
+      {onRetry && <Button label="再試一次" kind="secondary" compact onPress={onRetry} />}
     </View>
   );
 }

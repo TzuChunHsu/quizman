@@ -1,9 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { stageChrome as ink } from '../lib/stage-chrome';
+import { StyleSheet, View } from 'react-native';
+import { Button } from './ui';
 
 const ActionRow = createContext(false);
 
+/** What to do after a game: one gold key to go again, smaller blue keys side by side for everything else. */
 export function ResultAction({
   label,
   onPress,
@@ -20,21 +21,17 @@ export function ResultAction({
   accessibilityHint?: string;
 }) {
   const inRow = useContext(ActionRow);
-  const foreground = primary ? '#1B2635' : ink.ink;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+    <Button
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => [s.action, inRow && s.rowAction, primary && s.primary, pressed && s.pressed]}
-    >
-      {busy ? <ActivityIndicator color={foreground} size="small" /> : null}
-      <Text style={[s.label, { color: foreground }, detail ? s.detailLabel : null]}>{label}</Text>
-      {detail}
-    </Pressable>
+      kind={primary ? 'primary' : 'secondary'}
+      compact={!primary}
+      busy={busy}
+      detail={detail}
+      accessibilityHint={accessibilityHint}
+      style={inRow ? s.rowAction : undefined}
+    />
   );
 }
 
@@ -51,27 +48,7 @@ export function ResultActionRow({ children }: { children: ReactNode }) {
 }
 
 const s = StyleSheet.create({
-  deck: { gap: 7, backgroundColor: ink.shell, padding: 8, borderRadius: 12, borderWidth: 1, borderColor: ink.seam },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  action: {
-    flexGrow: 0,
-    flexShrink: 0,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingVertical: 6,
-    paddingHorizontal: 7,
-    backgroundColor: ink.panel,
-    borderColor: ink.seam,
-    borderWidth: 1,
-    borderBottomWidth: 3,
-    borderRadius: 8,
-  },
-  rowAction: { flexGrow: 1, minWidth: 104 },
-  primary: { backgroundColor: '#E5C891', borderColor: '#A58452', borderBottomWidth: 2, minHeight: 52 },
-  pressed: { transform: [{ translateY: 2 }], opacity: 0.86 },
-  label: { minWidth: 0, flexShrink: 1, textAlign: 'center', fontSize: 15, lineHeight: 21, fontWeight: '800' },
-  detailLabel: { flex: 1, textAlign: 'left' },
+  deck: { gap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  rowAction: { flexGrow: 1, flexBasis: 96 },
 });

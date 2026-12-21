@@ -110,29 +110,16 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View style={mixerStyles.selector} accessibilityLabel="設定分類">
-        {CHANNELS.map((tab) => (
-          <Pressable
-            key={tab.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab.id === channel }}
-            onPress={() => {
-              setMsg(null);
-              setChannel(tab.id);
-            }}
-            style={({ pressed }) => [
-              mixerStyles.selectorKey,
-              tab.id === channel && mixerStyles.selectorActive,
-              pressed && mixerStyles.pressedStep,
-            ]}
-          >
-            <Icon name={tab.icon} size={19} color={tab.id === channel ? ink.gold : ink.soft} />
-            <Text style={[mixerStyles.selectorText, tab.id === channel && mixerStyles.selectorTextActive]}>
-              {tab.title}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        label="設定分類"
+        hideLabel
+        options={CHANNELS.map((tab) => ({ value: tab.id, label: tab.title }))}
+        value={channel}
+        onChange={(next) => {
+          setMsg(null);
+          setChannel(next);
+        }}
+      />
       {channel === 'privacy' && hasAdConfig && (
         <Button
           kind="quiet"
@@ -169,7 +156,6 @@ export default function SettingsScreen() {
               ))}
             </View>
             <View style={mixerStyles.deckTitle}>
-              <Text style={mixerStyles.kicker}>聲音設定</Text>
               <Text accessibilityRole="header" style={mixerStyles.heading}>
                 聲音設定
               </Text>
@@ -305,7 +291,7 @@ export default function SettingsScreen() {
             <Text style={styles.contact} selectable accessibilityLabel={`客服信箱 ${STUDIO_CONTACT.email}`}>
               {STUDIO_CONTACT.email}
             </Text>
-            <Button label="寫信給客服" kind="secondary" icon="chat" onPress={() => void writeToStudio()} />
+            <Button label="寫信給客服" kind="secondary" onPress={() => void writeToStudio()} />
           </View>
         </>
       )}
@@ -314,13 +300,7 @@ export default function SettingsScreen() {
           <SectionTitle>條款與隱私</SectionTitle>
           <MenuGroup>
             {legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).map((l, i) => (
-              <MenuRow
-                key={l.url}
-                first={i === 0}
-                icon="book"
-                label={l.label}
-                onPress={() => void Linking.openURL(l.url)}
-              />
+              <MenuRow key={l.url} first={i === 0} label={l.label} onPress={() => void Linking.openURL(l.url)} />
             ))}
           </MenuGroup>
         </>
@@ -336,17 +316,26 @@ export default function SettingsScreen() {
           <>
             <SectionTitle>兌換碼</SectionTitle>
             <MenuGroup>
-              <MenuRow first icon="gift" label="輸入兌換碼" onPress={() => router.push('/redeem')} />
+              <MenuRow first label="輸入兌換碼" onPress={() => router.push('/redeem')} />
             </MenuGroup>
           </>
         )}
+
+      {channel === 'account' && display.referralsEnabled && (
+        <>
+          <SectionTitle>推薦邀請碼</SectionTitle>
+          <MenuGroup>
+            <MenuRow first label="填寫朋友的推薦碼" onPress={() => router.push('/referral')} />
+          </MenuGroup>
+        </>
+      )}
 
       {channel === 'account' && (
         <>
           <SectionTitle>帳號操作</SectionTitle>
           <MenuGroup>
-            <MenuRow first icon="logout" label="登出" onPress={() => void supabase.auth.signOut()} />
-            <MenuRow icon="trash" label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
+            <MenuRow first label="登出" onPress={() => void supabase.auth.signOut()} />
+            <MenuRow label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
           </MenuGroup>
         </>
       )}
@@ -355,7 +344,7 @@ export default function SettingsScreen() {
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
         <Body>帳號、暱稱、收藏與紀錄會被刪除，無法復原。交易紀錄依法保留去識別化資料。</Body>
-        <Button label="確認刪除" kind="danger" icon="trash" busy={deleting} onPress={() => void deleteAccount()} />
+        <Button label="確認刪除" kind="danger" busy={deleting} onPress={() => void deleteAccount()} />
         <Button label="先不要" kind="quiet" onPress={() => setConfirmDelete(false)} />
       </Dialog>
     </Screen>

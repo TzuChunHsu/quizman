@@ -494,7 +494,7 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     }
   });
 
-  it('serves real HTTP 304 Not Modified on /v1/config and /v1/catalog/themes and hides DRAFT themes', async () => {
+  it('serves real HTTP 304 Not Modified on /v1/config, and home themes are gone', async () => {
     const r1 = await h.app.request('/v1/config');
     expect(r1.status).toBe(200);
     const etag = r1.headers.get('ETag');
@@ -503,36 +503,6 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     const r2 = await h.app.request('/v1/config', { headers: { 'If-None-Match': etag! } });
     expect(r2.status).toBe(304);
 
-    const t1 = await h.app.request('/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
-    expect(t1.status).toBe(200);
-    expect(t1.headers.get('Cache-Control')).toBe('private, no-cache');
-    expect(t1.headers.get('Vary')).toBe('X-Client-Version');
-    const body = (await t1.json()) as { data: { themes: { publishStatus: string; themeId: string }[] } };
-    expect(body.data.themes.every((t) => t.publishStatus === 'PUBLISHED')).toBe(true);
-    expect(body.data.themes.map((t) => t.themeId).sort()).toEqual(['classic-light', 'minimal-dark', 'test-home']);
-
-    const tEtag = t1.headers.get('ETag');
-    const t2 = await h.app.request('/v1/catalog/themes', {
-      headers: { 'X-Client-Version': '1.0.0', 'If-None-Match': tEtag! },
-    });
-    expect(t2.status).toBe(304);
-    expect(t2.headers.get('Cache-Control')).toBe('private, no-cache');
-    expect(t2.headers.get('Vary')).toBe('X-Client-Version');
-
-    const older = await h.app.request('/v1/catalog/themes', {
-      headers: { 'X-Client-Version': '0.5.0', 'If-None-Match': tEtag! },
-    });
-    expect(older.status).toBe(200);
-    expect(older.headers.get('ETag')).not.toBe(tEtag);
-    const oldBody = (await older.json()) as typeof body;
-    expect(oldBody.data.themes.map((theme) => theme.themeId)).not.toContain('test-home');
-
-    for (const version of [undefined, 'garbled', '1.0.0-rc.1']) {
-      const requestHeaders: Record<string, string> = { 'If-None-Match': tEtag! };
-      if (version !== undefined) requestHeaders['X-Client-Version'] = version;
-      const unknown = await h.app.request('/v1/catalog/themes', { headers: requestHeaders });
-      expect(unknown.status).toBe(200);
-      expect(((await unknown.json()) as typeof body).data.themes).toEqual([]);
-    }
+    expect((await h.app.request('/v1/catalog/themes')).status).not.toBe(200);
   });
 });

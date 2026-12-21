@@ -5,10 +5,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Image } from 'expo-image';
 import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LivesBar } from '../src/components/campus';
-import { CostLine, Sheet } from '../src/components/game';
-import { Icon, type IconName } from '../src/components/icons';
+import { ArenaArtShade } from '../src/components/arena-stage';
+import { CostLine, Segmented, Sheet } from '../src/components/game';
+import { ResourceIcon } from '../src/components/icons';
 import { LowSparksSheet } from '../src/components/liveops';
 import { Banner, Body, Button, Display, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
@@ -18,12 +19,14 @@ import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { tapFeedback } from '../src/lib/tap';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../src/theme';
 
-const MODES: { mode: AnswerMode; icon: IconName; blurb: string }[] = [
-  { mode: 'MULTIPLE_CHOICE', icon: 'grid', blurb: '四個選項選一個，拚速度和連對' },
-  { mode: 'TEXT_ENTRY', icon: 'keyboard', blurb: '自己打出答案，注音、拼音、手寫都可以' },
-];
+const MODES: readonly AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
+const FORMATS = [
+  { id: 'TEN', big: '10', title: '經典十題', lines: ['答錯也能繼續', '每 5 題結算一次獎勵'] },
+  { id: 'SURVIVAL', big: '3 命', title: '生存挑戰', lines: ['命用完就結束', '每 3 關開一個寶箱'] },
+] as const;
 
 export default function Classic() {
   const palette = usePalette();
@@ -79,6 +82,8 @@ export default function Classic() {
 
   return (
     <Screen
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      padded={false}
       footer={
         <>
           {err && (
@@ -91,112 +96,78 @@ export default function Classic() {
             />
           )}
           <Button
-            label={`用${d.ui.answerModeLabels[mode]}開始`}
-            icon="buzzer"
+            hero
+            label={ten ? '挑戰十題' : '開始闖關'}
             onPress={() => (out ? setLowSparks(true) : void ask())}
             busy={busy && !quote}
             accessibilityHint="下一步會先顯示消耗，確認後才開始"
+            detail={
+              <View style={styles.cost}>
+                <ResourceIcon kind="play_credit" size={24} />
+                <Text style={styles.costText}>{d.entryCost.CLASSIC}</Text>
+              </View>
+            }
           />
-          {out ? (
-            <Button label={`${names.play_credit}不夠時可以做什麼`} kind="quiet" onPress={() => setLowSparks(true)} />
-          ) : null}
         </>
       }
     >
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {(['TEN', 'SURVIVAL'] as const).map((f) => (
-          <Pressable
-            key={f}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: f === format }}
-            onPress={() => setFormat(f)}
-            style={[styles.mode, { flex: 1, justifyContent: 'center' }, format === f && styles.modeOn]}
-          >
-            <Text style={styles.pick}>{f === 'TEN' ? '經典十題' : '生存挑戰'}</Text>
-          </Pressable>
-        ))}
+      <View style={styles.hero}>
+        <Image
+          source={require('../assets/p0/mode-survival.webp')}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition="top"
+          accessible={false}
+        />
+        <ArenaArtShade color={palette.floor} />
+        <Display size={font.hero} color="#FFFFFF" header style={styles.heroTitle}>
+          經典闖關
+        </Display>
       </View>
-      <View style={styles.rules}>
-        {ten ? (
-          <>
-            <Text style={styles.ruleText}>
-              固定 10 題，答錯也能繼續。每 5 題結算一關，該關答對至少 3 題才獲得金幣與經驗，不列入生存排行榜。
-            </Text>
-          </>
-        ) : (
-          <>
-            <Display size={font.title} color={palette.boardText} header>
-              闖關規則
-            </Display>
-            <View style={styles.ruleRow}>
-              <LivesBar lives={3} cap={3} />
-              <Text style={styles.ruleText}>3 條命，答錯或超時扣一條</Text>
-            </View>
-            <View style={styles.ruleRow}>
-              <Icon name="flag" size={20} color={palette.chalk} />
-              <Text style={styles.ruleText}>每 5 題一關，關卡越後面分數越高</Text>
-            </View>
-            <View style={styles.ruleRow}>
-              <Icon name="flame" size={20} color={palette.chalk} fill={palette.corgi} />
-              <Text style={styles.ruleText}>連續答對進入 Fever，分數加成</Text>
-            </View>
-            <View style={styles.ruleRow}>
-              <Icon name="star" size={20} color={palette.chalk} />
-              <Text style={styles.ruleText}>每關獲得金幣與經驗，每 3 關開寶箱</Text>
-            </View>
-          </>
+      <View style={styles.body}>
+        <View style={styles.formats} accessibilityRole="radiogroup" accessibilityLabel="玩法">
+          {FORMATS.map((f) => {
+            const on = f.id === format;
+            return (
+              <Pressable
+                key={f.id}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={`${f.title}：${f.lines.join('，')}`}
+                onPressIn={tapFeedback}
+                onPress={() => setFormat(f.id)}
+                style={({ pressed }) => [styles.format, on && styles.formatOn, pressed && styles.formatPressed]}
+              >
+                <Text style={[styles.formatBig, on && styles.formatBigOn]}>{f.big}</Text>
+                <Text style={styles.formatTitle}>{f.title}</Text>
+                {f.lines.map((line) => (
+                  <Text key={line} style={styles.formatLine}>
+                    {line}
+                  </Text>
+                ))}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Segmented
+          label="作答方式"
+          hideLabel
+          options={MODES.map((m) => ({ value: m, label: d.ui.answerModeLabels[m] }))}
+          value={mode}
+          onChange={setMode}
+        />
+        {!ten && (
+          <View
+            style={styles.bests}
+            accessible
+            accessibilityLabel={`個人紀錄，最高分 ${best?.bestScore ?? 0}，最高關卡 ${best?.bestLevels ?? 0}`}
+          >
+            <Text style={styles.bestLabel}>你的紀錄</Text>
+            <Text style={styles.bestNum}>{best?.bestScore ?? 0} 分</Text>
+            <Text style={styles.bestNum}>第 {best?.bestLevels ?? 0} 關</Text>
+          </View>
         )}
       </View>
-
-      <Text style={styles.pick}>選一種作答方式</Text>
-      {MODES.map((m) => {
-        const on = mode === m.mode;
-        return (
-          <Pressable
-            key={m.mode}
-            onPress={() => setMode(m.mode)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            accessibilityLabel={`${d.ui.answerModeLabels[m.mode]}：${m.blurb}`}
-            style={({ pressed }) => [styles.mode, on && styles.modeOn, pressed && styles.modePressed]}
-          >
-            <View style={[styles.modeIcon, on && { backgroundColor: palette.navyFill }]}>
-              <Icon name={m.icon} size={26} color={on ? palette.white : palette.navy} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Display size={font.lead} color={palette.ink}>
-                {d.ui.answerModeLabels[m.mode]}
-              </Display>
-              <Body muted small>
-                {m.blurb}
-              </Body>
-            </View>
-            <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
-          </Pressable>
-        );
-      })}
-
-      {!ten && (
-        <View style={styles.bests} accessible accessibilityLabel="個人紀錄">
-          <View style={styles.best}>
-            <Text style={styles.bestNum}>{best?.bestScore ?? '—'}</Text>
-            <Text style={styles.bestLabel}>最高分</Text>
-          </View>
-          <View style={styles.best}>
-            <Text style={styles.bestNum}>{best?.bestLevels ?? '—'}</Text>
-            <Text style={styles.bestLabel}>最高關卡</Text>
-          </View>
-          <View style={styles.best}>
-            <Text style={styles.bestNum}>{best?.bestStreak ?? '—'}</Text>
-            <Text style={styles.bestLabel}>最長連對</Text>
-          </View>
-        </View>
-      )}
-      {!ten && !best ? (
-        <Body muted small>
-          還沒有紀錄，第一局就是你的新紀錄。
-        </Body>
-      ) : null}
 
       <Sheet visible={!!quote} onClose={() => setQuote(null)} title="確定開始？">
         {quote ? (
@@ -207,7 +178,7 @@ export default function Classic() {
             {!ten && quote.rules?.checkpoint?.tiers ? (
               <ScrollView style={{ maxHeight: 154 }}>
                 <Body small>
-                  每關都有金幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
+                  每關都有柯基幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
                 </Body>
                 {quote.rules.checkpoint.tiers.map((t) => (
                   <Body small key={t.from}>
@@ -246,59 +217,37 @@ export default function Classic() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    rules: {
-      backgroundColor: palette.board,
-      borderRadius: radius.tile,
-      borderWidth: 4,
-      borderColor: palette.navyDeep,
-      padding: space.lg,
-      gap: space.sm,
+    hero: { height: 210, justifyContent: 'flex-end' },
+    heroTitle: {
+      paddingHorizontal: space.lg,
+      textShadowColor: 'rgba(0,0,0,0.65)',
+      textShadowRadius: 8,
+      textShadowOffset: { width: 0, height: 3 },
     },
-    ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    ruleText: { color: palette.boardText, fontSize: font.body, flexShrink: 1 },
-    pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
-    mode: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
+    body: { paddingHorizontal: space.lg, gap: space.md },
+    formats: { flexDirection: 'row', gap: 10 },
+    format: {
+      flex: 1,
+      minHeight: 148,
+      borderRadius: 20,
       padding: space.md,
-      borderRadius: radius.tile,
-      borderWidth: 2,
-      borderColor: palette.line,
-      borderBottomWidth: 2 + lip.sm,
+      gap: 3,
       backgroundColor: palette.plaster,
+      borderWidth: 2.5,
+      borderColor: '#324766',
+      borderBottomWidth: 7,
+      borderBottomColor: '#0D1729',
     },
-    modeOn: { borderColor: palette.navy, backgroundColor: palette.navySoft },
-    modePressed: { borderBottomWidth: 2, marginTop: lip.sm },
-    modeIcon: {
-      width: 52,
-      height: 52,
-      borderRadius: radius.md,
-      backgroundColor: palette.navySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    radio: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
-      borderWidth: 2,
-      borderColor: palette.line,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    radioOn: { borderColor: palette.navy },
-    radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: palette.navyFill },
-    bests: {
-      flexDirection: 'row',
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      paddingVertical: space.md,
-    },
-    best: { flex: 1, alignItems: 'center', gap: 2 },
-    bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.navy, fontVariant: ['tabular-nums'] },
-    bestLabel: { color: palette.inkSoft, fontSize: font.small },
+    formatOn: { borderColor: '#FFC93C', borderBottomColor: '#A95A06', backgroundColor: '#243C66' },
+    formatPressed: { transform: [{ translateY: 3 }] },
+    formatBig: { fontFamily: DISPLAY_FONT, fontSize: 40, lineHeight: 48, color: '#7F93B2' },
+    formatBigOn: { color: '#FFD04F' },
+    formatTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead + 1, color: palette.ink },
+    formatLine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19 },
+    bests: { flexDirection: 'row', alignItems: 'baseline', gap: space.lg, paddingHorizontal: space.xs },
+    bestLabel: { color: palette.inkSoft, fontSize: font.small, flex: 1 },
+    bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.chalk, fontVariant: ['tabular-nums'] },
+    cost: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    costText: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: '#4A2300' },
   }),
 );

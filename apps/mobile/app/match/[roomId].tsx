@@ -10,12 +10,18 @@ import { showPrize } from '../../src/components/RewardChest';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter, type NativeStackNavigationOptions } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Icon } from '../../src/components/icons';
-import { ErrorView, LoadingView, PaperSheet, SectionTitle } from '../../src/components/campus';
-import { VsBanner } from '../../src/components/game';
+import { BackHandler, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ResourceIcon } from '../../src/components/icons';
+import { ErrorView } from '../../src/components/campus';
+import { Dialog } from '../../src/components/game';
+import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
+import { PlayerSheet } from '../../src/components/player-card';
+import { VersusReview } from '../../src/components/versus-review';
+import { secondsText } from '../../src/lib/room.logic';
+import type { TopicCatalog } from '../../src/lib/topics.logic';
+import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
   MatchEmotes,
   MatchProgress,
@@ -52,7 +58,7 @@ import {
   type DuelTopicPick,
   type DuelView,
 } from '../../src/lib/duel.logic';
-import { Banner, Body, Button, Screen } from '../../src/components/ui';
+import { Banner, Body, Button, CloseButton, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
@@ -89,22 +95,13 @@ import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import {
-  stageHeaderOptions,
-  DISPLAY_FONT,
-  font,
-  lip,
-  makeThemedStyles,
-  radius,
-  space,
-  usePalette,
-} from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, usePalette } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
-import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
+import { MatchIntro, ResultBanner } from '../../src/components/battle-stage';
 import { MotionSprite } from '../../src/components/MotionSprite';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
-import { lockBeat, revealBeat } from '../../src/lib/arena-motion.logic';
+import { lockBeat } from '../../src/lib/arena-motion.logic';
 import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
@@ -225,9 +222,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [end, setEnd] = useState<{
     matchId?: string;
     status: string;
-    standings: { userId: string; nickname: string; total: number; rank: number }[];
+    standings: ReviewStanding[];
   } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [startsAt, setStartsAt] = useState<number | null>(null);
+  const [profileOf, setProfileOf] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [askLeave, setAskLeave] = useState(false);
   // Category Survival (逛三園): the server's public view, my last judge refusal, a short event ticker, the result
   const [cs, setCs] = useState<CsView | null>(null);
   const [csNotice, setCsNotice] = useState<string | null>(null);
@@ -254,7 +255,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [survivalRecord, setSurvivalRecord] = useState(false);
   const [rematching, setRematching] = useState(false);
   const [rankPromoted, setRankPromoted] = useState<string | null>(null);
-  const [settle, setSettle] = useState<{ delta: number; lines: string[]; progress: string } | null>(null);
+  const [settle, setSettle] = useState<{
+    delta: number;
+    tier: string;
+    pct: number;
+    lines: string[];
+    progress: string;
+  } | null>(null);
   const rankedProgressOn = useExperience().rankedProgress;
   const endPlayed = useRef(false);
   const initialRatings = useRef(me?.ratings);
@@ -268,6 +275,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
     ownBeat: -1,
   });
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
+  const friendsOn = useDisplay((s) => s.display.friendsEnabled);
+  const { height: viewportHeight } = useWindowDimensions();
+  const topicCatalog = useQuery({
+    queryKey: ['topics'],
+    queryFn: () => api<TopicCatalog>('/v1/topics'),
+    enabled: !!lobby?.settings?.topicIds?.length && lobby.phase === 'LOBBY',
+  });
   const modeLabels = useDisplay((s) => s.display.ui.answerModeLabels);
 
   const sock = useRef<MatchSocket | null>(null);
@@ -428,6 +442,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           case 'MATCH_START': {
             resultMusic(false);
             cue('start');
+            setStartsAt(typeof p.startsAt === 'number' ? p.startsAt : null);
             setLobby((current) => (current ? { ...current, phase: 'COUNTDOWN' } : current));
             setErr(null);
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
@@ -468,7 +483,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setLockedIds(state.locked);
             const theirLock = fresh.some((uid) => uid !== live.current.me?.userId);
             if (theirLock && !live.current.settings.hideOthersEffects) cue('buzz_in');
-            if (theirLock && ticket.kind === 'RANKED' && typeof p.questionIndex === 'number') {
+            if (theirLock && typeof p.questionIndex === 'number') {
               const effect = lockBeat(p.questionIndex, state.index, false, !!live.current.settings.hideOthersEffects);
               if (effect) setRankedLock(effect);
             }
@@ -477,12 +492,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           case 'ANSWER_ACK': {
             setLocked(true);
             const state = played.current;
-            if (
-              ticket.kind === 'RANKED' &&
-              p.locked === true &&
-              typeof p.questionIndex === 'number' &&
-              p.questionIndex !== state.ownBeat
-            ) {
+            if (p.locked === true && typeof p.questionIndex === 'number' && p.questionIndex !== state.ownBeat) {
               const effect = lockBeat(p.questionIndex, state.index, true, false);
               if (effect) {
                 state.ownBeat = p.questionIndex;
@@ -640,30 +650,37 @@ function MatchScreen({ roomId }: { roomId: string }) {
     if (router.canGoBack()) router.back();
     else router.dismissTo('/');
   }, [closeMatch, router]);
+  const inPlay = useRef(false);
+  inPlay.current =
+    (!!question || !!duel || (!!cs && cs.phase !== 'LOBBY')) && !end && !csEnd && !duelEnd && status !== 'closed';
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        backFromMatch();
+        if (inPlay.current) setAskLeave(true);
+        else backFromMatch();
         return true;
       });
       return () => sub.remove();
     }, [backFromMatch]),
   );
-  const backOptions: NativeStackNavigationOptions = {
-    headerBackVisible: false,
-    headerLeft: ({ tintColor }) => (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="返回"
-        onPress={backFromMatch}
-        style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}
-      >
-        <View style={{ alignSelf: 'flex-start', transform: [{ rotate: '180deg' }] }}>
-          <Icon name="chevron" size={24} color={typeof tintColor === 'string' ? tintColor : palette.navy} />
-        </View>
-      </Pressable>
-    ),
-  };
+  /** Leaving a running game costs the player, so the ✕ asks first; a lobby or a finished game just closes. */
+  const running = (!!question || !!duel || (!!cs && cs.phase !== 'LOBBY')) && !end && !csEnd && !duelEnd;
+  const onClose = () => (running ? setAskLeave(true) : backFromMatch());
+  const leaveDialog = (
+    <Dialog visible={askLeave && running} title="要離開這場比賽嗎？" onClose={() => setAskLeave(false)}>
+      <Body>{lobby?.kind === 'RANKED' ? '排位中途離開算落敗，積分會下降。' : '離開後這一局就不能再回來。'}</Body>
+      <Button label="繼續比賽" onPress={() => setAskLeave(false)} />
+      <Button label="離開" kind="danger" compact onPress={backFromMatch} />
+    </Dialog>
+  );
+  const playerSheet = (
+    <PlayerSheet
+      userId={profileOf}
+      onClose={() => setProfileOf(null)}
+      muted={!!profileOf && muted.has(profileOf)}
+      onToggleMute={profileOf && profileOf !== me?.userId ? () => toggleMute(profileOf) : undefined}
+    />
+  );
 
   const isHost = lobby?.hostId === me?.userId;
   const board = useMemo(
@@ -687,6 +704,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return groups;
   }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
+  const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     const uid = me?.userId;
@@ -713,24 +731,24 @@ function MatchScreen({ roomId }: { roomId: string }) {
       if (paid && bonus) paid = { ...paid, coins: paid.coins + bonus.coins };
       setReceipt(paid);
       if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
-      const lines = paid
-        ? [
-            paid.coins ? `柯基幣 ×${paid.coins}` : '',
-            paid.xp ? `經驗值 +${paid.xp}` : '',
-            bonus?.gems ? '汪鑽 ×' + bonus.gems : '',
-            bonus?.first ? '每日首勝' : '',
-            bonus?.both ? '同時開啟循環寶箱' : '',
-            bonus ? '\n勳章 +' + bonus.medals + ' · 距下個寶箱還差 ' + bonus.remaining + ' 枚' : '',
-          ]
-            .filter(Boolean)
-            .join('　') || '本場沒有新增獎勵'
-        : '尚未取得結算，請稍後查看戰績。';
+      const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
+      const chest = bonus?.chest;
       showPrize(
-        (myRank ? `本場第 ${myRank} 名\n` : '') + lines,
-        { coins: paid?.coins, gems: bonus?.gems, tier: bonus?.chest === 'repeat' ? undefined : bonus?.chest },
-        bonus?.chest
-          ? { bronze: '銅牌', silver: '銀牌', gold: '黃金', repeat: '循環' }[bonus.chest] + '寶箱 · 本場總收益'
-          : '對局結算',
+        paid
+          ? [bonus?.first ? '今天的首勝加碼也算進去了' : '', bonus?.both ? '循環寶箱也一起打開了' : '']
+              .filter(Boolean)
+              .join('、') || (paid.coins || bonus?.gems || paid.xp ? '' : '這一場沒有新的獎勵')
+          : '結算還在進行，稍後在對局紀錄看得到。',
+        { coins: paid?.coins, gems: bonus?.gems, xp: paid?.xp, medals: bonus?.medals },
+        chest
+          ? `${{ bronze: '銅牌', silver: '銀牌', gold: '黃金', repeat: '循環' }[chest]}寶箱開啟！`
+          : { win: '勝利獎勵', draw: '平手獎勵', lose: '參加獎' }[mood],
+        undefined,
+        {
+          mood,
+          chest,
+          note: bonus ? `再 ${bonus.remaining} 枚勳章開下一個寶箱` : undefined,
+        },
       );
     }
     void read(0);
@@ -738,10 +756,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
       abort.abort();
       clearTimeout(timer);
     };
-  }, [end, me?.userId, myRank, qc]);
+  }, [allTied, end, me?.userId, myRank, qc]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = lobby?.kind === 'RANKED';
-  const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   useEffect(() => {
     if (end?.status === 'COMPLETED' && myRank !== undefined && !endPlayed.current) {
       endPlayed.current = true;
@@ -808,6 +825,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           if (open && season)
             setSettle({
               delta: rating.rating - before.rating,
+              tier: rating.tier,
+              pct: Math.max(4, Math.min(100, season.progress?.progressPct ?? 100)),
               lines: settlementHighlights(
                 { tier: before.tier, nextTier: null, pointsToNext: null, progressPct: 0 },
                 season.progress ?? null,
@@ -886,14 +905,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
       params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
     });
 
-  // Keep the broadcast header consistent across phases, including the result view.
-  const stageHeader = { ...backOptions, ...stageHeaderOptions };
   const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor={ink.shell} />;
 
   if (!ticket)
     return (
-      <Screen>
-        <Stack.Screen options={stageHeader} />
+      <Screen onClose={() => router.dismissTo('/battle')}>
         <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.dismissTo('/battle')} />
       </Screen>
     );
@@ -919,8 +935,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const mine = csEnd.standings.find((s) => s.userId === me?.userId);
     const done = csEnd.status === 'COMPLETED';
     return (
-      <Screen>
-        <Stack.Screen options={{ title: '逛三園結果', ...stageHeader }} />
+      <Screen onClose={onClose}>
         <Certificate
           heading={done ? `逛三園・${categoryName(cs, csCategories)}` : '這一局已取消'}
           stamp={!done ? '不計' : mine?.won ? '存活' : mine?.rank ? `第 ${mine.rank} 名` : '觀戰'}
@@ -954,8 +969,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
           {err && <Banner kind="error" text={err} />}
           {friendAgain}
-          <Button label="回對戰頁" kind="secondary" icon="buzzer" onPress={() => router.dismissTo('/battle')} />
-          <Button label="回首頁" kind="secondary" icon="home" onPress={() => router.dismissTo('/')} />
+          <Button label="回對戰頁" kind="secondary" onPress={() => router.dismissTo('/battle')} />
+          <Button label="回首頁" kind="secondary" onPress={() => router.dismissTo('/')} />
         </Certificate>
       </Screen>
     );
@@ -963,8 +978,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (cs && cs.phase !== 'LOBBY')
     return (
-      <Screen footer={<Button label="離開房間" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '逛三園', ...stageHeader }} />
+      <Screen onClose={onClose}>
+        {leaveDialog}
         {connection}
         {err && <Banner kind="error" text={err} />}
         <SurvivalStage
@@ -990,8 +1005,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duelTopics && !duel && !end)
     return (
-      <Screen footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '極限攻防', ...stageHeader }} />
+      <Screen onClose={onClose}>
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelTopicPicker
@@ -1005,12 +1019,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duel && !end && !duelEnd)
     return (
-      <Screen
-        scroll={false}
-        backdrop={stageBackdrop}
-        footer={<Button label="離開對戰" kind="secondary" compact onPress={leave} />}
-      >
-        <Stack.Screen options={{ title: '極限攻防', ...stageHeader }} />
+      <Screen scroll={false} backdrop={stageBackdrop} onClose={onClose}>
+        {leaveDialog}
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelStage
@@ -1029,161 +1039,166 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   const duelText = duelEnd ? duelResultText(duelEnd, me?.userId) : null;
 
-  if (end)
+  if (end) {
+    const done = end.status === 'COMPLETED';
+    const outcome = resultOutcome(done, allTied, myRank);
+    const own = end.standings.find((x) => x.userId === me?.userId);
+    const rival = end.standings.length === 2 ? end.standings.find((x) => x !== own) : undefined;
     return (
-      <Screen>
-        <Stack.Screen
-          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位回顧' : '對局回顧', ...stageHeader }}
-        />
-        {end.standings.length === 2 && resultOutcome(end.status === 'COMPLETED', allTied, myRank) ? (
-          <ResultBanner outcome={resultOutcome(end.status === 'COMPLETED', allTied, myRank)!} />
+      <Screen
+        onClose={onClose}
+        backdrop={
+          <SceneBackdrop
+            uri={STAGE_DEFAULT}
+            scrim={outcome === 'lose' ? 0.78 : 0.5}
+            scrimColor={outcome === 'win' ? '#3A2106' : ink.shell}
+          />
+        }
+      >
+        {outcome && end.standings.length === 2 ? <ResultBanner outcome={outcome} /> : null}
+        {!done ? (
+          <Text accessibilityRole="header" style={styles.verdict}>
+            {end.status === 'NO_CONTEST' ? '這一場不列入計算' : '比賽中止了'}
+          </Text>
+        ) : end.standings.length > 2 ? (
+          <Text accessibilityRole="header" style={styles.verdict}>
+            {allTied ? '大家平手！' : myRank === 1 ? '你是全場第一！' : `你拿下第 ${myRank ?? '—'} 名`}
+          </Text>
         ) : null}
-        <Certificate
-          heading={
-            end.status === 'COMPLETED'
-              ? duelText
-                ? `極限攻防　${duelText.score}`
-                : ranked
-                  ? '排位對局回顧'
-                  : '好友對局回顧'
-              : end.status === 'NO_CONTEST'
-                ? '本場不計'
-                : '比賽中止'
-          }
-          stamp={
-            end.status !== 'COMPLETED' ? '不計' : allTied ? '和局' : myRank !== undefined ? `第 ${myRank} 名` : '完賽'
-          }
-          big={String(myTotal)}
-          unit={duelText ? '局' : '分'}
-          outcome={
-            end.status !== 'COMPLETED'
-              ? 'neutral'
-              : allTied
-                ? 'draw'
-                : myRank === 1
-                  ? 'win'
-                  : ranked
-                    ? 'lose'
-                    : 'neutral'
-          }
-          stats={[
-            { label: '名次', value: myRank !== undefined ? `${myRank}` : '—' },
-            { label: '參賽', value: `${end.standings.length} 人` },
-          ]}
-          rewards={[
-            ...(receipt?.coins ? [{ label: '柯基幣', value: '+' + receipt.coins, resource: 'coins' as const }] : []),
-            ...(receipt?.bonus?.gems
-              ? [{ label: '汪鑽', value: '+' + receipt.bonus.gems, resource: 'gems' as const }]
-              : []),
-            ...(receipt?.xp ? [{ label: '經驗值', value: '+' + receipt.xp + ' XP' }] : []),
-          ]}
-          emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
-          note={duelText ? (duelText.reason ?? undefined) : allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
-        >
-          <Standings rows={end.standings} meId={me?.userId} {...(duelText ? { unit: '局' } : {})} />
-          {err && <Banner kind="error" text={err} />}
-          {rankPromoted && <RankBadge tier={rankPromoted} size={112} style={{ alignSelf: 'center' }} />}
-          {rankPromoted && <Banner kind="success" text={`升段了！${rankTierLabel(rankPromoted) ?? ''}`} />}
-          {settle && (
-            <View style={{ gap: 2 }} accessible accessibilityLabel="排位結算">
-              <Text style={{ textAlign: 'center', fontWeight: '800', color: palette.ink }}>
-                {`積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`}
+        {own && rival ? (
+          <VersusReview
+            mine={own}
+            rival={rival}
+            mineOutfit={outfit.data}
+            rivalOutfit={outfits.get(rival.userId)}
+            unit={duelText ? '局' : '分'}
+            onOpenRival={() => setProfileOf(rival.userId)}
+          />
+        ) : (
+          <Standings rows={end.standings} meId={me?.userId} onOpen={setProfileOf} />
+        )}
+        {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
+        {ranked && done && settle ? (
+          <View style={styles.rankCard} accessible accessibilityLabel={`排位積分 ${settle.delta}，${settle.progress}`}>
+            <RankBadge tier={settle.tier} size={76} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={[styles.delta, settle.delta < 0 && { color: '#A9C0E4' }]}>
+                積分 {settle.delta >= 0 ? '+' : ''}
+                {settle.delta}
               </Text>
-              {settle.lines.map((l) => (
-                <Text key={l} style={{ textAlign: 'center', color: palette.ink }}>
+              <View style={styles.rankTrack}>
+                <View style={[styles.rankFill, { width: `${settle.pct}%` }]} />
+              </View>
+              {[...settle.lines, settle.progress].filter(Boolean).map((l) => (
+                <Text key={l} style={styles.rankLine}>
                   {l}
                 </Text>
               ))}
-              {settle.progress ? (
-                <Text style={{ textAlign: 'center', color: palette.ink }}>{settle.progress}</Text>
-              ) : null}
             </View>
-          )}
-          <ResultActionDeck>
-            {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : friendAgain}
-            <ResultActionRow>
-              {end.status === 'COMPLETED' && myRank !== undefined && (
-                <ShareScore
-                  extra={
-                    duelText
-                      ? `極限攻防 · ${duelText.score}`
-                      : settle
-                        ? `排位積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`
-                        : `本場最高 ${Math.max(...end.standings.map((s) => s.total), 0)} 分`
-                  }
-                  result={{
-                    mode: ranked ? 'ranked' : 'friends',
-                    score: myTotal,
-                    players: end.standings.length,
-                    rank: myRank,
-                    tied: allTied,
-                  }}
-                />
-              )}
-              <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
-              <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
-            </ResultActionRow>
-            <QuestionReport context={end.matchId ?? roomId} seen={seen} />
-          </ResultActionDeck>
-        </Certificate>
+          </View>
+        ) : null}
+        {rankPromoted && (
+          <View style={styles.promoted}>
+            <RankBadge tier={rankPromoted} size={120} />
+            <Text style={styles.verdict}>升上{rankTierLabel(rankPromoted) ?? '新段位'}！</Text>
+          </View>
+        )}
+        {receipt && (receipt.coins || receipt.bonus) ? (
+          <View style={styles.earned}>
+            {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
+            {receipt.bonus?.gems ? <Earned kind="gems" value={receipt.bonus.gems} /> : null}
+            {receipt.xp ? <Text style={styles.earnedText}>經驗 +{receipt.xp}</Text> : null}
+            {receipt.bonus ? <Text style={styles.earnedText}>勳章 +{receipt.bonus.medals}</Text> : null}
+          </View>
+        ) : null}
+        {err && <Banner kind="error" text={err} />}
+        <ResultActionDeck>
+          {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : friendAgain}
+          <ResultActionRow>
+            {done && myRank !== undefined && (
+              <ShareScore
+                extra={
+                  duelText
+                    ? `極限攻防 · ${duelText.score}`
+                    : settle
+                      ? `排位積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`
+                      : `本場最高 ${Math.max(...end.standings.map((x) => x.total), 0)} 分`
+                }
+                result={{
+                  mode: ranked ? 'ranked' : 'friends',
+                  score: myTotal,
+                  players: end.standings.length,
+                  rank: myRank,
+                  tied: allTied,
+                }}
+              />
+            )}
+            <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
+          </ResultActionRow>
+        </ResultActionDeck>
+        <QuestionReport context={end.matchId ?? roomId} seen={seen} />
+        {playerSheet}
       </Screen>
     );
+  }
 
   if (question) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
+    const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
-      <Screen scroll={false} compactStage backdrop={stageBackdrop}>
-        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
+      <Screen scroll={false} compactStage backdrop={stageBackdrop} edges={['top', 'bottom']}>
+        {leaveDialog}
         <StageViewport
           pageKey={question?.questionId}
           hud={
-            !reveal ? (
-              <QuestionCountdown
-                question={question}
-                total={questionCount}
-                zones={speedZones(rules, question.limitMs)}
+            <View style={{ gap: 6, zIndex: 20 }}>
+              <View style={styles.topRow}>
+                <CloseButton onPress={onClose} label="離開比賽" />
+                <View style={{ flex: 1 }}>
+                  <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
+                </View>
+                <MatchEmotes
+                  reveal={!!reveal}
+                  questionIndex={question.questionIndex}
+                  sendable={!!reveal && status === 'open'}
+                  onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+                />
+              </View>
+              <ScoreStrip
+                players={board}
+                outfit={outfit.data}
+                outfits={outfits}
+                meId={me?.userId}
+                answered={
+                  settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
+                }
+                revealed={!!reveal}
+                points={myReveal?.points}
+                burst={turn}
+                gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
+                question={question.questionIndex}
+                tenths={climaxTenths}
+                tugHeight={viewportHeight < 720 ? 62 : 88}
+                impact={
+                  rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                    ? null
+                    : rankedLock
+                }
+                sticker={visibleSticker}
               />
-            ) : undefined
+              {!reveal ? (
+                <QuestionCountdown
+                  question={question}
+                  total={questionCount}
+                  zones={speedZones(rules, question.limitMs)}
+                />
+              ) : null}
+            </View>
           }
         >
           {connection}
           {err && <Banner kind="error" text={err} />}
-          <View style={{ gap: 6 }}>
-            <ScoreStrip
-              players={board}
-              outfit={outfit.data}
-              outfits={outfits}
-              meId={me?.userId}
-              answered={
-                settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
-              }
-              revealed={!!reveal}
-              points={myReveal?.points}
-              burst={turn}
-              rankedMotion={ranked}
-              impact={
-                ranked
-                  ? reveal
-                    ? revealBeat(question.questionIndex, turn, myReveal?.correct)
-                    : rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
-                      ? null
-                      : rankedLock
-                  : null
-              }
-              sticker={visibleSticker}
-            />
-            <View style={styles.progressRow}>
-              <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
-              <MatchEmotes
-                reveal={!!reveal}
-                questionIndex={question.questionIndex}
-                sendable={!!reveal && status === 'open'}
-                onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
-              />
-            </View>
-            <ClimaxRibbon tenths={climaxTenths} />
-          </View>
           <QuestionView
             key={question.questionIndex}
             timerPinned
@@ -1238,17 +1253,17 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const mine = introPlayers.find((p) => p.userId === me?.userId) ?? introPlayers[0]!;
     const rival = introPlayers.find((p) => p !== mine)!;
     return (
-      <Screen scroll={false} backdrop={stageBackdrop}>
-        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
+      <Screen scroll={false} backdrop={stageBackdrop} edges={['top', 'bottom']}>
         {connection}
         <MatchIntro
-          arrivalAt={ranked ? ticket.matchedAt : undefined}
-          me={{ nickname: mine.nickname, outfit: outfit.data }}
-          rival={{ nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
+          me={{ userId: mine.userId, nickname: mine.nickname, outfit: outfit.data }}
+          rival={{ userId: rival.userId, nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
+          mode={lobby?.settings?.mode === 'QUIZ_DUEL' ? 'TEXT_ENTRY' : lobby?.settings?.answerMode}
+          startsAt={startsAt}
           caption={
             lobby?.settings?.mode === 'QUIZ_DUEL'
               ? '極限攻防'
-              : `${ranked ? '排位賽' : '好友房'}・${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
+              : `${ranked ? '排位賽' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
           }
         />
       </Screen>
@@ -1259,7 +1274,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (!lobby && !entry && !err && status !== 'closed')
     return (
       <View style={{ flex: 1 }}>
-        <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
         <LoadingScene
           title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'}
           onCancel={leave}
@@ -1280,7 +1294,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <Button
           label={status !== 'open' ? '連線中…' : (startBlock ?? '開始比賽')}
           disabled={status !== 'open' || !!startBlock}
-          icon="buzzer"
           onPress={() => {
             setErr(null);
             sock.current?.send('START', {});
@@ -1292,7 +1305,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <Button
           label={myReady ? '取消準備' : '我準備好了'}
           kind={myReady ? 'secondary' : 'primary'}
-          icon={myReady ? 'close' : 'check'}
           disabled={status !== 'open' || lobby.phase !== 'LOBBY'}
           onPress={() => {
             setErr(null);
@@ -1300,74 +1312,78 @@ function MatchScreen({ roomId }: { roomId: string }) {
           }}
         />
       )}
-      <Button label={ranked ? '離開配對' : '離開房間'} kind="quiet" onPress={leave} />
     </>
   ) : undefined;
 
+  const set = lobby?.settings;
+  const quizMode = set?.mode === undefined || set.mode === 'QUIZ' || set.mode === 'QUIZ_RACE';
+  const topicNames = (set?.topicIds ?? [])
+    .map((id) => topicCatalog.data?.topics.find((t) => t.topicId === id)?.name)
+    .filter((x): x is string => !!x);
+  const settingRows = !set
+    ? []
+    : [
+        {
+          label: '玩法',
+          value:
+            set.mode === 'CATEGORY_SURVIVAL'
+              ? '逛三園'
+              : set.mode === 'QUIZ_DUEL'
+                ? '極限攻防'
+                : modeLabels[set.answerMode ?? 'MULTIPLE_CHOICE'],
+        },
+        ...(quizMode && set.questionCount ? [{ label: '題數', value: `${set.questionCount} 題` }] : []),
+        ...(quizMode && set.timeLimitMs ? [{ label: '每題', value: secondsText(set.timeLimitMs) }] : []),
+        ...(set.survival ? [{ label: '每回合', value: `${set.survival.turnSeconds} 秒` }] : []),
+        {
+          label: '人數',
+          value: `${lobby?.players.length ?? 0} / ${set.mode === 'QUIZ_DUEL' ? 2 : (set.maxPlayers ?? 2)}`,
+        },
+        ...(quizMode && set.speedEnabled !== undefined
+          ? [{ label: '搶快加分', value: set.speedEnabled ? '有' : '沒有' }]
+          : []),
+        ...(quizMode && set.comboClimax !== undefined
+          ? [{ label: '最後加倍', value: set.comboClimax ? '有' : '沒有' }]
+          : []),
+        ...(topicNames.length ? [{ label: '出題範圍', value: topicNames.join('、'), wide: true }] : []),
+      ];
+  const canInvite = lobby?.kind === 'ROOM' && isHost && friendsOn && !!lobby.code;
   return (
-    <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={ink.shell} />}>
-      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
+    <Screen
+      onClose={onClose}
+      footer={footer}
+      backdrop={<SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.72} scrimColor={ink.shell} />}
+    >
       {connection}
       {err && <Banner kind="error" text={err} />}
 
-      {entry && (
-        <View accessibilityLiveRegion="polite">
-          <SectionTitle>全房入場費</SectionTitle>
-          <Body>
-            {entry.status === 'OPEN'
-              ? '任一人支付一次，全房就能開賽。'
-              : entry.status === 'CLAIMING'
-                ? '正在確認付款…'
-                : `${lobby?.players.find((p) => p.userId === entry.payerId)?.nickname ?? '房內玩家'} 已支付本局入場費`}
-          </Body>
-          {canQuote &&
-            (quote ? (
-              <>
-                <Body>確認用自己的 {quote.cost} 點靈感支付全房本局入場費？開賽前離房或取消本局會退還。</Body>
-                <Button label={`確認支付 ${quote.cost} 點靈感`} onPress={confirmEntry} />
-                <Button label="先不要" kind="quiet" onPress={() => setQuote(null)} />
-              </>
-            ) : (
-              <Button label={`查看並支付 ${entry.cost} 點靈感`} busy={quoting} onPress={() => void getQuote()} />
-            ))}
-        </View>
-      )}
       {lobby?.kind === 'ROOM' && (
-        <View style={styles.door}>
-          <Text style={styles.doorLabel}>房號</Text>
+        <View style={styles.sign}>
+          <Text style={styles.signLabel}>房號</Text>
           <RoomCode code={lobby.code ?? ticket.code ?? '------'} />
-          {ticket.code && ticket.inviteUrl ? (
-            <Button
-              label="傳邀請給朋友"
-              kind="secondary"
-              icon="share"
-              compact
-              onPress={() => void shareInvite(ticket.code!, ticket.inviteUrl!)}
-            />
-          ) : (
-            <Text style={styles.doorNote}>把房號念給朋友，從「對戰 → 好友房」輸入就能加入。</Text>
-          )}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {canInvite ? (
+              <Button label="邀請好友" compact onPress={() => setInviting(true)} style={{ flex: 1 }} />
+            ) : null}
+            {ticket.code && ticket.inviteUrl ? (
+              <Button
+                label="傳房號"
+                kind="secondary"
+                compact
+                onPress={() => void shareInvite(ticket.code!, ticket.inviteUrl!)}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
         </View>
       )}
-      {ranked && lobby && (
-        <VsBanner
-          left={<Text style={styles.vsName}>{lobby.players[0]?.nickname ?? '…'}</Text>}
-          right={<Text style={styles.vsName}>{lobby.players[1]?.nickname ?? '等待對手'}</Text>}
-          caption="雙方連線後自動開始"
-        />
-      )}
-      {lobby?.settings?.mode === 'CATEGORY_SURVIVAL' && lobby.settings.survival && (
-        <PaperSheet>
-          <Text style={styles.rulesTitle}>逛三園</Text>
-          {survivalLobbyLines(lobby.settings.survival, csLobbyCategories).map((l) => (
-            <Body key={l}>・{l}</Body>
-          ))}
-        </PaperSheet>
-      )}
+
       {lobby && (
-        <>
-          <View style={{ paddingRight: 44, minHeight: 37, zIndex: 4 }}>
-            <SectionTitle right={<Text style={styles.count}>{lobby.players.length} 人</Text>}>座位表</SectionTitle>
+        <View style={{ zIndex: 4 }}>
+          <View style={styles.seatHead}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              參賽玩家
+            </Text>
             {['LOBBY', 'WAITING'].includes(lobby.phase) && (
               <MatchEmotes
                 sendable={status === 'open'}
@@ -1377,43 +1393,124 @@ function MatchScreen({ roomId }: { roomId: string }) {
           </View>
           <SeatChart
             players={lobby.players}
-            hostId={lobby.hostId}
+            hostId={lobby.kind === 'ROOM' ? lobby.hostId : null}
             meId={me?.userId}
-            muted={muted}
-            onToggleMute={toggleMute}
+            mine={outfit.data}
             showReady={lobby.kind === 'ROOM'}
             outfits={outfits}
             sticker={visibleSticker}
+            seats={ranked || set?.mode === 'QUIZ_DUEL' ? 2 : set?.maxPlayers}
+            onOpenPlayer={setProfileOf}
+            onInvite={canInvite ? () => setInviting(true) : undefined}
           />
-          {lobby.kind === 'ROOM' && (
-            <Body muted small>
-              {isHost ? '確認全員準備好後，由你開始比賽。' : '按下準備，等房主開始。'}
-              右邊的按鈕可以靜音某位玩家的表情，只影響你的畫面。
-            </Body>
-          )}
-        </>
+        </View>
       )}
+
+      {settingRows.length ? (
+        <View style={{ gap: 6 }}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            比賽設定
+          </Text>
+          <RoomSettings rows={settingRows} />
+        </View>
+      ) : null}
+      {set?.mode === 'CATEGORY_SURVIVAL' && set.survival ? (
+        <View style={{ gap: 2 }}>
+          {survivalLobbyLines(set.survival, csLobbyCategories).map((l) => (
+            <Body key={l} small>
+              {l}
+            </Body>
+          ))}
+        </View>
+      ) : null}
+
+      {entry && (
+        <View accessibilityLiveRegion="polite" style={styles.entry}>
+          <Text style={styles.heading}>入場費</Text>
+          <Body small>
+            {entry.status === 'OPEN'
+              ? '一個人付一次，全房就能開賽。'
+              : entry.status === 'CLAIMING'
+                ? '正在確認付款…'
+                : `${lobby?.players.find((p) => p.userId === entry.payerId)?.nickname ?? '房內玩家'} 已經付好了`}
+          </Body>
+          {canQuote &&
+            (quote ? (
+              <>
+                <Body small>用你的 {quote.cost} 點靈感付全房這一局？開賽前離房或取消會退還。</Body>
+                <Button label={`付 ${quote.cost} 點靈感`} onPress={confirmEntry} />
+                <Button label="先不要" kind="quiet" onPress={() => setQuote(null)} />
+              </>
+            ) : (
+              <Button
+                label={`我來付，${entry.cost} 點靈感`}
+                kind="secondary"
+                compact
+                busy={quoting}
+                onPress={() => void getQuote()}
+              />
+            ))}
+        </View>
+      )}
+      {playerSheet}
+      <InviteFriends
+        visible={inviting}
+        onClose={() => setInviting(false)}
+        roomCode={lobby?.code ?? ''}
+        inRoom={new Set(lobby?.players.map((p) => p.userId))}
+        onShare={ticket.code && ticket.inviteUrl ? () => void shareInvite(ticket.code!, ticket.inviteUrl!) : undefined}
+        onAddFriend={() => {
+          setInviting(false);
+          router.push('/friends?section=add');
+        }}
+      />
     </Screen>
+  );
+}
+
+function Earned({ kind, value }: { kind: 'coins' | 'gems'; value: number }) {
+  const styles = useStyles();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <ResourceIcon kind={kind} size={26} />
+      <Text style={styles.earnedText}>+{value}</Text>
+    </View>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    door: {
+    topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9 },
+    verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
+    reason: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
+    rankCard: {
+      flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
+      gap: 14,
+      padding: 14,
+      borderRadius: 20,
+      backgroundColor: '#0D182B',
+      borderWidth: 2,
+      borderColor: '#2B3E5E',
     },
-    doorLabel: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800', letterSpacing: 6 },
-    doorNote: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
-    vsName: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
-    rulesTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.ink },
-    count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    progressRow: { paddingRight: 44, minHeight: 36, justifyContent: 'center', zIndex: 9 },
+    delta: { color: '#FFD04F', fontFamily: DISPLAY_FONT, fontSize: font.title },
+    rankTrack: { height: 14, borderRadius: 7, backgroundColor: '#22365A', overflow: 'hidden' },
+    rankFill: { height: 14, borderRadius: 7, backgroundColor: '#FFC02E' },
+    rankLine: { color: palette.ink, fontSize: font.small, fontWeight: '700' },
+    promoted: { alignItems: 'center', gap: 4 },
+    earned: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 16,
+      minHeight: 36,
+    },
+    earnedText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    sign: { gap: 10, paddingTop: 4, paddingRight: 0 },
+    signLabel: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+    seatHead: { minHeight: 42, justifyContent: 'center', zIndex: 4 },
+    heading: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead + 1 },
+    entry: { gap: 8 },
   }),
 );

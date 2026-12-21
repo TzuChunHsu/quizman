@@ -185,7 +185,7 @@ export function PlayerRecord() {
                 {showcase.map((a) => a.title).join('、')}
               </Text>
             )}
-              <BadgePreview items={preview} />
+            <BadgePreview items={preview} />
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={ink.gold} />

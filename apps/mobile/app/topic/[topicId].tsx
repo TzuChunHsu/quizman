@@ -29,7 +29,7 @@ import type { AnswerMode, Difficulty } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
-import { stageHeaderOptions, DISPLAY_FONT, font, usePalette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, usePalette, radius, space } from '../../src/theme';
 
 export default function TopicScreen() {
   const palette = usePalette();
@@ -130,26 +130,18 @@ export default function TopicScreen() {
     <Screen
       padded={false}
       backdrop={<TopicStageFloor />}
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/topics'))}
       footer={
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          hero
+          label="讓我考考你！"
           accessibilityHint={tier ? `${label}，共 ${count} 題，先確認${names.play_credit}消耗` : undefined}
-          accessibilityState={{ disabled: !tier?.available || !!busy, busy: busy === 'quote' }}
+          busy={busy === 'quote'}
           disabled={!tier?.available || !!busy}
           onPress={() => void quote()}
-          style={({ pressed }) => [
-            styles.startDeck,
-            pressed && styles.startPressed,
-            (!tier?.available || !!busy) && styles.startDisabled,
-          ]}
-        >
-          <Icon name="buzzer" size={24} color={stage.buttonText} />
-          <Text style={styles.startText}>{busy === 'quote' ? '準備入場…' : '讓我考考你！'}</Text>
-          <Icon name="chevron" size={19} color={stage.buttonText} />
-        </Pressable>
+        />
       }
     >
-      <Stack.Screen options={{ title: topic.name, ...stageHeaderOptions }} />
       <View style={styles.hero}>
         <CoverArt topic={topic} size="cover" lowData={lowData} />
         <View style={styles.heroTitle}>
@@ -204,11 +196,6 @@ export default function TopicScreen() {
                     style={styles.modeArt}
                     contentFit="cover"
                     accessible={false}
-                  />
-                  <Icon
-                    name={m === 'TEXT_ENTRY' ? 'keyboard' : 'grid'}
-                    size={18}
-                    color={on ? stage.brass : stage.cyan}
                   />
                   <Text style={[styles.tabText, on && { color: stage.brass }]}>{disp.ui.answerModeLabels[m]}</Text>
                   {mastered.includes(m) && <Icon name="medal" size={16} color={stage.brass} />}
@@ -287,7 +274,7 @@ export default function TopicScreen() {
               cost={pending.quote.cost}
               left={pending.quote.balance.free + pending.quote.balance.reserve - pending.quote.cost}
             />
-            <Button label="確認開始" icon="buzzer" busy={busy === 'confirm'} onPress={() => void confirm()} />
+            <Button label="確認開始" busy={busy === 'confirm'} onPress={() => void confirm()} />
             <Button label="再想想" kind="quiet" onPress={() => setPending(null)} />
           </>
         )}

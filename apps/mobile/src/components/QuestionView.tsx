@@ -163,10 +163,12 @@ export function TimerBar({
           {zones.slice(0, 3).map((zone, index) => {
             const at = (1 - zone.elapsedMs / limitMs) * 100;
             return (
-              <View key={zone.elapsedMs} pointerEvents="none" style={[styles.speedMark, { right: `${100 - at}%` }]}>
-                <Text style={styles.speedText}>
-                  {index === 0 ? '⚡' : ''}+{zone.bonus}
-                </Text>
+              <View
+                key={zone.elapsedMs}
+                pointerEvents="none"
+                style={[styles.speedMark, index === 0 && styles.speedBest, { right: `${100 - at}%` }]}
+              >
+                <Text style={styles.speedText}>+{zone.bonus}</Text>
                 <View style={styles.speedLine} />
               </View>
             );
@@ -322,10 +324,8 @@ export function QuestionView({
         ) : null}
         {!!(fever || q.categoryLabel) && (
           <View style={styles.boardMeta}>
-            <View style={styles.ruleLine} />
-            {fever ? <Text style={styles.fever}>Fever · 連對 {streak} 題</Text> : null}
+            {fever ? <Text style={styles.fever}>連對 {streak} 題，手感正燙</Text> : null}
             {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
-            <View style={styles.ruleLine} />
           </View>
         )}
         {q.media && (
@@ -481,7 +481,6 @@ export function QuestionView({
           <View style={styles.answerActions}>
             <Button
               label="送出"
-              icon="check"
               compact
               onPress={() => sendText()}
               disabled={disabled || !text.trim()}
@@ -525,23 +524,32 @@ export function QuestionView({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     board: {
-      backgroundColor: ink.panelInset,
-      borderRadius: radius.tile,
+      backgroundColor: '#14294F',
+      borderRadius: 20,
       overflow: 'hidden',
-      borderWidth: 1.5,
-      borderColor: ink.seam,
-      padding: 10,
+      borderWidth: 2.5,
+      borderColor: '#4A6EB0',
+      padding: 12,
       gap: 6,
     },
     tightBoard: { padding: 8, gap: 4 },
-    ruleLine: { flex: 1, height: 1, backgroundColor: GOLD, opacity: 0.45 },
     boardMeta: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9 },
-    fever: { color: GOLD, fontSize: 11, fontWeight: '800' },
+    fever: {
+      color: '#4A2300',
+      backgroundColor: '#FFC02E',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 13,
+      paddingHorizontal: 9,
+      paddingVertical: 2,
+      borderRadius: 9,
+      overflow: 'hidden',
+    },
     trackStack: { flex: 1 },
     timerReadout: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
     speedMark: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
+    speedBest: { transform: [{ scale: 1.15 }] },
     speedLine: { width: 1, height: 6, backgroundColor: palette.boardText },
-    speedText: { color: GOLD, fontWeight: '800', fontSize: 9, lineHeight: 11 },
+    speedText: { color: GOLD, fontWeight: '800', fontSize: 10, lineHeight: 12 },
     voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' },
     columnVoters: { maxWidth: 96 },
     voter: {
@@ -581,29 +589,22 @@ const useStyles = makeThemedStyles((palette) =>
     prompt: { fontFamily: DISPLAY_FONT, color: palette.boardText },
     hint: { color: palette.chalk, fontSize: font.small },
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
-    timerHud: {
-      backgroundColor: ink.panelInset,
-      borderColor: ink.seam,
-      borderWidth: 1,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: radius.md,
-    },
+    timerHud: { paddingHorizontal: 2, paddingVertical: 2 },
     timer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     timerTrack: {
-      height: 8,
-      backgroundColor: 'rgba(243,241,231,0.18)',
-      borderRadius: 4,
+      height: 14,
+      backgroundColor: '#0A1322',
+      borderRadius: 7,
       overflow: 'hidden',
     },
-    timerFill: { height: 8, borderRadius: 4, alignItems: 'flex-end', overflow: 'hidden' },
+    timerFill: { height: 14, borderRadius: 7, alignItems: 'flex-end', overflow: 'hidden' },
     timerNum: {
       minWidth: 46,
       textAlign: 'right',
       color: palette.boardText,
       fontFamily: DISPLAY_FONT,
-      fontSize: font.body,
-      lineHeight: 19,
+      fontSize: font.lead,
+      lineHeight: 21,
       fontVariant: ['tabular-nums'],
     },
     sheet: { flex: 1, flexBasis: 'auto', gap: 10, paddingBottom: 8 },
@@ -612,48 +613,52 @@ const useStyles = makeThemedStyles((palette) =>
     optionRow: { flex: 1, minHeight: 72 },
     // Let vote markers expand the scrollable result instead of clipping two-line answers.
     revealedRow: { flexBasis: 'auto' },
-    columnOption: { paddingHorizontal: 4, paddingVertical: 4, minHeight: 52 },
+    columnOption: { paddingHorizontal: 6, paddingVertical: 4, minHeight: 56 },
     option: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       gap: 4,
-      backgroundColor: ink.panel,
-      borderWidth: 1.5,
-      borderColor: ink.seam,
-      borderBottomWidth: 1.5,
-      borderBottomColor: ink.seam,
-      borderRadius: radius.tile,
-      paddingVertical: 12,
-      paddingHorizontal: 14,
-      minHeight: 72,
+      backgroundColor: '#28477F',
+      borderWidth: 2,
+      borderColor: '#5B86D6',
+      borderBottomWidth: 7,
+      borderBottomColor: '#122549',
+      borderRadius: 18,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      minHeight: 68,
     },
     answerLine: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
     compactLine: { gap: 6 },
     spacer: { width: 30 },
     columnSpacer: { width: 20 },
-    optPressed: { backgroundColor: ink.selected, borderColor: ink.gold },
-    optMine: { backgroundColor: ink.selected, borderColor: ink.gold },
-    optCorrect: { borderColor: palette.correct, backgroundColor: palette.correctSoft },
-    optWrong: { borderColor: palette.wrong, backgroundColor: palette.wrongSoft },
-    optDim: { opacity: 0.6 },
+    optPressed: { transform: [{ translateY: 4 }], borderBottomWidth: 3, marginBottom: 4 },
+    optMine: { backgroundColor: '#C98200', borderColor: '#FFE08A', borderBottomColor: '#6B3D00' },
+    optCorrect: { backgroundColor: '#1E8A4C', borderColor: '#7BE6A8', borderBottomColor: '#0B4524' },
+    optWrong: { backgroundColor: '#B7331F', borderColor: '#FF9A86', borderBottomColor: '#5C1206' },
+    optDim: { opacity: 0.45 },
     oval: {
-      width: 30,
-      height: 24,
-      borderRadius: 7,
-      borderWidth: 1,
-      borderColor: ink.gold,
-      backgroundColor: ink.panelInset,
+      width: 32,
+      height: 32,
+      borderRadius: 11,
+      backgroundColor: '#122549',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    columnOval: { width: 20, height: 22 },
-    ovalFilled: { backgroundColor: ink.gold, borderColor: ink.gold },
-    ovalKey: { fontFamily: DISPLAY_FONT, color: ink.gold, fontSize: font.body },
-    optionText: { flex: 1, color: ink.ink, textAlign: 'center', textAlignVertical: 'center' },
+    columnOval: { width: 24, height: 26, borderRadius: 8 },
+    ovalFilled: { backgroundColor: '#FFFFFF' },
+    ovalKey: { fontFamily: DISPLAY_FONT, color: '#FFD04F', fontSize: font.body },
+    optionText: {
+      flex: 1,
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      textAlign: 'center',
+      textAlignVertical: 'center',
+    },
     markWrap: { alignItems: 'center' },
     markText: { fontSize: font.caption, fontWeight: '800' },
-    locked: { color: palette.navy, fontWeight: '800', fontSize: font.small },
+    locked: { color: '#FFFFFF', fontWeight: '800', fontSize: font.small },
     answerPaper: {
       backgroundColor: palette.plaster,
       borderRadius: radius.plate,

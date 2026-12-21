@@ -26,12 +26,13 @@ describe('battle stage', () => {
     expect(JSON.stringify(cardCopy(stats))).not.toContain(stats.secret);
     expect(cardCopy(stats).detail).toContain('使用復活');
     expect(cardCopy({ ...stats, revives: 0 }).detail).toContain('零復活');
+    expect(cardCopy({ ...stats, ten: true }).detail).toBe('');
     expect(cardCopy({ mode: 'topic', correct: 3, total: 8, stars: 1 }).value).toBe('3 / 8');
     expect(cardCopy({ mode: 'topic', score: 980, correct: 7, total: 8, stars: 2 })).toEqual({
       title: '主題挑戰',
       value: '980',
       unit: '分',
-      detail: '答對 7 / 8 題 · 獲得 2 顆星',
+      detail: '獲得 2 顆星',
     });
     expect(cardCopy({ mode: 'friends', players: 4, tied: true, rank: 1, score: 50 }).detail).toContain('和局');
     expect(cardCopy({ mode: 'ranked', players: 2, tied: false, rank: 2, score: 100 }).detail).toContain('第 2 名');
