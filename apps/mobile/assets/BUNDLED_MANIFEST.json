@@ -22,21 +22,27 @@
       "origin": "audio"
     },
     {
+      "path": "audio/bgm_battle.m4a",
+      "sha256": "7090134facdcf5b1a881b20587d763681fa04b23e666b073ea0e17de8e24c345",
+      "bytes": 209901,
+      "origin": "audio"
+    },
+    {
       "path": "audio/bgm_lobby.m4a",
-      "sha256": "9fc8e9a0159ab5e5f794a4c17ef429b49b87b40c35a42b948978d0f88584cee1",
-      "bytes": 172512,
+      "sha256": "218097569b243cb4d1d6b20ae7058357dfe9562f1ec2bdf1ec26757a57f9b211",
+      "bytes": 288758,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_results.m4a",
-      "sha256": "445608bcc47e4bcb4af598ce2edc53aa619ad2c721e39fa852899a6d495467d4",
-      "bytes": 95183,
+      "sha256": "cfa407d809c5222c14659eb6332c4cf7ceb715f3bbb1525e3d3a657eb8a4ed8c",
+      "bytes": 132290,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_stage.m4a",
-      "sha256": "da27ed1c233723202d65d45e047a9b85560fecf6d64a97616388715a754abe0e",
-      "bytes": 135747,
+      "sha256": "46819583e1147c840f6515d7009ca2066686b147e5bb6b64fe45269550a0a915",
+      "bytes": 228689,
       "origin": "audio"
     },
     {
@@ -221,8 +227,8 @@
     },
     {
       "path": "audio/manifest.json",
-      "sha256": "8f4b7029e64ca02e509f2db6f63feef7f8476e135b1a28bc73990bc9e5dd0c7d",
-      "bytes": 11413,
+      "sha256": "8e7f7e43101dabd2ccd05373763470c4ad6948250ac20ce96a3f3aa02a7964af",
+      "bytes": 11667,
       "origin": "audio"
     },
     {
