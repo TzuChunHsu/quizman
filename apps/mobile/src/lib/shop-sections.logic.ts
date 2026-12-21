@@ -25,7 +25,7 @@ export function catalogSections<T extends SectionItem>(items: readonly T[]) {
 }
 
 const CHANNEL: Record<string, string> = {
-  SHOP: '商店購買',
+  SHOP: '造型館購買獲得',
   DEFAULT: '預設擁有',
   ACHIEVEMENT: '成就獎勵',
   MISSION: '任務寶箱',
@@ -38,7 +38,7 @@ const CHANNEL: Record<string, string> = {
   SEASON: '賽季獎勵',
 };
 
-/** "取得方式：商店購買、成就獎勵". Unknown channels are skipped; nothing when the server sent none. */
+/** "取得方式：造型館購買獲得、成就獎勵". Unknown channels are skipped; nothing when the server sent none. */
 export function acquisitionText(channels: readonly string[] | null | undefined): string {
   const words = [...new Set((channels ?? []).map((c) => CHANNEL[c]).filter((w): w is string => !!w))];
   return words.length ? `取得方式：${words.join('、')}` : '';

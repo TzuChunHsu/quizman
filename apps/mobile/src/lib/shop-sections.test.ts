@@ -21,7 +21,7 @@ describe('shop sections', () => {
     expect(s.map((x) => x.key)).toEqual(['bundle', 'permanent']);
   });
   it('names acquisition channels', () => {
-    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：商店購買、成就獎勵');
+    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：造型館購買獲得、成就獎勵');
     expect(acquisitionText(null)).toBe('');
   });
   it('shows owned, unlock-only and real discounts only', () => {

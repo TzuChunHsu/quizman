@@ -17,7 +17,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
 import { BannerPreview } from '../../src/components/BannerPreview';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../../src/components/campus';
-import { CostLine, Dialog, HudCounter, Sheet, Tag } from '../../src/components/game';
+import { CostLine, Dialog, Sheet, Tag } from '../../src/components/game';
 import { Icon, ResourceIcon, type IconName } from '../../src/components/icons';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
@@ -112,12 +112,11 @@ export default function ShopScreen() {
   const themes = useHomeThemes();
   const [previewId, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [limited, setLimited] = useState(false);
+  const [ownedOnly, setOwnedOnly] = useState(false);
   const [choosing, choose] = useState(false);
   const [type, setType] = useState<string | null>(null);
   useEffect(() => {
     if (params.category === 'home_theme') {
-      setLimited(false);
       setType('home_theme');
       router.setParams({ category: undefined });
     }
@@ -159,6 +158,7 @@ export default function ShopScreen() {
       (i.shopSection !== 'ROTATION' || !rotation.data?.enabled || i.owned),
   );
 
+  const shown = ownedOnly ? permanent.filter((i) => i.owned) : permanent;
   const cdn = shop.data?.pages.find((p) => p.cdn)?.cdn;
   // tapped item: its detail and equipped pictures (ASSET-09), loaded only now
   const previewArt = useItemArt(previewId, !!preview && isArtType(preview.type));
@@ -277,6 +277,7 @@ export default function ShopScreen() {
   };
 
   const balance = confirm && me?.wallet ? me.wallet[confirm.currency] : undefined;
+  const wallet = me?.wallet;
 
   return (
     <Screen edges={[]}>
@@ -285,27 +286,33 @@ export default function ShopScreen() {
           <Text style={styles.sign}>造型館</Text>
           <Text style={styles.signNote}>換上喜歡的造型，帶著它上場。</Text>
         </View>
-        {me?.wallet ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              padding: 10,
-              borderRadius: 16,
-              backgroundColor: palette.board,
-              borderBottomWidth: 4,
-              borderBottomColor: palette.boardDeep,
-            }}
-          >
-            <HudCounter
-              dark
-              r={{ kind: 'coins', label: names.coins, value: me.wallet.coins.toLocaleString('zh-TW') }}
-            />
-            <HudCounter dark r={{ kind: 'gems', label: names.gems, value: me.wallet.gems.toLocaleString('zh-TW') }} />
-          </View>
-        ) : null}
       </View>
+      {wallet ? (
+        <View style={styles.walletBar}>
+          {(['coins', 'gems'] as const).map((k) => (
+            <Pressable
+              key={k}
+              accessibilityRole="button"
+              accessibilityLabel={`${names[k]} ${wallet[k].toLocaleString('zh-TW')}${k === 'gems' ? '，打開儲值' : ''}`}
+              onPress={k === 'gems' ? () => router.push('/store') : undefined}
+              style={styles.walletCell}
+            >
+              <ResourceIcon kind={k} size={36} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.walletLabel}>{names[k]}</Text>
+                <Text style={styles.walletValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {wallet[k].toLocaleString('zh-TW')}
+                </Text>
+              </View>
+              {k === 'gems' ? (
+                <View style={styles.walletPlus}>
+                  <Icon name="plus" size={14} color="#271D0A" strokeWidth={3} />
+                </View>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.bento}>
         <Card style={styles.tile}>
           <Text style={styles.kicker}>每日{names.gems}</Text>
@@ -329,77 +336,46 @@ export default function ShopScreen() {
       {msg && <Banner kind={msg.kind} text={msg.text} />}
       {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
 
-      <View style={{ flexDirection: 'row', gap: 16 }}>
-        {[false, true].map((l) => (
-          <Pressable
-            key={String(l)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: limited === l }}
-            onPress={() => {
-              setType(null);
-              setLimited(l);
-            }}
-            style={{
-              flex: 1,
-              borderBottomWidth: 4,
-              borderColor: l === limited ? palette.buzzer : palette.line,
-              paddingVertical: 12,
-            }}
-          >
-            <Text style={{ textAlign: 'center', color: palette.navy, fontWeight: '900', fontSize: 18 }}>
-              {l ? '限時' : '常駐'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {limited &&
-        !rotation.isLoading &&
-        !shop.isLoading &&
-        !shelves.length &&
-        !catalogSections(items).some((s) => s.key === 'event') && (
-          <EmptyView text={shop.hasNextPage ? '這一頁沒有期間限定造型。' : '目前沒有期間限定造型。'} />
-        )}
-      {limited &&
-        shelves.map((shelf) => (
-          <View key={shelf.key} style={{ gap: space.sm }}>
-            <View style={styles.shelfHead}>
-              <SectionTitle>{shelf.title}</SectionTitle>
-              <Text style={styles.signNote}>{endsInText(shelf.endsAt, Date.now())}</Text>
-            </View>
-            <View style={styles.shelf}>
-              {shelf.items.map((i) => (
-                <Pressable
-                  key={i.itemId}
-                  style={styles.featured}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${i.name}，${i.price ?? ''} ${i.currency ? names[i.currency] : ''}`}
-                  onPress={() =>
-                    i.owned || rotation.data?.owned?.includes(i.itemId) ? setPreview(i.itemId) : setChoice(i)
-                  }
-                >
-                  <View style={styles.preview}>
-                    <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
-                    {isArtType(i.type) && (
-                      <CosmeticImage
-                        type={i.type}
-                        assetId={i.assetId}
-                        art={rotation.data?.art?.[i.itemId] ?? i.art}
-                        cdn={rotation.data?.cdn ?? cdn}
-                      />
-                    )}
-                  </View>
-                  <Text style={styles.itemName} numberOfLines={1}>
-                    {i.name}
-                  </Text>
-                  <ShelfPrice state={priceState(i, rotation.data?.discounts?.[i.itemId], rotation.data?.owned)} />
-                </Pressable>
-              ))}
-            </View>
+      {shelves.map((shelf) => (
+        <View key={shelf.key} style={{ gap: space.sm }}>
+          <View style={styles.shelfHead}>
+            <SectionTitle>{shelf.title}</SectionTitle>
+            <Text style={styles.signNote}>{endsInText(shelf.endsAt, Date.now())}</Text>
           </View>
-        ))}
+          <View style={styles.shelf}>
+            {shelf.items.map((i) => (
+              <Pressable
+                key={i.itemId}
+                style={styles.featured}
+                accessibilityRole="button"
+                accessibilityLabel={`${i.name}，${i.price ?? ''} ${i.currency ? names[i.currency] : ''}`}
+                onPress={() =>
+                  i.owned || rotation.data?.owned?.includes(i.itemId) ? setPreview(i.itemId) : setChoice(i)
+                }
+              >
+                <View style={styles.preview}>
+                  <Icon name={TYPES[i.type]?.icon ?? 'star'} size={30} color={palette.navy} />
+                  {isArtType(i.type) && (
+                    <CosmeticImage
+                      type={i.type}
+                      assetId={i.assetId}
+                      art={rotation.data?.art?.[i.itemId] ?? i.art}
+                      cdn={rotation.data?.cdn ?? cdn}
+                    />
+                  )}
+                </View>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {i.name}
+                </Text>
+                <ShelfPrice state={priceState(i, rotation.data?.discounts?.[i.itemId], rotation.data?.owned)} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
 
       {catalogSections(items)
-        .filter((sec) => (limited ? sec.key === 'event' : sec.key === 'bundle'))
+        .filter((sec) => sec.key === 'event' || sec.key === 'bundle')
         .map((sec) => (
           <View key={sec.key} style={{ gap: space.sm }}>
             <SectionTitle>{sec.title}</SectionTitle>
@@ -448,13 +424,33 @@ export default function ShopScreen() {
         <ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
       ) : (
         <>
-          {!limited && (
+          {
             <>
-              <Button
-                kind="secondary"
-                label={type ? (TYPES[type]?.label ?? type) : '全部造型'}
-                onPress={() => choose(true)}
-              />
+              <SectionTitle>全部造型</SectionTitle>
+              <View style={styles.filterBar}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`造型分類：${type ? (TYPES[type]?.label ?? type) : '全部'}`}
+                  onPress={() => choose(true)}
+                  style={styles.filterPick}
+                >
+                  <Icon name={type ? (TYPES[type]?.icon ?? 'grid') : 'grid'} size={18} color={palette.chalk} />
+                  <Text style={styles.filterText} numberOfLines={1}>
+                    {type ? (TYPES[type]?.label ?? type) : '全部分類'}
+                  </Text>
+                  <Icon name="chevron" size={14} color={palette.inkSoft} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: ownedOnly }}
+                  accessibilityLabel="只看已擁有"
+                  onPress={() => setOwnedOnly((v) => !v)}
+                  style={[styles.filterPick, ownedOnly && styles.filterOn]}
+                >
+                  <Icon name="check" size={16} color={ownedOnly ? '#271D0A' : palette.inkSoft} strokeWidth={3} />
+                  <Text style={[styles.filterText, ownedOnly && { color: '#271D0A' }]}>已擁有</Text>
+                </Pressable>
+              </View>
               <Sheet visible={choosing} title="造型分類" onClose={() => choose(false)}>
                 {[null, ...types].map((t) => (
                   <Button
@@ -468,9 +464,13 @@ export default function ShopScreen() {
                   />
                 ))}
               </Sheet>
-              {permanent.length === 0 && <EmptyView text="這一格貨架還是空的，之後上架會出現在這裡。" />}
+              {shown.length === 0 && (
+                <EmptyView
+                  text={ownedOnly ? '這個分類還沒有你擁有的造型。' : '這一格貨架還是空的，之後上架會出現在這裡。'}
+                />
+              )}
               <View style={styles.shelf}>
-                {permanent.map((i) => {
+                {shown.map((i) => {
                   const t = TYPES[i.type];
                   const r = RARITY[i.rarity];
                   return (
@@ -526,7 +526,7 @@ export default function ShopScreen() {
                 })}
               </View>
             </>
-          )}
+          }
           {shop.isFetchNextPageError ? (
             <ErrorView
               text={errorText(shop.error)}
@@ -860,6 +860,46 @@ function PriceButton({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    walletBar: { flexDirection: 'row', gap: 10 },
+    walletCell: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      backgroundColor: palette.board,
+      borderTopWidth: 2,
+      borderTopColor: 'rgba(245,196,81,0.55)',
+      borderBottomWidth: 4,
+      borderBottomColor: palette.boardDeep,
+    },
+    walletLabel: { color: palette.boardText, opacity: 0.8, fontSize: font.caption, fontWeight: '800' },
+    walletValue: { color: '#FFE7A6', fontFamily: DISPLAY_FONT, fontSize: 24, fontVariant: ['tabular-nums'] },
+    walletPlus: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: '#F5C451',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    filterBar: { flexDirection: 'row', gap: 10 },
+    filterPick: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: palette.plaster,
+      borderWidth: 1.5,
+      borderColor: palette.line,
+      borderBottomWidth: 4,
+    },
+    filterOn: { backgroundColor: '#F5C451', borderColor: '#C8962E' },
+    filterText: { color: palette.ink, fontWeight: '800', fontSize: font.body, flexShrink: 1 },
     head: { gap: space.md, paddingVertical: space.sm },
     bento: { flexDirection: 'row', gap: space.sm },
     tile: { flex: 1, gap: space.sm, borderRadius: radius.lg },
