@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { bundledArt } from '../lib/cosmetics-bundled';
 import {
@@ -26,7 +26,9 @@ export function CosmeticImage({
   use = 'list',
   prefer,
   fit,
+  missing,
 }: {
+  missing?: ReactNode;
   type: ArtType;
   assetId?: string;
   art?: CosmeticArt;
@@ -39,10 +41,18 @@ export function CosmeticImage({
     assetId,
     variantsFor(type, use).map((v) => v.name),
   );
-  const remote = local === null ? pickArt(type, use, art, cdn, prefer) : null;
-  if (local === null && !remote) return null;
+  const [failed, setFailed] = useState<string[]>([]);
+  const candidates = [
+    pickArt(type, use, art, cdn, prefer),
+    ...(missing ? [pickArt(type, 'list', art, cdn), pickArt(type, 'detail', art, cdn)] : []),
+  ];
+  const remote = candidates.find((x) => x && !failed.includes(x.uri));
+  if (local === null && !remote) return missing ?? null;
   return (
     <Image
+      onError={() => {
+        if (remote) setFailed((prev) => (prev.includes(remote.uri) ? prev : [...prev, remote.uri]));
+      }}
       source={local ?? { uri: remote!.uri, cacheKey: remote!.uri }}
       style={StyleSheet.absoluteFill}
       recyclingKey={remote?.uri ?? `${assetId}`}

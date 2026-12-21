@@ -1,3 +1,4 @@
+import { RewardChest } from '../src/components/RewardChest';
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { loginSupply } from '../src/lib/lobby.logic';
 import { Stack, usePathname, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
@@ -427,6 +428,7 @@ export default function RootLayout() {
               <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
             </Stack>
           </AppNavigationShell>
+          <RewardChest />
           <LinkReminder />
           <OfflineStrip />
           <MaintenanceScreen />

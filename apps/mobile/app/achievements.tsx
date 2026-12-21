@@ -1,3 +1,4 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * All achievements (NEW-PROF-06): categories, locked / in progress / unlocked, hidden ones masked by the server, and
  * the profile showcase. Only unlocked achievements can be picked; the server checks again (PUT /v1/me/showcase).
@@ -161,7 +162,8 @@ export default function AchievementsScreen() {
       });
       if (useSession.getState().me?.userId !== userId) return;
       announce(`achievement:${a.id}`, r);
-      setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
+      if (!r.alreadyClaimed) showPrize(claimedText(r, names, itemNames), r);
+      else setMsg({ kind: 'success', text: '已領取。' });
       await refreshAfterClaim([a.id], r.items.granted.length > 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
@@ -203,13 +205,10 @@ export default function AchievementsScreen() {
         }),
         { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] } },
       );
+      if (paid.length) showPrize(claimedText(total, names, itemNames), total);
       const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
-      setMsg({
-        kind: 'success',
-        text:
-          `${paid.length ? claimedText(total, names, itemNames) : ''}${waiting}` ||
-          (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。'),
-      });
+      if (!paid.length || waiting)
+        setMsg({ kind: 'success', text: waiting || (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。') });
       await refreshAfterClaim(
         r.claimed.map((c) => c.awardId),
         total.items.granted.length > 0,

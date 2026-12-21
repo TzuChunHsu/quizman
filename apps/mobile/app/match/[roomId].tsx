@@ -1,3 +1,5 @@
+import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
+import { showPrize } from '../../src/components/RewardChest';
 /**
  * Lobby + live match over WebSocket. Everything shown comes from server envelopes; the client never computes scores.
  * Presentation (§05): chalkboard scoreboard with a one-time "answered" mark per opponent (no speed, answer or
@@ -11,8 +13,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter, type NativeStac
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../src/components/icons';
-import { ErrorView, LoadingView, PaperSheet, ReactionLine, SectionTitle } from '../../src/components/campus';
-import { useReaction } from '../../src/lib/use-reaction';
+import { ErrorView, LoadingView, PaperSheet, SectionTitle } from '../../src/components/campus';
 import { VsBanner } from '../../src/components/game';
 import {
   MatchEmotes,
@@ -51,7 +52,7 @@ import {
   type DuelView,
 } from '../../src/lib/duel.logic';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
-import { climaxTenthsAt, matchRulesLines, type MatchRulesView } from '../../src/lib/campus.logic';
+import { climaxTenthsAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
@@ -183,7 +184,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
   }, []);
   const styles = useStyles();
   const qc = useQueryClient();
-  const reaction = useReaction();
   const router = useRouter();
   const outfit = useCosmeticEquipment();
   const palette = usePalette();
@@ -201,6 +201,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const outfits = useOpponentOutfits(lobby?.players, me?.userId);
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
+  const seen = useReportQuestions(roomId, question);
+  const chestShown = useRef(false);
   const [locked, setLocked] = useState(false);
   const [rankedLock, setRankedLock] = useState<ReturnType<typeof lockBeat>>(null);
   const [lockedIds, setLockedIds] = useState<ReadonlySet<string>>(new Set());
@@ -666,6 +668,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return groups;
   }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
+  useEffect(() => {
+    if (end?.status === 'COMPLETED' && !chestShown.current) {
+      chestShown.current = true;
+      showPrize(myRank ? `本場第 ${myRank} 名 · 共 ${end.standings.length} 人` : '本場已結束', {}, '對局結算');
+    }
+  }, [end, myRank]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = lobby?.kind === 'RANKED';
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
@@ -1001,12 +1009,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
           emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
           note={duelText ? (duelText.reason ?? undefined) : allTied ? '同分為和局，不以毫秒分勝負。' : undefined}
         >
-          {end.status === 'COMPLETED' && myRank !== undefined ? (
-            <ReactionLine
-              text={reaction(allTied ? 'draw' : myRank === 1 ? 'win' : 'lose', `${roomId}:end`)}
-              tone={allTied ? 'neutral' : myRank === 1 ? 'good' : 'neutral'}
-            />
-          ) : null}
           <Standings rows={end.standings} meId={me?.userId} {...(duelText ? { unit: '局' } : {})} />
           {err && <Banner kind="error" text={err} />}
           {rankPromoted && <RankBadge tier={rankPromoted} size={112} style={{ alignSelf: 'center' }} />}
@@ -1031,6 +1033,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
             <ResultActionRow>
               {end.status === 'COMPLETED' && myRank !== undefined && (
                 <ShareScore
+                  extra={
+                    duelText
+                      ? `極限攻防 · ${duelText.score}`
+                      : settle
+                        ? `排位積分 ${settle.delta >= 0 ? '+' : ''}${settle.delta}`
+                        : `本場最高 ${Math.max(...end.standings.map((s) => s.total), 0)} 分`
+                  }
                   result={{
                     mode: ranked ? 'ranked' : 'friends',
                     score: myTotal,
@@ -1043,6 +1052,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
               <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
               <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
             </ResultActionRow>
+            <QuestionReport context={roomId} seen={seen} />
           </ResultActionDeck>
         </Certificate>
       </Screen>
@@ -1146,12 +1156,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
               });
             }}
           />
-          {reveal && myReveal ? (
-            <ReactionLine
-              text={reaction(myReveal.correct ? 'correct' : 'wrong', `${roomId}:${question.questionIndex}`)}
-              tone={myReveal.correct ? 'good' : 'bad'}
-            />
-          ) : null}
         </StageViewport>
       </Screen>
     );
@@ -1277,14 +1281,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <PaperSheet>
           <Text style={styles.rulesTitle}>逛三園</Text>
           {survivalLobbyLines(lobby.settings.survival, csLobbyCategories).map((l) => (
-            <Body key={l}>・{l}</Body>
-          ))}
-        </PaperSheet>
-      )}
-      {rules && (
-        <PaperSheet>
-          <Text style={styles.rulesTitle}>本局規則</Text>
-          {matchRulesLines(rules).map((l) => (
             <Body key={l}>・{l}</Body>
           ))}
         </PaperSheet>

@@ -1,3 +1,4 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * 兌換碼 (ADR 0027, docs/REDEMPTION.md). Android builds, and iOS builds while flags.customRedeemIos is on; signed-in
  * players only, and only while the published release turns flags.customRedeem on; the server checks all of that again. The player types a code, reads it back in
@@ -83,7 +84,11 @@ export default function RedeemScreen() {
       const userId = useSession.getState().me?.userId;
       if (userId && r.coins > 0)
         announceGain({ txId: `redeem:${r.redemptionId}`, userId, kind: 'coins', amount: r.coins });
-      setMsg({ kind: 'success', text: redeemSuccessText(r, names) });
+      showPrize(redeemSuccessText(r, names), {
+        coins: r.coins,
+        credits: r.credits.toFree + r.credits.toReserve + r.credits.pending,
+        gems: r.gems,
+      });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['redeem-history'] }),
         qc.invalidateQueries({ queryKey: ['me'] }),

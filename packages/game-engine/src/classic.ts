@@ -150,6 +150,7 @@ export interface SegmentState {
 }
 
 export interface ClassicState {
+  format?: 'TEN' | 'SURVIVAL';
   answerMode: AnswerMode;
   status: ClassicStatus;
   finishReason?: ClassicFinishReason;
@@ -184,7 +185,7 @@ export interface CheckpointBreakdown {
 
 export type ClassicEvent =
   | { type: 'LIFE_LOST'; lives: number }
-  | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number }
+  | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number; tenCorrect?: number }
   | {
       type: 'CHECKPOINT';
       checkpointIndex: number;
@@ -199,12 +200,17 @@ function freshSegment(index: number): SegmentState {
   return { index, damaged: false, streak: 0, maxStreak: 0, allFastCorrect: true, answered: 0 };
 }
 
-export function initClassicState(rules: ClassicRules, answerMode: AnswerMode): ClassicState {
+export function initClassicState(
+  rules: ClassicRules,
+  answerMode: AnswerMode,
+  format?: 'TEN' | 'SURVIVAL',
+): ClassicState {
   return {
     answerMode,
     status: 'PLAYING',
     level: 1,
     indexInLevel: 0,
+    ...(format ? { format } : {}),
     lives: rules.initialLives,
     streak: 0,
     levelMultTenths: [],
@@ -253,10 +259,22 @@ function clone(s: ClassicState): ClassicState {
 }
 
 function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]): void {
-  const levelScore = classicLevelScore(rules, s.answerMode, s.level, s.levelMultTenths);
+  const levelScore =
+    s.format === 'TEN'
+      ? divRoundHalfUp(
+          rules.scorePerLevel * s.level * s.levelMultTenths.reduce((a, b) => a + b, 0),
+          10 * rules.questionsPerLevel,
+        )
+      : classicLevelScore(rules, s.answerMode, s.level, s.levelMultTenths);
   s.score += levelScore;
   s.levelsCleared += 1;
-  events.push({ type: 'LEVEL_CLEARED', level: s.level, levelScore, totalScore: s.score });
+  events.push({
+    type: 'LEVEL_CLEARED',
+    level: s.level,
+    levelScore,
+    totalScore: s.score,
+    ...(s.format === 'TEN' ? { tenCorrect: s.levelCorrect ?? 0 } : {}),
+  });
   if (s.levelsCleared % rules.checkpoint.everyLevels === 0) {
     const breakdown = evaluateCheckpoint(
       rules.checkpoint,
@@ -277,7 +295,11 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
   s.levelMultTenths = [];
   s.levelCorrect = 0;
   s.pendingLevelClear = false;
-  if (s.level > rules.maxLevel || s.questionsAnswered >= rules.maxQuestions) {
+  if (
+    (s.format === 'TEN' && s.questionsAnswered >= 10) ||
+    s.level > rules.maxLevel ||
+    s.questionsAnswered >= rules.maxQuestions
+  ) {
     finish(s, 'SAFETY_CAP', events);
   }
 }
@@ -341,10 +363,12 @@ export function applyClassicAnswer(
     s.segment.damaged = true;
     s.segment.allFastCorrect = false;
     const penalty = ans.kind === 'TIMEOUT' ? rules.timeoutPenalty : rules.wrongPenalty;
-    s.lives = Math.max(0, s.lives - penalty);
-    events.push({ type: 'LIFE_LOST', lives: s.lives });
+    if (s.format !== 'TEN') {
+      s.lives = Math.max(0, s.lives - penalty);
+      events.push({ type: 'LIFE_LOST', lives: s.lives });
+    }
   }
-  s.levelMultTenths.push(mult);
+  s.levelMultTenths.push(s.format === 'TEN' && !ans.correct ? 0 : mult);
   s.indexInLevel += 1;
   s.questionsAnswered += 1;
   s.segment.answered += 1;

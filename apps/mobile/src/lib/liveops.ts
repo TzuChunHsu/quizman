@@ -151,7 +151,8 @@ export async function watchAndClaim(placement: Exclude<AdPlacement, 'reviveClass
   return receipt;
 }
 
-export const claimClubDaily = () => api('/v1/club/daily', { method: 'POST', idempotencyKey: newKey() });
+export const claimClubDaily = () =>
+  api<{ gems: number }>('/v1/club/daily', { method: 'POST', idempotencyKey: newKey() });
 /** Claim today's 每週補給 and show the "+N" in the HUD once, keyed by the supply cycle and day. */
 export async function claimSupply() {
   const r = await api<{ day: number; cycle: number; reward: { coins?: number; gems?: number; credits?: number } }>(
@@ -167,4 +168,8 @@ export async function claimSupply() {
   return r;
 }
 export const claimDailyPlays = (plays: number) =>
-  api('/v1/daily-plays/claim', { method: 'POST', body: { plays }, idempotencyKey: newKey() });
+  api<{ coins: number; credits: number }>('/v1/daily-plays/claim', {
+    method: 'POST',
+    body: { plays },
+    idempotencyKey: newKey(),
+  });

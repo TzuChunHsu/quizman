@@ -234,3 +234,26 @@ describe('deterministic checkpoint rating (plan §19.4)', () => {
     expect(cappedCheckpointAward(60, { chests: 3, coins: 180 }, caps)).toBe(0);
   });
 });
+
+it('ends TEN after two levels, even with repeated misses, without a revive or checkpoint', () => {
+  let s = initClassicState(R, 'MULTIPLE_CHOICE', 'TEN');
+  for (let i = 1; i <= 10; i++) {
+    const r = applyClassicAnswer(R, s, { ...ok(), correct: i % 4 === 0 });
+    s = r.state;
+    expect(s.status).toBe(i === 10 ? 'FINISHED' : 'PLAYING');
+    expect(r.events.some((e) => e.type === 'REVIVE_OFFER' || e.type === 'CHECKPOINT')).toBe(false);
+  }
+  expect(s.levelsCleared).toBe(2);
+  expect(s.correctAnswers).toBe(2);
+});
+
+it('does not award points for ten misses in typed mode', () => {
+  let s = initClassicState(R, 'TEXT_ENTRY', 'TEN');
+  for (let i = 0; i < 10; i++) {
+    const r = applyClassicAnswer(R, s, { ...ok(), correct: false });
+    s = r.state;
+    for (const e of r.events) if (e.type === 'LEVEL_CLEARED') expect(e.tenCorrect).toBe(0);
+  }
+  expect(s.status).toBe('FINISHED');
+  expect(s.score).toBe(0);
+});

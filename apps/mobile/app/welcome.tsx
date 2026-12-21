@@ -188,15 +188,7 @@ export default function Welcome() {
         {err && <Banner kind="error" text={err} />}
         <TrialEntry />
         {referrals ? <ReferralField /> : null}
-        {buttons.guest && (
-          <Button
-            label="馬上開玩"
-            icon="play"
-            onPress={run('guest', signInAsGuest)}
-            disabled={busy !== null}
-            busy={busy === 'guest'}
-          />
-        )}
+        <Text style={styles.fine}>登入帳號，保留戰績與收藏，換手機也能接著玩。</Text>{' '}
         {Platform.OS === 'ios' && buttons.apple && nativeApple && (
           // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
           <AppleAuthentication.AppleAuthenticationButton
@@ -212,39 +204,45 @@ export default function Welcome() {
             <Button
               kind="secondary"
               compact
-              label="Apple"
+              label="使用 Apple 登入"
               onPress={run('apple', () => signInWithProvider('apple'))}
               disabled={busy !== null}
               busy={busy === 'apple'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
           {buttons.google && (
             <Button
               kind="secondary"
               compact
-              label="Google"
+              label="使用 Google 登入"
               onPress={run('google', () => signInWithProvider('google'))}
               disabled={busy !== null}
               busy={busy === 'google'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
           {buttons.facebook && (
             <Button
               kind="secondary"
               compact
-              label="Facebook"
+              label="使用 Facebook 登入"
               onPress={run('facebook', () => signInWithProvider('facebook'))}
               disabled={busy !== null}
               busy={busy === 'facebook'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
         </View>
-        <Text style={styles.fine}>
-          用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
-        </Text>
+        {buttons.guest && (
+          <Button
+            label="馬上開玩"
+            kind="quiet"
+            onPress={run('guest', signInAsGuest)}
+            disabled={busy !== null}
+            busy={busy === 'guest'}
+          />
+        )}
       </View>
     </Screen>
   );
@@ -300,7 +298,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   entryTitle: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT },
-  providers: { flexDirection: 'row', gap: space.sm },
+  providers: { gap: space.sm },
   fine: { color: ink.soft, fontSize: font.small, lineHeight: 19 },
   devBox: {
     gap: space.md,

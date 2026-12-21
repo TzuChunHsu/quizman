@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { ACHIEVEMENT_BADGE, AVATAR_DEFAULT } from '../lib/brand-art';
 import { useFocusEffect, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import {
   createContext,
@@ -108,6 +110,20 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
                   >
                     <View pointerEvents="none" style={[styles.pill, active && styles.pillActive]}>
+                      <Image
+                        source={
+                          {
+                            index: ACHIEVEMENT_BADGE.NEWCOMER,
+                            topics: ACHIEVEMENT_BADGE.TOPIC,
+                            battle: ACHIEVEMENT_BADGE.RANKED,
+                            shop: ACHIEVEMENT_BADGE.COLLECTION,
+                            profile: AVATAR_DEFAULT,
+                          }[tab.name]
+                        }
+                        accessible={false}
+                        contentFit="contain"
+                        style={{ width: 24, height: 24, opacity: active ? 1 : 0.78 }}
+                      />
                       <Text
                         allowFontScaling={false}
                         numberOfLines={1}
@@ -133,12 +149,12 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
-  tab: { flex: 1, minWidth: 0, minHeight: 49, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
+  tab: { flex: 1, minWidth: 0, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
   tabPressed: { opacity: 0.82 },
   pill: {
     maxWidth: '100%',
-    minHeight: 32,
-    paddingHorizontal: 5,
+    minHeight: 50,
+    paddingHorizontal: 9,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16,

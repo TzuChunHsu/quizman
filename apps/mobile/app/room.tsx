@@ -10,6 +10,7 @@ import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { playableModes, type TopicCatalog } from '../src/lib/topics.logic';
 import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
 import {
   outcomeHint,
@@ -42,7 +43,7 @@ export default function Room() {
   const topics = useQuery({
     enabled,
     queryKey: ['topics'],
-    queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
+    queryFn: () => api<TopicCatalog>('/v1/topics'),
   });
   // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
   // disabled catalog leaves the quiz room form exactly as it was.
@@ -82,7 +83,11 @@ export default function Room() {
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
-  const [topicIds, setTopicIds] = useState<string[]>([]);
+  const [pickedIds, setTopicIds] = useState<string[]>([]);
+  const eligible = (topics.data?.topics ?? []).filter((t) =>
+    (t.supportedAnswerModes ?? playableModes(t)).includes(duelRoom ? 'TEXT_ENTRY' : mode),
+  );
+  const topicIds = pickedIds.filter((id) => eligible.some((t) => t.topicId === id));
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
     opts.allowedQuestionCounts.includes(10) ? 10 : (opts.allowedQuestionCounts[0] ?? 10),
   );
@@ -353,10 +358,14 @@ export default function Room() {
             出題範圍
           </SectionTitle>
           <Body muted small>
-            可以選好幾科，題目會從這些主題混合出。
+            {topics.isLoading
+              ? '正在載入主題…'
+              : eligible.length
+                ? '可混合多個主題，只列出支援本作答方式的主題。'
+                : '目前沒有支援這種作答方式的主題，請切換模式。'}
           </Body>
           <View style={styles.chips}>
-            {topics.data?.topics.map((t) => {
+            {eligible.map((t) => {
               const on = topicIds.includes(t.topicId);
               return (
                 <Chip
@@ -364,8 +373,12 @@ export default function Room() {
                   label={t.name}
                   selected={on}
                   onPress={() =>
-                    setTopicIds((ids) =>
-                      on ? ids.filter((x) => x !== t.topicId) : ids.length >= MAX_TOPICS ? ids : [...ids, t.topicId],
+                    setTopicIds(
+                      on
+                        ? topicIds.filter((x) => x !== t.topicId)
+                        : topicIds.length >= MAX_TOPICS
+                          ? topicIds
+                          : [...topicIds, t.topicId],
                     )
                   }
                 />

@@ -86,7 +86,7 @@ export const EntryQuoteReqZ = z.strictObject({
   topicId: uuid.optional(),
   difficulty: DifficultyZ.optional(),
 });
-export const CreateRunReqZ = z.strictObject({ quoteId: uuid });
+export const CreateRunReqZ = z.strictObject({ quoteId: uuid, format: z.enum(['TEN', 'SURVIVAL']).optional() });
 export const RevisionReqZ = z.strictObject({ expectedRevision: z.number().int().min(0) });
 /**
  * Invariant 1: the client never sends a price. The revive price is derived on the server from the run's pinned

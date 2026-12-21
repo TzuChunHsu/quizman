@@ -8,8 +8,13 @@ import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Button } from './ui';
 import { ResultAction } from './ResultActions';
 
-export function ShareScore({ result }: { result: CardResult }) {
-  return <StageShare copy={cardCopy(result)} />;
+export function ShareScore({ result, extra, title }: { result: CardResult; extra?: string; title?: string }) {
+  const base = cardCopy(result);
+  return (
+    <StageShare
+      copy={{ ...base, title: title ?? base.title, detail: [base.detail, extra].filter(Boolean).join('\n') }}
+    />
+  );
 }
 export function StageShare({
   copy,
@@ -142,7 +147,7 @@ export function StageShare({
                 {copy.unit}
               </Text>
               <View style={[s.line, !profile && s.resultRule]} />
-              <Text allowFontScaling={false} style={s.detail}>
+              <Text allowFontScaling={false} style={[s.detail, !profile && { lineHeight: 23 }]}>
                 {copy.detail}
               </Text>
             </View>

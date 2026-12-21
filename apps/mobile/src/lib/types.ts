@@ -40,6 +40,7 @@ export interface RunDto {
   correct: number;
   finishReason: string | null;
   classic: null | {
+    format?: 'TEN' | 'SURVIVAL';
     level: number;
     indexInLevel: number;
     questionsPerLevel: number;

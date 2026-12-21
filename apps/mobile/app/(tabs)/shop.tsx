@@ -458,8 +458,12 @@ export default function ShopScreen() {
               >
                 <View style={[styles.preview, i.type === 'avatar' && styles.avatarPreview]}>
                   <ShelfFallback type={i.type} />
+                  {!isArtType(i.type) && <Text style={{ color: ink.soft }}>{TYPES[i.type]?.label ?? i.name}</Text>}
                   {isArtType(i.type) && (
                     <CosmeticImage
+                      missing={
+                        i.type === 'frame' ? undefined : <Text style={{ color: ink.soft, fontSize: 12 }}>尚無預覽</Text>
+                      }
                       type={i.type}
                       assetId={i.assetId}
                       art={rotation.data?.art?.[i.itemId] ?? i.art}
@@ -492,12 +496,18 @@ export default function ShopScreen() {
                 >
                   <View style={[styles.preview, i.type === 'avatar' && styles.avatarPreview]}>
                     <ShelfFallback type={i.type} />
+                    {!isArtType(i.type) && <Text style={{ color: ink.soft }}>{TYPES[i.type]?.label ?? i.name}</Text>}
                     {isArtType(i.type) && (
                       <CosmeticImage
+                        missing={
+                          i.type === 'frame' ? undefined : (
+                            <Text style={{ color: ink.soft, fontSize: 12 }}>尚無預覽</Text>
+                          )
+                        }
                         type={i.type}
                         assetId={i.assetId}
-                        art={i.art}
-                        cdn={cdn}
+                        art={i.art ?? rotation.data?.art?.[i.itemId]}
+                        cdn={i.art ? cdn : rotation.data?.cdn}
                         fit={i.type === 'avatar' ? 'cover' : 'contain'}
                       />
                     )}
@@ -555,12 +565,18 @@ export default function ShopScreen() {
                     onPress={() => setPreview(i.itemId)}
                   >
                     <ShelfFallback type={i.type} />
+                    {!isArtType(i.type) && <Text style={{ color: ink.soft }}>{TYPES[i.type]?.label ?? i.name}</Text>}
                     {isArtType(i.type) && (
                       <CosmeticImage
+                        missing={
+                          i.type === 'frame' ? undefined : (
+                            <Text style={{ color: ink.soft, fontSize: 12 }}>尚無預覽</Text>
+                          )
+                        }
                         type={i.type}
                         assetId={i.assetId}
-                        art={i.art}
-                        cdn={cdn}
+                        art={i.art ?? rotation.data?.art?.[i.itemId]}
+                        cdn={i.art ? cdn : rotation.data?.cdn}
                         fit={i.type === 'avatar' ? 'cover' : 'contain'}
                       />
                     )}

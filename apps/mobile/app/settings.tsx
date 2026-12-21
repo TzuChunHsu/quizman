@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useHomeThemes } from '../src/lib/cosmetics';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
@@ -50,7 +51,8 @@ const CHANNELS = [
 type Channel = (typeof CHANNELS)[number]['id'];
 
 export default function SettingsScreen() {
-  const [channel, setChannel] = useState<Channel>('sound');
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const [channel, setChannel] = useState<Channel>(section === 'account' ? 'account' : 'sound');
   const themes = useHomeThemes(channel === 'display');
   const styles = useStyles();
   const me = useSession((x) => x.me);
@@ -169,7 +171,7 @@ export default function SettingsScreen() {
               ))}
             </View>
             <View style={mixerStyles.deckTitle}>
-              <Text style={mixerStyles.kicker}>舞台控制台</Text>
+              <Text style={mixerStyles.kicker}>聲音設定</Text>
               <Text accessibilityRole="header" style={mixerStyles.heading}>
                 聲音設定
               </Text>
@@ -388,8 +390,8 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: palette.line,
       borderBottomWidth: 1 + lip.sm,
       paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      gap: space.sm,
+      paddingVertical: space.md,
+      gap: space.md,
     },
     ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
     contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
@@ -399,6 +401,7 @@ const useStyles = makeThemedStyles((palette) =>
 
 const mixerStyles = StyleSheet.create({
   selector: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 4,
     padding: 4,
@@ -408,11 +411,12 @@ const mixerStyles = StyleSheet.create({
     borderColor: ink.seam,
   },
   selectorKey: {
-    minHeight: 52,
-    flex: 1,
+    minHeight: 48,
+    flexGrow: 1,
+    flexBasis: '22%',
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 3,
+    borderBottomWidth: 1,
     borderBottomColor: 'transparent',
     borderRadius: 8,
     gap: 2,
@@ -464,7 +468,7 @@ const mixerStyles = StyleSheet.create({
   channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   channelTitle: { color: ink.ink, fontSize: 16, fontWeight: '800' },
   levelText: { color: ink.gold, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  steps: { flexDirection: 'row', gap: 5 },
+  steps: { flexWrap: 'wrap', flexDirection: 'row', gap: 5 },
   step: {
     flex: 1,
     minHeight: 44,
@@ -472,7 +476,7 @@ const mixerStyles = StyleSheet.create({
     borderColor: ink.seam,
     borderRadius: 7,
     borderWidth: 1,
-    borderBottomWidth: 3,
+    borderBottomWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

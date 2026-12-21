@@ -1,3 +1,5 @@
+import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
+import { showPrize } from '../../src/components/RewardChest';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { rewardUnit } from '../../src/lib/rewarded';
 /**
@@ -15,14 +17,7 @@ import { Stack, usePreventRemove, useLocalSearchParams, useNavigation, useRouter
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
-import {
-  ErrorView,
-  ExamStartOverlay,
-  ChargeProgress,
-  LivesBar,
-  CorgiArt,
-  ReactionLine,
-} from '../../src/components/campus';
+import { ErrorView, ExamStartOverlay, ChargeProgress, LivesBar, CorgiArt } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
@@ -34,9 +29,7 @@ import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
-import { answerCategory } from '../../src/lib/feedback-copy.logic';
 import { eventText } from '../../src/lib/remote-config.logic';
-import { useReaction } from '../../src/lib/use-reaction';
 import { clearPendingRevive, startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
 import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
@@ -104,7 +97,6 @@ export default function RunRoute() {
 function RunScreen({ runId }: { runId: string }) {
   const styles = useStyles();
   const disp = useDisplay((x) => x.display);
-  const reaction = useReaction();
   const qc = useQueryClient();
   const router = useRouter();
   const navigation = useNavigation();
@@ -113,6 +105,9 @@ function RunScreen({ runId }: { runId: string }) {
   const battleBg = useEquippedScene('battle_background');
   const [run, setRun] = useState<RunDto | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
+  const seen = useReportQuestions(runId, question);
+  const chestShown = useRef(false);
+  const [readyForBadges, setReadyForBadges] = useState(false);
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [myOption, setMyOption] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -191,6 +186,20 @@ function RunScreen({ runId }: { runId: string }) {
   const complete = run?.state === 'FINISHED';
   const finalReveal = keepFinalTopicReveal(run?.mode, run?.state, !!question && !!result);
   const summaryVisible = complete && !finalReveal;
+  useEffect(() => {
+    if (!summaryVisible || !settlement || chestShown.current) return;
+    chestShown.current = true;
+    const coins =
+      (settlement.classicCoins ?? 0) +
+      (settlement.duplicateCoins ?? 0) +
+      (settlement.repeatCoins ?? 0) +
+      (settlement.secondCoins ?? 0) +
+      (settlement.firstClearCoins ?? 0) +
+      (settlement.firstThreeStarCoins ?? 0);
+    const lines = [coins ? `柯基幣 ×${coins}` : '', settlement.xp ? `經驗值 +${settlement.xp}` : ''].filter(Boolean);
+    showPrize(lines.join('　') || '本局沒有新增獎勵', { coins }, '挑戰結算', () => setReadyForBadges(true));
+  }, [summaryVisible, settlement]);
+
   const won = (run?.classic?.levelsCleared ?? 0) > 0 || (run?.topic?.stars ?? 0) > 0;
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
   const fever = disp.presentation.feverTiers[0];
@@ -486,7 +495,7 @@ function RunScreen({ runId }: { runId: string }) {
         setErr('費用已更新，請再按一次確認。');
         return;
       }
-      const r = await createRun(target.quote.quoteId, target.key);
+      const r = await createRun(target.quote.quoteId, target.key, run.classic?.format);
       router.replace(`/run/${r.run.runId}`);
     } catch (e) {
       setErr(errorText(e));
@@ -529,8 +538,9 @@ function RunScreen({ runId }: { runId: string }) {
     (settlement?.firstClearCoins ?? 0) +
     (settlement?.firstThreeStarCoins ?? 0) +
     (run.mode === 'CLASSIC' ? totalClassic + (settlement?.duplicateCoins ?? 0) : 0);
-  const total = run.classic ? run.classic.questionsPerLevel : (run.topic?.questionCount ?? 10);
-  const current = run.classic ? run.classic.indexInLevel : (run.topic?.answered ?? 0);
+  const ten = run.classic?.format === 'TEN';
+  const total = ten ? 10 : run.classic ? run.classic.questionsPerLevel : (run.topic?.questionCount ?? 10);
+  const current = ten ? run.questionIndex : run.classic ? run.classic.indexInLevel : (run.topic?.answered ?? 0);
   const checkpoint = run.classic?.checkpointEveryLevels ?? 0;
   const cycle = run.classic && checkpoint > 0 ? (run.classic.level - 1) % checkpoint : 0;
   const stars = run.topic?.starThresholdsPct ? starTargets(total, run.topic.starThresholdsPct) : [];
@@ -576,18 +586,31 @@ function RunScreen({ runId }: { runId: string }) {
         <View style={styles.strip}>
           <View style={{ gap: 6, flex: 1 }}>
             <Text style={styles.where}>
-              {run.classic ? `第 ${run.classic.level} 關` : `答對 ${run.topic?.correct ?? 0} ／ ${total} 題`}
+              {run.classic?.format === 'TEN'
+                ? `經典十題 · ${Math.min(10, run.questionIndex + 1)}/10`
+                : run.classic
+                  ? `第 ${run.classic.level} 關`
+                  : `答對 ${run.topic?.correct ?? 0} ／ ${total} 題`}
             </Text>
             <ChargeProgress
               runner={!!run.topic}
-              value={run.topic ? run.topic.correct : cycle * total + current}
-              total={run.topic ? total : total * Math.max(1, checkpoint)}
-              marks={marks}
-              label={run.topic ? '星級進度' : '關卡金幣里程碑'}
+              value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
+              total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
+              marks={
+                ten
+                  ? [
+                      { at: 5, label: '半程' },
+                      { at: 10, label: '完成' },
+                    ]
+                  : marks
+              }
+              label={ten ? '答題進度' : run.topic ? '星級進度' : '關卡金幣里程碑'}
             />
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            {run.classic && <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />}
+            {run.classic && run.classic.format !== 'TEN' && (
+              <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} />
+            )}
             <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
               <AnimatedNumber value={run.score} skip={false} fromCurrent />
               <Text style={styles.scoreUnit}> 分</Text>
@@ -722,12 +745,7 @@ function RunScreen({ runId }: { runId: string }) {
             <View style={styles.ready}>
               <CorgiArt pose="classicReady" size={128} />
               <Text style={styles.readyTitle}>舞台就緒，換你上場</Text>
-              <Text style={styles.readyBody}>
-                {run.classic
-                  ? `每 ${run.classic.questionsPerLevel} 題一關，${run.classic.lifeCap} 條命，答錯扣一條。連續答對進入 Fever。`
-                  : `共 ${total} 題。答對得 100 分，搶快再加最多 50 分。答對題數決定星級，分數決定寶箱與經驗。`}
-                按下開始後才會開始計時。
-              </Text>
+              <Text style={styles.readyBody}>按下開始後才會開始計時。</Text>
             </View>
           )}
 
@@ -805,13 +823,7 @@ function RunScreen({ runId }: { runId: string }) {
                 onAnswerOption={() => undefined}
                 onAnswerText={() => undefined}
               />
-              <ReactionLine
-                text={reaction(
-                  answerCategory(result.correct, comboCount, disp.presentation.feverTiers[0]),
-                  `${runId}:${run.questionIndex}`,
-                )}
-                tone={result.correct ? 'good' : 'bad'}
-              />
+
               {result.events.map((e, i) => {
                 const text = eventText(disp, e);
                 return text ? <Banner key={i} kind="success" text={text} /> : null;
@@ -820,10 +832,7 @@ function RunScreen({ runId }: { runId: string }) {
           )}
           {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
 
-          {summaryVisible && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
-            <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
-          )}
-          {summaryVisible && settlement && (
+          {summaryVisible && readyForBadges && settlement && (
             <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
           )}
           {summaryVisible && (settlement?.missionsCompleted ?? 0) > 0 && (
@@ -835,7 +844,7 @@ function RunScreen({ runId }: { runId: string }) {
           )}
           {summaryVisible && (
             <Certificate
-              heading={run.topic ? '主題挑戰回顧' : '經典闖關回顧'}
+              heading={run.topic ? '主題挑戰回顧' : run.classic?.format === 'TEN' ? '經典十題' : '生存挑戰'}
               stamp={resultStamp({
                 isTopic: run.mode === 'TOPIC',
                 stars: run.topic?.stars ?? null,
@@ -938,6 +947,8 @@ function RunScreen({ runId }: { runId: string }) {
                 ) : null}
                 <ResultActionRow>
                   <ShareScore
+                    extra={`答對 ${run.correct} / ${run.questionIndex} 題　·　${run.questionIndex ? Math.round((run.correct * 100) / run.questionIndex) : 0}%`}
+                    title={run.classic ? (run.classic.format === 'TEN' ? '經典十題' : '生存挑戰') : undefined}
                     result={
                       run.topic
                         ? {
@@ -957,6 +968,7 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                   <ResultAction label="回首頁" onPress={() => router.dismissTo('/')} />
                 </ResultActionRow>
+                <QuestionReport context={runId} seen={seen} />
               </ResultActionDeck>
             </Certificate>
           )}

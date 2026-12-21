@@ -1,3 +1,4 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * Official mailbox (NEW-MAIL-05): official notices, event rewards and maintenance compensation. Each letter carries a
  * round postmark with its Taipei date (the one local touch on this screen); rewards waiting to be claimed sort first.
@@ -94,7 +95,8 @@ export default function MailScreen() {
       const got = attachmentParts(m.attachments, names)
         .map((p) => p.text)
         .join('、');
-      setMsg({ kind: 'success', text: `領到 ${got}。` });
+      if (!r.alreadyClaimed) showPrize(got, m.attachments);
+      else setMsg({ kind: 'success', text: '已領取。' });
       await refresh();
     } catch (e) {
       setMsg({ kind: 'error', text: claimErrorText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
@@ -111,7 +113,8 @@ export default function MailScreen() {
     try {
       const r = await api<ClaimAllResult>('/v1/me/mail/claim-all', { method: 'POST', idempotencyKey: key });
       keys.current.delete('*'); // the next "全部領取" is a new request
-      setMsg({ kind: r.failed.length ? 'error' : 'success', text: claimAllText(r, names) });
+      if (r.claimed.length) showPrize(claimAllText(r, names), r.totals);
+      else setMsg({ kind: r.failed.length ? 'error' : 'success', text: claimAllText(r, names) });
       await refresh();
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });

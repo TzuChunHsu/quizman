@@ -31,6 +31,8 @@ export default function Classic() {
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const names = d.resources.displayNames;
+  const [format, setFormat] = useState<'TEN' | 'SURVIVAL'>('TEN');
+  const ten = format === 'TEN';
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [quote, setQuote] = useState<EntryQuote | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export default function Classic() {
     if (!quote) return;
     setBusy(true);
     try {
-      const r = await createRun(quote.quoteId, createKey);
+      const r = await createRun(quote.quoteId, createKey, format);
       setQuote(null);
       router.replace(`/run/${r.run.runId}`);
     } catch (e) {
@@ -101,26 +103,49 @@ export default function Classic() {
         </>
       }
     >
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(['TEN', 'SURVIVAL'] as const).map((f) => (
+          <Pressable
+            key={f}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: f === format }}
+            onPress={() => setFormat(f)}
+            style={[styles.mode, { flex: 1, justifyContent: 'center' }, format === f && styles.modeOn]}
+          >
+            <Text style={styles.pick}>{f === 'TEN' ? '經典十題' : '生存挑戰'}</Text>
+          </Pressable>
+        ))}
+      </View>
       <View style={styles.rules}>
-        <Display size={font.title} color={palette.boardText} header>
-          闖關規則
-        </Display>
-        <View style={styles.ruleRow}>
-          <LivesBar lives={3} cap={3} />
-          <Text style={styles.ruleText}>3 條命，答錯或超時扣一條</Text>
-        </View>
-        <View style={styles.ruleRow}>
-          <Icon name="flag" size={20} color={palette.chalk} />
-          <Text style={styles.ruleText}>每 5 題一關，關卡越後面分數越高</Text>
-        </View>
-        <View style={styles.ruleRow}>
-          <Icon name="flame" size={20} color={palette.chalk} fill={palette.corgi} />
-          <Text style={styles.ruleText}>連續答對進入 Fever，分數加成</Text>
-        </View>
-        <View style={styles.ruleRow}>
-          <Icon name="star" size={20} color={palette.chalk} />
-          <Text style={styles.ruleText}>每 3 關發放{names.coins}，入場前可查看獎勵</Text>
-        </View>
+        {ten ? (
+          <>
+            <Text style={styles.ruleText}>
+              固定 10 題，答錯也能繼續。每 5 題結算一關，該關答對至少 3 題才獲得金幣與經驗，不列入生存排行榜。
+            </Text>
+          </>
+        ) : (
+          <>
+            <Display size={font.title} color={palette.boardText} header>
+              闖關規則
+            </Display>
+            <View style={styles.ruleRow}>
+              <LivesBar lives={3} cap={3} />
+              <Text style={styles.ruleText}>3 條命，答錯或超時扣一條</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <Icon name="flag" size={20} color={palette.chalk} />
+              <Text style={styles.ruleText}>每 5 題一關，關卡越後面分數越高</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <Icon name="flame" size={20} color={palette.chalk} fill={palette.corgi} />
+              <Text style={styles.ruleText}>連續答對進入 Fever，分數加成</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <Icon name="star" size={20} color={palette.chalk} />
+              <Text style={styles.ruleText}>每關獲得金幣與經驗，每 3 關開寶箱</Text>
+            </View>
+          </>
+        )}
       </View>
 
       <Text style={styles.pick}>選一種作答方式</Text>
@@ -151,21 +176,23 @@ export default function Classic() {
         );
       })}
 
-      <View style={styles.bests} accessible accessibilityLabel="個人紀錄">
-        <View style={styles.best}>
-          <Text style={styles.bestNum}>{best?.bestScore ?? '—'}</Text>
-          <Text style={styles.bestLabel}>最高分</Text>
+      {!ten && (
+        <View style={styles.bests} accessible accessibilityLabel="個人紀錄">
+          <View style={styles.best}>
+            <Text style={styles.bestNum}>{best?.bestScore ?? '—'}</Text>
+            <Text style={styles.bestLabel}>最高分</Text>
+          </View>
+          <View style={styles.best}>
+            <Text style={styles.bestNum}>{best?.bestLevels ?? '—'}</Text>
+            <Text style={styles.bestLabel}>最高關卡</Text>
+          </View>
+          <View style={styles.best}>
+            <Text style={styles.bestNum}>{best?.bestStreak ?? '—'}</Text>
+            <Text style={styles.bestLabel}>最長連對</Text>
+          </View>
         </View>
-        <View style={styles.best}>
-          <Text style={styles.bestNum}>{best?.bestLevels ?? '—'}</Text>
-          <Text style={styles.bestLabel}>最高關卡</Text>
-        </View>
-        <View style={styles.best}>
-          <Text style={styles.bestNum}>{best?.bestStreak ?? '—'}</Text>
-          <Text style={styles.bestLabel}>最長連對</Text>
-        </View>
-      </View>
-      {!best ? (
+      )}
+      {!ten && !best ? (
         <Body muted small>
           還沒有紀錄，第一局就是你的新紀錄。
         </Body>
@@ -174,8 +201,10 @@ export default function Classic() {
       <Sheet visible={!!quote} onClose={() => setQuote(null)} title="確定開始？">
         {quote ? (
           <>
-            <Body>經典闖關・{d.ui.answerModeLabels[mode]}</Body>
-            {quote.rules?.checkpoint?.tiers ? (
+            <Body>
+              {ten ? '經典十題' : '生存挑戰'}・{d.ui.answerModeLabels[mode]}
+            </Body>
+            {!ten && quote.rules?.checkpoint?.tiers ? (
               <ScrollView style={{ maxHeight: 154 }}>
                 <Body small>
                   每關都有金幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
@@ -226,7 +255,7 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.sm,
     },
     ruleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    ruleText: { color: palette.boardText, fontSize: font.body, flex: 1 },
+    ruleText: { color: palette.boardText, fontSize: font.body, flexShrink: 1 },
     pick: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.lead, marginTop: space.sm },
     mode: {
       flexDirection: 'row',

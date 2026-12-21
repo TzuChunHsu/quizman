@@ -732,7 +732,7 @@ export function playerRoutes() {
     const active = await loadActiveConfig(ctx.sql, ctx.now, { fresh: true });
     return idem(c, 'solo.create', req, async (tx) => ({
       status: 201,
-      body: await solo.createRun(tx, ctx, active, c.get('user').userId, req.quoteId),
+      body: await solo.createRun(tx, ctx, active, c.get('user').userId, req.quoteId, req.format),
     }));
   });
 

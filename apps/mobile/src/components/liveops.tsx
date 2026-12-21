@@ -1,9 +1,11 @@
+import { showPrize } from './RewardChest';
 import { rewardUnit } from '../lib/rewarded';
 /**
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
  */
-import { usePathname } from 'expo-router';
+import { useSession } from '../state/session';
+import { useRouter, usePathname } from 'expo-router';
 import { Image } from 'expo-image';
 import { loginSupply } from '../lib/lobby.logic';
 import { useEffect, useRef, useState } from 'react';
@@ -72,15 +74,18 @@ export function AdRewardButton({
   const go = async () => {
     setBusy(true);
     try {
-      await watchAndClaim(which, {
+      const receipt = await watchAndClaim(which, {
         useTicket: !pending.data && b.kind === 'ticket',
         recoverOnly: !!pending.data,
         context,
       });
-      onMessage?.({
-        kind: 'success',
-        text: pending.data ? '廣告獎勵已入帳。' : `領到了 ${b.label.replace(/^(看廣告|用免廣告券) /, '')}`,
-      });
+      const amount = (n: unknown) => (typeof n === 'number' && n > 0 ? n : 0);
+      const paid = {
+        coins: amount(receipt.reward.coins),
+        credits: amount(receipt.reward.credits),
+        gems: amount(receipt.reward.gems),
+      };
+      showPrize(supplyDayText(paid, names) || '廣告獎勵已入帳。', paid);
       await refresh();
       onDone?.();
     } catch (e) {
@@ -119,7 +124,14 @@ export function SupplyCard({
   const s = useStyles();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const names = useNames();
+  const router = useRouter();
+  const guest = useSession((s) => s.me?.isGuest);
   const w = liveops?.weeklySupply;
+  if (guest && w?.nextDay && !w.claimedToday)
+    return (
+      <Button kind="quiet" label="綁定帳號後領取每日補給" onPress={() => router.push('/settings?section=account')} />
+    );
   if (!w) return null;
   if (w.claimedToday || !w.nextDay) return null;
   return (
@@ -133,9 +145,9 @@ export function SupplyCard({
           if (busy) return;
           setBusy(true);
           void claimSupply()
-            .then(() => {
+            .then((paid) => {
               cue('gift_open');
-              onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+              showPrize(supplyDayText(paid.reward, names), paid.reward);
             })
             .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
             .finally(() => {
@@ -253,9 +265,9 @@ export function SupplyPopup({
           onPress={() => {
             setBusy(true);
             claimSupply()
-              .then(() => {
+              .then((paid) => {
                 cue('gift_open');
-                onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+                showPrize(supplyDayText(paid.reward, names), paid.reward);
                 close();
               })
               .catch((e: unknown) => setFailure(errorText(e)))
@@ -338,10 +350,10 @@ export function DailyPlaysCard({
             onPress={() => {
               setBusy(true);
               claimDailyPlays(next.plays)
-                .then(() => {
+                .then((paid) => {
                   markClaim((n) => n + 1);
                   cue(next.coins ? 'coin_claim' : 'spark_gain');
-                  onMessage?.({ kind: 'success', text: `領到了 ${reward}` });
+                  showPrize(supplyDayText(paid, names), paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
@@ -416,10 +428,10 @@ export function ClubCard({
             onPress={() => {
               setBusy(true);
               claimClubDaily()
-                .then(() => {
+                .then((paid) => {
                   markClaim((n) => n + 1);
                   cue('gem_claim');
-                  onMessage?.({ kind: 'success', text: `領到了 ${c.dailyGems} ${names.gems}` });
+                  showPrize(`${paid.gems} ${names.gems}`, paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
