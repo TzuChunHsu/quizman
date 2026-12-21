@@ -1,3 +1,4 @@
+import releaseText from './release.zh-TW.json' with { type: 'json' };
 // Pure manifest builder (no Directus imports) — unit tested with node:test.
 // IDs of immutable game rows are DERIVED from content hashes, so editing an approved question always yields a new
 // version id instead of mutating a published one.
@@ -432,7 +433,9 @@ export const HIGH_RISK = ['pvp', 'ranked', 'rating', 'rewards', 'credits', 'shop
 export function approvalProblem(release, cfgGroupsChanged, minApprovals) {
   const approvers = [...new Set(release.approvals ?? [])].filter((u) => u !== release.user_created);
   const need = Math.max(minApprovals, cfgGroupsChanged.some((g) => HIGH_RISK.includes(g)) ? 2 : 1);
-  return approvers.length >= need ? null : `需要 ${need} 位建立者以外的核准人，目前有 ${approvers.length} 位。`;
+  return approvers.length >= need
+    ? null
+    : releaseText.approvalCount.replace('{need}', String(need)).replace('{count}', String(approvers.length));
 }
 
 export function signRequest(secret, method, path, body, ts) {

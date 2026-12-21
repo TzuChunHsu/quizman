@@ -134,7 +134,8 @@ export function draftNumberPatch(row, lastSeq) {
   if (!row.release_id) patch.release_id = 'qm-' + row.id;
   if (row.seq == null) {
     const next = Number(lastSeq ?? 0) + 1;
-    if (!Number.isSafeInteger(next) || next < 1 || next > 2147483647) throw new Error('發布序號超出範圍');
+    if (!Number.isSafeInteger(next) || next < 1 || next > 2147483647)
+      throw new RangeError('Release sequence is out of range');
     patch.seq = next;
   }
   return patch;

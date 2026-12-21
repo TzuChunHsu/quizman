@@ -21,6 +21,7 @@ const add = (key, path) => (files[`extensions/ka-publish/${key}`] = readFileSync
 add('package.json', join(hook, 'package.json'));
 for (const n of readdirSync(join(hook, 'src')).sort())
   if (n.endsWith('.js') && !n.endsWith('.test.js')) add(`src/${n}`, join(hook, 'src', n));
+add('src/release.zh-TW.json', join(hook, 'src', 'release.zh-TW.json'));
 add('schema/collections.json', join(schema, 'collections.json'));
 add('schema/dashboards.json', join(schema, 'dashboards.json'));
 add('schema/seed-items.json', join(schema, 'seed-items.json'));

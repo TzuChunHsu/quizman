@@ -1,3 +1,4 @@
+import releaseText from './release.zh-TW.json' with { type: 'json' };
 import { checkSurvivalDraft } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
@@ -999,7 +1000,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // Cosmetic art blocks the submission itself (ASSET-11): an on-sale item of a type the app does not draw, a missing
   // variant or file, a revoked version on sale. A release with art is refused while the API cannot be asked.
   async function artSubmitCheck(rel) {
-    if (!rel.release_id || rel.seq == null) throw refuse('請先儲存草稿，等系統產生版本代號及發布序號後再送審。');
+    if (!rel.release_id || rel.seq == null) throw refuse(releaseText.saveDraftFirst);
     const { manifest } = await releaseContent(
       { ...rel, date_created: rel.date_created ?? new Date().toISOString() },
       [],
@@ -1009,12 +1010,12 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   }
   filter('ka_releases.items.create', async (payload) => {
     if (payload?.status && !['draft', 'in_review'].includes(payload.status))
-      throw refuse('新發布單只能儲存草稿或送審。');
+      throw refuse(releaseText.invalidInitialStatus);
     if (payload?.status === 'in_review') await artSubmitCheck(payload);
     return payload;
   });
   filter('ka_releases.items.update', async (payload, meta) => {
-    if (['published', 'failed'].includes(payload?.status)) throw refuse('發布結果由系統填寫，請勿手動指定。');
+    if (['published', 'failed'].includes(payload?.status)) throw refuse(releaseText.managedStatus);
     if (payload?.status !== 'in_review') return payload;
     const releases = await svc('ka_releases');
     for (const id of meta?.keys ?? []) await artSubmitCheck({ ...(await releases.readOne(id)), ...payload });
@@ -1041,7 +1042,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       if (!rel.user_created || !rel.date_created) {
         await releases.updateOne(
           id,
-          { status: 'failed', publish_result: { error: '發布單缺少系統記錄的建立者或建立時間。' } },
+          { status: 'failed', publish_result: { error: releaseText.missingCreatorOrDate } },
           { emitEvents: false },
         );
         continue;
@@ -1057,9 +1058,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       const art = validation ? artPreview(validation, manifest) : undefined;
       const artProblem =
         artSubmitProblem(validation, manifest) ??
-        (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk
-          ? '送審後有玩家買了換圖的物品，這次發布現在需要高風險確認。請改回草稿後重新送審。'
-          : null);
+        (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk ? releaseText.artRiskChanged : null);
       if (artProblem) {
         await releases.updateOne(
           id,
@@ -1133,7 +1132,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     delete payload.otp;
     const rel = await (await svc('ka_releases')).readOne(payload.release).catch(() => null);
     if (!rel) throw refuse('找不到這個發布。');
-    if (rel.status !== 'in_review') throw refuse('請先在發布單選擇「送審中」，再新增發布核准。');
+    if (rel.status !== 'in_review') throw refuse(releaseText.reviewBeforeApproval);
     if (rel.user_created !== user) {
       delete payload.confirm_phrase;
       pending.set(`approval:${user}:${rel.id}`, { kind: 'APPROVAL' });

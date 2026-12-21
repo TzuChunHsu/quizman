@@ -475,12 +475,12 @@ test('every CMS field has a Traditional Chinese label and picker relations are d
     for (const f of c.fields) {
       const label = c.collection + '.' + f.field;
       assert.ok(
-        f.meta.translations?.some((t) => t.language === 'zh-TW' && /[一-鿿]/u.test(t.translation)),
+        f.meta.translations?.some((t) => t.language === 'zh-TW' && /\p{Script=Han}/u.test(t.translation)),
         label,
       );
       if (f.meta.interface === 'select-dropdown-m2o') assert.ok(f.schema?.foreign_key_table, label);
       for (const option of f.meta.options?.choices ?? [])
-        assert.match(option.text, /[一-鿿]|^(?:Android|iOS|[A-D])$/u, label);
+        assert.match(option.text, /\p{Script=Han}|^(?:Android|iOS|[A-D])$/u, label);
     }
 });
 test('repair missing release picker on existing installs without deleting approval history', () => {
