@@ -238,7 +238,7 @@ export function Goal() {
 const s = StyleSheet.create({
   label: {
     textAlign: 'center',
-    color: '#FFFFFF',
+    color: ink.onAction,
     textShadowColor: '#0009',
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },

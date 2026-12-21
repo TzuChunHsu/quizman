@@ -8,7 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node --test scripts/native-iap-linking.test.mjs",
+    "test": "node --test scripts/native-iap-linking.test.mjs && vitest run",
     "eas-build-pre-install": "node scripts/native-iap-linking.mjs",
     "eas-build-post-install": "node scripts/prepare-trial.mjs"
   },

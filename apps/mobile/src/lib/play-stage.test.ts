@@ -45,6 +45,16 @@ describe('the playable stage', () => {
     expect(playableQuestionLayout({ ...stage, answerLengths: [] }).boardMinimum).toBeLessThan(120);
   });
 
+  it('reserves two lines and the full row gaps before allocating space to the board', () => {
+    const stage = { height: 640, width: 346, fontScale: 1, answerLengths: [3, 4, 6, 10] };
+    const full = playableQuestionLayout(stage);
+    expect(full.sheetMinimum).toBe(4 * (23 * 2 + 24 + 5) + 3 * 10 + 8);
+    expect(playableQuestionLayout({ ...stage, fontScale: 1.3 }).sheetMinimum).toBeGreaterThan(full.sheetMinimum);
+    const compact = playableQuestionLayout({ ...stage, height: 340, media: { width: 320, height: 180 } });
+    expect(compact.twoColumns).toBe(true);
+    expect(compact.sheetMinimum).toBe(52 * 2 + 10 + 8);
+  });
+
   it('finishes using one newly reconciled revision if the deadline expired during confirmation', async () => {
     const stale = new Error('stale revision');
     const snapshot = vi.fn().mockResolvedValue({ revision: 4 });

@@ -1,8 +1,5 @@
 /**
- * Shared question UI for solo and multiplayer (docs/DESIGN_SYSTEM.md §Gameplay). The prompt is written on the
- * chalkboard; multiple-choice options are rows of a computer answer sheet (電腦閱卷卡) whose oval is filled in pencil
- * when chosen; the text answer is written on the answer line of the exam paper.
- *
+ * Shared stage for solo and multiplayer. Options use equal side space for the letter and result mark.
  * The component never knows the correct answer before reveal; it only renders what the server sent. Text entry:
  * a return press that confirms an IME candidate does not submit (lib/ime.logic.ts), empty input is not a submission.
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
@@ -258,6 +255,7 @@ export function QuestionView({
     answerLengths: (q.options ?? []).map((option) => Array.from(option.text).length),
   });
   const fPrompt = useFont(layout.tight ? 19 : font.title, layout.line);
+  const columnFont = useFont(14, 19);
   const fOption = useFont(layout.tight ? font.body : font.lead, layout.tight ? 21 : 23);
   const offset = useRef(new Animated.Value(0)).current;
   const wrongOption = !!reveal && !!myOptionId && myOptionId !== reveal.correctOptionId;
@@ -280,6 +278,14 @@ export function QuestionView({
     Keyboard.dismiss();
     onAnswerText(pass ? '' : text, pass);
   };
+  const boardAccent =
+    reveal && answerCorrect !== undefined
+      ? answerCorrect
+        ? palette.correct
+        : palette.wrong
+      : fever
+        ? ink.gold
+        : undefined;
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   return (
@@ -289,20 +295,15 @@ export function QuestionView({
           styles.board,
           { minHeight: layout.boardMinimum, justifyContent: 'center' },
           layout.tight && styles.tightBoard,
-          fever && { borderColor: GOLD },
-          reveal && answerCorrect !== undefined && { borderColor: answerCorrect ? palette.correct : palette.wrong },
+          boardAccent && { borderColor: boardAccent },
         ]}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
           <Svg width="100%" height="100%">
             <Defs>
               <RadialGradient id="spot" cx="50%" cy="0%" rx="65%" ry="108%">
-                <Stop
-                  offset="0"
-                  stopColor={reveal && answerCorrect ? palette.correct : fever ? GOLD : ink.gold}
-                  stopOpacity={0.25}
-                />
-                <Stop offset="1" stopColor={palette.board} stopOpacity={0} />
+                <Stop offset="0" stopColor={boardAccent ?? ink.gold} stopOpacity={0.25} />
+                <Stop offset="1" stopColor={ink.panelInset} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#spot)" />
@@ -357,7 +358,10 @@ export function QuestionView({
       </View>
 
       {q.answerMode === 'MULTIPLE_CHOICE' && (
-        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="答案選項">
+        <View
+          style={[styles.sheet, { minHeight: layout.sheetMinimum }, layout.twoColumns && styles.sheetColumns]}
+          accessibilityLabel="答案選項"
+        >
           {(q.options ?? []).map((o, i) => {
             const isCorrect = reveal?.correctOptionId === o.id;
             const isMine = myOptionId === o.id;
@@ -376,7 +380,8 @@ export function QuestionView({
               <Animated.View
                 key={o.id}
                 style={[
-                  layout.twoColumns && styles.optionColumn,
+                  layout.twoColumns ? styles.optionColumn : styles.optionRow,
+                  reveal && !layout.twoColumns && styles.revealedRow,
                   wrongOption && isMine && !reduce && { transform: [{ translateX: offset }] },
                 ]}
               >
@@ -391,29 +396,39 @@ export function QuestionView({
                   }}
                   style={({ pressed }) => [
                     styles.option,
-                    layout.tight && styles.tightOption,
                     layout.twoColumns && styles.columnOption,
+                    reveal && styles.revealedRow,
                     tone,
                     pressed && !disabled && styles.optPressed,
                   ]}
                 >
-                  <View style={[styles.oval, isMine && styles.ovalFilled]}>
-                    <Text style={[styles.ovalKey, isMine && { color: palette.white }]}>{KEYS[i]}</Text>
+                  <View style={[styles.answerLine, layout.twoColumns && styles.compactLine]}>
+                    <View style={[styles.oval, layout.twoColumns && styles.columnOval, isMine && styles.ovalFilled]}>
+                      <Text style={[styles.ovalKey, isMine && { color: ink.shell }]}>{KEYS[i]}</Text>
+                    </View>
+                    <Text
+                      numberOfLines={2}
+                      ellipsizeMode="tail"
+                      style={[styles.optionText, fOption, layout.twoColumns && columnFont]}
+                    >
+                      {o.text}
+                    </Text>
+                    {reveal && isCorrect ? (
+                      <View style={styles.markWrap}>
+                        <GradeMark ok size={21} />
+                        {!layout.twoColumns && <Text style={[styles.markText, { color: palette.correct }]}>正解</Text>}
+                      </View>
+                    ) : reveal && isMine ? (
+                      <View style={styles.markWrap}>
+                        <GradeMark ok={false} size={20} />
+                        {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
+                      </View>
+                    ) : isMine && !layout.twoColumns ? (
+                      <Text style={styles.locked}>已鎖定</Text>
+                    ) : (
+                      <View style={layout.twoColumns ? styles.columnSpacer : styles.spacer} />
+                    )}
                   </View>
-                  <Text style={[styles.optionText, fOption]}>{o.text}</Text>
-                  {reveal && isCorrect ? (
-                    <View style={styles.markWrap}>
-                      <GradeMark ok size={21} />
-                      {!layout.twoColumns && <Text style={[styles.markText, { color: palette.correct }]}>正解</Text>}
-                    </View>
-                  ) : reveal && isMine ? (
-                    <View style={styles.markWrap}>
-                      <GradeMark ok={false} size={20} />
-                      {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
-                    </View>
-                  ) : isMine && !layout.twoColumns ? (
-                    <Text style={styles.locked}>已鎖定</Text>
-                  ) : null}
                   {people.length ? (
                     <View
                       style={[styles.voters, layout.twoColumns && styles.columnVoters]}
@@ -514,7 +529,7 @@ export function QuestionView({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     board: {
-      backgroundColor: palette.board,
+      backgroundColor: ink.panelInset,
       borderRadius: radius.tile,
       overflow: 'hidden',
       borderWidth: 1.5,
@@ -530,8 +545,8 @@ const useStyles = makeThemedStyles((palette) =>
     speedMark: { position: 'absolute', bottom: 0, alignItems: 'flex-end' },
     speedLine: { width: 1, height: 6, backgroundColor: palette.boardText },
     speedText: { color: GOLD, fontWeight: '800', fontSize: 9, lineHeight: 11 },
-    voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '40%' },
-    columnVoters: { maxWidth: 52 },
+    voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' },
+    columnVoters: { maxWidth: 96 },
     voter: {
       width: 21,
       height: 21,
@@ -570,7 +585,7 @@ const useStyles = makeThemedStyles((palette) =>
     hint: { color: palette.chalk, fontSize: font.small },
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
     timerHud: {
-      backgroundColor: palette.board,
+      backgroundColor: ink.panelInset,
       borderColor: ink.seam,
       borderWidth: 1,
       paddingHorizontal: 10,
@@ -594,27 +609,34 @@ const useStyles = makeThemedStyles((palette) =>
       lineHeight: 19,
       fontVariant: ['tabular-nums'],
     },
-    sheet: { gap: 8, flexGrow: 1 },
-    sheetColumns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
-    optionColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
-    columnOption: { flex: 1, paddingHorizontal: 5, gap: 4 },
+    sheet: { flex: 1, flexBasis: 'auto', gap: 10, paddingBottom: 8 },
+    sheetColumns: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch' },
+    optionColumn: { flexBasis: '47%', flexGrow: 1, minWidth: 0, minHeight: 52 },
+    optionRow: { flex: 1, minHeight: 72 },
+    // Let vote markers expand the scrollable result instead of clipping two-line answers.
+    revealedRow: { flexBasis: 'auto' },
+    columnOption: { paddingHorizontal: 4, paddingVertical: 4, minHeight: 52 },
     option: {
-      flexDirection: 'row',
+      flex: 1,
       alignItems: 'center',
-      gap: 8,
-      backgroundColor: palette.plaster,
+      justifyContent: 'center',
+      gap: 4,
+      backgroundColor: ink.panel,
       borderWidth: 1.5,
-      borderColor: palette.line,
-      borderBottomWidth: 1.5 + lip.md,
+      borderColor: ink.seam,
+      borderBottomWidth: 3.5,
+      borderBottomColor: '#0A111D',
       borderRadius: radius.tile,
-      paddingVertical: 6,
-      paddingHorizontal: 10,
-      minHeight: 52,
-      flexGrow: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      minHeight: 72,
     },
-    tightOption: { flexGrow: 1, minHeight: 52, paddingVertical: 4 },
-    optPressed: { backgroundColor: palette.navySoft },
-    optMine: { borderColor: palette.navy, backgroundColor: palette.navySoft },
+    answerLine: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
+    compactLine: { gap: 2 },
+    spacer: { width: 30 },
+    columnSpacer: { width: 20 },
+    optPressed: { backgroundColor: ink.selected, borderColor: ink.gold },
+    optMine: { backgroundColor: ink.selected, borderColor: ink.gold },
     optCorrect: { borderColor: palette.correct, backgroundColor: palette.correctSoft },
     optWrong: { borderColor: palette.wrong, backgroundColor: palette.wrongSoft },
     optDim: { opacity: 0.6 },
@@ -623,13 +645,15 @@ const useStyles = makeThemedStyles((palette) =>
       height: 24,
       borderRadius: 14,
       borderWidth: 2,
-      borderColor: palette.buzzer,
+      borderColor: ink.gold,
+      backgroundColor: ink.panelInset,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    ovalFilled: { backgroundColor: palette.buzzer, borderColor: palette.buzzer },
-    ovalKey: { fontFamily: DISPLAY_FONT, color: palette.buzzer, fontSize: font.body },
-    optionText: { flex: 1, color: palette.ink },
+    columnOval: { width: 20, height: 22 },
+    ovalFilled: { backgroundColor: ink.gold, borderColor: ink.gold },
+    ovalKey: { fontFamily: DISPLAY_FONT, color: ink.gold, fontSize: font.body },
+    optionText: { flex: 1, color: ink.ink, textAlign: 'center', textAlignVertical: 'center' },
     markWrap: { alignItems: 'center' },
     markText: { fontSize: font.caption, fontWeight: '800' },
     locked: { color: palette.navy, fontWeight: '800', fontSize: font.small },

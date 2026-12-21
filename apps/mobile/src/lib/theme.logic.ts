@@ -8,16 +8,18 @@
  *
  * One primary colour (buzzer, the action) and one accent (chalk, the stage light). Gold is muted, never casino.
  */
+import { stageChrome } from './stage-chrome';
+
 export type Scheme = 'light' | 'dark';
 
 const shared = {
   white: '#FFFFFF',
-  teamRed: '#C8401F',
+  teamRed: stageChrome.action,
   /** named teamWhite for history; the blue corner */
   teamWhite: '#2457A8',
   teamBlue: '#2457A8',
   /** 搶答紅 the one primary action colour: white text 5.0:1 in both themes */
-  buzzer: '#C8401F',
+  buzzer: stageChrome.action,
   /** 招牌黃 the stage accent */
   chalk: '#F5C451',
   /** the battle stage stays dark in both themes (spotlight question card) */
@@ -59,13 +61,13 @@ export const PALETTES = {
   },
   dark: {
     ...shared,
-    floor: '#0C1422',
-    plaster: '#162235',
+    floor: stageChrome.shell,
+    plaster: stageChrome.panel,
     wainscot: '#1E2D45',
     wainscotDeep: '#62CC98',
     navy: '#D2DCF0',
-    navyDeep: '#E4E9F7',
-    navySoft: '#22314A',
+    navyDeep: stageChrome.deep,
+    navySoft: stageChrome.selected,
     navyFill: '#243552',
     corgi: '#F08A3A',
     corgiSoft: '#36251A',
@@ -74,12 +76,12 @@ export const PALETTES = {
     buzzerSoft: '#3A1E17',
     buzzerFill: '#A8361A',
     chalkDeep: '#E6BC4A',
-    board: '#101A2B',
-    boardDeep: '#080E18',
-    gold: '#E5C483',
+    board: stageChrome.panelInset,
+    boardDeep: stageChrome.deep,
+    gold: stageChrome.gold,
     goldSoft: '#332A1A',
-    ink: '#F5EFE4',
-    inkSoft: '#C1CAD7',
+    ink: stageChrome.ink,
+    inkSoft: stageChrome.soft,
     inkFill: '#222F45',
     line: '#2D3D56',
     correct: '#5BC98A',

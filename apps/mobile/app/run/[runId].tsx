@@ -53,7 +53,7 @@ import {
 } from '../../src/lib/play-stage.logic';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
 import { DIFF_LABEL } from '../../src/lib/topics.logic';
-import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import { stageHeaderOptions, DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
 import { SceneBackdrop, useEquippedScene } from '../../src/components/cosmetic-scenes';
 
 interface AnswerResult {
@@ -687,6 +687,7 @@ function RunScreen({ runId }: { runId: string }) {
       </Dialog>
       <Stack.Screen
         options={{
+          ...stageHeaderOptions,
           title: finished ? '對局回顧' : run.mode === 'TOPIC' ? '主題挑戰' : '經典闖關',
         }}
       />
@@ -1140,8 +1141,8 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.sm,
       paddingVertical: 2,
     },
-    costChipText: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    note: { color: palette.inkSoft, fontSize: font.small, textAlign: 'center' },
+    costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    note: { color: ink.soft, fontWeight: '600', fontSize: font.small, textAlign: 'center' },
   }),
 );
 
