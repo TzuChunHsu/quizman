@@ -38,7 +38,7 @@ import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { useScheme, font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
 
 const GROUPS = visibleSettingGroups();
 const CHANNELS = [
@@ -59,7 +59,6 @@ export default function SettingsScreen() {
   const { settings, patch, saving } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const scheme = useScheme();
   const version = Constants.expoConfig?.version ?? '—';
   const qc = useQueryClient();
   const [guestSave, setGuestSave] = useState<SavedGuest | null>(null);
@@ -262,40 +261,20 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {channel === 'display' && (
+      {channel === 'display' && themes.data?.enabled && (
         <>
           <SectionTitle>外觀與主題</SectionTitle>
           <MenuGroup>
-            <Segmented
-              label="App 外觀"
-              options={
-                [
-                  { value: 'system', label: '跟隨系統' },
-                  { value: 'light', label: '日間' },
-                  { value: 'dark', label: '夜間' },
-                ] as const
-              }
-              value={settings.theme ?? 'system'}
-              disabled={saving === 'theme'}
-              onChange={(v) => void patch('theme', v)}
+            <MenuRow
+              icon="grid"
+              label="選購首頁主題"
+              onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
             />
-            {themes.data?.enabled && (
-              <>
-                <Body small muted>
-                  已裝備的首頁主題會優先套用在大廳，其餘畫面使用上方設定。
-                </Body>
-                <MenuRow
-                  icon="grid"
-                  label="選購首頁主題"
-                  onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
-                />
-                <MenuRow
-                  icon="idcard"
-                  label="管理已擁有的主題"
-                  onPress={() => router.push({ pathname: '/wardrobe', params: { category: 'home_theme' } })}
-                />
-              </>
-            )}
+            <MenuRow
+              icon="idcard"
+              label="管理已擁有的主題"
+              onPress={() => router.push({ pathname: '/wardrobe', params: { category: 'home_theme' } })}
+            />
           </MenuGroup>
         </>
       )}
@@ -388,7 +367,7 @@ export default function SettingsScreen() {
           </MenuGroup>
         </>
       )}
-      <StageMark compact darkInk={scheme === 'light'} />
+      <StageMark compact />
       <Text style={styles.version}>版本 {version}</Text>
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>

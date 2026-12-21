@@ -372,7 +372,7 @@ export function ChargeProgress({
       accessibilityValue={{ min: 0, max: total, now: Math.min(value, total) }}
     >
       {runner && <TopicProgressRunner ratio={ratio} />}
-      <View style={{ height: 6, borderRadius: 4, backgroundColor: palette.navySoft }}>
+      <View style={{ height: 6, borderRadius: 4, backgroundColor: 'rgba(255, 255, 255, 0.16)' }}>
         <Animated.View
           style={{
             height: 6,

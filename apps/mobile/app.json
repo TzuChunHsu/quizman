@@ -5,8 +5,10 @@
     "scheme": "knowledgearena",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0C1422",
     "ios": {
+      "backgroundColor": "#0C1422",
       "bundleIdentifier": "com.example.knowledgearena",
       "supportsTablet": true,
       "usesAppleSignIn": true,
@@ -19,6 +21,7 @@
       "buildNumber": "1"
     },
     "android": {
+      "backgroundColor": "#0C1422",
       "package": "com.example.knowledgearena",
       "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [
@@ -66,10 +69,10 @@
           "image": "./assets/brand/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#FBF3DC",
+          "backgroundColor": "#0C1422",
           "dark": {
             "image": "./assets/brand/splash-icon.png",
-            "backgroundColor": "#2B1A0E"
+            "backgroundColor": "#0C1422"
           }
         }
       ]

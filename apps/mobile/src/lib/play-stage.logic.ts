@@ -40,17 +40,22 @@ export function playableQuestionLayout({
   const tight = height < 490;
   const line = tight ? 25 : 29;
   // Use a conservative CJK character budget. Long choices stay full width even on a short screen.
-  const columnBudget = Math.max(0, Math.floor((width / 2 - 54) / (14 * fontScale)) * 2);
+  const columnBudget = Math.max(0, Math.floor((width / 2 - 60) / (14 * fontScale)) * 2);
   const twoColumns =
     height < 390 && fontScale <= 1.3 && answerLengths.length === 4 && answerLengths.every((n) => n <= columnBudget);
   const rows = answerLengths.length ? (twoColumns ? 2 : answerLengths.length) : 2;
-  const answerRoom = rows * Math.max(48, 21 * fontScale + 18) + rows * 6;
+  // Reserve the intrinsic two-line height so a scrolling stage can grow past the viewport.
+  const lineHeight = twoColumns ? 19 : tight ? 21 : 23;
+  const rowHeight = Math.max(twoColumns ? 52 : 72, Math.ceil(2 * lineHeight * fontScale) + (twoColumns ? 13 : 29));
+  const sheetMinimum = rows * rowHeight + (rows - 1) * 10 + 8;
+  const answerRoom = answerLengths.length ? sheetMinimum : rows * (Math.max(48, 21 * fontScale + 18) + 6);
   const promptRoom = withPrompt ? Math.ceil(line * fontScale * 2) + 40 : 30;
   const imageRoom = Math.max(64, Math.min(180, height - answerRoom - promptRoom));
   const naturalHeight = media && media.width > 0 ? (width * media.height) / media.width : 0;
   return {
     tight,
     twoColumns,
+    sheetMinimum,
     line,
     boardMinimum: Math.max(78, Math.min(tight ? 114 : 166, height - answerRoom - 10)),
     imageHeight: Math.min(naturalHeight, imageRoom),

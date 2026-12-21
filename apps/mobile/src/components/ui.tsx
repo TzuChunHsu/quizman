@@ -239,10 +239,10 @@ export function Button({
             ]}
           >
             {busy ? (
-              <ActivityIndicator color={palette.white} />
+              <ActivityIndicator color={broadcast.onAction} />
             ) : (
               <>
-                {icon ? <Icon name={icon} color={palette.white} size={hero ? 28 : 22} /> : null}
+                {icon ? <Icon name={icon} color={broadcast.onAction} size={hero ? 28 : 22} /> : null}
                 <Text style={[styles.buzzerText, f]} numberOfLines={1}>
                   {label}
                 </Text>
@@ -254,7 +254,7 @@ export function Button({
       </Pressable>
     );
   }
-  const fg = kind === 'danger' ? palette.wrong : kind === 'secondary' ? broadcast.ink : palette.navy;
+  const fg = kind === 'danger' ? palette.wrong : kind === 'secondary' ? broadcast.ink : broadcast.gold;
   return (
     <Pressable
       accessibilityRole="button"
@@ -265,9 +265,9 @@ export function Button({
       disabled={off}
       style={({ pressed }) => [
         kind === 'quiet' ? styles.quiet : styles.plate,
-        kind === 'danger' && { borderColor: palette.wrong, backgroundColor: palette.plaster },
+        kind === 'danger' && { borderColor: palette.wrong, backgroundColor: palette.wrongSoft },
         compact && { minHeight: 40 },
-        pressed && !off && (kind === 'quiet' ? { backgroundColor: palette.navySoft } : styles.platePressed),
+        pressed && !off && (kind === 'quiet' ? { backgroundColor: 'rgba(229, 196, 131, 0.14)' } : styles.platePressed),
         off && { opacity: 0.45 },
         style,
       ]}
@@ -463,7 +463,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderTopWidth: 1,
       borderTopColor: 'rgba(255, 255, 255, 0.28)',
     },
-    buzzerText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    buzzerText: { color: broadcast.onAction, fontFamily: DISPLAY_FONT, fontSize: font.lead },
     detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
     plate: {
       minHeight: touch,

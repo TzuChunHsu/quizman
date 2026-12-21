@@ -29,7 +29,7 @@ import type { AnswerMode, Difficulty } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, usePalette, radius, space } from '../../src/theme';
+import { stageHeaderOptions, DISPLAY_FONT, font, usePalette, radius, space } from '../../src/theme';
 
 export default function TopicScreen() {
   const palette = usePalette();
@@ -143,15 +143,13 @@ export default function TopicScreen() {
             (!tier?.available || !!busy) && styles.startDisabled,
           ]}
         >
-          <Icon name="buzzer" size={24} color={stage.ink} />
+          <Icon name="buzzer" size={24} color={stage.buttonText} />
           <Text style={styles.startText}>{busy === 'quote' ? '準備入場…' : '讓我考考你！'}</Text>
-          <Icon name="chevron" size={19} color={stage.ink} />
+          <Icon name="chevron" size={19} color={stage.buttonText} />
         </Pressable>
       }
     >
-      <Stack.Screen
-        options={{ title: topic.name, headerStyle: { backgroundColor: stage.floor }, headerTintColor: stage.ink }}
-      />
+      <Stack.Screen options={{ title: topic.name, ...stageHeaderOptions }} />
       <View style={styles.hero}>
         <CoverArt topic={topic} size="cover" lowData={lowData} />
         <View style={styles.heroTitle}>
@@ -424,5 +422,5 @@ const styles = StyleSheet.create({
   },
   startPressed: { transform: [{ translateY: 2 }] },
   startDisabled: { backgroundColor: stage.selected, borderColor: stage.edge, borderBottomColor: stage.floor },
-  startText: { color: stage.ink, fontSize: font.lead, fontFamily: DISPLAY_FONT, flexShrink: 1 },
+  startText: { color: stage.buttonText, fontSize: font.lead, fontFamily: DISPLAY_FONT, flexShrink: 1 },
 });

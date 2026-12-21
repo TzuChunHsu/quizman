@@ -87,7 +87,16 @@ import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../../src/theme';
+import {
+  stageHeaderOptions,
+  DISPLAY_FONT,
+  font,
+  lip,
+  makeThemedStyles,
+  radius,
+  space,
+  usePalette,
+} from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { ClimaxRibbon, MatchIntro, ResultBanner } from '../../src/components/battle-stage';
 import { MotionSprite } from '../../src/components/MotionSprite';
@@ -805,19 +814,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
     });
 
   // Keep the broadcast header consistent across phases, including the result view.
-  const stageHeader = {
-    ...backOptions,
-    headerStyle: { backgroundColor: ink.shell },
-    headerTintColor: ink.ink,
-    headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: ink.ink },
-  };
-  const paperHeader = stageHeader;
+  const stageHeader = { ...backOptions, ...stageHeaderOptions };
   const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor={ink.shell} />;
 
   if (!ticket)
     return (
       <Screen>
-        <Stack.Screen options={backOptions} />
+        <Stack.Screen options={stageHeader} />
         <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.dismissTo('/battle')} />
       </Screen>
     );
@@ -844,7 +847,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const done = csEnd.status === 'COMPLETED';
     return (
       <Screen>
-        <Stack.Screen options={{ title: '逛三園結果', ...paperHeader }} />
+        <Stack.Screen options={{ title: '逛三園結果', ...stageHeader }} />
         <Certificate
           heading={done ? `逛三園・${categoryName(cs, csCategories)}` : '這一局已取消'}
           stamp={!done ? '不計' : mine?.won ? '存活' : mine?.rank ? `第 ${mine.rank} 名` : '觀戰'}
@@ -888,7 +891,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (cs && cs.phase !== 'LOBBY')
     return (
       <Screen footer={<Button label="離開房間" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '逛三園', ...paperHeader }} />
+        <Stack.Screen options={{ title: '逛三園', ...stageHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
         <SurvivalStage
@@ -915,7 +918,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (duelTopics && !duel && !end)
     return (
       <Screen footer={<Button label="離開對戰" kind="quiet" onPress={leave} />}>
-        <Stack.Screen options={{ title: '極限攻防', ...paperHeader }} />
+        <Stack.Screen options={{ title: '極限攻防', ...stageHeader }} />
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelTopicPicker
@@ -957,7 +960,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <Screen>
         <Stack.Screen
-          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位回顧' : '對局回顧', ...paperHeader }}
+          options={{ title: duelText ? '極限攻防結果' : ranked ? '排位回顧' : '對局回顧', ...stageHeader }}
         />
         {end.standings.length === 2 && resultOutcome(end.status === 'COMPLETED', allTied, myRank) ? (
           <ResultBanner outcome={resultOutcome(end.status === 'COMPLETED', allTied, myRank)!} />
@@ -1220,7 +1223,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   return (
     <Screen footer={footer} backdrop={<SceneBackdrop uri={battleBg} scrim={0.8} scrimColor={ink.shell} />}>
-      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...paperHeader }} />
+      <Stack.Screen options={{ title: ranked ? '排位對戰' : '好友房', ...stageHeader }} />
       {connection}
       {err && <Banner kind="error" text={err} />}
 

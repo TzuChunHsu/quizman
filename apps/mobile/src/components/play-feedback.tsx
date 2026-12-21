@@ -1,3 +1,4 @@
+import { stageChrome } from '../lib/stage-chrome';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -184,4 +185,4 @@ export function AnimatedNumber({
   return <Text style={style}>{(reduce || skip ? value : shown).toLocaleString('zh-TW')}</Text>;
 }
 
-export const GOLD = '#F5C451';
+export const GOLD = stageChrome.gold;

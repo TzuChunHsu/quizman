@@ -28,13 +28,14 @@ import { Icon } from './icons';
 export const TOPIC_STAGE = {
   floor: ink.shell,
   panel: ink.panel,
-  selected: '#22314A',
+  selected: ink.selected,
   edge: ink.seam,
   ink: ink.ink,
   secondary: ink.soft,
   brass: ink.gold,
   cyan: ink.ice,
   button: ink.action,
+  buttonText: ink.onAction,
   buttonEdge: 'rgba(255, 255, 255, 0.28)',
   buttonLip: '#8F2910',
 } as const;

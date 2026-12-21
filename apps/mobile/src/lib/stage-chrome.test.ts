@@ -1,3 +1,4 @@
+import { expo } from '../../app.json';
 import { expect, it } from 'vitest';
 import { stageChrome } from './stage-chrome';
 
@@ -19,9 +20,28 @@ it('keeps all player-facing stage chrome copy at WCAG AA normal-text contrast', 
     [stageChrome.gold, stageChrome.panel],
     [stageChrome.ice, stageChrome.panel],
     [stageChrome.flame, stageChrome.panel],
-    [stageChrome.ink, stageChrome.action],
+    [stageChrome.onAction, stageChrome.action],
+    [stageChrome.ink, stageChrome.panel],
+    [stageChrome.ink, stageChrome.selected],
+    [stageChrome.gold, stageChrome.panelInset],
+    [stageChrome.shell, stageChrome.gold],
+    [stageChrome.soft, stageChrome.shell],
   ]) {
     const levels = [luminance(foreground!), luminance(background!)].sort((a, b) => b - a);
     expect((levels[0]! + 0.05) / (levels[1]! + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+it('keeps the native launch surfaces aligned with the dark stage', () => {
+  expect(expo.userInterfaceStyle).toBe('dark');
+  expect(expo.backgroundColor).toBe(stageChrome.shell);
+  expect(expo.ios.backgroundColor).toBe(stageChrome.shell);
+  expect(expo.android.backgroundColor).toBe(stageChrome.shell);
+  expect(expo.plugins).toContainEqual([
+    'expo-splash-screen',
+    expect.objectContaining({
+      backgroundColor: stageChrome.shell,
+      dark: expect.objectContaining({ backgroundColor: stageChrome.shell }),
+    }),
+  ]);
 });

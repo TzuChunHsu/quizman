@@ -7,7 +7,10 @@ export const stageChrome = {
   ink: '#F5EFE4',
   soft: '#C1CAD7',
   gold: '#E5C483',
+  selected: '#22314A',
+  deep: '#080E18',
   ice: '#9CCDD8',
   flame: '#E4AFA5',
-  action: '#B93B20',
+  action: '#C8401F',
+  onAction: '#FFFFFF',
 } as const;

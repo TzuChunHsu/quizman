@@ -36,7 +36,7 @@ import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { AppNavigationShell } from '../src/components/app-navigation-shell';
 import { stageChrome as stage } from '../src/lib/stage-chrome';
-import { DISPLAY_FONT, useScheme, usePalette, makeThemedStyles } from '../src/theme';
+import { DISPLAY_FONT, stageHeaderOptions, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
@@ -372,13 +372,9 @@ const useStyles = makeThemedStyles((palette) =>
 
 export default function RootLayout() {
   useGameAudio();
-  const scheme = useScheme();
-  const segments = useSegments();
-  const darkStatusSurface = scheme === 'dark' || segments[0] === '(tabs)' || segments[0] === 'welcome';
   useEffect(() => {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
-  const palette = usePalette();
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
   useEffect(() => {
@@ -387,10 +383,10 @@ export default function RootLayout() {
   // a font that fails to load falls back to the system face; it never blocks the app
   if (!fontsLoaded && !fontError) return null;
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: stage.shell }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style={darkStatusSurface ? 'light' : 'dark'} />
+          <StatusBar style="light" />
           <PublicConfig />
           <AuthGate />
           <PresenceHeartbeat />
@@ -398,16 +394,9 @@ export default function RootLayout() {
           <AppNavigationShell>
             <Stack
               screenOptions={{
-                headerTintColor: scheme === 'dark' ? stage.ink : palette.navy,
-                headerStyle: { backgroundColor: scheme === 'dark' ? stage.shell : palette.floor },
-                headerShadowVisible: false,
-                headerTitleStyle: {
-                  fontFamily: DISPLAY_FONT,
-                  fontSize: 19,
-                  color: scheme === 'dark' ? stage.ink : palette.ink,
-                },
+                ...stageHeaderOptions,
                 headerBackTitle: '返回',
-                contentStyle: { backgroundColor: palette.floor },
+                contentStyle: { backgroundColor: stage.shell },
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
