@@ -104,6 +104,9 @@ describe('player stats and awards', () => {
     expect(settlement!.xp).toBe(10);
     const best = await h.admin`SELECT run_id FROM game.personal_bests WHERE user_id=${user}`;
     expect(best).toHaveLength(0);
+    const [record] = await h.admin`
+      SELECT games, best_score, best_levels FROM game.player_stats WHERE user_id=${user} AND scope='CLASSIC'`;
+    expect(record).toMatchObject({ games: 1, best_score: null, best_levels: null });
   });
   it('unsettled match returns no inferred earnings', async () => {
     const u = uid(),
@@ -280,9 +283,11 @@ describe('player stats and awards', () => {
   });
 
   it('the migration backfill reproduces the live projection', async () => {
+    // the ten-question game was added after the backfill and keeps its scores out of the survival records
+    const tenPlayers = h.admin`SELECT user_id FROM game.solo_runs WHERE engine_state ->> 'format' = 'TEN'`;
     const live =
       await h.admin`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak
-                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
+                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs EXCEPT ${tenPlayers}) ORDER BY user_id, scope`;
     const sqlText = readFileSync(join(__dirname, '../../../supabase/migrations/0013_player_stats_awards.sql'), 'utf8');
     const backfill = sqlText.slice(sqlText.indexOf('WITH runs AS'));
     await h.admin
@@ -294,7 +299,7 @@ describe('player stats and awards', () => {
         await tx.unsafe(streakSql.slice(streakSql.indexOf('WITH marked AS')));
         const rebuilt =
           await tx`SELECT user_id, scope, games, questions, correct, wins, losses, draws, best_score, best_levels, best_streak
-                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs) ORDER BY user_id, scope`;
+                               FROM game.player_stats WHERE user_id IN (SELECT user_id FROM game.solo_runs EXCEPT ${tenPlayers}) ORDER BY user_id, scope`;
         expect(rebuilt).toEqual(live);
         throw new Error('rollback');
       })

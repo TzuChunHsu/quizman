@@ -1,10 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useEffect, useMemo } from 'react';
 import { useSession } from '../state/session';
-import { api, fetchPublicCatalog } from './api';
-import { APP_CONFIG } from './config';
-import type { ConditionalValue } from './request-optimizer';
+import { api } from './api';
 import {
   equippedPrefetchUrls,
   listPrefetchUrls,
@@ -71,28 +69,6 @@ export function prefetchListArt(
   if (!mayPrefetch(allow)) return;
   const urls = listPrefetchUrls(items, cdn);
   if (urls.length) void Image.prefetch(urls, { cachePolicy: 'disk' }).catch(() => undefined);
-}
-
-export interface HomeTheme {
-  assetId?: string;
-  themeId: string;
-  manifest: { fallback_theme_id: string; color_tokens: Record<string, string> };
-}
-
-type HomeThemeCatalog = { enabled: boolean; themes: HomeTheme[] };
-
-export function useHomeThemes(enabled = true) {
-  const client = useQueryClient();
-  // React Query retains both the versioned representation and its validator; views only see the data.
-  const queryKey = ['home-themes', APP_CONFIG.appVersion, APP_CONFIG.protocol] as const;
-  return useQuery({
-    queryKey,
-    enabled,
-    queryFn: ({ signal }) =>
-      fetchPublicCatalog(client.getQueryData<ConditionalValue<HomeThemeCatalog>>(queryKey), signal),
-    select: (representation) => representation.data,
-    staleTime: 60_000,
-  });
 }
 
 /** Detail and equipped pictures of one item, loaded when the player taps it (GET /v1/shop/items/:itemId/art). */

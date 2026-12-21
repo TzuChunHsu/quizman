@@ -13,6 +13,10 @@ export interface XpRules {
   maxLevel: number;
   milestoneEvery: number;
   milestoneCoins: number;
+  /** 汪鑽 on every milestone level */
+  milestoneGems: number;
+  /** 柯基幣 on every other level */
+  levelCoins: number;
 }
 
 export const DEFAULT_XP_RULES: XpRules = {
@@ -28,7 +32,9 @@ export const DEFAULT_XP_RULES: XpRules = {
   curveStep: 20,
   maxLevel: 100,
   milestoneEvery: 5,
-  milestoneCoins: 100,
+  milestoneCoins: 200,
+  milestoneGems: 10,
+  levelCoins: 40,
 };
 
 /** XP required to go from level L to L+1 = base + step×(L−1). */

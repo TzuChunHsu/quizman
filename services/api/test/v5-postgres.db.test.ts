@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, LAUNCH_HOME_THEMES, canonicalJson, sha256, type GameConfig } from '@ka/shared';
+import { DEFAULT_CONFIG, canonicalJson, sha256, type GameConfig } from '@ka/shared';
 import { hasExposureId, type CategoryBank } from '@ka/game-engine';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../src/services/cs-candidates';
 import {
@@ -10,11 +10,8 @@ import {
   resolveOrCreateExposureIdsPg,
 } from '../src/services/exposure-v2';
 import { call, idemKey, publishSynthetic, setup, signedCall, token, uid, SECRETS, type Harness } from './helpers';
-import { syntheticManifest, TEST_CONFIG_LAYER } from '../src/dev/synthetic';
-import { ManifestZ, manifestHash, publish } from '../src/services/releases';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
-import { credit } from '../src/services/wallet';
-import { newId } from '../src/lib/ids';
 import { pruneLifecycle } from '../src/jobs/lifecycle';
 import { pruneEphemeral, rolloverSeason } from '../src/jobs/tasks';
 
@@ -457,79 +454,6 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
         (await signedCall(h, 'POST', '/internal/settlements', body, SECRETS.serviceSigning)).body.data.replayed,
       ).toBe(true);
     }
-  });
-
-  it('publishes approved home themes, uses the existing wallet and persists owned equipment', async () => {
-    const manifest = ManifestZ.parse(
-      syntheticManifest({
-        releaseId: 'rel-v5-3',
-        seq: 3,
-        config: { ...TEST_CONFIG_LAYER, flags: { dynamicHomeThemes: true } },
-      }),
-    );
-    const theme = {
-      ...structuredClone(LAUNCH_HOME_THEMES[0]!.manifest),
-      theme_id: 'test-home',
-      min_app_version: '1.0.0',
-    };
-    manifest.shopItems.push({
-      itemId: 'home-theme-test',
-      type: 'home_theme',
-      name: '測試主題',
-      description: '',
-      rarity: 'common',
-      currency: 'coins',
-      price: 10,
-      priceVersion: 1,
-      assetId: 'test-home-v1',
-      sort: 0,
-      isDefault: false,
-      bundleItems: [],
-      themeManifest: theme,
-    });
-    await publish(
-      h.api,
-      { manifest, manifestHash: await manifestHash(manifest) },
-      {
-        poolGate: 'warn',
-        activate: { expectedActive: 'rel-v5-2' },
-        actor: 'test',
-        now: h.clock.now(),
-      },
-    );
-    clearConfigCache();
-    const user = uid();
-    const tok = await token(h, user);
-    await call(h, 'GET', '/v1/me', { token: tok });
-    await h.api.begin((tx) =>
-      credit(tx, user, 'coins', 50, { sourceType: 'TEST_GRANT', sourceId: newId(), transactionGroup: newId() }),
-    );
-    const themes = await call(h, 'GET', '/v1/catalog/themes', { headers: { 'X-Client-Version': '1.0.0' } });
-    expect(themes.body.data.themes.map((t: { themeId: string }) => t.themeId).sort()).toEqual([
-      'classic-light',
-      'minimal-dark',
-      'test-home',
-    ]);
-    const catalog = await call(h, 'GET', '/v1/shop/catalog?type=home_theme', { token: tok });
-    expect(catalog.body.data.items).toHaveLength(3);
-    const equip = () =>
-      call(h, 'POST', '/v1/me/equipment', { token: tok, body: { slot: 'home_theme', itemId: 'home-theme-test' } });
-    expect((await equip()).status).toBe(403);
-    const quote = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'home-theme-test' } });
-    expect(quote.status, JSON.stringify(quote.body.error)).toBe(201);
-    const bought = await call(h, 'POST', '/v1/shop/purchases', {
-      token: tok,
-      body: { quoteId: quote.body.data.quoteId },
-      idem: idemKey(),
-    });
-    expect(bought.status, JSON.stringify(bought.body.error)).toBe(200);
-    expect((await equip()).status).toBe(200);
-    expect((await call(h, 'GET', '/v1/me/equipment', { token: tok })).body.data.home_theme).toEqual({
-      itemId: 'home-theme-test',
-      assetId: 'test-home-v1',
-      name: '測試主題',
-    });
-    expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(40);
   });
 
   it('revalidates effective config immediately when a runtime override changes or expires', async () => {

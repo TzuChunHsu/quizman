@@ -69,6 +69,8 @@ import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
 import { dayKey as rewardDay } from '@ka/shared';
 import { rankedView } from '../services/ranked-track';
+import { claimLevels, levelTrack } from '../services/level-track';
+import { publicPlayer } from '../services/players';
 import { activeSeason } from '../services/settlement';
 import {
   evaluateAwards,
@@ -424,6 +426,26 @@ export function playerRoutes() {
           : null,
     });
   });
+  r.get('/me/level-rewards', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await levelTrack(d.sql, config, c.get('profile')));
+  });
+  r.post('/me/level-rewards/claim', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    return idem(c, 'levels.claim', {}, async (tx) => ({
+      body: await claimLevels(tx, config, c.get('profile'), d.now()),
+    }));
+  });
+  // Another player's public card, opened from a room, the VS screen or the friend list.
+  r.get('/players/:userId', async (c) => {
+    const d = c.get('deps');
+    const userId = idParam(c, 'userId');
+    await rateLimit(d.sql, c.get('user').userId, 'player.view', 240, 3_600_000, d.now());
+    const active = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await publicPlayer(d.sql, active, c.get('profile'), userId, d.now()));
+  });
   // MATCH_END can arrive before the settlement transaction commits. Return only the caller's receipt.
   r.get('/me/matches/:matchId/rewards', async (c) => {
     const d = c.get('deps');
@@ -641,8 +663,7 @@ export function playerRoutes() {
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: req.slot === 'home_theme' });
-    if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
+    const { releaseId } = await loadActiveConfig(d.sql, d.now());
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
   });
 
@@ -681,8 +702,7 @@ export function playerRoutes() {
   r.post('/me/wardrobe/outfit', async (c) => {
     const req = await body(c, WardrobeOutfitReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: 'home_theme' in req.items });
-    if (req.items.home_theme) assertFlag(config, 'dynamicHomeThemes');
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
     const items = req.items as Record<string, string | null>;
     return ok(c, await d.sql.begin((tx) => experience.equipOutfit(tx, config, releaseId, c.get('user').userId, items)));
   });
@@ -912,7 +932,6 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
-      allowThemes: active.config.flags.dynamicHomeThemes,
       limit: input.limit,
       ...(input.type ? { type: input.type } : {}),
       ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
@@ -1061,7 +1080,7 @@ export function playerRoutes() {
       items:
         c.req.query('includeItems') === 'false'
           ? []
-          : await listShop(d.sql, active.releaseId, c.get('user').userId, now, active.config.flags.dynamicHomeThemes),
+          : await listShop(d.sql, active.releaseId, c.get('user').userId, now),
       // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
       gemPacks: topUpsOpen(active.config) && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
@@ -1185,7 +1204,6 @@ export function playerRoutes() {
         req.itemId,
         now,
         c.get('profile').is_guest,
-        req.themeAssetId,
         await experience.dailyDiscountPct(d.sql, active.config, active.releaseId, req.itemId, now),
       ),
       201,
@@ -1211,7 +1229,6 @@ export function playerRoutes() {
         req.quoteId,
         now,
         active.config.flags.cosmeticCollections,
-        active.config.flags.dynamicHomeThemes,
         pct,
       );
       await evaluateAwards(tx, c.get('user').userId, now, 'purchase:' + req.quoteId);
@@ -1601,7 +1618,7 @@ export function playerRoutes() {
     const config = await socialConfig(c);
     const req = await body(c, FriendRequestReqZ);
     return idem(c, 'friends.request', req, async (tx) => ({
-      body: await social.sendRequest(tx, config, c.get('profile'), req.code, c.get('deps').now()),
+      body: await social.sendRequest(tx, config, c.get('profile'), req, c.get('deps').now()),
     }));
   });
   r.post('/friends/requests/:requestId/:action{accept|reject|cancel}', async (c) => {

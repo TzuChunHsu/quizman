@@ -62,7 +62,7 @@ interface WardrobeRow {
 /** Everything the wardrobe screen shows, in one read. */
 export async function wardrobeView(sql: Sql, cfg: GameConfig, releaseId: string, userId: string, now: number) {
   if (!cfg.flags.wardrobe) throw new ApiError('MODE_DISABLED', 'the wardrobe is off');
-  const slots = cfg.experience.wardrobe.slots.filter((s) => s !== 'home_theme' || cfg.flags.dynamicHomeThemes);
+  const slots = cfg.experience.wardrobe.slots;
   const at = new Date(now);
   const rows = await sql<WardrobeRow[]>`
     SELECT i.item_id, i.item_type, i.name, i.rarity, i.asset_id, i.currency, i.price, i.is_default, i.bundle_items, i.sort,
@@ -360,7 +360,7 @@ export async function shopRotation(sql: Sql, cfg: GameConfig, releaseId: string,
   if (!cfg.flags.shopRotation) return { enabled: false as const };
   const picks = await rotationPicks(sql, cfg, releaseId, now);
   const shown = [...picks.featured, ...picks.weekly, ...picks.daily];
-  const items = await listRotationCards(sql, releaseId, userId, now, cfg.flags.dynamicHomeThemes, shown);
+  const items = await listRotationCards(sql, releaseId, userId, now, shown);
   return {
     enabled: true as const,
     ...picks,

@@ -133,7 +133,7 @@ export function previewUri(
 }
 
 /** Where a type shows up, for the shop and wardrobe ("裝上後會出現在…"). */
-export const WHERE_SHOWN: Partial<Record<CosmeticType | 'home_theme', string>> = {
+export const WHERE_SHOWN: Partial<Record<CosmeticType, string>> = {
   avatar: '個人頁、對戰與排行榜',
   frame: '頭像外圈',
   nameplate: '個人頁與結算',
@@ -144,6 +144,5 @@ export const WHERE_SHOWN: Partial<Record<CosmeticType | 'home_theme', string>> =
   vs_banner: '對戰開場',
   answer_effect: '答對時的特效（減少動態時顯示靜態圖）',
   victory_animation: '獲勝時的動畫（減少動態時顯示靜態圖）',
-  home_theme: '首頁配色',
   bundle: '組合內每一件',
 };

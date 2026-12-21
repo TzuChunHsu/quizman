@@ -20,7 +20,6 @@ export const REWARD_ITEM_TYPES = [
   'frame',
   'nameplate',
   'title',
-  'home_theme',
   'emote_pack',
   'profile_background',
   'battle_background',

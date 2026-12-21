@@ -35,7 +35,6 @@ export interface EquipmentArt {
   frame?: EquippedSlot;
   nameplate?: EquippedSlot;
   title?: EquippedSlot;
-  home_theme?: EquippedSlot;
   /** operations-ready §5: drawn on the player's own screens */
   emote_pack?: EquippedSlot;
   profile_background?: EquippedSlot;

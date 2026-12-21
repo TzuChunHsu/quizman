@@ -6,7 +6,6 @@
  */
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
-import { LAUNCH_HOME_THEMES, type LaunchHomeThemeCatalogItem } from './theme-manifest';
 
 export type SeedCurrency = 'coins' | 'gems';
 export type SeedRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'limited';
@@ -61,12 +60,6 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
     epic: { currency: 'gems', price: 350 },
   },
   victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
-  home_theme: {
-    rare: { currency: 'coins', price: 2500 },
-    epic: { currency: 'gems', price: 380 },
-    legendary: { currency: 'gems', price: 680 },
-    limited: null,
-  },
 };
 
 /** The free starter item of each always-on slot (經典柯基, 經典銀環, 經典編輯, 我來考考你). */
@@ -509,13 +502,6 @@ export const SHOP_FILL_FIELDS = [
 ] as const;
 
 const ROTATION_WEIGHT: Partial<Record<SeedRarity, number>> = { rare: 10, epic: 6 };
-const THEME_RARITY: Record<string, SeedRarity> = {
-  COMMON: 'common',
-  RARE: 'rare',
-  EPIC: 'epic',
-  LEGENDARY: 'legendary',
-  COLLECTOR: 'limited',
-};
 
 /** The price a type and rarity sells for; null = not sold; throws when the table has no entry. */
 export function seedPrice(type: string, rarity: SeedRarity): SeedPrice | null {
@@ -548,32 +534,15 @@ export function shopTerms(
   if (!price)
     return {
       unlock_only: true,
-      acquisition: item.id.startsWith('home-theme-founders') ? ['EVENT'] : ['ACHIEVEMENT', ...extra],
+      acquisition: ['ACHIEVEMENT', ...extra],
     };
-  const rotating = ROTATION_WEIGHT[item.rarity] !== undefined && item.type !== 'title' && item.type !== 'home_theme';
+  const rotating = ROTATION_WEIGHT[item.rarity] !== undefined && item.type !== 'title';
   return {
     ...price,
     acquisition: ['SHOP', ...extra],
     shop_section: rotating ? 'ROTATION' : 'PERMANENT',
     ...(rotating ? { rotation_weight: ROTATION_WEIGHT[item.rarity] } : {}),
   };
-}
-
-/** Home theme rows for every launch theme that is not a built-in free default. */
-export function homeThemeRows(themes: readonly LaunchHomeThemeCatalogItem[]): Record<string, unknown>[] {
-  return themes
-    .filter((t) => t.channel !== 'FREE_DEFAULT')
-    .map((t, i) => ({
-      id: `home-theme-${t.themeId}`,
-      type: 'home_theme',
-      name: t.nameZhTW,
-      description: `首頁主題「${t.nameZhTW}」。`,
-      rarity: THEME_RARITY[t.rarity] ?? 'rare',
-      asset_id: `${t.themeId}-v${t.manifest.version}`,
-      theme_manifest: t.manifest,
-      sort: 801 + i,
-      status: 'draft',
-    }));
 }
 
 const reward = (r: { coins?: number; credits?: number; gems?: number; items?: string[] } | null) => ({
@@ -585,7 +554,7 @@ const reward = (r: { coins?: number; credits?: number; gems?: number; items?: st
 
 /**
  * The seed file with the operations-ready catalog applied: prices and channels on existing shop rows (as fill-seeds,
- * so a value the Owner already entered is never overwritten), new title and home theme rows, and the achievement and
+ * so a value the Owner already entered is never overwritten), new title rows, and the achievement and
  * mission drafts. Deterministic: running it twice gives the same file.
  */
 /**
@@ -666,10 +635,7 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       status: 'draft',
     } as Record<string, unknown>,
   }));
-  const themeRows = homeThemeRows(LAUNCH_HOME_THEMES)
-    .filter((t) => !shopIds.has(String(t.id)))
-    .map((item) => ({ collection: 'ka_shop_items', source: 'catalog-seed', item }));
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...themeRows];
+  const shopRows: SeedRow[] = [...kept, ...titleRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

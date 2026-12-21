@@ -277,8 +277,8 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       streak: classic.streak,
       levelsCleared: classic.levelsCleared,
       revivesUsed: classic.revivesUsed + (classic.adRevivesUsed ?? 0),
-      /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
       levelProgressCorrect: classic.levelCorrect ?? 0,
+      lastPoints: classic.lastPoints ?? null,
     },
     topic: topic && {
       answered: topic.answered,
@@ -488,8 +488,9 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       mode: run.mode,
       answerMode: run.answer_mode,
       ...answered,
-      score: isClassic(run) ? run.score : null,
-      levels: isClassic(run) ? run.levels_cleared : null,
+      // the ten-question game keeps its own results: survival records come from survival runs only
+      score: isClassic(run) && run.engine_state.format !== 'TEN' ? run.score : null,
+      levels: isClassic(run) && run.engine_state.format !== 'TEN' ? run.levels_cleared : null,
       bestStreak: streakRow?.best ?? 0,
       playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
       missionExtras: {

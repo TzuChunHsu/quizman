@@ -1,25 +1,16 @@
-import { createContext, useContext, useMemo } from 'react';
 import { stageChrome as ink } from './lib/stage-chrome';
 import { pickPalette, type Palette } from './lib/theme.logic';
 
-/** Explicit cosmetic previews can supply a palette without changing the stage or native navigation. */
-export const HomePaletteContext = createContext<Palette | null>(null);
-
-export function useScheme() {
-  return 'dark' as const;
-}
+const palette = pickPalette('dark');
+/** The game has one stage palette. */
 export function usePalette(): Palette {
-  const scheme = useScheme();
-  return useContext(HomePaletteContext) ?? pickPalette(scheme);
+  return palette;
 }
 
-/** Cache the stage styles once, with optional local overrides for cosmetic previews. */
+/** Build the stage styles once. */
 export function makeThemedStyles<T>(build: (palette: Palette) => T) {
-  const dark = build(pickPalette('dark'));
-  return function useStyles() {
-    const custom = useContext(HomePaletteContext);
-    return useMemo(() => (custom ? build(custom) : dark), [custom]);
-  };
+  const styles = build(palette);
+  return () => styles;
 }
 
 /**

@@ -64,7 +64,6 @@ function shopEntries(cms, now) {
         availableTo,
         isDefault: !!s.is_default,
         bundleItems: s.bundle_items ?? [],
-        themeManifest: s.theme_manifest ?? undefined,
         // operations-ready (API migration 0060): sent only when set, so older manifests keep their hash
         unlockOnly: s.unlock_only === true ? true : undefined,
         acquisition: Array.isArray(s.acquisition) && s.acquisition.length ? s.acquisition : undefined,

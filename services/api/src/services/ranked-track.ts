@@ -14,7 +14,12 @@ function view(policy: Policy, weekly: number, overflow: number, won: boolean) {
     weekly,
     won,
     firstWinCoins: policy.firstWinCoins,
-    tiers: names.map((name, i) => ({ name, goal: thresholds[i] ?? 10, ...policy[name] })),
+    tiers: [
+      { name: 'bronze', goal: 10, coins: policy.bronze.coins, gems: policy.bronze.gems },
+      { name: 'silver', goal: 25, coins: policy.silver.coins, gems: policy.silver.gems },
+      { name: 'gold', goal: 50, coins: policy.gold.coins, gems: policy.gold.gems },
+      { name: 'repeat', goal: 10, coins: policy.repeat.coins, gems: policy.repeat.gems },
+    ],
     index,
     remaining: tier < 0 ? 10 - (overflow % 10) : thresholds[index]! - weekly,
   };

@@ -367,13 +367,13 @@ describe('real runs keep their results after the purge', () => {
         )[0]!.e,
       );
     const before = await snapshot();
-    expect(await keys()).toEqual(expect.arrayContaining(['segment', 'levelMultTenths']));
+    expect(await keys()).toEqual(expect.arrayContaining(['segment', 'levelPoints']));
     h.clock.advance((RUN_DETAIL_RETENTION_DAYS + 1) * DAY);
     await purgeAll();
     expect(await answerRows(runId)).toBe(0);
     const left = await keys();
     expect(left).not.toContain('segment');
-    expect(left).not.toContain('levelMultTenths');
+    expect(left).not.toContain('levelPoints');
     expect(left).toEqual(expect.arrayContaining(['score', 'levelsCleared', 'questionsAnswered', 'correctAnswers']));
     expect(await snapshot()).toEqual(before);
   });

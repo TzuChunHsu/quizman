@@ -169,14 +169,6 @@ export async function fetchPublicConfig(
   return fetchConditionalRepresentation('/v1/config', previous, signal);
 }
 
-/** The published catalog is public and varies by app version; do not fetch a session token for it. */
-export function fetchPublicCatalog<T>(
-  previous?: ConditionalValue<T>,
-  signal?: AbortSignal,
-): Promise<ConditionalValue<T>> {
-  return fetchConditionalRepresentation('/v1/catalog/themes', previous, signal);
-}
-
 /** The authenticated lobby feed revalidates against the current release and notice schedule. */
 export function fetchHomeRepresentation<T>(
   previous?: ConditionalValue<T>,

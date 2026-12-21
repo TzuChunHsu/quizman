@@ -107,7 +107,6 @@ export const CreditExchangeReqZ = z.strictObject({ quoteId: uuid });
 // ---------- shop ----------
 export const ShopQuoteReqZ = z.strictObject({
   itemId: z.string().min(1).max(64),
-  themeAssetId: z.string().min(1).max(80).optional(),
 });
 export const ShopPurchaseReqZ = z.strictObject({ quoteId: uuid });
 export const EquipReqZ = z.strictObject({
@@ -121,13 +120,12 @@ export const EquipReqZ = z.strictObject({
     'answer_effect',
     'victory_animation',
     'title',
-    'home_theme',
   ]),
   itemId: z.string().min(1).max(64).nullable(),
 });
 
 /** V7 wardrobe: a whole outfit, slot → item id (null puts the slot back to its default). */
-const WardrobeSlotZ = z.enum(['avatar', 'frame', 'nameplate', 'title', 'home_theme']);
+const WardrobeSlotZ = z.enum(['avatar', 'frame', 'nameplate', 'title']);
 const ItemIdZ = z.string().regex(/^[a-z0-9_-]{1,64}$/);
 export const WardrobeOutfitReqZ = z.strictObject({
   items: z.partialRecord(WardrobeSlotZ, ItemIdZ.nullable()).refine((o) => Object.keys(o).length > 0, {

@@ -59,6 +59,7 @@ export interface ClassicRules {
   lifeCap: number;
   wrongPenalty: number;
   timeoutPenalty: number;
+  /** points a level is worth before combo and speed; each correct answer earns its fifth at once */
   scorePerLevel: number;
   comboTiers: ComboTier[];
   /** TEXT_ENTRY: combo is presentation only (plan §02.3) */
@@ -160,7 +161,10 @@ export interface ClassicState {
   indexInLevel: number;
   lives: number;
   streak: number;
-  levelMultTenths: number[];
+  /** points earned in the open level, reported when it clears */
+  levelPoints: number;
+  /** what the last answer earned, for the score pop-up */
+  lastPoints?: ClassicPoints;
   /** correct answers in the current (unfinished) level; display only, never scored. Optional for stored states. */
   levelCorrect?: number;
   score: number;
@@ -215,7 +219,7 @@ export function initClassicState(
     ...(format ? { format } : {}),
     lives: rules.initialLives,
     streak: 0,
-    levelMultTenths: [],
+    levelPoints: 0,
     levelCorrect: 0,
     score: 0,
     levelsCleared: 0,
@@ -227,17 +231,33 @@ export function initClassicState(
   };
 }
 
-/** Level score: MC = round(100×L × mean(multipliers)); TEXT = 100×L (plan §02, §02.3). */
-export function classicLevelScore(
+/** Largest share of the base points a fast answer can add, in percent. */
+export const CLASSIC_SPEED_BONUS_PCT = 50;
+
+export interface ClassicPoints {
+  total: number;
+  /** points before combo and speed */
+  base: number;
+  multiplierTenths: number;
+  /** points added by answering quickly */
+  speed: number;
+}
+
+/**
+ * Points for one correct answer: base (scorePerLevel × level ÷ questions) × combo, plus up to half the base for the
+ * time left on the clock. Scored at once so the total moves with every answer. A wrong answer or a timeout earns 0.
+ */
+export function classicAnswerPoints(
   rules: ClassicRules,
-  answerMode: AnswerMode,
   level: number,
-  multTenths: number[],
-): number {
-  const base = rules.scorePerLevel * level;
-  if (answerMode === 'TEXT_ENTRY' && !rules.textComboScores) return base;
-  const sum = multTenths.reduce((a, b) => a + b, 0);
-  return divRoundHalfUp(base * sum, 10 * multTenths.length);
+  multiplierTenths: number,
+  elapsedMs: number | undefined,
+  limitMs: number,
+): ClassicPoints {
+  const base = divRoundHalfUp(rules.scorePerLevel * level, rules.questionsPerLevel);
+  const left = elapsedMs === undefined || limitMs <= 0 ? 0 : Math.min(limitMs, Math.max(0, limitMs - elapsedMs));
+  const speed = left === 0 ? 0 : divRoundHalfUp(base * CLASSIC_SPEED_BONUS_PCT * left, 100 * limitMs);
+  return { base, multiplierTenths, speed, total: divRoundHalfUp(base * multiplierTenths, 10) + speed };
 }
 
 export function evaluateCheckpoint(
@@ -257,18 +277,11 @@ export function isFastAnswer(elapsedMs: number, limitMs: number, pct: number): b
 }
 
 function clone(s: ClassicState): ClassicState {
-  return { ...s, levelMultTenths: [...s.levelMultTenths], segment: { ...s.segment } };
+  return { ...s, segment: { ...s.segment } };
 }
 
 function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]): void {
-  const levelScore =
-    s.format === 'TEN'
-      ? divRoundHalfUp(
-          rules.scorePerLevel * s.level * s.levelMultTenths.reduce((a, b) => a + b, 0),
-          10 * rules.questionsPerLevel,
-        )
-      : classicLevelScore(rules, s.answerMode, s.level, s.levelMultTenths);
-  s.score += levelScore;
+  const levelScore = s.levelPoints;
   s.levelsCleared += 1;
   events.push({
     type: 'LEVEL_CLEARED',
@@ -294,7 +307,7 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
   }
   s.level += 1;
   s.indexInLevel = 0;
-  s.levelMultTenths = [];
+  s.levelPoints = 0;
   s.levelCorrect = 0;
   s.pendingLevelClear = false;
   if (
@@ -370,7 +383,11 @@ export function applyClassicAnswer(
       events.push({ type: 'LIFE_LOST', lives: s.lives });
     }
   }
-  s.levelMultTenths.push(s.format === 'TEN' && !ans.correct ? 0 : mult);
+  if (ans.correct) {
+    s.lastPoints = classicAnswerPoints(rules, s.level, mult, ans.elapsedMs, ans.limitMs);
+    s.score += s.lastPoints.total;
+    s.levelPoints += s.lastPoints.total;
+  } else s.lastPoints = undefined;
   s.indexInLevel += 1;
   s.questionsAnswered += 1;
   s.segment.answered += 1;

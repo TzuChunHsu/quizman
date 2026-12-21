@@ -282,6 +282,8 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         (p) => completed && !p.abandoned && registered.has(p.userId) && p.validSubmissions >= minValid,
       );
       const dk = dayKey(endedAt, cfg.global.rewardTimezone);
+      // a shared first place is a draw: nobody takes the win bonus
+      const tiedFirst = ranked.filter((x) => x.rank === 1).length > 1;
       for (const p of req.players) {
         const rank = ranked.find((x) => x.userId === p.userId)!.rank;
         let coins = 0;
@@ -298,7 +300,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             coins = await awardMatchCoins(tx, cfg, {
               userId: p.userId,
               matchId: req.matchId,
-              amount: cfg.rewards.friendMatch,
+              amount: rank === 1 && !tiedFirst ? cfg.rewards.friendWin : cfg.rewards.friendMatch,
               counter: 'friend_coins',
               cap: cfg.rewards.friendDailyCap,
               endedAt,

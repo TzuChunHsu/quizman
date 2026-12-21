@@ -65,12 +65,7 @@ describe('operations-ready launch catalog (seed-items.json)', () => {
     expect((b.bundle_items as string[]).every((id) => shopIds.has(id))).toBe(true);
   });
   it('keeps the legendary achievement cosmetics unlock-only', () => {
-    for (const id of [
-      'avatar-corgi-champion',
-      'frame-glory-crown',
-      'nameplate-streak-breaker',
-      'home-theme-knowledge-champion',
-    ]) {
+    for (const id of ['avatar-corgi-champion', 'frame-glory-crown', 'nameplate-streak-breaker']) {
       const i = shop.find((x) => x.id === id);
       expect(i?.unlock_only, id).toBe(true);
       expect(i?.acquisition, id).toEqual(['ACHIEVEMENT']);

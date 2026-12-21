@@ -1548,7 +1548,27 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 100
+      "default": 200
+    },
+    {
+      "key": "xp.milestoneGems",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 10
+    },
+    {
+      "key": "xp.levelCoins",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 40
     },
     {
       "key": "rewards.classicV2",
@@ -1597,7 +1617,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 40
+      "default": 30
     },
     {
       "key": "rewards.rankedLoss",
@@ -1607,7 +1627,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 20
+      "default": 10
     },
     {
       "key": "rewards.rankedDailyCap",
@@ -1617,7 +1637,97 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 600
+      "default": 300
+    },
+    {
+      "key": "rewards.rankedChests.firstWinCoins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 50
+    },
+    {
+      "key": "rewards.rankedChests.bronze.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 100
+    },
+    {
+      "key": "rewards.rankedChests.bronze.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 5
+    },
+    {
+      "key": "rewards.rankedChests.silver.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 200
+    },
+    {
+      "key": "rewards.rankedChests.silver.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 10
+    },
+    {
+      "key": "rewards.rankedChests.gold.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 300
+    },
+    {
+      "key": "rewards.rankedChests.gold.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 15
+    },
+    {
+      "key": "rewards.rankedChests.repeat.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 50
+    },
+    {
+      "key": "rewards.rankedChests.repeat.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 3
     },
     {
       "key": "rewards.friendMatch",
@@ -1627,7 +1737,17 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 10
+      "default": 5
+    },
+    {
+      "key": "rewards.friendWin",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 20
     },
     {
       "key": "rewards.friendDailyCap",
@@ -1637,7 +1757,7 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 50
+      "default": 60
     },
     {
       "key": "rewards.firstThreeStarCredit.enabled",
@@ -2267,7 +2387,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 150
+      "default": 100
     },
     {
       "key": "shop.ads.placements.resultCoinsDouble.perDay",
@@ -2277,7 +2397,7 @@
       "kind": "integer",
       "min": 0,
       "max": 10,
-      "default": 3
+      "default": 2
     },
     {
       "key": "shop.ads.placements.shopDailyGems.gems",
@@ -2872,14 +2992,6 @@
       "default": false
     },
     {
-      "key": "flags.dynamicHomeThemes",
-      "group": "flags",
-      "groupLabel": "功能開關 / Kill switch",
-      "highRisk": true,
-      "kind": "boolean",
-      "default": false
-    },
-    {
       "key": "flags.aiQuestionsLive",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
@@ -2889,14 +3001,6 @@
     },
     {
       "key": "flags.cosmeticCollections",
-      "group": "flags",
-      "groupLabel": "功能開關 / Kill switch",
-      "highRisk": true,
-      "kind": "boolean",
-      "default": false
-    },
-    {
-      "key": "flags.dynamicLoadingThemes",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
@@ -3591,7 +3695,6 @@
         "frame",
         "nameplate",
         "title",
-        "home_theme",
         "emote_pack",
         "profile_background",
         "battle_background",
@@ -4044,7 +4147,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5000,
-      "default": null
+      "default": 200
     },
     {
       "key": "missions.weeklyChest.credits",

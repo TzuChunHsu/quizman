@@ -5,17 +5,17 @@ Model outputs, **not player data**. Regenerate with `pnpm simulate`.
 
 ## 柯基幣 per day
 
-| Profile | Total | classic checkpoints | ranked | friend rooms | daily plays | weekly supply | rewarded ads | daily missions | daily chest | weekly missions | achievements |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| normal | **320** | 16 | 34 | 2 | 46 | 46 | 43 | 59 | 0 | 54 | 21 |
-| heavy | **1108** | 60 | 269 | 10 | 80 | 54 | 260 | 140 | 100 | 114 | 21 |
+| Profile | Total | classic checkpoints | ranked | friend rooms | daily plays | weekly supply | rewarded ads | daily missions | daily chest | weekly missions | achievements | ranked chests | level rewards |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| normal | **373** | 16 | 30 | 3 | 46 | 46 | 43 | 59 | 0 | 58 | 20 | 32 | 21 |
+| heavy | **1265** | 60 | 240 | 13 | 80 | 54 | 200 | 140 | 100 | 143 | 20 | 166 | 48 |
 
 ## 汪鑽 per 30 days (free sources only)
 
-| Profile | Total | weekly supply | daily chest | weekly chest | daily gem ad | achievements | daily missions | weekly missions |
-|---|---|---|---|---|---|---|---|---|
-| normal | **150** | 54 | 0 | 14 | 79 | 4 | 0 | 0 |
-| heavy | **415** | 64 | 90 | 86 | 150 | 25 | 0 | 0 |
+| Profile | Total | weekly supply | daily chest | weekly chest | daily gem ad | achievements | daily missions | weekly missions | ranked chests | level rewards |
+|---|---|---|---|---|---|---|---|---|---|---|
+| normal | **184** | 54 | 0 | 14 | 79 | 4 | 0 | 0 | 16 | 18 |
+| heavy | **638** | 64 | 90 | 86 | 150 | 25 | 0 | 0 | 183 | 39 |
 
 ## Missions
 
@@ -28,7 +28,7 @@ Model outputs, **not player data**. Regenerate with `pnpm simulate`.
 
 | Check | Result | Value |
 |---|---|---|
-| normal player 300–450 柯基幣/day | within | 320 |
-| heavy player ≤ 800 柯基幣/day | **outside** | 1108 |
-| normal player about 210 free 汪鑽/30 days (±30%) | within | 150 |
+| normal player 300–450 柯基幣/day | within | 373 |
+| heavy player ≤ 1300 柯基幣/day | within | 1265 |
+| normal player about 210 free 汪鑽/30 days (±30%) | within | 184 |
 

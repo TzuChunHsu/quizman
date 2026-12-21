@@ -275,6 +275,9 @@ export const XpSchema = z.strictObject({
   maxLevel: int(1, 1000),
   milestoneEvery: int(1, 100),
   milestoneCoins: int(0, 10_000),
+  // defaults let a release published before level rewards keep loading
+  milestoneGems: int(0, 100).default(10),
+  levelCoins: int(0, 1000).default(40),
 });
 
 const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), credits: int(0, 5) });
@@ -298,6 +301,8 @@ export const RewardsSchema = z
       })
       .optional(),
     friendMatch: int(0, 1000),
+    /** first place in a friend room; everyone else gets friendMatch */
+    friendWin: int(0, 1000).default(20),
     friendDailyCap: int(0, 10_000),
     firstThreeStarCredit: z.strictObject({ enabled: z.boolean(), amount: int(1, 5), dailyCap: int(0, 10) }),
     /** 每週補給: day 1–7 of a cycle, one claim per reward day (Asia/Taipei); a missed day does not reset the cycle */
@@ -319,6 +324,7 @@ export const RewardsSchema = z
       deferToAnnouncements: z.boolean(),
     }),
   })
+  .refine((r) => r.friendWin >= r.friendMatch, { message: 'friend win ≥ friend match required' })
   .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' })
   .refine((r) => r.dailyPlays.tiers.every((t, i, a) => i === 0 || t.plays > a[i - 1]!.plays), {
     message: 'daily play tiers must ascend',
@@ -494,7 +500,6 @@ export const ShopSchema = z.strictObject({
           'frame',
           'nameplate',
           'title',
-          'home_theme',
           'bundle',
           'emote_pack',
           'profile_background',
@@ -551,7 +556,6 @@ export const COSMETIC_SLOTS = [
   'frame',
   'nameplate',
   'title',
-  'home_theme',
   // operations-ready §5: drawn on the player's own screens (profile, match, answers, wins, emote picker)
   'emote_pack',
   'profile_background',
@@ -651,7 +655,6 @@ export const FlagsSchema = z.strictObject({
   /** V5 Anti-Repetition V2 long-term segmented bitmap exposure tracking (default off). */
   longTermExposure: z.boolean(),
   /** V5 Dynamic Home Screen Theme System (default off). */
-  dynamicHomeThemes: z.boolean(),
   /**
    * AI questions go live without human review (Owner decision 2026-12-19, ADR 0038; development and closed testing
    * only). On: a question imported with origin AI_DRAFT and a text prompt is approved by the CMS right after the import
@@ -664,7 +667,6 @@ export const FlagsSchema = z.strictObject({
   /** V5 Cosmetic Collections & bundles (default off). */
   cosmeticCollections: z.boolean(),
   /** V5 Dynamic Loading Screen Themes (default off). */
-  dynamicLoadingThemes: z.boolean(),
   /** V5 retention cleanup for new V5 tables (default off until backup/restore gates pass). */
   retentionV5: z.boolean(),
   /**
@@ -1124,9 +1126,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     dailyChests: 3,
     dailyChestCoins: 300,
     rankedWin: 60,
-    rankedDraw: 40,
-    rankedLoss: 20,
-    rankedDailyCap: 600,
+    rankedDraw: 30,
+    rankedLoss: 10,
+    rankedDailyCap: 300,
     rankedChests: {
       firstWinCoins: 50,
       bronze: { coins: 100, gems: 5 },
@@ -1134,8 +1136,9 @@ export const DEFAULT_CONFIG: GameConfig = {
       gold: { coins: 300, gems: 15 },
       repeat: { coins: 50, gems: 3 },
     },
-    friendMatch: 10,
-    friendDailyCap: 50,
+    friendMatch: 5,
+    friendWin: 20,
+    friendDailyCap: 60,
     firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },
     weeklySupply: {
       days: [
@@ -1199,7 +1202,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       placements: {
         reviveClassic: { perDay: 1 },
         sparksRecharge: { credits: 2, perDay: 5 },
-        resultCoinsDouble: { maxBonus: 150, perDay: 3 },
+        resultCoinsDouble: { maxBonus: 100, perDay: 2 },
         shopDailyGems: { gems: 5, perDay: 1 },
         shopFreeCoins: { coins: 40, cooldownMs: 10_800_000, perDay: 2 },
       },
@@ -1287,10 +1290,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     csCoopMode: false,
     csWordChainMode: false,
     longTermExposure: false,
-    dynamicHomeThemes: false,
     aiQuestionsLive: false,
     cosmeticCollections: false,
-    dynamicLoadingThemes: false,
     retentionV5: false,
     customRedeem: false,
     customRedeemIos: true,
@@ -1374,7 +1375,6 @@ export const DEFAULT_CONFIG: GameConfig = {
         'frame',
         'nameplate',
         'title',
-        'home_theme',
         'emote_pack',
         'profile_background',
         'battle_background',

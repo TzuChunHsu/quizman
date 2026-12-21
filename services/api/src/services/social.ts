@@ -63,7 +63,7 @@ interface Settings {
   showPresence: boolean;
 }
 
-async function settingsOf(sql: AnySql, userId: string): Promise<Settings> {
+export async function settingsOf(sql: AnySql, userId: string): Promise<Settings> {
   const [s] = await sql<{ allow_requests: boolean; allow_room_invites: boolean; show_presence: boolean }[]>`
     SELECT allow_requests, allow_room_invites, show_presence FROM game.social_settings WHERE user_id = ${userId}`;
   return {
@@ -124,6 +124,15 @@ async function resolveCode(sql: AnySql, viewer: string, code: string): Promise<T
   return t;
 }
 
+/** The live profile behind a user id the caller was shown in a room or a friend list; the same rules as a code. */
+async function resolvePlayer(sql: AnySql, viewer: string, userId: string): Promise<Target> {
+  const [t] = await sql<Target[]>`
+    SELECT user_id, nickname, level, is_guest FROM game.profiles WHERE user_id = ${userId} AND deleted_at IS NULL`;
+  if (!t || (t.user_id !== viewer && (await blockedEitherWay(sql, viewer, t.user_id))))
+    throw new ApiError('NOT_FOUND', 'player not found');
+  return t;
+}
+
 /** Expired requests are decided lazily too, so a list never shows one the prune job has not reached yet. */
 const openSince = (cfg: GameConfig, now: number) => new Date(now - cfg.social.requestExpiryDays * DAY);
 
@@ -151,20 +160,29 @@ export async function socialMe(sql: AnySql, cfg: GameConfig, p: ProfileRow, now:
 
 export type Relation = 'SELF' | 'FRIEND' | 'REQUESTED' | 'REQUESTED_YOU' | 'NONE';
 
+/** How two players stand with each other, seen from `viewer`. */
+export async function relationBetween(
+  sql: AnySql,
+  cfg: GameConfig,
+  viewer: string,
+  other: string,
+  now: number,
+): Promise<Relation> {
+  if (viewer === other) return 'SELF';
+  if (await areFriends(sql, viewer, other)) return 'FRIEND';
+  const [r] = await sql<{ from_user: string }[]>`
+    SELECT from_user FROM game.friend_requests
+    WHERE status = 'PENDING' AND created_at > ${openSince(cfg, now)}
+      AND ((from_user = ${viewer} AND to_user = ${other}) OR (from_user = ${other} AND to_user = ${viewer}))`;
+  if (!r) return 'NONE';
+  return r.from_user === viewer ? 'REQUESTED' : 'REQUESTED_YOU';
+}
+
 /** Exact-code preview (nickname and level only). Rate limited per player so codes cannot be enumerated. */
 export async function lookup(sql: AnySql, cfg: GameConfig, p: ProfileRow, code: string, now: number) {
   await rateLimit(sql, p.user_id, 'social.lookup', cfg.social.lookupsPerHour, 3_600_000, now);
   const t = await resolveCode(sql, p.user_id, code);
-  let relation: Relation = 'NONE';
-  if (t.user_id === p.user_id) relation = 'SELF';
-  else if (await areFriends(sql, p.user_id, t.user_id)) relation = 'FRIEND';
-  else {
-    const [r] = await sql<{ from_user: string }[]>`
-      SELECT from_user FROM game.friend_requests
-      WHERE status = 'PENDING' AND created_at > ${openSince(cfg, now)}
-        AND ((from_user = ${p.user_id} AND to_user = ${t.user_id}) OR (from_user = ${t.user_id} AND to_user = ${p.user_id}))`;
-    if (r) relation = r.from_user === p.user_id ? 'REQUESTED' : 'REQUESTED_YOU';
-  }
+  const relation = await relationBetween(sql, cfg, p.user_id, t.user_id, now);
   const theirs = await settingsOf(sql, t.user_id);
   return {
     nickname: t.nickname,
@@ -191,13 +209,19 @@ async function makeFriends(tx: TxSql, cfg: GameConfig, a: string, b: string, now
 }
 
 /**
- * Send a request by code. Idempotent: a repeat returns the open request; a request to someone who already asked you
+ * Send a request by friend code, or to a player met in a room by user id. Idempotent: a repeat returns the open request; a request to someone who already asked you
  * accepts theirs (one friendship, never two requests).
  */
-export async function sendRequest(tx: TxSql, cfg: GameConfig, p: ProfileRow, code: string, now: number) {
+export async function sendRequest(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: ProfileRow,
+  to: { code: string } | { userId: string },
+  now: number,
+) {
   assertRegistered(p);
   await rateLimit(tx, p.user_id, 'social.request', cfg.social.requestsPerDay, DAY, now);
-  const t = await resolveCode(tx, p.user_id, code);
+  const t = 'code' in to ? await resolveCode(tx, p.user_id, to.code) : await resolvePlayer(tx, p.user_id, to.userId);
   if (t.user_id === p.user_id) throw new ApiError('VALIDATION_FAILED', 'this is your own code', { reason: 'SELF' });
   if (t.is_guest)
     throw new ApiError('INVALID_STATE', 'this player has not linked an account', { reason: 'TARGET_GUEST' });

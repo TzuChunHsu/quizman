@@ -4,7 +4,7 @@ import { Hero, ModeCard, Goal, LobbyBackdrop } from '../../src/components/lobby'
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, ProgressBar } from '../../src/components/campus';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
@@ -27,8 +27,6 @@ import type { ConditionalValue } from '../../src/lib/request-optimizer';
 import { pollInterval } from '../../src/lib/settings.logic';
 import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
-import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
-import { homeThemePalette } from '../../src/lib/theme.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
@@ -41,10 +39,7 @@ import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import {
   contentColumn,
-  HomePaletteContext,
-  DISPLAY_FONT,
   font,
-  useScheme,
   usePalette,
   makeThemedStyles,
   radius,
@@ -60,24 +55,6 @@ interface Home {
 }
 
 export default function HomeScreen() {
-  const equipment = useCosmeticEquipment();
-  const catalog = useHomeThemes();
-  const theme = catalog.data?.enabled
-    ? catalog.data.themes.find((t) => t.assetId && t.assetId === equipment.data?.home_theme?.assetId)
-    : undefined;
-  const palette = useMemo(
-    () => (theme ? homeThemePalette(theme.manifest.fallback_theme_id, theme.manifest.color_tokens) : null),
-    [theme],
-  );
-  return (
-    <HomePaletteContext.Provider value={palette}>
-      <HomeContent night={theme ? theme.manifest.fallback_theme_id === 'minimal-dark' : undefined} />
-    </HomePaletteContext.Provider>
-  );
-}
-
-function HomeContent({ night }: { night?: boolean }) {
-  const scheme = useScheme();
   const palette = usePalette();
   const styles = useStyles();
   const d = useDisplay((x) => x.display);
@@ -238,7 +215,7 @@ function HomeContent({ night }: { night?: boolean }) {
           {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
 
           <Hero
-            night={night ?? scheme === 'dark'}
+            night
             cost={names.play_credit + ' ×' + d.entryCost.CLASSIC}
             onStart={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
           />

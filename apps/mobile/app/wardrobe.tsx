@@ -35,7 +35,6 @@ const SLOT_LABEL: Record<string, string> = {
   frame: '頭像框',
   nameplate: '個人名牌',
   title: '稱號',
-  home_theme: '首頁主題',
   emote_pack: '表情包',
   profile_background: '個人頁背景',
   battle_background: '對戰背景',
@@ -75,7 +74,7 @@ export default function WardrobeScreen() {
     if (!w) return out;
     for (const [s, id] of Object.entries(look)) {
       const item = id ? w.items.find((i) => i.itemId === id && i.type === s) : undefined;
-      if (!item || (s !== 'home_theme' && !isArtType(s)) || s === 'bundle') continue;
+      if (!item || !isArtType(s) || s === 'bundle') continue;
       const worn = w.equipped[s] === id ? w.equippedArt?.[s] : undefined;
       const fallback = artworkForPreview(worn, item.art);
       const full = s === current && detail.data?.itemId === id ? (detail.data.art ?? undefined) : undefined;
@@ -332,7 +331,6 @@ const icons: Record<string, IconName> = {
   frame: 'pin',
   nameplate: 'flag',
   title: 'medal',
-  home_theme: 'home',
   emote_pack: 'chat',
   profile_background: 'image',
   battle_background: 'buzzer',

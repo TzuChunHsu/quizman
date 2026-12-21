@@ -18,7 +18,6 @@ const TYPE_WORD: Record<string, string> = {
   vs_banner: '對戰橫幅',
   answer_effect: '答題特效',
   victory_animation: '勝利動畫',
-  home_theme: '首頁主題',
 };
 
 /** One phrase per part of a reward, in a fixed order: coins, 靈感, 汪鑽, then each cosmetic by name. */

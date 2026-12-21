@@ -4,17 +4,14 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ARENA_MAIN, VS_STAGE } from '../lib/battle-art';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
-import { useHomeThemes } from '../lib/cosmetics';
 import { packStickers, previewUri, spriteOf } from '../lib/cosmetic-scenes.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { homeThemePalette } from '../lib/theme.logic';
 import { fittingScene, type FittingState } from '../lib/fitting-room';
-import { DISPLAY_FONT, HomePaletteContext, useScheme } from '../theme';
+import { DISPLAY_FONT } from '../theme';
 import { BannerPreview } from './BannerPreview';
 import { SceneBackdrop } from './cosmetic-scenes';
 import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
 import { Icon } from './icons';
-import { Hero } from './lobby';
 import { PlaySprite, useGameplayReduceMotion } from './play-feedback';
 
 export const fittingColors = {
@@ -57,15 +54,7 @@ export function FittingRoomPreview({
   const [replay, setReplay] = useState(0);
   const [emote, setEmote] = useState<string | null>(null);
   const [brokenArt, setBrokenArt] = useState<string | null>(null);
-  const themes = useHomeThemes();
   const reduce = useGameplayReduceMotion();
-  const scheme = useScheme();
-  const selection = themes.data?.enabled
-    ? themes.data.themes.find((t) => !!t.assetId && t.assetId === outfit.home_theme?.assetId)
-    : undefined;
-  const colors = selection
-    ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
-    : null;
   const effect = useMemo(() => {
     if (scene === 'answer') return spriteOf('answer_effect', outfit.answer_effect, outfit.cdn);
     return scene === 'victory' ? spriteOf('victory_animation', outfit.victory_animation, outfit.cdn) : null;
@@ -99,18 +88,6 @@ export function FittingRoomPreview({
           name={name}
           opponentSource={fittingRival}
         />
-      ) : scene === 'home' ? (
-        <HomePaletteContext.Provider value={colors}>
-          <View style={[styles.home, { backgroundColor: colors?.floor ?? f.floor }]}>
-            <Hero
-              night={selection ? selection.manifest.fallback_theme_id === 'minimal-dark' : scheme === 'dark'}
-              preview
-            />
-            {outfit.home_theme && !selection && (
-              <Text style={styles.fallbackNote}>這個主題的素材尚未載入，先顯示預設首頁。</Text>
-            )}
-          </View>
-        </HomePaletteContext.Provider>
       ) : scene === 'answer' || scene === 'victory' ? (
         <View style={styles.motion}>
           <SceneBackdrop uri={ARENA_MAIN} scrim={0.55} />

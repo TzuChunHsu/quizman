@@ -3,7 +3,7 @@
  * income of a normal and a heavy linked-account player, with the launch mission pool, the default config, the
  * achievement catalog and the classic/ranked gameplay model of @ka/game-engine. Model outputs, not player data.
  */
-import { seededRng, randomFloat } from '@ka/game-engine';
+import { levelForXp, seededRng, randomFloat } from '@ka/game-engine';
 import { ARCHETYPES, simulateEconomy } from '@ka/game-engine/sim/economy';
 import { ACHIEVEMENTS } from '../achievements';
 import { MISSION_SEED_POOL } from '../catalog-seed';
@@ -114,6 +114,8 @@ export function simulateOperations(
     'daily chest': 0,
     'weekly missions': 0,
     achievements: 0,
+    'ranked chests': 0,
+    'level rewards': 0,
   };
   const gems: Record<string, number> = {
     'weekly supply': 0,
@@ -123,7 +125,13 @@ export function simulateOperations(
     achievements: 0,
     'daily missions': 0,
     'weekly missions': 0,
+    'ranked chests': 0,
+    'level rewards': 0,
   };
+  const chests = cfg.rewards.rankedChests;
+  let medals = 0;
+  let overflow = 0;
+  let xp = 0;
   const daily = pool.filter((m) => m.period === 'DAILY');
   const weekly = pool.filter((m) => m.period === 'WEEKLY');
   const counts = { daily: 0, dailyChests: 0, weekly: 0, weeklyChests: 0 };
@@ -141,6 +149,7 @@ export function simulateOperations(
     if (weekBoard.length && done.length === weekBoard.length) {
       counts.weeklyChests++;
       gems['weekly chest']! += cfg.missions.weeklyChest.gems ?? 0;
+      coins['weekly missions']! += cfg.missions.weeklyChest.coins ?? 0;
     }
   };
   const supply = cfg.rewards.weeklySupply.days;
@@ -150,6 +159,7 @@ export function simulateOperations(
       if (d > 0) settleWeek();
       weekBoard = dealMissions(weekly, cfg.missions.weeklyCount, rand);
       weekProgress = new Map();
+      medals = 0;
     }
     if (rand() >= p.activeShare) continue;
     const s = supply[supplyDay++ % supply.length]!;
@@ -177,7 +187,40 @@ export function simulateOperations(
           : cfg.rewards.rankedLoss;
     }
     coins.ranked! += Math.min(rankedCoins, cfg.rewards.rankedDailyCap);
-    coins['friend rooms']! += Math.min(n.rooms * cfg.rewards.friendMatch, cfg.rewards.friendDailyCap);
+    // the ranked track: 3 medals a win, 1 a loss; three weekly chests, then one more per ten medals
+    if (chests) {
+      const before = medals;
+      medals += rankedWins * 3 + (n.ranked - rankedWins);
+      for (const [goal, chest] of [
+        [10, chests.bronze],
+        [25, chests.silver],
+        [50, chests.gold],
+      ] as const)
+        if (before < goal && medals >= goal) {
+          coins['ranked chests']! += chest.coins;
+          gems['ranked chests']! += chest.gems;
+        }
+      overflow += Math.max(0, medals - 50) - Math.max(0, before - 50);
+      for (; overflow >= 10; overflow -= 10) {
+        coins['ranked chests']! += chests.repeat.coins;
+        gems['ranked chests']! += chests.repeat.gems;
+      }
+      if (rankedWins) coins['ranked chests']! += chests.firstWinCoins;
+    }
+    // about four cleared levels in a classic run
+    xp += Math.min(
+      cfg.xp.dailyCap,
+      n.classic * 4 * cfg.xp.classicLevel +
+        n.topic * cfg.xp.topicCompletion +
+        rankedWins * cfg.xp.rankedWin +
+        (n.ranked - rankedWins) * cfg.xp.rankedLoss +
+        n.rooms * cfg.xp.friendMatch,
+    );
+    // half of a player's rooms are won
+    coins['friend rooms']! += Math.min(
+      (n.rooms * (cfg.rewards.friendWin + cfg.rewards.friendMatch)) / 2,
+      cfg.rewards.friendDailyCap,
+    );
     for (const t of cfg.rewards.dailyPlays.tiers) if (games + n.survival >= t.plays) coins['daily plays']! += t.coins;
     const ads = cfg.shop.ads.placements;
     const freeCoinAds = Math.min(around(rand, p.freeCoinAds), ads.shopFreeCoins.perDay);
@@ -228,6 +271,11 @@ export function simulateOperations(
     add('activeDays', 1);
   }
   settleWeek();
+  for (let l = 2; l <= levelForXp(cfg.xp, xp).level; l++) {
+    const milestone = l % cfg.xp.milestoneEvery === 0;
+    coins['level rewards']! += milestone ? cfg.xp.milestoneCoins : cfg.xp.levelCoins;
+    gems['level rewards']! += milestone ? cfg.xp.milestoneGems : 0;
+  }
   // achievements reached within the window (claimed once), from the cumulative totals above
   const reached = (metric: string, target: number) => {
     const map: Record<string, number | undefined> = {
@@ -270,6 +318,7 @@ export function simulateOperations(
 /** Budget bands of operations-ready §3 (柯基幣 per day) and the free 汪鑽 target of docs/ECONOMY_CATALOG.md. */
 export const OPS_BUDGET = {
   normal: { min: 300, max: 450 },
-  heavy: { max: 800 },
+  // 18 games a day buys the whole 柯基幣 catalog (about 52,700) in roughly one 60-day season
+  heavy: { max: 1300 },
   freeGemsPer30Days: 210,
 } as const;

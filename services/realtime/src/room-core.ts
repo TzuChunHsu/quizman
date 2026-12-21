@@ -877,7 +877,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
         ...(plan.legs
           ? { legStreams: buildDuelLegStreams(pool, players, rules.legs, rng) }
           : { streams: buildDuelStreams(pool, players, rng) }),
-        now: now + cfg.room.countdownMs,
+        now: now + introMs(cfg, s),
       }).state;
     } catch (e) {
       if (e instanceof DuelError) return planFailed(s0, e.message, now);
@@ -889,7 +889,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   s.rules = effectiveRules(cfg, s);
   if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';
-  s.phaseEndsAt = now + cfg.room.countdownMs;
+  s.phaseEndsAt = now + introMs(cfg, s);
   const active = Object.values(s.players).filter((p) => !p.left);
   // friend rooms: the lobby locks become match locks now that the match really starts (ranked: at handoff)
   const toMatch: LockChange[] = [];
@@ -1290,6 +1290,34 @@ function resultPayload(s: RoomState) {
     : { ...summary, standings: standings(s) };
 }
 
+/** Ranked holds the VS screen longer, so both players can read each other's rank, title and nameplate. */
+export const RANKED_INTRO_MS = 5_000;
+function introMs(cfg: GameConfig, s: RoomState) {
+  return s.kind === 'RANKED' ? Math.max(RANKED_INTRO_MS, cfg.room.countdownMs) : cfg.room.countdownMs;
+}
+
+/** What a finished quiz says about one player's answers: used by the result screen's side-by-side comparison. */
+function answerSummary(s: RoomState, answers: RoomState['players'][string]['answers']) {
+  const asked = s.plan?.questions.length ?? 0;
+  let run = 0;
+  let bestStreak = 0;
+  let timeMs = 0;
+  let timed = 0;
+  const marks: boolean[] = [];
+  for (let i = 0; i < asked; i++) {
+    const a = answers[i];
+    const right = !!a?.correct;
+    marks.push(right);
+    run = right ? run + 1 : 0;
+    bestStreak = Math.max(bestStreak, run);
+    if (right && typeof a?.elapsedMs === 'number') {
+      timeMs += a.elapsedMs;
+      timed++;
+    }
+  }
+  return { bestStreak, avgMs: timed ? Math.round(timeMs / timed) : null, marks };
+}
+
 export function standings(s: RoomState) {
   const list = Object.values(s.players)
     .filter((p) => p.answered > 0 || !p.left)
@@ -1299,6 +1327,7 @@ export function standings(s: RoomState) {
       total: p.total,
       correct: p.correct,
       abandoned: p.abandoned || p.left,
+      ...(s.duel || s.cs ? {} : answerSummary(s, p.answers)),
     }));
   list.sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname));
   let rank = 0;

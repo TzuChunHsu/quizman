@@ -187,7 +187,7 @@ export interface RunPurgeResult {
 
 /** Classic engine-state keys only needed while a run is being played (services/api/src/services/solo.ts runDto and
  * settle read none of them). */
-export const ENDED_ENGINE_KEYS = ['segment', 'levelMultTenths', 'pendingLevelClear'];
+export const ENDED_ENGINE_KEYS = ['segment', 'levelPoints', 'pendingLevelClear'];
 
 /** Deletes the plan and answers of runs that are still purgeable once both locks are held. */
 async function purgeRunChunk(sql: Sql, ids: string[], cutoff: Date) {

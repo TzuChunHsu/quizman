@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useHomeThemes } from '../src/lib/cosmetics';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the player settings card. Every switch says what it changes (settings.logic.ts) and
@@ -53,7 +52,6 @@ type Channel = (typeof CHANNELS)[number]['id'];
 export default function SettingsScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const [channel, setChannel] = useState<Channel>(section === 'account' ? 'account' : 'sound');
-  const themes = useHomeThemes(channel === 'display');
   const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);
@@ -263,23 +261,6 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {channel === 'display' && themes.data?.enabled && (
-        <>
-          <SectionTitle>外觀與主題</SectionTitle>
-          <MenuGroup>
-            <MenuRow
-              icon="grid"
-              label="選購首頁主題"
-              onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
-            />
-            <MenuRow
-              icon="idcard"
-              label="管理已擁有的主題"
-              onPress={() => router.push({ pathname: '/wardrobe', params: { category: 'home_theme' } })}
-            />
-          </MenuGroup>
-        </>
-      )}
       {GROUPS.filter((g) =>
         g.volume ? channel === 'sound' : g.title === '畫面' ? channel === 'display' : channel === 'privacy',
       ).map((g) => (

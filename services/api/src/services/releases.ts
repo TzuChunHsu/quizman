@@ -23,10 +23,8 @@ import {
   ApiError,
   canonicalJson,
   compareAppVersions,
-  LAUNCH_HOME_THEMES,
   resolveConfig,
   sha256,
-  ThemeManifestZ,
   type GameConfig,
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
@@ -170,7 +168,6 @@ const ShopItemZ = z.strictObject({
     'emote_pack',
     'title',
     'bundle',
-    'home_theme',
   ]),
   name: z.string().min(1).max(40),
   description: z.string().max(200).default(''),
@@ -184,7 +181,6 @@ const ShopItemZ = z.strictObject({
   availableTo: z.string().optional(),
   isDefault: z.boolean().default(false),
   bundleItems: z.array(z.string()).default([]),
-  themeManifest: ThemeManifestZ.optional(),
   // ASSET-05: optional without a default, so manifests without cosmetic art keep their hash
   assetVersionId: uuid.optional(),
   // operations-ready (migration 0060): optional without defaults, so older manifests keep their hash
@@ -423,13 +419,6 @@ export function announcementProblems(m: Pick<Manifest, 'announcements' | 'media'
   return out;
 }
 
-/** How a home theme is obtained, for economy.home_theme_manifests (an unlock-only theme names its first channel). */
-function themeChannel(s: { isDefault: boolean; currency?: string; unlockOnly?: boolean; acquisition?: string[] }) {
-  if (s.isDefault) return 'FREE_DEFAULT';
-  if (s.unlockOnly) return s.acquisition?.[0] ?? 'ACHIEVEMENT';
-  return s.currency!.toUpperCase();
-}
-
 /** The CMS achievement and mission catalogs (operations-ready §1, §3), checked against this release's items. */
 export function catalogManifestProblems(
   m: Pick<Manifest, 'achievements' | 'missions' | 'shopItems'>,
@@ -660,27 +649,6 @@ export async function validateManifest(
     if (s.rotationWeight !== undefined && s.shopSection !== 'ROTATION')
       warnings.push(`shop ${s.itemId}: rotation weight is ignored outside the ROTATION section`);
     if (s.isDefault && s.price) errors.push(`shop ${s.itemId}: default items are free`);
-    const theme = s.themeManifest;
-    if (s.type === 'home_theme') {
-      if (!theme || s.assetId !== `${theme.theme_id}-v${theme.version}`)
-        errors.push(`shop ${s.itemId}: versioned theme manifest required`);
-      if (theme && LAUNCH_HOME_THEMES.some((t) => t.channel === 'FREE_DEFAULT' && t.themeId === theme.theme_id))
-        errors.push(`shop ${s.itemId}: reserved built-in theme`);
-      if (
-        theme &&
-        (Object.keys(theme.asset_hashes).length ||
-          Object.keys(theme.asset_sizes).length ||
-          Object.values(theme.asset_references).some((v) => (Array.isArray(v) ? v.length > 0 : v !== null)) ||
-          Object.keys(theme.animation_references).length ||
-          Object.keys(theme.audio_references).length)
-      )
-        errors.push(`shop ${s.itemId}: only declarative color themes are supported by this client`);
-    } else if (theme) errors.push(`shop ${s.itemId}: theme manifest requires home_theme type`);
-    if (
-      s.type === 'bundle' &&
-      s.bundleItems.some((id) => m.shopItems.some((item) => item.itemId === id && item.type === 'home_theme'))
-    )
-      errors.push(`shop ${s.itemId}: home themes must be purchased separately`);
   }
   const cosmetic = cosmeticManifestProblems(m, config, now);
   errors.push(...cosmetic.errors);
@@ -1054,39 +1022,11 @@ async function insertManifest(
   if (hash && !owner) {
     await tx`INSERT INTO content.question_banks (bank_hash, owner_release_id) VALUES (${hash}, ${m.releaseId})`;
   }
-  const builtInThemes = config.flags.dynamicHomeThemes
-    ? LAUNCH_HOME_THEMES.filter((t) => t.channel === 'FREE_DEFAULT').map((t) =>
-        ShopItemZ.parse({
-          itemId: `home-theme-${t.themeId}`,
-          type: 'home_theme',
-          name: t.nameZhTW,
-          rarity: 'common',
-          assetId: `${t.themeId}-v${t.manifest.version}`,
-          isDefault: true,
-          themeManifest: t.manifest,
-        }),
-      )
-    : [];
   // ASSET-05: versions first (release items reference them); the column is written only when 0056 is present
   const carriesArt = await assertCosmeticSchema(tx, m);
   if (carriesArt) await insertCosmeticVersions(tx, m);
 
-  for (const s of [...m.shopItems, ...builtInThemes]) {
-    if (s.themeManifest) {
-      const t = s.themeManifest;
-      const hash = await sha256(canonicalJson(t));
-      await tx`INSERT INTO economy.home_theme_manifests
-        (theme_id, version, schema_version, min_app_version, rarity, acquisition_channel, publish_status, manifest_json, manifest_sha256, published_at)
-        VALUES (${t.theme_id}, ${t.version}, ${t.schema_version}, ${t.min_app_version},
-          ${s.rarity === 'limited' ? 'COLLECTOR' : s.rarity.toUpperCase()}, ${themeChannel(s)},
-          'PUBLISHED', ${tx.json(t)}, ${hash}, now()) ON CONFLICT (theme_id, version) DO NOTHING`;
-      const [stored] = await tx<
-        { manifest_sha256: string }[]
-      >`SELECT manifest_sha256 FROM economy.home_theme_manifests WHERE theme_id = ${t.theme_id} AND version = ${t.version}`;
-      if (stored?.manifest_sha256 !== hash)
-        throw new ApiError('CONFLICT', 'theme version already exists with different content');
-    }
-
+  for (const s of m.shopItems) {
     await tx`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, description, rarity, currency, price, price_version, asset_id, sort, available_from, available_to, is_default, bundle_items
                , asset_version_id
                , unlock_only, acquisition, shop_section, rotation_weight)

@@ -10,8 +10,6 @@
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Hero } from '../../src/components/lobby';
-import { HomePaletteContext } from '../../src/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
@@ -24,11 +22,9 @@ import { Banner, TransientNotice, Body, Button, Screen } from '../../src/compone
 import {
   prefetchListArt,
   useCosmeticEquipment,
-  useHomeThemes,
   useItemArt,
   usePrefetchSettings,
 } from '../../src/lib/cosmetics';
-import { homeThemePalette } from '../../src/lib/theme.logic';
 import { isArtType, pickArt } from '../../src/lib/cosmetics.logic';
 import { AVATAR_DEFAULT } from '../../src/lib/brand-art';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
@@ -62,7 +58,6 @@ import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/t
 
 /** Cosmetic slots (DB item_type) → zh-TW label. */
 const TYPES: Record<string, { label: string }> = {
-  home_theme: { label: '首頁主題' },
   avatar: { label: '頭像' },
   frame: { label: '頭像框' },
   nameplate: { label: '個人名牌' },
@@ -76,7 +71,7 @@ const TYPES: Record<string, { label: string }> = {
   bundle: { label: '組合包' },
 };
 /** The six 造型館 categories come first, in this order; other slots follow. */
-const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle', 'home_theme'];
+const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle'];
 const byCategory = (a: string, b: string) => {
   const ia = CATEGORY_ORDER.indexOf(a);
   const ib = CATEGORY_ORDER.indexOf(b);
@@ -134,7 +129,6 @@ export default function ShopScreen() {
   const [bought, setBought] = useState<Shop['items'][number] | null>(null);
   const params = useLocalSearchParams<{ item?: string; category?: string }>();
   const outfit = useCosmeticEquipment();
-  const themes = useHomeThemes();
   const [previewId, setPreview] = useState<string | null>(null);
   const [replay, setReplay] = useState(0);
   const reduceMotion = useGameplayReduceMotion();
@@ -167,16 +161,14 @@ export default function ShopScreen() {
   const shop = useInfiniteQuery(catalogOptions);
   const firstPage = shop.data?.pages[0];
   const types = [...(firstPage?.types ?? [])].sort(byCategory);
-  const visibleTheme = (i: Shop['items'][number]) =>
-    i.type !== 'home_theme' || (!!themes.data?.enabled && themes.data.themes.some((t) => t.assetId === i.assetId));
-  const items = (shop.data?.pages.flatMap((page) => page.items) ?? []).filter(visibleTheme);
+  const items = (shop.data?.pages.flatMap((page) => page.items) ?? []);
   const rotation = useQuery({
     queryKey: ['shop', 'rotation', me?.userId],
     queryFn: ({ signal }) => api<Rotation>('/v1/shop/rotation', { signal }),
     enabled: !!me?.userId,
     staleTime: 60_000,
   });
-  const shelfItems = rotationShelfItems(items, rotation.data?.items?.filter(visibleTheme), type);
+  const shelfItems = rotationShelfItems(items, rotation.data?.items, type);
   const selected = shelfItems.find((item) => item.itemId === previewId);
   const preview =
     selected && !selected.owned && rotation.data?.owned?.includes(selected.itemId)
@@ -247,13 +239,10 @@ export default function ShopScreen() {
     router,
   ]);
   const open = !!firstPage?.purchasesEnabled;
-  const isSelectedTheme = (item: Shop['items'][number]) =>
-    item.type === 'home_theme' && !!item.assetId && outfit.data?.home_theme?.assetId === item.assetId;
 
   const refreshChangedOffer = (userId?: string) => {
     setPreview(null);
     if (userId) void qc.invalidateQueries({ queryKey: ['shop', 'catalog', userId] });
-    void qc.invalidateQueries({ queryKey: ['home-themes'] });
   };
 
   const quote = async (i: Shop['items'][number]) => {
@@ -263,7 +252,7 @@ export default function ShopScreen() {
     try {
       const q = await api<{ quoteId: string; price: number; currency: 'coins' | 'gems' }>('/v1/shop/quotes', {
         method: 'POST',
-        body: { itemId: i.itemId, ...(i.type === 'home_theme' && { themeAssetId: i.assetId }) },
+        body: { itemId: i.itemId },
       });
       setConfirm({ ...q, name: i.name, type: i.type, key: newKey(), item: i });
     } catch (e) {
@@ -330,19 +319,19 @@ export default function ShopScreen() {
     }
   };
 
-  const equip = async (i: Shop['items'][number] | null) => {
+  const equip = async (i: Shop['items'][number]) => {
     const buyer = me?.userId;
     if (!buyer) return;
-    setBusy(i?.itemId ?? 'clear-home-theme');
+    setBusy(i.itemId);
     try {
       await api('/v1/me/equipment', {
         method: 'POST',
-        body: { slot: i?.type ?? 'home_theme', itemId: i?.itemId ?? null },
+        body: { slot: i.type, itemId: i.itemId },
       });
       if (useSession.getState().me?.userId !== buyer) return;
       cue('equip');
       await qc.invalidateQueries({ queryKey: ['equipment', buyer], exact: true });
-      setMsg({ kind: 'success', text: i ? `已裝備「${i.name}」。` : '已恢復預設首頁主題。' });
+      setMsg({ kind: 'success', text: `已裝備「${i.name}」。` });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
@@ -529,15 +518,6 @@ export default function ShopScreen() {
           </View>
         ))}
 
-      {themes.data?.enabled && outfit.data?.home_theme && (
-        <Button
-          label="恢復預設首頁主題"
-          kind="quiet"
-          compact
-          busy={busy === 'clear-home-theme'}
-          onPress={() => void equip(null)}
-        />
-      )}
       {shop.isLoading ? (
         <ShopStatus text="正在更新造型" loading />
       ) : shop.error && !firstPage ? (
@@ -590,9 +570,7 @@ export default function ShopScreen() {
                     {i.owned && !i.isDefault ? <Text style={styles.ownedMeta}>已擁有</Text> : null}
                   </View>
                   <View style={{ flex: 1 }} />
-                  {isSelectedTheme(i) ? (
-                    <Tag text="使用中" tone="green" />
-                  ) : i.owned ? (
+                  {i.owned ? (
                     <Button
                       label="裝備"
                       kind="secondary"
@@ -637,25 +615,7 @@ export default function ShopScreen() {
         {preview && (
           <>
             <View style={styles.tryOn}>
-              {preview.type === 'home_theme' ? (
-                <View style={{ width: '100%', gap: space.sm }}>
-                  {themes.data?.themes
-                    .filter((t) => t.assetId === preview.assetId)
-                    .map((t) => {
-                      const colors = homeThemePalette(t.manifest.fallback_theme_id, t.manifest.color_tokens);
-                      return (
-                        <View
-                          key={t.themeId}
-                          style={{ padding: space.lg, backgroundColor: colors.floor, borderRadius: radius.md }}
-                        >
-                          <HomePaletteContext.Provider value={colors}>
-                            <Hero night={t.manifest.fallback_theme_id === 'minimal-dark'} preview />
-                          </HomePaletteContext.Provider>
-                        </View>
-                      );
-                    })}
-                </View>
-              ) : preview.type === 'nameplate' ? (
+              {preview.type === 'nameplate' ? (
                 <>
                   <CosmeticNameplate
                     art={tapped}

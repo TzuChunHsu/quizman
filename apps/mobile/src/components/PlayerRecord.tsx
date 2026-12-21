@@ -26,10 +26,9 @@ import { legendBadges } from '../lib/legend-badges';
 import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
-import { DISPLAY_FONT, HomePaletteContext, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { PALETTES } from '../lib/theme.logic';
 import { Icon } from './icons';
 import { SCOREBOARD_ASPECT, SCOREBOARD_TEXT_FRAME } from '../lib/scoreboard-frame.logic';
 
@@ -186,9 +185,7 @@ export function PlayerRecord() {
                 {showcase.map((a) => a.title).join('、')}
               </Text>
             )}
-            <HomePaletteContext.Provider value={PALETTES.dark}>
               <BadgePreview items={preview} />
-            </HomePaletteContext.Provider>
             <View style={styles.boardLink}>
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={ink.gold} />
