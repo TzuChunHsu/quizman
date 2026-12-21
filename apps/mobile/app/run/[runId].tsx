@@ -710,7 +710,7 @@ function RunScreen({ runId }: { runId: string }) {
             })}
           </>
         )}
-        {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
+        {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到了！這題先放過，下一題扳回來" />}
 
         {run.state === 'FINISHED' && ((run.classic?.levelsCleared ?? 0) > 0 || (run.topic?.stars ?? 0) > 0) && (
           <ReactionLine text={reaction('clear', runId ?? '')} tone="good" />
@@ -751,7 +751,7 @@ function RunScreen({ runId }: { runId: string }) {
                   ]
             }
             rewards={rewards}
-            emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
+            emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒拿到新獎勵，下一局再衝一波！' : undefined}
             note={
               run.classic?.levelProgressCorrect ? (
                 <Text style={styles.note}>

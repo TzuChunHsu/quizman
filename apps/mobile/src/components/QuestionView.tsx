@@ -188,6 +188,33 @@ export function QuestionView({
   }, [beat, locked, reveal]);
   const glow = useRef(new Animated.Value(1)).current;
   const stamp = useRef(new Animated.Value(1)).current;
+  // the answer moment: a tint across the board and a burst word that pops and fades
+  const burst = useRef(new Animated.Value(0)).current;
+  const verdict = reveal ? answerCorrect : undefined;
+  useEffect(() => {
+    if (verdict === undefined || reduce) {
+      burst.setValue(0);
+      return;
+    }
+    burst.setValue(0);
+    const a = Animated.sequence([
+      Animated.spring(burst, { toValue: 1, damping: 9, stiffness: 240, useNativeDriver: true, isInteraction: false }),
+      Animated.delay(520),
+      Animated.timing(burst, { toValue: 2, duration: 320, useNativeDriver: true, isInteraction: false }),
+    ]);
+    a.start();
+    return () => a.stop();
+  }, [verdict, reduce, burst, q.questionId]);
+  const burstWord =
+    verdict === true
+      ? fastBonus > 0
+        ? `極速答對 +${fastBonus}`
+        : streak >= 2
+          ? `連對 ${streak}！`
+          : '答對！'
+      : verdict === false
+        ? '可惜！'
+        : '';
   useEffect(() => {
     if (reduce) {
       glow.setValue(1);
@@ -315,6 +342,35 @@ export function QuestionView({
           >
             <GradeMark ok={graded} size={30} />
           </Animated.View>
+        ) : null}
+        {verdict !== undefined && !reduce ? (
+          <>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: verdict ? 'rgba(46,200,130,0.28)' : 'rgba(229,72,43,0.28)',
+                  opacity: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
+                },
+              ]}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.burstWrap,
+                {
+                  opacity: burst.interpolate({ inputRange: [0, 0.4, 1, 2], outputRange: [0, 1, 1, 0] }),
+                  transform: [
+                    { scale: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [0.4, 1, 1.25] }) },
+                    { rotate: verdict ? '-6deg' : '4deg' },
+                  ],
+                },
+              ]}
+            >
+              <Text style={[styles.burstText, { color: verdict ? '#FFE27A' : '#FFB4A2' }]}>{burstWord}</Text>
+            </Animated.View>
+          </>
         ) : null}
       </View>
 
@@ -521,6 +577,14 @@ const useStyles = makeThemedStyles((palette) =>
       fontWeight: '900',
     },
     qnum: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 13 },
+    burstWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+    burstText: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: 38,
+      textShadowColor: '#0A0F1E',
+      textShadowRadius: 10,
+      textShadowOffset: { width: 0, height: 3 },
+    },
     category: {
       color: palette.boardText,
       fontSize: font.caption,
