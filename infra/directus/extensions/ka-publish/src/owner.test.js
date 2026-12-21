@@ -7,6 +7,7 @@ import {
   otpReplayGuard,
   publishProblem,
   releaseSigners,
+  draftNumberPatch,
   releaseConfirmProblem,
   releasePhrase,
   releasePreview,
@@ -175,4 +176,13 @@ test('only include a verified Owner for this content after the independent appro
     ['ana'],
   );
   assert.ok(publishProblem({ ...base, approvals: [{}], mode: 'MULTI_APPROVER' }));
+});
+
+test('only number missing draft values, preserving explicit versions and every submitted release', () => {
+  const row = { id: '123', status: 'draft' };
+  assert.deepEqual(draftNumberPatch(row, null), { release_id: 'qm-123', seq: 1 });
+  assert.deepEqual(draftNumberPatch({ ...row, release_id: 'manual' }, '41'), { seq: 42 });
+  assert.deepEqual(draftNumberPatch({ ...row, release_id: 'manual', seq: 3 }, 12), {});
+  assert.deepEqual(draftNumberPatch({ ...row, status: 'in_review' }, 41), {});
+  assert.throws(() => draftNumberPatch(row, 2147483647), /序號/);
 });

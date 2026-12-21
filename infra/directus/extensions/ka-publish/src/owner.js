@@ -126,3 +126,16 @@ export function otpReplayGuard(clock = () => Date.now()) {
 }
 
 export const OTP_FORMAT = /^\d{6}$/;
+
+// Owner roles can create drafts but cannot supply release_id or seq. Only fill missing values.
+export function draftNumberPatch(row, lastSeq) {
+  if (row?.status !== 'draft') return {};
+  const patch = {};
+  if (!row.release_id) patch.release_id = 'qm-' + row.id;
+  if (row.seq == null) {
+    const next = Number(lastSeq ?? 0) + 1;
+    if (!Number.isSafeInteger(next) || next < 1 || next > 2147483647) throw new Error('發布序號超出範圍');
+    patch.seq = next;
+  }
+  return patch;
+}

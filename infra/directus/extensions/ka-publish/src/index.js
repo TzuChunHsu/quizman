@@ -51,6 +51,7 @@ import {
   otpReplayGuard,
   publishProblem,
   releaseSigners,
+  draftNumberPatch,
   releaseConfirmProblem,
   releasePhrase,
   releasePreview,
@@ -969,9 +970,22 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       { emitEvents: false },
     );
   }
-  action('ka_releases.items.create', ({ key, payload }) =>
-    payload?.status === 'in_review' ? run('release review', stampReview(key)) : null,
-  );
+  // Serialize automatic numbering in PostgreSQL after Directus has authorized the draft insert.
+  // The row lock also prevents overwriting an admin edit made while this action was queued.
+  async function numberDraft(id) {
+    await database.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(hashtext('quizman:ka_releases:seq'))");
+      const row = await trx('ka_releases').where({ id }).forUpdate().first('id', 'release_id', 'seq', 'status');
+      if (row?.status !== 'draft') return;
+      const last = row.seq == null ? await trx('ka_releases').max({ seq: 'seq' }).first() : null;
+      const patch = draftNumberPatch(row, last?.seq);
+      if (Object.keys(patch).length) await trx('ka_releases').where({ id }).update(patch);
+    });
+  }
+  action('ka_releases.items.create', ({ key, payload }) => {
+    if (payload?.status === 'in_review') return run('release review', stampReview(key));
+    if (!payload?.release_id || payload?.seq == null) return run('release numbering', numberDraft(key));
+  });
 
   // The API's dry run of a manifest (/internal/releases/validate). Returns { ok:false } when the API cannot be asked.
   async function validateRelease(manifest) {
@@ -985,6 +999,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // Cosmetic art blocks the submission itself (ASSET-11): an on-sale item of a type the app does not draw, a missing
   // variant or file, a revoked version on sale. A release with art is refused while the API cannot be asked.
   async function artSubmitCheck(rel) {
+    if (!rel.release_id || rel.seq == null) throw refuse('請先儲存草稿，等系統產生版本代號及發布序號後再送審。');
     const { manifest } = await releaseContent(
       { ...rel, date_created: rel.date_created ?? new Date().toISOString() },
       [],

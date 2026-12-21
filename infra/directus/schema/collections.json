@@ -6245,13 +6245,14 @@
         "field": "release_id",
         "type": "string",
         "meta": {
-          "required": true,
+          "required": false,
           "translations": [
             {
               "language": "zh-TW",
               "translation": "版本代號"
             }
-          ]
+          ],
+          "note": "留空時，系統會在首次儲存草稿後自動編號。"
         },
         "schema": {}
       },
@@ -6259,13 +6260,14 @@
         "field": "seq",
         "type": "integer",
         "meta": {
-          "required": true,
+          "required": false,
           "translations": [
             {
               "language": "zh-TW",
               "translation": "發布序號"
             }
-          ]
+          ],
+          "note": "留空時，系統會在首次儲存草稿後自動編號。"
         },
         "schema": {}
       },
@@ -6411,7 +6413,7 @@
               "translation": "狀態"
             }
           ],
-          "note": "先送審，核對預覽後到「發布核准」新增確認紀錄，再回來選「已核准」。發布結果由系統寫入。"
+          "note": "首次建立請先儲存草稿。送審後核對預覽，前往「發布核准」確認，再回來選「已核准」。"
         },
         "schema": {
           "default_value": "draft"
