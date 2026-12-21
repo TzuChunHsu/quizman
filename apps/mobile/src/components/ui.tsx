@@ -96,12 +96,19 @@ export function Screen({
   return (
     <Floor stage={!backdrop}>
       {backdrop}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
+      {/* iOS: the scroll view insets itself above the keyboard (header included); fixed screens pad instead.
+          Android draws edge to edge, where the window no longer resizes for the keyboard, so the view shrinks. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? (scroll ? undefined : 'padding') : 'height'}
+      >
         <SafeAreaView style={{ flex: 1 }} edges={edges}>
           {scroll ? (
             <ScrollView
               contentContainerStyle={[pad, contentColumn, { flexGrow: 1 }]}
               keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              keyboardDismissMode="interactive"
             >
               {children}
             </ScrollView>
