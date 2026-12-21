@@ -51,7 +51,16 @@ export default function Topics() {
   }, [focus, router]);
 
   const all = useMemo(() => q.data?.topics ?? [], [q.data]);
-  const categories = useMemo(() => [...new Set(all.map((t) => t.category))], [all]);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of all) m.set(t.category, (m.get(t.category) ?? 0) + 1);
+    return m;
+  }, [all]);
+  // most topics first, so the busiest categories sit at the top of a long list
+  const categories = useMemo(
+    () => [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)),
+    [counts],
+  );
   const shown = useMemo(
     () => sortTopics(applyFilters(all, query, category, filters), sort),
     [all, query, category, filters, sort],
@@ -121,20 +130,33 @@ export default function Topics() {
           value={search}
           onChangeText={searchFor}
         />
-        {[
-          null,
-          ...categories.filter((c) => (CATEGORY_LABELS[c] ?? c).toLowerCase().includes(search.trim().toLowerCase())),
-        ].map((c) => (
-          <Button
-            key={c ?? '*'}
-            kind={c === category ? 'primary' : 'quiet'}
-            label={c ? (CATEGORY_LABELS[c] ?? c) : '全部分類'}
-            onPress={() => {
-              setCategory(c);
-              choose(false);
-            }}
-          />
-        ))}
+        <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={styles.catGrid}>
+          {[
+            null,
+            ...categories.filter((c) => (CATEGORY_LABELS[c] ?? c).toLowerCase().includes(search.trim().toLowerCase())),
+          ].map((c) => {
+            const on = c === category;
+            const n = c ? (counts.get(c) ?? 0) : all.length;
+            return (
+              <Pressable
+                key={c ?? '*'}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${c ? (CATEGORY_LABELS[c] ?? c) : '全部分類'}，${n} 個主題`}
+                onPress={() => {
+                  setCategory(c);
+                  choose(false);
+                }}
+                style={[styles.catTile, on && styles.catTileOn]}
+              >
+                <Text style={[styles.catName, on && { color: '#271D0A' }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {c ? (CATEGORY_LABELS[c] ?? c) : '全部分類'}
+                </Text>
+                <Text style={[styles.catCount, on && { color: '#5A4210' }]}>{n} 個主題</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </Sheet>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {FILTERS.map((f) => (
@@ -176,6 +198,22 @@ export default function Topics() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
+    catTile: {
+      flexBasis: '47%',
+      flexGrow: 1,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      backgroundColor: palette.plaster,
+      borderWidth: 1.5,
+      borderColor: palette.line,
+      borderBottomWidth: 4,
+      gap: 2,
+    },
+    catTileOn: { backgroundColor: '#F5C451', borderColor: '#C8962E' },
+    catName: { color: palette.ink, fontWeight: '900', fontSize: font.body },
+    catCount: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
     search: {
       flexDirection: 'row',
       alignItems: 'center',
