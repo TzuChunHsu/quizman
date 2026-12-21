@@ -8,6 +8,7 @@ import type { Sql, TxSql } from '@ka/db';
 import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
 import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
 import { completeMatchLocks } from './activity-lock';
+import { rankedGrant } from './ranked-track';
 import { countPlay } from './club';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
@@ -129,6 +130,16 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
       ];
       const completed = req.status === 'COMPLETED';
       if (completed && req.seasonId) {
+        const track = cfg.rewards.rankedChests;
+        const eligible =
+          track &&
+          [a, b].every(
+            (x) =>
+              !x.abandoned &&
+              x.validSubmissions >= Math.max(1, Math.ceil((req.exposedQuestions?.[x.userId] ?? req.questionCount) / 2)),
+          ) &&
+          (await tx`SELECT user_id FROM game.profiles WHERE user_id IN (${a.userId},${b.userId}) AND NOT is_guest`)
+            .length === 2;
         const ra = await ensureRating(tx, cfg, req.seasonId, req.answerMode, a.userId);
         const rb = await ensureRating(tx, cfg, req.seasonId, req.answerMode, b.userId);
         // abandonment: the leaver loses; otherwise totals decide; equal totals = draw (never ms)
@@ -202,6 +213,18 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             streakBreaker = sb.coins;
           }
           if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
+          const bonus =
+            eligible && track
+              ? await rankedGrant(
+                  tx,
+                  track,
+                  p.userId,
+                  other.userId,
+                  dayKey(endedAt, cfg.global.rewardTimezone),
+                  req.matchId,
+                  out,
+                )
+              : null;
           const rank = ranked.find((x) => x.userId === p.userId)!.rank;
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
                      , rating_before, rating_after, rating_delta)
@@ -229,6 +252,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             ratingAfter: after,
             delta,
             coins: granted,
+            ...(bonus ? { bonus } : {}),
             xp: xp.granted,
             ...(streakBreaker ? { streakBreaker, opponentStreak: streakBefore.get(other.userId) ?? 0 } : {}),
             ...(awardsUnlocked.length ? { awardsUnlocked } : {}),

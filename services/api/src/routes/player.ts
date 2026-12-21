@@ -67,6 +67,8 @@ import { lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
+import { dayKey as rewardDay } from '@ka/shared';
+import { rankedView } from '../services/ranked-track';
 import { activeSeason } from '../services/settlement';
 import {
   evaluateAwards,
@@ -411,6 +413,17 @@ export function playerRoutes() {
   });
 
   // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.
+  r.get('/me/ranked-track', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    const policy = config.rewards.rankedChests;
+    return ok(c, {
+      track:
+        policy && !c.get('profile').is_guest
+          ? await rankedView(d.sql, policy, c.get('user').userId, rewardDay(d.now(), config.global.rewardTimezone))
+          : null,
+    });
+  });
   // MATCH_END can arrive before the settlement transaction commits. Return only the caller's receipt.
   r.get('/me/matches/:matchId/rewards', async (c) => {
     const d = c.get('deps');
@@ -418,8 +431,9 @@ export function playerRoutes() {
     const [receipt] = await d.sql`
  SELECT mp.coins_awarded::int + COALESCE((SELECT sum(l.delta) FROM economy.ledger l
  WHERE l.user_id=mp.user_id AND l.source_type='STREAK_BREAKER' AND l.source_id=mp.match_id::text AND l.currency='coins'),0)::int AS coins,
- mp.xp_awarded AS xp FROM game.match_players mp
+ mp.xp_awarded AS xp, (SELECT p->'bonus' FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) AS bonus FROM game.match_players mp
  WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
+    if (receipt && !receipt.bonus) delete receipt.bonus;
     return ok(c, { receipt: receipt ?? null });
   });
 

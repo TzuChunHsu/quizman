@@ -12,6 +12,7 @@ const out = join(root, 'BUNDLED_MANIFEST.json');
 
 /** Where each top-level folder's files come from. A folder not listed here fails the run. */
 export const ORIGINS = {
+  r4: 'Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21',
   audio: 'Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)',
   brand: 'QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)',
   'cosmetics-default': 'Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)',

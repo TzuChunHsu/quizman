@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { ACHIEVEMENT_BADGE, AVATAR_DEFAULT } from '../lib/brand-art';
+
 import { useFocusEffect, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import {
   createContext,
@@ -87,7 +87,16 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
           {visible && (
             <View
               accessibilityRole="tablist"
-              style={[styles.bar, { backgroundColor: ink.panel, borderColor: ink.seam, paddingBottom: insets.bottom }]}
+              style={[
+                styles.bar,
+                {
+                  backgroundColor: ink.panel,
+                  borderColor: ink.seam,
+                  borderBottomWidth: 2,
+                  borderBottomColor: '#E5C483',
+                  paddingBottom: insets.bottom,
+                },
+              ]}
             >
               {APP_TABS.map((tab) => {
                 const active = tab.name === selected;
@@ -113,16 +122,16 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                       <Image
                         source={
                           {
-                            index: ACHIEVEMENT_BADGE.NEWCOMER,
-                            topics: ACHIEVEMENT_BADGE.TOPIC,
-                            battle: ACHIEVEMENT_BADGE.RANKED,
-                            shop: ACHIEVEMENT_BADGE.COLLECTION,
-                            profile: AVATAR_DEFAULT,
+                            index: require('../../assets/r4/nav-home.webp'),
+                            topics: require('../../assets/r4/nav-topics.webp'),
+                            battle: require('../../assets/r4/nav-battle.webp'),
+                            shop: require('../../assets/r4/nav-shop.webp'),
+                            profile: require('../../assets/r4/nav-profile.webp'),
                           }[tab.name]
                         }
                         accessible={false}
                         contentFit="contain"
-                        style={{ width: 24, height: 24, opacity: active ? 1 : 0.78 }}
+                        style={{ width: 30, height: 30, opacity: active ? 1 : 0.65 }}
                       />
                       <Text
                         allowFontScaling={false}
@@ -161,5 +170,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  pillActive: { backgroundColor: 'rgba(229, 196, 131, 0.16)', borderColor: ink.seam },
+  pillActive: {
+    backgroundColor: 'rgba(229, 196, 131, 0.16)',
+    borderColor: ink.seam,
+    borderBottomWidth: 2,
+    borderBottomColor: '#E5C483',
+  },
 });

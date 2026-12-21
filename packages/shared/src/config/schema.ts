@@ -288,6 +288,15 @@ export const RewardsSchema = z
     rankedDraw: int(0, 1000),
     rankedLoss: int(0, 1000),
     rankedDailyCap: int(0, 10_000),
+    rankedChests: z
+      .strictObject({
+        firstWinCoins: int(0, 1000),
+        bronze: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        silver: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        gold: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        repeat: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+      })
+      .optional(),
     friendMatch: int(0, 1000),
     friendDailyCap: int(0, 10_000),
     firstThreeStarCredit: z.strictObject({ enabled: z.boolean(), amount: int(1, 5), dailyCap: int(0, 10) }),
@@ -1118,6 +1127,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     rankedDraw: 40,
     rankedLoss: 20,
     rankedDailyCap: 600,
+    rankedChests: {
+      firstWinCoins: 50,
+      bronze: { coins: 100, gems: 5 },
+      silver: { coins: 200, gems: 10 },
+      gold: { coins: 300, gems: 15 },
+      repeat: { coins: 50, gems: 3 },
+    },
     friendMatch: 10,
     friendDailyCap: 50,
     firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },
@@ -1394,7 +1410,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     dailyCount: 3,
     weeklyCount: 3,
     dailyChest: { coins: 100, gems: 3 },
-    weeklyChest: { gems: 20 },
+    weeklyChest: { coins: 200, gems: 20 },
     weeklyDesignatedItems: [
       'avatar-corgi-commuter',
       'frame-city-night',

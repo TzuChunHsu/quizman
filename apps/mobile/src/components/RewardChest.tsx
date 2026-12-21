@@ -2,17 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { create } from 'zustand';
-import { CHEST_ART, CORGI_POSE } from '../lib/brand-art';
+const chests = {
+  common: require('../../assets/r4/reward-chest-common.webp'),
+  mixed: require('../../assets/r4/reward-chest-mixed.webp'),
+  gems: require('../../assets/r4/reward-chest-gems.webp'),
+  coins: require('../../assets/r4/reward-chest-coins.webp'),
+  spark: require('../../assets/r4/reward-chest-spark.webp'),
+  bronze: require('../../assets/r4/ranked-chest-bronze.webp'),
+  silver: require('../../assets/r4/ranked-chest-silver.webp'),
+  gold: require('../../assets/r4/ranked-chest-gold.webp'),
+};
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useGameplayReduceMotion } from './play-feedback';
 import { ResourceIcon, type ResourceKind } from './icons';
 import { useSession } from '../state/session';
 
-type Prize = { text: string; resources: ResourceKind[]; title: string; user?: string; done?: () => void };
+type Prize = {
+  tier?: 'bronze' | 'silver' | 'gold';
+  text: string;
+  resources: ResourceKind[];
+  title: string;
+  user?: string;
+  done?: () => void;
+};
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
 export function showPrize(
   text: string,
-  paid: { coins?: number; credits?: number; gems?: number } = {},
+  paid: { tier?: Prize['tier']; coins?: number; credits?: number; gems?: number } = {},
   title = '獎勵已入帳',
   done?: () => void,
 ) {
@@ -21,7 +37,7 @@ export function showPrize(
   if (paid.credits) resources.push('play_credit');
   if (paid.gems) resources.push('gems');
   const user = useSession.getState().me?.userId;
-  usePrizes.setState((s) => ({ queue: [...s.queue, { text, resources, title, user, done }] }));
+  usePrizes.setState((s) => ({ queue: [...s.queue, { text, resources, title, user, done, tier: paid.tier }] }));
 }
 export function RewardChest() {
   const user = useSession((s) => s.me?.userId);
@@ -54,7 +70,19 @@ export function RewardChest() {
     usePrizes.setState((s) => ({ queue: s.queue.slice(1) }));
     if (prize.done) setTimeout(prize.done, 350);
   };
-  const art = prize.resources.includes('gems') ? CHEST_ART.weekly : CHEST_ART.daily;
+  const art =
+    chests[
+      prize.tier ??
+        (prize.resources.length > 1
+          ? 'mixed'
+          : prize.resources.includes('coins')
+            ? 'coins'
+            : prize.resources.includes('gems')
+              ? 'gems'
+              : prize.resources.includes('play_credit')
+                ? 'spark'
+                : 'common')
+    ];
   return (
     <Modal transparent visible animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
       <View
@@ -78,19 +106,8 @@ export function RewardChest() {
             {prize.title}
           </Text>
           <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 10 }}>
-            <Animated.View style={{ height: 142, width: 210, alignItems: 'center', transform: [{ scale }] }}>
-              {prize.resources.length > 0 && (
-                <Image
-                  source={CORGI_POSE.tutorialPointing}
-                  contentFit="contain"
-                  style={{ width: 104, height: 110, position: 'absolute', left: 0 }}
-                />
-              )}
-              <Image
-                source={opened ? art.opened : art.ready}
-                contentFit="contain"
-                style={{ width: 130, height: 130, marginTop: 12, marginLeft: prize.resources.length ? 62 : 0 }}
-              />
+            <Animated.View style={{ height: 190, width: 210, alignItems: 'center', transform: [{ scale }] }}>
+              <Image source={opened ? art : chests.common} contentFit="contain" style={{ width: 190, height: 190 }} />
             </Animated.View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {prize.resources.map((kind) => (

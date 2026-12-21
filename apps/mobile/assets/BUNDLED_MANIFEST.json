@@ -1,6 +1,7 @@
 {
   "version": 1,
   "origins": {
+    "r4": "Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21",
     "audio": "Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)",
     "brand": "QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)",
     "cosmetics-default": "Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)",
@@ -928,6 +929,108 @@
       "sha256": "2fd38109bbc7ff6206fe021e8843b59f0bbcfbcf55c31aa4feef3fecd7111e45",
       "bytes": 104872,
       "origin": "p0"
+    },
+    {
+      "path": "r4/nav-battle.webp",
+      "sha256": "19fa89a72bb0dc91be0edfa3a5363fdee4ac6e67e3cbde4eadcb5cc45da4458b",
+      "bytes": 6194,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/nav-home.webp",
+      "sha256": "399ac04f2c4cb98dcee6e812ac5d9d29efe9b014bfd1fa78ea65b173aad9d045",
+      "bytes": 4700,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/nav-profile.webp",
+      "sha256": "a754b75364145abaf367e2195532b4c0e83c37eec1166a570ecd17aa3d9cf4fb",
+      "bytes": 4830,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/nav-shop.webp",
+      "sha256": "e6888d01bb2a1580b0f6ee90746fe2b34682f4395ccbc5e54c0a8fbd07683fff",
+      "bytes": 5006,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/nav-topics.webp",
+      "sha256": "2777b8dd4d2d61f55b85aa0ca06fef9bd3ae97257be597a1d08928b3b1c0f62f",
+      "bytes": 4586,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-chest-bronze.webp",
+      "sha256": "ddc49fe823be16eaefb715352ea1cf4f84c0c95a1ace7e40730204c87c7c22e8",
+      "bytes": 54934,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-chest-gold.webp",
+      "sha256": "742aa8b0e3f177b794910b51515b0db92e00a6b632a6d68cd9086e8ca7d350ff",
+      "bytes": 69168,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-chest-silver.webp",
+      "sha256": "de7dce02c4629f2bd7c1160eb10066ab78789cd73ff4cccbbf52a57c3c4d4ba1",
+      "bytes": 53942,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-first-win.webp",
+      "sha256": "f1262eaceeb7bb433783d77af60398373e8f0ac0c648091c8a57819712e94654",
+      "bytes": 50410,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-medal.webp",
+      "sha256": "b2b9dd0bf0fb151a14fae437edc18ac69396e77f7b78d7718fbd6f54fec8cd7e",
+      "bytes": 13282,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-season-frame.webp",
+      "sha256": "1dc95edd54d5499476d47a3950a524420a16c7df3aa6f738a71bb05f9bc0b6ae",
+      "bytes": 62692,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/ranked-season-nameplate.webp",
+      "sha256": "c50d14a21b7e4aae208f7ba7bddf443d5a9305ceefa2a58815ec1884b271df34",
+      "bytes": 31264,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/reward-chest-coins.webp",
+      "sha256": "5ba99b43b5ab0e6b40c6ba09e66473057f429a03dcc0a5a84a955ed7cdfcee0e",
+      "bytes": 59872,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/reward-chest-common.webp",
+      "sha256": "37aac2afde33031562afca371a29cd31722e072c8ca04c996cd97f79fab68a78",
+      "bytes": 57020,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/reward-chest-gems.webp",
+      "sha256": "e8374d42402777cddf84793c877a47425f088e4946e9d9380abef5e2b7766208",
+      "bytes": 54050,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/reward-chest-mixed.webp",
+      "sha256": "3cbae5738365b18fb97c1cb381ffa97494a9a94a73334a12d826ffbe46f81ebe",
+      "bytes": 63930,
+      "origin": "r4"
+    },
+    {
+      "path": "r4/reward-chest-spark.webp",
+      "sha256": "752de3664d20b97724262fcb1f4e7219ac070d0be104611cc7659f1b92506dff",
+      "bytes": 59334,
+      "origin": "r4"
     },
     {
       "path": "round2/arena-friends-room.webp",

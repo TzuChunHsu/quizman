@@ -1,3 +1,6 @@
+import { Image } from 'expo-image';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '../src/state/session';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { useRankedAvailability } from '../src/lib/use-ranked-availability';
@@ -213,6 +216,7 @@ export default function Ranked() {
       }
     >
       {err && <Banner kind="error" text={err} />}
+      {!searching && !preparing && <Track />}
       {searching || preparing ? (
         <View style={styles.search} accessibilityLiveRegion="polite">
           <RankedQueueArt searching={searching} />
@@ -334,3 +338,103 @@ const styles = StyleSheet.create({
   searchBody: { color: arenaInk.text, fontSize: font.body, textAlign: 'center' },
   searchHint: { color: arenaInk.soft, fontSize: font.small, textAlign: 'center' },
 });
+
+function Track() {
+  const [preview, toggle] = useState(false);
+  const me = useSession((s) => s.me);
+  const { data } = useQuery({
+    queryKey: ['me', 'ranked-track', me?.userId],
+    enabled: !!me && !me.isGuest,
+    queryFn: () =>
+      api<{
+        track: null | {
+          weekly: number;
+          index: number;
+          remaining: number;
+          won: boolean;
+          firstWinCoins: number;
+          tiers: { goal: number; coins: number; gems: number }[];
+        };
+      }>('/v1/me/ranked-track'),
+  });
+  const t = data?.track;
+  if (!t) return null;
+  const sources = [
+    require('../assets/r4/ranked-chest-bronze.webp'),
+    require('../assets/r4/ranked-chest-silver.webp'),
+    require('../assets/r4/ranked-chest-gold.webp'),
+    require('../assets/r4/reward-chest-mixed.webp'),
+  ];
+  return (
+    <View style={{ backgroundColor: '#162235', borderRadius: 18, padding: 12, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Image source={require('../assets/r4/ranked-medal.webp')} style={{ width: 32, height: 32 }} />
+        <Text style={{ color: ink.gold, fontWeight: '800', flex: 1 }}>
+          本週 {t.weekly} 枚 · 再 {t.remaining} 枚開箱
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {t.tiers.map((r, i) => (
+          <View
+            key={i}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              borderBottomWidth: 2,
+              borderColor: i === t.index ? ink.gold : 'transparent',
+              paddingBottom: 6,
+            }}
+          >
+            <Image source={sources[i]} style={{ width: 54, height: 54 }} />
+            <Text style={{ color: ink.gold }}>
+              {i === 3 ? '每 ' : ''}
+              {r.goal} 枚
+            </Text>
+            <Text style={{ color: ink.ink, fontSize: 12 }}>{r.coins} 幣</Text>
+            <Text style={{ color: ink.ink, fontSize: 12 }}>{r.gems} 汪鑽</Text>
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Image source={require('../assets/r4/ranked-first-win.webp')} style={{ width: 34, height: 34 }} />
+        <Text style={{ color: ink.ink }}>
+          每日首勝 +{t.firstWinCoins} 柯基幣 {t.won ? '已領取' : ''}
+        </Text>
+      </View>
+      <Text style={{ color: ink.soft, fontSize: 12 }}>
+        勝 3 · 平 2 · 敗 1。雙方完成至少一半作答，同一對手每日限計 3 場。每週重置，循環寶箱餘額保留。
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: preview }}
+        onPress={() => toggle(!preview)}
+        style={{ minHeight: 44, justifyContent: 'center' }}
+      >
+        <Text style={{ color: ink.gold }}>{preview ? '收起預覽' : '預覽賽季限定外觀'}</Text>
+      </Pressable>
+      {preview && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 80, height: 80, alignItems: 'center', justifyContent: 'center' }}>
+            <Image
+              source={require('../assets/ui/avatar-default.webp')}
+              style={{ width: 58, height: 58, borderRadius: 29 }}
+            />
+            <Image
+              source={require('../assets/r4/ranked-season-frame.webp')}
+              style={{ position: 'absolute', width: 80, height: 80 }}
+            />
+          </View>
+          <View style={{ flex: 1, aspectRatio: 4, justifyContent: 'center' }}>
+            <Image source={require('../assets/r4/ranked-season-nameplate.webp')} style={StyleSheet.absoluteFill} />
+            <View style={{ marginLeft: '9%', width: '60%' }}>
+              <Text numberOfLines={1} style={{ color: '#F5EFE4', fontWeight: '800' }}>
+                {me?.nickname}
+              </Text>
+              <Text style={{ fontSize: 11, color: '#E5C483' }}>賽季限定</Text>
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}

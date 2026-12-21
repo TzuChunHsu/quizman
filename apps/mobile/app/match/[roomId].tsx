@@ -109,6 +109,19 @@ import { resultOutcome } from '../../src/lib/battle-stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
+type Receipt = {
+  coins: number;
+  xp: number;
+  bonus?: {
+    both?: boolean;
+    coins: number;
+    gems: number;
+    first: boolean;
+    medals: number;
+    remaining: number;
+    chest?: 'bronze' | 'silver' | 'gold' | 'repeat';
+  };
+};
 interface EntryQuote {
   roomId: string;
   quoteId: string;
@@ -674,14 +687,14 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return groups;
   }, [board, me?.userId, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
-  const [receipt, setReceipt] = useState<{ coins: number; xp: number } | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     const uid = me?.userId;
     if (!uid || end?.status !== 'COMPLETED' || chestShown.current) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function read(attempt: number) {
-      let paid: { coins: number; xp: number } | null = null;
+      let paid: Receipt | null = null;
       try {
         if (end?.matchId)
           paid = (
@@ -696,13 +709,29 @@ function MatchScreen({ roomId }: { roomId: string }) {
         return;
       }
       chestShown.current = true;
+      const bonus = paid?.bonus;
+      if (paid && bonus) paid = { ...paid, coins: paid.coins + bonus.coins };
       setReceipt(paid);
       if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
       const lines = paid
-        ? [paid.coins ? `柯基幣 ×${paid.coins}` : '', paid.xp ? `經驗值 +${paid.xp}` : ''].filter(Boolean).join('　') ||
-          '本場沒有新增獎勵'
+        ? [
+            paid.coins ? `柯基幣 ×${paid.coins}` : '',
+            paid.xp ? `經驗值 +${paid.xp}` : '',
+            bonus?.gems ? '汪鑽 ×' + bonus.gems : '',
+            bonus?.first ? '每日首勝' : '',
+            bonus?.both ? '同時開啟循環寶箱' : '',
+            bonus ? '\n勳章 +' + bonus.medals + ' · 距下個寶箱還差 ' + bonus.remaining + ' 枚' : '',
+          ]
+            .filter(Boolean)
+            .join('　') || '本場沒有新增獎勵'
         : '尚未取得結算，請稍後查看戰績。';
-      showPrize((myRank ? `本場第 ${myRank} 名\n` : '') + lines, paid ?? {}, '對局結算');
+      showPrize(
+        (myRank ? `本場第 ${myRank} 名\n` : '') + lines,
+        { coins: paid?.coins, gems: bonus?.gems, tier: bonus?.chest === 'repeat' ? undefined : bonus?.chest },
+        bonus?.chest
+          ? { bronze: '銅牌', silver: '銀牌', gold: '黃金', repeat: '循環' }[bonus.chest] + '寶箱 · 本場總收益'
+          : '對局結算',
+      );
     }
     void read(0);
     return () => {
@@ -1043,6 +1072,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
           ]}
           rewards={[
             ...(receipt?.coins ? [{ label: '柯基幣', value: '+' + receipt.coins, resource: 'coins' as const }] : []),
+            ...(receipt?.bonus?.gems
+              ? [{ label: '汪鑽', value: '+' + receipt.bonus.gems, resource: 'gems' as const }]
+              : []),
             ...(receipt?.xp ? [{ label: '經驗值', value: '+' + receipt.xp + ' XP' }] : []),
           ]}
           emptyRewards={ranked ? '排位積分由伺服器結算，回到對戰頁可看最新積分。' : '好友房不計排位積分，純比實力。'}
