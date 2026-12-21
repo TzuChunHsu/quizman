@@ -319,7 +319,7 @@ export function QuestionView({
       </View>
 
       {q.answerMode === 'MULTIPLE_CHOICE' && (
-        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="答案卡">
+        <View style={[styles.sheet, layout.twoColumns && styles.sheetColumns]} accessibilityLabel="選項">
           {(q.options ?? []).map((o, i) => {
             const isCorrect = reveal?.correctOptionId === o.id;
             const isMine = myOptionId === o.id;
@@ -372,7 +372,7 @@ export function QuestionView({
                       {!layout.twoColumns && <Text style={[styles.markText, { color: palette.wrong }]}>你選的</Text>}
                     </View>
                   ) : isMine && !layout.twoColumns ? (
-                    <Text style={styles.locked}>已劃記</Text>
+                    <Text style={styles.locked}>已鎖定</Text>
                   ) : null}
                   {people.length ? (
                     <View

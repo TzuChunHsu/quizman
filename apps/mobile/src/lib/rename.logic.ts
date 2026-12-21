@@ -92,7 +92,7 @@ export function renameState(q: RenameQuote, now: number): RenameState {
           ? `這次改名免費（剩下 ${q.freeLeft} 次，包含本次）。`
           : q.enabled
             ? '目前是免費改名活動期間。'
-            : '目前採用冷卻制，改名不扣款。',
+            : '目前改名不收費，但兩次改名之間要間隔一段時間。',
       button: '免費改名',
     };
   const name = currencyName(q.currency);

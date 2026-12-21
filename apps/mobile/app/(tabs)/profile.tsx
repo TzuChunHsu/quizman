@@ -7,12 +7,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/lib/api';
-import type { StatsView } from '../../src/lib/record.logic';
+import type { AwardsView, StatsView } from '../../src/lib/record.logic';
 import { StageShare } from '../../src/components/ShareScore';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Banner, Button, Screen } from '../../src/components/ui';
-import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
+import { Banner, Button, Screen, raisedPanel } from '../../src/components/ui';
+import { Icon, type IconName } from '../../src/components/icons';
+import { ACHIEVEMENT_BADGE } from '../../src/lib/brand-art';
+import { StudentId, Tag } from '../../src/components/game';
 import { SectionTitle } from '../../src/components/campus';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { RenameSheet } from '../../src/components/RenameSheet';
@@ -48,6 +50,12 @@ export default function Profile() {
     select: (data) => data.scopes.find((s) => s.scope === 'ALL'),
   });
   const social = useSocialMe(friendsOn || referralsOn);
+  const awards = useQuery({
+    queryKey: ['me', 'achievements'],
+    enabled: !!me,
+    staleTime: 60000,
+    queryFn: () => api<AwardsView>('/v1/me/achievements'),
+  });
   if (!me) return <Screen edges={[]}>{null}</Screen>;
   const best = me.ratings.filter((r) => r.games > 0).sort((a, b) => b.rating - a.rating)[0];
   const fields = exp.shareCard?.fields;
@@ -167,29 +175,97 @@ export default function Profile() {
       ) : null}
 
       <SectionTitle>玩家功能</SectionTitle>
-      <View>
-        <MenuGroup>
-          <MenuRow first icon="mail" label="官方信箱" onPress={() => router.push('/mail')} />
-          {friendsOn ? (
-            <MenuRow
-              icon="users"
-              label="好友"
-              value={social.data?.counts.incoming ? `${social.data.counts.incoming} 則新申請` : undefined}
-              onPress={() => router.push('/friends')}
-            />
-          ) : null}
-          {referralsOn ? (
-            <MenuRow icon="gift" label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
-          ) : null}
-          <MenuRow icon="history" label="對局紀錄" onPress={() => router.push('/history')} />
-          <MenuRow icon="trophy" label="排行榜" onPress={() => router.push('/leaderboard')} />
-
-          <MenuRow icon="play" label="新手教學" value="免費練習" onPress={() => router.push('/tutorial')} />
-        </MenuGroup>
+      <View style={tileStyles.grid}>
+        <HubTile
+          art={ACHIEVEMENT_BADGE.CLASSIC}
+          title="成就徽章"
+          caption={awards.data ? `已解鎖 ${awards.data.unlockedCount}` : '收集與展示'}
+          onPress={() => router.push('/achievements')}
+        />
+        {friendsOn ? (
+          <HubTile
+            icon="users"
+            title="好友"
+            caption={social.data?.counts.incoming ? `${social.data.counts.incoming} 則新申請` : '查看好友資料'}
+            badge={!!social.data?.counts.incoming}
+            onPress={() => router.push('/friends')}
+          />
+        ) : null}
+        <HubTile icon="mail" title="官方信箱" caption="獎勵與通知" onPress={() => router.push('/mail')} />
+        <HubTile icon="history" title="對局紀錄" caption="回顧每一場" onPress={() => router.push('/history')} />
+        {referralsOn ? (
+          <HubTile icon="gift" title="好友集結" caption="邀請拿獎勵" onPress={() => router.push('/referral')} />
+        ) : null}
+        <HubTile icon="play" title="新手教學" caption="免費練習" onPress={() => router.push('/tutorial')} />
       </View>
     </Screen>
   );
 }
+
+/** A raised square on the player hub: art or an icon, a title and one line under it. */
+function HubTile({
+  icon,
+  art,
+  title,
+  caption,
+  badge,
+  onPress,
+}: {
+  icon?: IconName;
+  art?: number;
+  title: string;
+  caption: string;
+  badge?: boolean;
+  onPress: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}，${caption}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        raisedPanel(palette),
+        tileStyles.tile,
+        pressed && { transform: [{ translateY: 2 }], opacity: 0.9 },
+      ]}
+    >
+      <View style={[tileStyles.disc, { backgroundColor: palette.navyFill }]}>
+        {art ? (
+          <Image source={art} style={{ width: 40, height: 40 }} contentFit="contain" accessible={false} />
+        ) : (
+          <Icon name={icon ?? 'star'} size={26} color={palette.chalk} />
+        )}
+        {badge ? <View style={tileStyles.dot} /> : null}
+      </View>
+      <Text style={[tileStyles.title, { color: palette.ink }]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[tileStyles.caption, { color: palette.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit>
+        {caption}
+      </Text>
+    </Pressable>
+  );
+}
+
+const tileStyles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flexBasis: '30%', flexGrow: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6, gap: 4 },
+  disc: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+  dot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E5482B',
+    borderWidth: 2,
+    borderColor: '#0A1430',
+  },
+  title: { fontFamily: DISPLAY_FONT, fontSize: font.body },
+  caption: { fontSize: font.caption, fontWeight: '700' },
+});
 
 /** 我的好友碼 (SOC-03): the permanent code, shared through the system sheet, which also offers 複製. */
 function FriendCodeCard({ code, display, onOpen }: { code: string | undefined; display: string; onOpen: () => void }) {
