@@ -97,7 +97,7 @@ describe('catalog (list variants, cdn once, ETag)', () => {
       av: avatar.assetVersionId,
       f: Object.fromEntries(list.map((n) => [n, avatar.files[n]!.sha256])),
     });
-    expect(Object.keys(by['np-gold'].art.f).sort()).toEqual(['preview_short']);
+    expect(Object.keys(by['np-gold'].art.f).sort()).toEqual(['full', 'preview_short']);
     expect(by['av-plain'].art).toBeUndefined();
     expect(by['av-future'].art).toBeUndefined(); // needs app 9.0.0
     expect(by['bg-sea'].owned).toBe(true);
@@ -201,9 +201,9 @@ describe('equipment, wardrobe and rotation', () => {
     const shown = [...r.body.data.featured, ...r.body.data.weekly, ...r.body.data.daily];
     for (const [id, art] of Object.entries(r.body.data.art ?? {})) {
       expect(shown).toContain(id);
-      expect(Object.keys((art as { f: object }).f).every((n) => ['icon', 'thumb', 'preview_short'].includes(n))).toBe(
-        true,
-      );
+      expect(
+        Object.keys((art as { f: object }).f).every((n) => ['icon', 'thumb', 'full', 'preview_short'].includes(n)),
+      ).toBe(true);
     }
     if (shown.includes('np-gold')) expect(r.body.data.art['np-gold'].av).toBe(nameplate.assetVersionId);
   });

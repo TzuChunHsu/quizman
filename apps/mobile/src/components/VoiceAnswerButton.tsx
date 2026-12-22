@@ -1,7 +1,7 @@
 /**
  * Voice input for typed answers: 極限攻防, 逛三園 and every other typed question (ADR 0037). The system speech
  * recogniser turns speech into text and puts it in the answer box; the player still presses 送出, so a misheard word
- * never costs a wrong-answer penalty by itself. Once a player answers by voice, the microphone opens by itself on
+ * never costs a wrong-answer penalty by itself. Only 「pass」 and 「跳過」 act at once (Owner 2026-12-22). Once a player answers by voice, the microphone opens by itself on
  * their next turn until they touch the answer box again. The recogniser is the platform's (Apple Speech on iOS, the
  * device's speech service on Android): QuizMan never records, stores or uploads audio. A build without the native
  * module (Expo Go, web) shows no button.
@@ -12,7 +12,7 @@ import type { ExpoSpeechRecognitionModuleType } from 'expo-speech-recognition/bu
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Pressable, StyleSheet } from 'react-native';
 import { create } from 'zustand';
-import { spokenAnswer } from '../lib/duel.logic';
+import { isSpokenSkip, spokenAnswer } from '../lib/duel.logic';
 import { useGameplayReduceMotion } from './play-feedback';
 
 const KEY = require('../../assets/r6/mic-key.webp') as number;
@@ -48,6 +48,7 @@ export function VoiceAnswerButton({
   disabled,
   turn,
   onText,
+  onSkip,
   onNotice,
 }: {
   disabled: boolean;
@@ -55,11 +56,14 @@ export function VoiceAnswerButton({
   turn: string | number;
   /** the recognised words so far (interim results while the player speaks, then the final text) */
   onText(text: string): void;
+  /** saying 「pass」 or 「跳過」 gives the question up; left out where there is nothing to skip */
+  onSkip?(): void;
   onNotice(text: string | null): void;
 }) {
   const [listening, setListening] = useState(false);
-  const live = useRef({ onText, onNotice });
-  live.current = { onText, onNotice };
+  const live = useRef({ onText, onSkip, onNotice });
+  live.current = { onText, onSkip, onNotice };
+  const skip = useRef<ReturnType<typeof setTimeout> | null>(null);
   const available = voiceInputAvailable();
 
   useEffect(() => {
@@ -67,8 +71,22 @@ export function VoiceAnswerButton({
     if (!m) return;
     const subs = [
       m.addListener('result', (e) => {
-        const text = spokenAnswer(e.results[0]?.transcript ?? '');
+        const said = e.results[0]?.transcript ?? '';
+        if (skip.current) clearTimeout(skip.current);
+        skip.current = null;
+        const text = spokenAnswer(said);
         if (text) live.current.onText(text);
+        if (!live.current.onSkip || !isSpokenSkip(said)) return;
+        // a half-heard sentence may only begin with 「跳過」: wait a moment for more words unless this is the last result
+        skip.current = setTimeout(
+          () => {
+            skip.current = null;
+            m.abort();
+            live.current.onText('');
+            live.current.onSkip?.();
+          },
+          e.isFinal ? 0 : 600,
+        );
       }),
       m.addListener('end', () => setListening(false)),
       m.addListener('error', (e) => {
@@ -80,11 +98,20 @@ export function VoiceAnswerButton({
       }),
     ];
     return () => {
+      if (skip.current) clearTimeout(skip.current);
       for (const s of subs) s.remove();
       m.abort();
     };
   }, []);
 
+  // the words belong to the question they were said for
+  useEffect(
+    () => () => {
+      if (skip.current) clearTimeout(skip.current);
+      skip.current = null;
+    },
+    [turn],
+  );
   // a new turn or question stops listening
   useEffect(() => {
     if (disabled && listening) speechModule()?.stop();
@@ -125,7 +152,13 @@ export function VoiceAnswerButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={listening ? '停止語音輸入' : '用說的回答'}
-      accessibilityHint={listening ? undefined : '說出答案，文字會填進答案欄，再按送出'}
+      accessibilityHint={
+        listening
+          ? undefined
+          : onSkip
+            ? '說出答案，文字會填進答案欄，再按送出；說「跳過」就換下一題'
+            : '說出答案，文字會填進答案欄，再按送出'
+      }
       accessibilityState={{ disabled, selected: listening }}
       disabled={disabled}
       onPress={() => {

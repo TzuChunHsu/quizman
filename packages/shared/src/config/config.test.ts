@@ -130,9 +130,8 @@ describe('config contract (T01-12)', () => {
     expect(p.storeProducts.products.map((x: any) => x.kind)).toEqual([
       'STARTER',
       'CLUB_PASS',
-      'BUNDLE',
-      'BUNDLE',
-      ...Array(5).fill('GEM_PACK'),
+      ...Array(4).fill('BUNDLE'),
+      ...Array(7).fill('GEM_PACK'),
     ]);
   });
 

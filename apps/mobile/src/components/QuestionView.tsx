@@ -368,6 +368,7 @@ export function QuestionView({
                   Keyboard.dismiss();
                   onAnswerText(value, false);
                 }}
+                onSkip={() => sendText(true)}
               />
             </>
           )}

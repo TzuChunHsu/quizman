@@ -123,7 +123,7 @@
         "sort": 106,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -183,7 +183,7 @@
         "sort": 109,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -243,7 +243,7 @@
         "sort": 112,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -263,7 +263,7 @@
         "sort": 113,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -283,7 +283,7 @@
         "sort": 114,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP", "EVENT"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -320,7 +320,7 @@
         "sort": 116,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -360,7 +360,7 @@
         "sort": 118,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -495,7 +495,7 @@
         "sort": 207,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -515,7 +515,7 @@
         "sort": 208,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -535,7 +535,7 @@
         "sort": 209,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -555,7 +555,7 @@
         "sort": 210,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -608,7 +608,7 @@
         "sort": 302,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -648,7 +648,7 @@
         "sort": 304,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -688,7 +688,7 @@
         "sort": 306,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -728,7 +728,7 @@
         "sort": 308,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -1459,7 +1459,7 @@
           "emote-pack-stage-players"
         ],
         "currency": "gems",
-        "price": 660,
+        "price": 740,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -1479,7 +1479,7 @@
         "status": "draft",
         "bundle_items": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"],
         "currency": "gems",
-        "price": 450,
+        "price": 470,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -2259,7 +2259,7 @@
         "sort": 1304,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2279,7 +2279,7 @@
         "sort": 1305,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2353,7 +2353,7 @@
         "sort": 1309,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2490,7 +2490,7 @@
         "sort": 1316,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2510,7 +2510,7 @@
         "sort": 1317,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2567,13 +2567,10 @@
         "asset_id": "tug_pet-cat-black",
         "sort": 1320,
         "status": "draft",
-        "currency": "coins",
-        "price": 1800,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 10
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -2607,10 +2604,13 @@
         "asset_id": "tug_pet-cat-tuxedo",
         "sort": 1322,
         "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["STARTER_PACK"]
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
       },
-      "fill": ["unlock_only", "acquisition"]
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -2625,7 +2625,7 @@
         "sort": 1323,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2645,7 +2645,7 @@
         "sort": 1324,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2665,7 +2665,7 @@
         "sort": 1325,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2894,7 +2894,7 @@
         "sort": 1400,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2934,7 +2934,7 @@
         "sort": 1402,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -2954,7 +2954,7 @@
         "sort": 1403,
         "status": "draft",
         "currency": "gems",
-        "price": 280,
+        "price": 320,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -3416,6 +3416,280 @@
         "shop_section": "PERMANENT"
       },
       "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-153",
+        "type": "frame",
+        "name": "櫻珠花圈",
+        "description": "粉櫻纏著枝條，四顆珍珠。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-153",
+        "sort": 500,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-155",
+        "type": "frame",
+        "name": "金橡典藏",
+        "description": "橡葉與橡實的金色雕花。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-155",
+        "sort": 501,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-156",
+        "type": "frame",
+        "name": "赤金海潮",
+        "description": "兩道金浪拍上朱紅。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-156",
+        "sort": 502,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-159",
+        "type": "frame",
+        "name": "翠藤祕境",
+        "description": "藤蔓爬過綠寶石。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-159",
+        "sort": 503,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-156",
+        "type": "nameplate",
+        "name": "翡翠祥雲",
+        "description": "金線勾邊的翡翠雲。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-156",
+        "sort": 504,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-157",
+        "type": "nameplate",
+        "name": "日蝕金環",
+        "description": "黑日外圍一圈火光。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-157",
+        "sort": 505,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-158",
+        "type": "nameplate",
+        "name": "紫霞星雲",
+        "description": "一整片紫色星雲。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-158",
+        "sort": 506,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-159",
+        "type": "nameplate",
+        "name": "沙海銀河",
+        "description": "沙丘上空的銀河。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-159",
+        "sort": 507,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-160",
+        "type": "nameplate",
+        "name": "稜光水晶",
+        "description": "水晶折出七色光。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-160",
+        "sort": 508,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-161",
+        "type": "nameplate",
+        "name": "銀河之心",
+        "description": "旋臂繞著金色核心。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-161",
+        "sort": 509,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-162",
+        "type": "nameplate",
+        "name": "星鯨",
+        "description": "星座連成的鯨魚尾鰭。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-162",
+        "sort": 510,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-163",
+        "type": "nameplate",
+        "name": "晨曦聖光",
+        "description": "雲層後面的金色日輪。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-163",
+        "sort": 511,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-166",
+        "type": "nameplate",
+        "name": "獅子座",
+        "description": "金線描出的獅子星座。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-166",
+        "sort": 512,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-190",
+        "type": "nameplate",
+        "name": "銀河沙漏",
+        "description": "沙漏裡裝著一條銀河。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-190",
+        "sort": 513,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_achievements",
@@ -7025,17 +7299,38 @@
         "id": "quizman.club.30d",
         "kind": "CLUB_PASS",
         "label": "俱樂部月卡",
-        "note": "賓士貓只送給俱樂部成員",
+        "note": "黑貓只送給俱樂部成員",
         "gems": 100,
         "bonus_gems": 200,
         "coins": 0,
         "credits": 0,
-        "items": ["tug-pet-cat-tuxedo"],
+        "items": ["tug-pet-cat-black"],
         "pass_days": 30,
         "purchase_limit": 0,
-        "ref_twd": 120,
+        "ref_twd": 150,
         "recommended": false,
         "sort": 20,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.cafe",
+        "kind": "BUNDLE",
+        "label": "咖啡廳野餐籃",
+        "note": "缺柯基幣就買這個，可以重複買",
+        "gems": 200,
+        "bonus_gems": 0,
+        "coins": 2500,
+        "credits": 10,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 0,
+        "ref_twd": 100,
+        "recommended": false,
+        "sort": 30,
         "status": "draft"
       }
     },
@@ -7046,17 +7341,17 @@
         "id": "quizman.pack.pals",
         "kind": "BUNDLE",
         "label": "夥伴出場包",
-        "note": "兩隻史詩夥伴一起上場",
+        "note": "一狗一貓一起上場",
         "gems": 600,
         "bonus_gems": 0,
         "coins": 2000,
         "credits": 5,
-        "items": ["tug-pet-samoyed", "tug-pet-cat-ragdoll"],
+        "items": ["tug-pet-samoyed", "tug-pet-cat-calico"],
         "pass_days": 0,
         "purchase_limit": 1,
         "ref_twd": 170,
         "recommended": false,
-        "sort": 30,
+        "sort": 40,
         "status": "draft"
       }
     },
@@ -7066,18 +7361,39 @@
       "item": {
         "id": "quizman.pack.collector",
         "kind": "BUNDLE",
-        "label": "收藏家豪華箱",
-        "note": "三隻史詩夥伴加滿滿汪鑽",
+        "label": "夜市豐收籃",
+        "note": "三隻夥伴加滿滿汪鑽",
         "gems": 1250,
         "bonus_gems": 350,
         "coins": 6000,
         "credits": 20,
-        "items": ["tug-pet-dalmatian", "tug-pet-cat-siamese", "tug-pet-cat-sphynx"],
+        "items": ["tug-pet-dalmatian", "tug-pet-husky", "tug-pet-cat-tabby"],
         "pass_days": 0,
         "purchase_limit": 1,
         "ref_twd": 330,
         "recommended": false,
-        "sort": 40,
+        "sort": 50,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.royal",
+        "kind": "BUNDLE",
+        "label": "皇家典藏箱",
+        "note": "兩件傳說造型只在這裡拿得到",
+        "gems": 2700,
+        "bonus_gems": 900,
+        "coins": 10000,
+        "credits": 30,
+        "items": ["frame-legendary-156", "nameplate-legendary-190"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 670,
+        "recommended": false,
+        "sort": 60,
         "status": "draft"
       }
     },
@@ -7098,7 +7414,7 @@
         "purchase_limit": 1,
         "ref_twd": 33,
         "recommended": false,
-        "sort": 50,
+        "sort": 70,
         "status": "draft"
       }
     },
@@ -7119,7 +7435,7 @@
         "purchase_limit": 1,
         "ref_twd": 100,
         "recommended": false,
-        "sort": 60,
+        "sort": 80,
         "status": "draft"
       }
     },
@@ -7140,7 +7456,7 @@
         "purchase_limit": 1,
         "ref_twd": 170,
         "recommended": true,
-        "sort": 70,
+        "sort": 90,
         "status": "draft"
       }
     },
@@ -7161,7 +7477,7 @@
         "purchase_limit": 1,
         "ref_twd": 330,
         "recommended": false,
-        "sort": 80,
+        "sort": 100,
         "status": "draft"
       }
     },
@@ -7174,7 +7490,7 @@
         "label": "汪鑽 2,700",
         "note": "",
         "gems": 2700,
-        "bonus_gems": 2700,
+        "bonus_gems": 1350,
         "coins": 0,
         "credits": 0,
         "items": [],
@@ -7182,7 +7498,49 @@
         "purchase_limit": 1,
         "ref_twd": 670,
         "recommended": false,
-        "sort": 90,
+        "sort": 110,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.7200",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 7,200",
+        "note": "",
+        "gems": 7200,
+        "bonus_gems": 2200,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 1690,
+        "recommended": false,
+        "sort": 120,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.15000",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 15,000",
+        "note": "",
+        "gems": 15000,
+        "bonus_gems": 3000,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 3290,
+        "recommended": false,
+        "sort": 130,
         "status": "draft"
       }
     },

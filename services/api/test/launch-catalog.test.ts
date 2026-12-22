@@ -58,7 +58,7 @@ describe('launch catalog', () => {
     const parsed = ManifestZ.parse(manifest);
     const report = await validateManifest(parsed, 'warn');
     expect(report.errors).toEqual([]);
-    expect(parsed.storeSkus).toHaveLength(18);
-    expect(parsed.shopItems.filter((s) => s.type === 'tug_pet')).toHaveLength(26);
+    expect(parsed.storeSkus).toHaveLength(26);
+    expect(parsed.shopItems.filter((s) => s.type === 'tug_pet')).toHaveLength(22);
   });
 });

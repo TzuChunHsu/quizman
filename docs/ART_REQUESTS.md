@@ -42,6 +42,38 @@ at least 520 px wide, empty; the app writes the level in its exact middle. Same 
 > has a raised double rim and a completely plain flat gold centre. Warm painted cartoon style, dark brown outline,
 > transparent background. No text, no human arms, no raised arms, no fingers.
 
+## A2. Cats sit, drawn again (second priority)
+
+A cat **never** stands or walks on two legs and never holds its paws out in the air. In the shop picture it simply sits,
+like the delivered `tug_pet-cat-black`, `-orange`, `-tabby` and `-calico`: bottom on the ground, both front paws on the
+ground, tail resting, looking to the right, no rope. While it pulls it stays seated and only the two front paws lift.
+
+| File                        | Size                  | What is wrong now           | What we need                                                   |
+| --------------------------- | --------------------- | --------------------------- | -------------------------------------------------------------- |
+| `tug_pet-cat-ragdoll`       | 512×512, transparent  | Stands on two legs          | The sitting pose above                                         |
+| `tug_pet-cat-siamese`       | 512×512, transparent  | Stands on two legs          | The sitting pose above                                         |
+| `tug_pet-cat-sphynx`        | 512×512, transparent  | Stands on two legs          | The sitting pose above                                         |
+| `tug_pet-cat-tuxedo`        | 512×512, transparent  | Stands on two legs          | The sitting pose above                                         |
+| `tug_pet-cat-tuxedo.sprite` | 4096×512, transparent | Stands on two legs, 8 poses | All eight poses again, seated, like `tug_pet-cat-black.sprite` |
+
+Until then these four stay drafts and are not sold or packed. For every cat the app skips poses 6 and 7, which lift it
+off the ground, and shows a seated pose instead.
+
+**Prompt to copy** (attach `tug_pet-cat-black.png` as the pose reference)
+
+> A [ragdoll cat with blue eyes / Siamese cat with blue eyes / pink hairless sphynx cat / tuxedo cat, black with a white
+>
+> > chest and white paws] sitting on the ground in a natural cat pose, three-quarter side view facing right, exactly the
+> > pose of the reference: bottom on the ground, both front paws on the ground, tail resting behind. Red bow tie. Warm
+> > painted cartoon style, dark brown outline, transparent background. Not standing, no raised paws, no rope, no text.
+
+## A3. Legendary frames with a bad cut-out
+
+The live legendary frames were cut out by a tool, and dark ones kept a ragged black edge, which shows on every light
+background. Of eight looked at, `frame-legendary-154`, `-158` and `-164` have the edge and `-157` sits off centre with a
+quarter of the picture empty. Please check 160–163 and 165–200 the same way. Needed: 1024×1024, transparent, a clean soft
+edge, glow fading to nothing, the ring centred, opening 800 px wide. They stay locked until then.
+
 ## B. Achievement badges by difficulty (4 frames, 28 emblems)
 
 All 120 goals share 28 subjects. The app puts one emblem into the frame of the goal's difficulty and prints the number
@@ -162,14 +194,11 @@ banner 1200×480 with two empty round places at (210, 240) and (990, 240), radiu
 
 ### C3. Store page
 
-| File                  | Size                 | Content                                                                                         |
-| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
-| `pack-starter-hero`   | 1200×480, opaque     | 黃金獵犬 jumping out of an open gift crate, 汪鑽 and 柯基幣 flying, red and gold, left 45% calm |
-| `pack-club-hero`      | 1200×480, opaque     | 賓士貓 in a velvet club lounge, a stack of 汪鑽, blue and silver, left 45% calm                 |
-| `pack-pals-hero`      | 1200×480, opaque     | 薩摩耶 and 布偶貓 back to back on a violet stage                                                |
-| `pack-collector-hero` | 1200×480, opaque     | 大麥町, 暹羅貓 and 無毛貓 on a three-step podium with an open treasure chest                    |
-| `gems-pile-{1..5}`    | 512×512, transparent | 汪鑽 in five amounts: one, a handful, a bag, a chest, an overflowing chest                      |
-| `club-badge`          | 256×256, transparent | Small club crest with a corgi head, readable at 24 px                                           |
+The seven 汪鑽 piles and five pack covers from `11_shop_visual` and the club corgi with its card are in the app.
+
+| File         | Size                 | Content                                               |
+| ------------ | -------------------- | ----------------------------------------------------- |
+| `club-badge` | 256×256, transparent | Small club crest with a corgi head, readable at 24 px |
 
 ## D. Tug-of-war animals, second series (8 animals, two files each)
 
@@ -207,6 +236,7 @@ records the point. So:
 - Painted, dark brown outline 5 to 6 px, warm light from the upper left. Red bow tie only; the app does not recolour it.
 - No headset, hat, prop, text, ground, shadow, dust or speed lines. Clean transparent edge, no white fringe.
 - Dogs hold the rope in the mouth. Cats and every other animal never bite it: they use the front paws.
+- Cats sit in every pose and never stand on two legs (part A2).
 
 **The eight poses, in order**
 

@@ -16,10 +16,7 @@ export const BUNDLED_ART = [
   'tug_pet-cat-tabby',
   'tug_pet-cat-black',
   'tug_pet-cat-calico',
-  'tug_pet-cat-tuxedo',
-  'tug_pet-cat-ragdoll',
-  'tug_pet-cat-siamese',
-  'tug_pet-cat-sphynx',
+  // left out until they are redrawn sitting (docs/ART_REQUESTS.md A2): cat-tuxedo, cat-ragdoll, cat-siamese, cat-sphynx
   'tug_pet-black-bear',
   'tug_pet-leopard-cat',
   'tug_pet-capybara',

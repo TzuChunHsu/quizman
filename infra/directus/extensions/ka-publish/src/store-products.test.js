@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BUNDLED_ART } from './bundled-art.js';
-import { launchProducts, launchReport, launchShop } from './launch.js';
+import { launchProducts, launchReport, launchShop, relabelShop } from './launch.js';
 import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
 
 const row = (o = {}) => ({
@@ -97,7 +97,50 @@ test('全部上架 approves what has a picture and leaves the rest as drafts', (
   assert.match(text, /flags\.missions/);
 });
 
-test('the bundled art list names every animal the app ships', () => {
+test('全部上架 gives the imported rows their names and new prices, and leaves what the Owner typed', () => {
+  const seeds = JSON.parse(readFileSync(new URL('../../../schema/seed-items.json', import.meta.url), 'utf8'))
+    .items.filter((s) => s.collection === 'ka_shop_items')
+    .map((s) => s.item);
+  const r = (id, type, rarity, name, o = {}) => ({
+    id,
+    type,
+    rarity,
+    name,
+    status: 'approved',
+    price_version: 1,
+    ...o,
+  });
+  const gems = (price) => ({ currency: 'gems', price });
+  const out = relabelShop(
+    [
+      r('nameplate-legendary-162', 'nameplate', 'legendary', 'Nameplate Legendary 162', { unlock_only: true }),
+      r('frame-legendary-156', 'frame', 'legendary', 'Frame Legendary 156', { unlock_only: true }),
+      r('frame-legendary-164', 'frame', 'legendary', 'Frame Legendary 164', { unlock_only: true }),
+      r('avatar-food-101', 'avatar', 'common', 'Avatar Food 101', { currency: 'coins', price: 300 }),
+      r('bg', 'profile_background', 'common', 'Profile Bg Pb 13'),
+      r('frame-city', 'frame', 'epic', '城市夜框', gems(220)),
+      r('frame-mine', 'frame', 'epic', '我改過的', gems(240)),
+      r('frame-old', 'frame', 'epic', 'Frame Epic 105', { ...gems(220), status: 'retired' }),
+    ],
+    seeds,
+  );
+  const by = Object.fromEntries(out.map((x) => [x.id, x.patch]));
+  assert.equal(by['nameplate-legendary-162'].name, '星鯨');
+  assert.equal(by['nameplate-legendary-162'].price, 680);
+  assert.equal(by['nameplate-legendary-162'].unlock_only, false);
+  assert.deepEqual(by['nameplate-legendary-162'].acquisition, ['SHOP']);
+  // only in 皇家典藏箱: named, never priced
+  assert.equal(by['frame-legendary-156'].unlock_only, true);
+  assert.equal(by['frame-legendary-156'].price, undefined);
+  assert.deepEqual(by['frame-legendary-164'], { name: '傳說頭像框 164' });
+  assert.deepEqual(by['avatar-food-101'], { name: '美食頭像 101' });
+  assert.equal(by.bg.name, '普通玩家檔案背景 13');
+  assert.deepEqual(by['frame-city'], { price: 260, price_version: 2 });
+  assert.equal(by['frame-mine'], undefined);
+  assert.equal(by['frame-old'], undefined);
+});
+
+test('the bundled art list names every animal the app ships, except the cats that wait for a redraw', () => {
   const src = readFileSync(
     new URL('../../../../../packages/shared/src/cosmetics/tug-pets.ts', import.meta.url),
     'utf8',
@@ -105,6 +148,6 @@ test('the bundled art list names every animal the app ships', () => {
   const pets = [...src.matchAll(/\['([\w-]+)', '/g)].map((m) => `tug_pet-${m[1]}`);
   assert.deepEqual(
     BUNDLED_ART.filter((a) => a.startsWith('tug_pet-')),
-    pets,
+    pets.filter((a) => !/cat-(tuxedo|ragdoll|siamese|sphynx)$/.test(a)),
   );
 });

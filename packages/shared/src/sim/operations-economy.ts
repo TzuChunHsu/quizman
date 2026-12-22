@@ -328,7 +328,7 @@ export function simulateOperations(
 /** Budget bands of operations-ready §3 (柯基幣 per day) and the free 汪鑽 target of docs/ECONOMY_CATALOG.md. */
 export const OPS_BUDGET = {
   normal: { min: 300, max: 450 },
-  // 18 games a day buys the whole 柯基幣 catalog (about 52,700) in roughly one 60-day season
-  heavy: { max: 1300 },
-  freeGemsPer30Days: 210,
+  // the live 柯基幣 catalog is about 290,000 (2026-12-22), so even 18 games a day never run out of things to buy
+  heavy: { max: 1500 },
+  freeGemsPer30Days: 180,
 } as const;

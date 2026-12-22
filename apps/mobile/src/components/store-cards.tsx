@@ -14,6 +14,26 @@ import { CosmeticImage } from './cosmetics';
 import { ResourceIcon } from './icons';
 import { Button } from './ui';
 
+/** The seven pictures drawn for the 汪鑽 packs (art folder 11_shop_visual): the bigger the pack, the richer the pile. */
+const GEM_PILES: readonly (readonly [atLeast: number, art: number])[] = [
+  [15000, require('../../assets/store/gems-7.webp') as number],
+  [7200, require('../../assets/store/gems-6.webp') as number],
+  [2700, require('../../assets/store/gems-5.webp') as number],
+  [1250, require('../../assets/store/gems-4.webp') as number],
+  [600, require('../../assets/store/gems-3.webp') as number],
+  [330, require('../../assets/store/gems-2.webp') as number],
+  [0, require('../../assets/store/gems-1.webp') as number],
+];
+/** The cover of each pack; one the CMS adds later shows its animals alone. */
+const COVERS: Readonly<Record<string, number>> = {
+  'quizman.starter.icebreaker': require('../../assets/store/pack-starter.webp') as number,
+  'quizman.pack.cafe': require('../../assets/store/pack-cafe.webp') as number,
+  'quizman.pack.pals': require('../../assets/store/pack-party.webp') as number,
+  'quizman.pack.collector': require('../../assets/store/pack-night-market.webp') as number,
+  'quizman.pack.royal': require('../../assets/store/pack-royal.webp') as number,
+};
+const CLUB_ART = require('../../assets/round2/studio-club-pass.webp') as number;
+
 type Tone = 'starter' | 'club' | 'bundle';
 const TONE: Record<Tone, { back: string; edge: string; flag: string; flagText: string }> = {
   starter: { back: '#7A2418', edge: '#FFC93C', flag: '#FFC93C', flagText: '#4A2300' },
@@ -33,15 +53,31 @@ export function StoreTitle() {
 /** The animals of a pack, side by side on the floor. */
 function Stage({ row, tone }: { row: GemPackRow; tone: Tone }) {
   const pets = (row.extras?.items ?? []).filter((i) => i.type === 'tug_pet');
-  const size = pets.length > 2 ? 104 : pets.length > 1 ? 122 : 136;
+  if (tone === 'club')
+    return (
+      <View style={[s.stage, { height: 190, alignItems: 'flex-start' }]}>
+        <Image source={CLUB_ART} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <Image source={RANK_UP_BURST} style={s.clubGlow} contentFit="contain" accessible={false} />
+        <View style={[s.pets, { marginLeft: 14 }]}>
+          {pets.map((p) => (
+            <View key={p.itemId} style={{ width: 118, height: 118 }}>
+              <CosmeticImage type="tug_pet" assetId={p.assetId} art={p.art ?? undefined} cdn={row.extras?.cdn} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  const cover = COVERS[row.product_id];
+  const size = cover ? (pets.length > 2 ? 76 : pets.length > 1 ? 96 : 128) : pets.length > 2 ? 104 : 126;
   return (
-    <View style={s.stage}>
+    <View style={[s.stage, cover ? { height: 196 } : null]}>
       <Image source={ARENA_MAIN} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: TONE[tone].back, opacity: 0.55 }]} />
       <Image source={RANK_UP_BURST} style={s.burst} contentFit="contain" accessible={false} />
-      <View style={[s.pets, pets.length > 1 && { gap: pets.length > 2 ? 4 : 18 }]}>
-        {pets.map((p) => (
-          <View key={p.itemId} style={{ width: size, height: size }}>
+      <View style={[s.pets, !cover && pets.length > 1 && { gap: pets.length > 2 ? 4 : 18 }]}>
+        {cover ? <Image source={cover} style={s.cover} contentFit="contain" accessible={false} /> : null}
+        {pets.map((p, i) => (
+          <View key={p.itemId} style={{ width: size, height: size, marginLeft: cover && i ? -size * 0.36 : 0 }}>
             <CosmeticImage type="tug_pet" assetId={p.assetId} art={p.art ?? undefined} cdn={row.extras?.cdn} />
           </View>
         ))}
@@ -51,13 +87,13 @@ function Stage({ row, tone }: { row: GemPackRow; tone: Tone }) {
 }
 
 function Thing({ item, cdn }: { item: StoreItem; cdn?: string }) {
-  const art = item.type === 'avatar' || item.type === 'frame' || item.type === 'tug_pet';
+  const art = ['avatar', 'frame', 'tug_pet', 'nameplate'].includes(item.type);
   return (
     <View style={s.thing} accessible accessibilityLabel={item.name}>
-      <View style={s.thingArt}>
+      <View style={[s.thingArt, item.type === 'nameplate' && { width: 84, height: 40, marginVertical: 6 }]}>
         {art ? (
           <CosmeticImage
-            type={item.type as 'avatar' | 'frame' | 'tug_pet'}
+            type={item.type as 'avatar' | 'frame' | 'tug_pet' | 'nameplate'}
             assetId={item.assetId}
             art={item.art ?? undefined}
             cdn={cdn}
@@ -233,8 +269,16 @@ export function GemPackGrid({
                 pressed && { transform: [{ translateY: 3 }] },
               ]}
             >
-              <ResourceIcon kind="gems" size={r.gems >= 1000 ? 66 : r.gems >= 300 ? 56 : 46} />
-              <Text style={s.gemCount}>{n(r.gems)}</Text>
+              <Image
+                source={GEM_PILES.find(([atLeast]) => r.gems >= atLeast)![1]}
+                style={s.chest}
+                contentFit="contain"
+                accessible={false}
+              />
+              <View style={s.gemRow}>
+                <ResourceIcon kind="gems" size={24} />
+                <Text style={s.gemCount}>{n(r.gems)}</Text>
+              </View>
               <Text style={[s.first, !bonus && { opacity: 0 }]}>首購 +{n(bonus)}</Text>
               <View style={s.priceKey}>
                 <Text style={s.priceText}>{price(r) || '—'}</Text>
@@ -254,7 +298,9 @@ const s = StyleSheet.create({
   card: { borderRadius: 24, borderWidth: 3, overflow: 'hidden' },
   stage: { height: 156, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   burst: { position: 'absolute', width: 300, height: 300, top: -70, opacity: 0.55 },
-  pets: { flexDirection: 'row', justifyContent: 'center', marginBottom: 6 },
+  clubGlow: { position: 'absolute', width: 210, height: 210, left: -32, top: 14, opacity: 0.9 },
+  pets: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginBottom: 6 },
+  cover: { width: 176, height: 184 },
   flag: {
     position: 'absolute',
     left: 0,
@@ -328,6 +374,8 @@ const s = StyleSheet.create({
     borderColor: '#5F82C4',
     backgroundColor: '#1C3260',
   },
+  chest: { width: '100%', height: 96 },
+  gemRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   gemCount: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 30 },
   first: { color: '#FFD36B', fontWeight: '800', fontSize: 13, lineHeight: 18 },
   priceKey: { alignSelf: 'stretch', marginTop: 4, borderRadius: 13, backgroundColor: '#FFC93C', paddingVertical: 6 },

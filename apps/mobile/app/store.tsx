@@ -285,7 +285,7 @@ export default function StoreScreen() {
                 key={r.product_id}
                 row={r}
                 tone="bundle"
-                kicker="限購一次"
+                kicker={r.extras?.bonusGems || r.extras?.items?.length ? '限購一次' : '可以重複買'}
                 price={price(r)}
                 disabled={!available(r)}
                 busy={busy === r.product_id}

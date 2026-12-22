@@ -10,7 +10,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ropeShare } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { RANK_UP_BURST } from '../lib/brand-art';
-import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, tugPet, tugPit, type TugPet } from '../lib/tug-pets';
+import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, petPose, tugPet, tugPit, type TugPet } from '../lib/tug-pets';
 import { hitTug, ropeSegments, stepTug, TUG_START, tugPose, type TugPhase, type TugWorld } from '../lib/tug.logic';
 import { DISPLAY_FONT } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
@@ -18,9 +18,8 @@ import { useArenaMotion } from './ArenaMotion';
 export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3 };
 
 const FRAME_MS = 42;
-/** the rope is drawn thicker than in the art, with a dark edge, so it reads on every ground and on small screens */
-const ROPE_SCALE = 1.75;
-const ROPE_EDGE = 1.3;
+/** the rope is drawn thicker than in the poses, so it reads on every ground and on small screens */
+const ROPE_SCALE = 1.9;
 /** the ground line of every pose, as a share of the pose */
 const FEET = 462 / 512;
 
@@ -110,7 +109,10 @@ export function TugOfWar({
   const size = height * 1.3;
   const top = height * 0.95 - size * FEET;
   const pets = [tugPet(outfit), tugPet(rivalOutfit, true)] as const;
-  const poses = [tugPose('mine', now, phase, hot), tugPose('theirs', now, phase, hot)] as const;
+  const poses = [
+    petPose(pets[0], tugPose('mine', now, phase, hot)),
+    petPose(pets[1], tugPose('theirs', now, phase, hot)),
+  ] as const;
   const grips = [pets[0].grip[poses[0]] ?? HOLD, pets[1].grip[poses[1]] ?? HOLD] as const;
   // the rope's length never changes, so the animals follow the knot
   const half = Math.max(24, Math.min(190, width / 2 - 2 - size * 0.76, ROPE_STRIP.width * ROPE_SCALE * size * 0.49));
@@ -153,20 +155,6 @@ export function TugOfWar({
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Paws at={a.x - grips[0].x * size + size * 0.16} way={-1} top={height * 0.93} w={now} on={poses[0] === 5} />
           <Paws at={b.x + grips[1].x * size - size * 0.16} way={1} top={height * 0.93} w={now} on={poses[1] === 5} />
-          {rope.map((p, i) => (
-            <View
-              key={`edge-${i}`}
-              style={{
-                position: 'absolute',
-                left: p.left - 1,
-                top: p.top - thick / 2 - ROPE_EDGE,
-                width: p.length + 2,
-                height: thick + ROPE_EDGE * 2,
-                backgroundColor: '#2A1405',
-                transform: [{ rotate: `${p.turn}deg` }],
-              }}
-            />
-          ))}
           {rope.map((p, i) => (
             <View
               key={i}

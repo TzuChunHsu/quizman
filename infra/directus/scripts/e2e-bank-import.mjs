@@ -131,6 +131,12 @@ async function stage() {
   }
   await mkdir(join(dir, 'schema'), { recursive: true });
   await writeFile(join(dir, 'schema', 'collections.json'), JSON.stringify(schema));
+  // one row of the seed file: enough to see the launch give an imported picture its name and price
+  const seeds = JSON.parse(await readFile(resolve(import.meta.dirname, '../schema/seed-items.json'), 'utf8')).items;
+  await writeFile(
+    join(dir, 'schema', 'seed-items.json'),
+    JSON.stringify({ items: seeds.filter((s) => s.item.id === 'nameplate-legendary-162') }),
+  );
   await writeFile(join(dir, 'schema', 'dashboards.json'), JSON.stringify({ dashboards: [] }));
 }
 const env = {
@@ -293,6 +299,16 @@ try {
   await item('title-e2e', 'title', 'title-e2e');
   await item('tug-pet-golden', 'tug_pet', 'tug_pet-golden');
   await item('answer-e2e', 'answer_effect', 'answer_effect-e2e');
+  // a live row of the art import: gets its name and price from the seed file (launch.js relabelShop)
+  await ok('PATCH', '/items/ka_shop_items/nameplate-legendary-162', {
+    name: 'Nameplate Legendary 162',
+    price: null,
+    currency: null,
+    shop_section: null,
+    unlock_only: true,
+    acquisition: ['ACHIEVEMENT'],
+    status: 'approved',
+  });
   const product = { id: 'quizman.e2e', kind: 'STARTER', label: '首儲', gems: 150, items: ['tug-pet-golden'] };
   assert.equal((await call('POST', '/items/ka_store_products', { ...product, items: ['nope'] })).status >= 400, true);
   await ok('POST', '/items/ka_store_products', product);
@@ -317,7 +333,13 @@ try {
   console.log(launched.report);
   assert.equal(
     sql(`select string_agg(id || ':' || status, ',' order by id) from ka_shop_items`),
-    'answer-e2e:draft,title-e2e:approved,tug-pet-golden:approved',
+    'answer-e2e:draft,nameplate-legendary-162:approved,title-e2e:approved,tug-pet-golden:approved',
+  );
+  assert.equal(
+    sql(
+      `select name || ':' || price || ':' || currency || ':' || unlock_only || ':' || price_version from ka_shop_items where id = 'nameplate-legendary-162'`,
+    ),
+    '星鯨:680:gems:false:2',
   );
   assert.equal(sql(`select status from ka_store_products`), 'approved');
   assert.equal(sql(`select status from ka_achievements`), 'approved');

@@ -149,7 +149,15 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
         budget: kb(10, 20, 50),
         use: ['equipped', 'match'],
       },
-      { name: 'full', width: 1200, height: 240, derive: 'resize', budget: kb(50, 80, 200), use: ['detail'] },
+      // the whole picture, used everywhere: the scene is painted on the right half, which no cut shows (2026-12-22)
+      {
+        name: 'full',
+        width: 1200,
+        height: 240,
+        derive: 'resize',
+        budget: kb(50, 80, 200),
+        use: ['list', 'detail', 'equipped', 'match'],
+      },
       {
         name: 'preview_long',
         width: 582,

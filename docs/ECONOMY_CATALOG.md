@@ -12,18 +12,18 @@ until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 
 ## Prices by type and rarity (Owner-approved starting prices)
 
-| Type               | Common                       | Rare         | Epic     | Legendary        |
-| ------------------ | ---------------------------- | ------------ | -------- | ---------------- |
-| avatar             | 300 柯基幣 (經典柯基 free)   | 1,200 柯基幣 | 180 汪鑽 | achievement-only |
-| frame              | 300 柯基幣 (經典銀環 free)   | 1,500 柯基幣 | 220 汪鑽 | achievement-only |
-| nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 220 汪鑽 | achievement-only |
-| title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                |
-| emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                |
-| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | —                |
-| battle background  | —                            | 2,200 柯基幣 | 320 汪鑽 | —                |
-| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                |
-| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                |
-| victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                |
+| Type               | Common                       | Rare         | Epic     | Legendary                |
+| ------------------ | ---------------------------- | ------------ | -------- | ------------------------ |
+| avatar             | 300 柯基幣 (經典柯基 free)   | 1,200 柯基幣 | 200 汪鑽 | achievement-only         |
+| frame              | 300 柯基幣 (經典銀環 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
+| nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
+| title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                        |
+| emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                        |
+| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | —                        |
+| battle background  | —                            | 2,200 柯基幣 | 320 汪鑽 | —                        |
+| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                        |
+| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                        |
+| victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                        |
 
 Home themes were retired on 2026-12-21 (Owner; migration 0063): not sold, not stored, not in the app.
 
@@ -46,8 +46,8 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 
 | Bundle                                              | Parts                                                | Sum      | Price        |
 | --------------------------------------------------- | ---------------------------------------------------- | -------- | ------------ |
-| 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (180 + 220 + 220 + 260 汪鑽)            | 880 汪鑽 | **660 汪鑽** |
-| 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (180 汪鑽 + 4,200 柯基幣 ≈ 600 汪鑽) | 600 汪鑽 | **450 汪鑽** |
+| 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (200 + 260 + 260 + 260 汪鑽)            | 980 汪鑽 | **740 汪鑽** |
+| 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (200 汪鑽 + 4,200 柯基幣 ≈ 620 汪鑽) | 620 汪鑽 | **470 汪鑽** |
 
 幾何霓虹柯基 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).
@@ -56,35 +56,46 @@ past, so the shelf never lists it).
 
 `docs/MONETIZATION_PLAN.md` lists them; they are edited in the CMS collection `ka_store_products`.
 
-## Review of the whole economy (2026-12-22)
+## Review of the whole economy (2026-12-22, second pass: priced for revenue)
 
-| Question                                   | Finding                                                                                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does free income stay in budget?           | Normal player 394 柯基幣 a day (target 300–450) and 205 汪鑽 a month (target about 210). An 18-game-a-day player gets 1,303, 3 over the 1,300 guide       |
-| What did rewards for all achievements add? | About 11 柯基幣 a day and 11 汪鑽 a month for a normal player                                                                                             |
-| Is there enough to buy?                    | 27 more products are drafts with prices; 30 older drafts wait for art. A normal player needs months for the 柯基幣 goods, so no new free source is needed |
-| Is paid clearly better than free?          | A month of the pass is 1,200 汪鑽, about 6 times what a normal player earns free, at 3 times the value of a plain pack                                    |
-| Largest risk                               | The doubled first purchase and the packs let one player collect about 12,500 汪鑽 once. Keep adding epic products every month                             |
+What the live CMS really holds, read on 2026-12-22:
+
+| Shelf                 | Items on sale | Cost of everything |
+| --------------------- | ------------- | ------------------ |
+| 柯基幣 (common, rare) | 406           | 288,100 柯基幣     |
+| 汪鑽 (epic)           | 114           | 24,880 汪鑽        |
+| Legendary, 汪鑽       | **0 of 96**   | none could be got  |
+
+Findings and what changed:
+
+1. **Nothing expensive was for sale.** 93 legendary frames and nameplates were drawn, approved and locked. Fourteen now
+   open: twelve at 680 汪鑽 and two only in 皇家典藏箱. The rest come out a few a month, which gives payers a reason to
+   return. Three legendary items stay achievement-only.
+2. **The 柯基幣 catalog is five times larger than this file said** (it said 52,700). Free players cannot run out, so the
+   柯基幣 side can stay generous and carry the ads: free 柯基幣 ad 40 → 60 and 2 → 3 a day, doubled result 2 → 3 a day.
+3. **汪鑽 were given away too fast to the players most likely to pay.** A player with 18 games a day got 685 a month
+   free, more than the NT$170 pack. Ranked chests, the daily chest and the daily 汪鑽 ad pay a little less: 533 now. A
+   normal player goes from 205 to 170.
+4. **Epic prices rise a little** (avatar 180 → 200, frame and nameplate 220 → 260, animals 280 → 320), so the NT$100
+   pack buys one with little left over.
+
+| Player                       | 柯基幣 a day | Free 汪鑽 a month | What that buys                                                       |
+| ---------------------------- | ------------ | ----------------- | -------------------------------------------------------------------- |
+| normal, 4–5 games, a few ads | 406          | 170               | a common item a day or a rare one every 4 days; an epic in 5–8 weeks |
+| heavy, 18 games, every ad    | 1,429        | 533               | a rare item a day; two epics a month, or a legendary in 6 weeks      |
+| normal with the monthly pass | 506          | 1,370             | two legendaries, or five epics, a month                              |
+
+These are model figures (`reports/operations-economy.md`, seed 20261218, 84 days), not player data.
 
 ## Free 汪鑽
 
-About 210 汪鑽 a month is the design target for a player who logs in most days. `reports/operations-economy.md`
-(`pnpm simulate`) gives the modelled figures: weekly supply, the daily chest of the missions (3 汪鑽), the weekly chest
-(20 汪鑽), the daily 汪鑽 ad (5) and epic and rare achievements.
+About 180 汪鑽 a month is the design target for a player who logs in most days (`OPS_BUDGET.freeGemsPer30Days`). Raise it
+before raising anything else if new players leave without ever owning an epic item.
 
 ## Daily 柯基幣 budget (§3)
 
-Target: a normal player earns about 300–450 柯基幣 a day and a heavy player at most about 1,300, so 18 games a day buy
-the whole 柯基幣 catalog (about 52,700) in a little under one 60-day season. The latest model run
-(`reports/operations-economy.md`, seed 20261218, 84 days):
-
-| Profile                                | 柯基幣 per day | Free 汪鑽 per 30 days | Days to buy every 柯基幣 item |
-| -------------------------------------- | -------------- | --------------------- | ----------------------------- |
-| normal (≈ 4–5 games, a few ads)        | 383 (within)   | 194                   | about 138                     |
-| heavy (≈ 18 games, every ad placement) | 1,290 (within) | 673                   | about 41                      |
-
-The heavy profile sits at the limit. If the catalog does not grow each season, lower `rewards.rankedDailyCap` or
-`shop.ads.placements.resultCoinsDouble.perDay` before adding another source.
+Target: 300–450 柯基幣 a day for a normal player and at most 1,500 for a heavy one. At 1,500 a day the live 柯基幣
+catalog still lasts more than six months.
 
 ## Rewards for playing
 
@@ -105,8 +116,9 @@ three levels away.
 
 ### Tug-of-war animals
 
-26 animals ship with the app: 5 level rewards, 2 that come only with a store product (黃金獵犬 with the first purchase, 賓士貓
-with the club pass) and 19 for sale. Common 600 and rare 1,800 柯基幣, epic 280 汪鑽.
+26 animals ship with the app: 5 level rewards, 2 that come only with a store product (黃金獵犬 with the first purchase, 黑貓
+with the club pass), 15 for sale, and four cats that stay drafts until they are redrawn sitting (賓士貓, 布偶貓, 暹羅貓 and
+無毛貓, ART_REQUESTS A2). Common 600 and rare 1,800 柯基幣, epic 320 汪鑽.
 
 ### Ranked season rewards (`rewards.season`)
 

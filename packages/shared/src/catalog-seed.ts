@@ -26,19 +26,19 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
   avatar: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1200 },
-    epic: { currency: 'gems', price: 180 },
+    epic: { currency: 'gems', price: 200 },
     legendary: null,
   },
   frame: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1500 },
-    epic: { currency: 'gems', price: 220 },
+    epic: { currency: 'gems', price: 260 },
     legendary: null,
   },
   nameplate: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1500 },
-    epic: { currency: 'gems', price: 220 },
+    epic: { currency: 'gems', price: 260 },
     legendary: null,
   },
   title: { common: { currency: 'coins', price: 200 }, rare: { currency: 'coins', price: 800 } },
@@ -66,7 +66,7 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
   tug_pet: {
     common: { currency: 'coins', price: 600 },
     rare: { currency: 'coins', price: 1800 },
-    epic: { currency: 'gems', price: 280 },
+    epic: { currency: 'gems', price: 320 },
   },
   victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
 };
@@ -376,8 +376,36 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
 /** Level rewards (config xp.itemRewards): never sold, granted when the player opens that level. */
 export const LEVEL_ITEMS: readonly string[] = DEFAULT_XP_RULES.itemRewards;
 
-/** Animals that only come with a store product (config shop.products): 首儲大禮包 and 俱樂部月卡. */
-export const PACK_ONLY_ITEMS: readonly string[] = ['tug-pet-golden', 'tug-pet-cat-tuxedo'];
+/** Items that only come with a store product (config shop.products): 首儲大禮包, 俱樂部月卡 and 皇家典藏箱. */
+export const PACK_ONLY_ITEMS: readonly string[] = [
+  'tug-pet-golden',
+  'tug-pet-cat-black',
+  'frame-legendary-156',
+  'nameplate-legendary-190',
+];
+
+/**
+ * Legendary frames and nameplates for sale (Owner 2026-12-22). 93 were drawn and none could be obtained; these are the
+ * first wave, looked at one by one. The rest wait: a few new ones a month keep the shelf worth visiting, and some
+ * frames have a black edge from a bad cut-out and need a new one first (docs/ART_REQUESTS.md).
+ */
+export const LEGENDARY_PRICE: SeedPrice = { currency: 'gems', price: 680 };
+export const LEGENDARY_WAVE: readonly (readonly [id: string, name: string, description: string])[] = [
+  ['frame-legendary-153', '櫻珠花圈', '粉櫻纏著枝條，四顆珍珠。'],
+  ['frame-legendary-155', '金橡典藏', '橡葉與橡實的金色雕花。'],
+  ['frame-legendary-156', '赤金海潮', '兩道金浪拍上朱紅。'],
+  ['frame-legendary-159', '翠藤祕境', '藤蔓爬過綠寶石。'],
+  ['nameplate-legendary-156', '翡翠祥雲', '金線勾邊的翡翠雲。'],
+  ['nameplate-legendary-157', '日蝕金環', '黑日外圍一圈火光。'],
+  ['nameplate-legendary-158', '紫霞星雲', '一整片紫色星雲。'],
+  ['nameplate-legendary-159', '沙海銀河', '沙丘上空的銀河。'],
+  ['nameplate-legendary-160', '稜光水晶', '水晶折出七色光。'],
+  ['nameplate-legendary-161', '銀河之心', '旋臂繞著金色核心。'],
+  ['nameplate-legendary-162', '星鯨', '星座連成的鯨魚尾鰭。'],
+  ['nameplate-legendary-163', '晨曦聖光', '雲層後面的金色日輪。'],
+  ['nameplate-legendary-166', '獅子座', '金線描出的獅子星座。'],
+  ['nameplate-legendary-190', '銀河沙漏', '沙漏裡裝著一條銀河。'],
+];
 
 /** Ranked season rewards (config rewards.season): never sold, granted when a season reward is opened. */
 export const SEASON_ITEMS = [
@@ -570,7 +598,7 @@ export const SHOP_FILL_FIELDS = [
   'bundle_items',
 ] as const;
 
-const ROTATION_WEIGHT: Partial<Record<SeedRarity, number>> = { rare: 10, epic: 6 };
+const ROTATION_WEIGHT: Partial<Record<SeedRarity, number>> = { rare: 10, epic: 6, legendary: 3 };
 
 /** The price a type and rarity sells for; null = not sold; throws when the table has no entry. */
 export function seedPrice(type: string, rarity: SeedRarity): SeedPrice | null {
@@ -602,7 +630,7 @@ export function shopTerms(
     if (!t) throw new Error(`title ${item.id} is not in TITLE_CATALOG`);
     if (t.acquisition[0] !== 'SHOP') return { unlock_only: true, acquisition: t.acquisition };
   }
-  const price = seedPrice(item.type, item.rarity);
+  const price = LEGENDARY_WAVE.some(([id]) => id === item.id) ? LEGENDARY_PRICE : seedPrice(item.type, item.rarity);
   if (!price)
     return {
       unlock_only: true,
@@ -712,6 +740,20 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
     source: 'catalog-seed',
     item: { ...x, asset_id: x.id, status: 'draft' } as Record<string, unknown>,
   }));
+  const legendaryRows = LEGENDARY_WAVE.filter(([id]) => !shopIds.has(id)).map(([id, name, description], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id,
+      type: id.startsWith('frame-') ? 'frame' : 'nameplate',
+      name,
+      description,
+      rarity: 'legendary',
+      asset_id: id,
+      sort: 500 + n,
+      status: 'draft',
+    } as Record<string, unknown>,
+  }));
   const petRows = TUG_PETS.map(([key, name, description, rarity], n) => ({
     collection: 'ka_shop_items',
     source: 'catalog-seed',
@@ -742,7 +784,7 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       } as Record<string, unknown>,
     }),
   );
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...petRows, ...plannedRows];
+  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...legendaryRows, ...petRows, ...plannedRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

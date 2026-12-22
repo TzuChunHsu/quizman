@@ -256,3 +256,9 @@ export function spokenAnswer(transcript: string): string {
     .replace(/(?<=[\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, '')
     .trim();
 }
+
+/** What a player says to give up a question. Only the whole utterance counts, so 「跳過柵欄」 stays an answer. */
+const SKIP_WORDS =
+  /^(?:我要|我|請|幫我)?(?:pass|passed|帕斯|趴斯|怕死|跳過|跳过|略過|略过|下一題|下一题)(?:掉|了|吧|啦|這題|这题|這一題|这一题)?$/i;
+export const isSpokenSkip = (text: string): boolean =>
+  SKIP_WORDS.test(text.normalize('NFKC').replace(/[\s\p{P}]+/gu, ''));

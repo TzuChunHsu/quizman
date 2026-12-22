@@ -1,7 +1,7 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
 import { bankReport, importBank } from './bulk-import.js';
-import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop } from './launch.js';
+import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, relabelShop } from './launch.js';
 import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
@@ -575,6 +575,16 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       for (const id of ids) await items(c).updateOne(id, { status: 'approved' });
       return ids.length;
     };
+    // without the schema files next to the hook the names and prices stay as they are; everything else still launches
+    const seeds = await readFile(new URL('../schema/seed-items.json', import.meta.url), 'utf8').then(
+      (t) => JSON.parse(t).items,
+      () => [],
+    );
+    const relabelled = relabelShop(
+      await all('ka_shop_items'),
+      seeds.filter((s) => s.collection === 'ka_shop_items').map((s) => s.item),
+    );
+    for (const { id, patch } of relabelled) await items('ka_shop_items').updateOne(id, patch);
     const shopRows = await all('ka_shop_items');
     const shop = launchShop(shopRows, new Set(BUNDLED_ART));
     for (const id of shop.retire) await items('ka_shop_items').updateOne(id, { status: 'retired' });
@@ -583,6 +593,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const drafts = async (c) => (await all(c)).filter((r) => r.status === 'draft').map((r) => r.id);
     const report = {
       items: await approve('ka_shop_items', shop.approve),
+      relabelled: relabelled.length,
       retired: shop.retire.length,
       waiting: shop.waiting,
       products: await approve('ka_store_products', products.approve),

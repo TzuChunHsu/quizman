@@ -23,7 +23,7 @@ Defaults are in `packages/shared/src/config/schema.ts`; each flag is a `ka_confi
 | --------------------------------- | ---------------------- | ------------ |
 | Shop rows                         | 124                    |              |
 | Buyable items (excluding bundles) | 86                     | at least 60  |
-| Bundles                           | 2 (660 and 450 汪鑽)   | 2            |
+| Bundles                           | 2 (740 and 470 汪鑽)   | 2            |
 | Daily rotation pool               | 55                     |              |
 | Titles                            | 40                     | about 40     |
 | Achievements                      | 51                     | about 50     |

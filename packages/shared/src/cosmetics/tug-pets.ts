@@ -1,6 +1,6 @@
 /**
  * Tug-of-war animals (Owner 2026-12-22: other breeds and species, no recoloured corgis). Each stays a draft until its
- * sprite is delivered (docs/ART_REQUESTS.md). The corgi everyone starts with is not an item.
+ * sprite is delivered (docs/ART_REQUESTS.md). A cat always sits: four cats wait for a redraw for that reason. The corgi everyone starts with is not an item.
  */
 export const TUG_PETS: readonly (readonly [
   id: string,
@@ -24,7 +24,7 @@ export const TUG_PETS: readonly (readonly [
   ['cat-tabby', '虎斑貓', '雙爪勾繩，後腳連環踢。', 'common'],
   ['cat-black', '黑貓', '爪子勾住繩子，壓低身體往後退。', 'rare'],
   ['cat-calico', '三花貓', '抱住繩子就是她的了。', 'rare'],
-  ['cat-tuxedo', '賓士貓', '站起來用兩隻前爪輪流拉。', 'rare'],
+  ['cat-tuxedo', '賓士貓', '坐得穩穩的，兩隻前爪輪流拉。', 'rare'],
   ['cat-ragdoll', '布偶貓', '全身放軟，用體重往下墜。', 'epic'],
   ['cat-siamese', '暹羅貓', '繩子繞上前臂，邊叫邊拉。', 'epic'],
   ['cat-sphynx', '無毛貓', '沒有毛，只有肌肉。', 'epic'],

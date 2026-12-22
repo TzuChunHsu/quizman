@@ -1,6 +1,7 @@
 {
   "version": 1,
   "origins": {
+    "store": "Owner-provided store art: seven 汪鑽 piles and five pack covers, Drive folder 11_shop_visual, 2026-12-18 (docs/ASSET_RIGHTS.md)",
     "icons": "Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r5": "Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r6": "Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)",
@@ -419,8 +420,8 @@
     },
     {
       "path": "battle/pets/cat-ragdoll-still.webp",
-      "sha256": "39cb9fdcf1b20a30e4704a5c940a55db00b3a8c07023704b00299df65ca28200",
-      "bytes": 13768,
+      "sha256": "f8ef1a5d0da186988082bac433f1c7f455f8d1d3ed68ce2f97e0599c31d3723d",
+      "bytes": 13992,
       "origin": "battle"
     },
     {
@@ -431,8 +432,8 @@
     },
     {
       "path": "battle/pets/cat-siamese-still.webp",
-      "sha256": "13e70325dee290174b8717f4c5681bc6f7df94585ac4387fbd03123d4444c2b3",
-      "bytes": 12022,
+      "sha256": "7c35016d8c36ff4370154c66e333c5182bc6829cb1864bded326b2b6537f8b58",
+      "bytes": 13662,
       "origin": "battle"
     },
     {
@@ -443,8 +444,8 @@
     },
     {
       "path": "battle/pets/cat-sphynx-still.webp",
-      "sha256": "083e90fdc429f22db7d294592a186b924a6a5ffa320349a33160c4d1ac38174d",
-      "bytes": 12526,
+      "sha256": "a71c8e1f660a4e012b1e9423114eb7082365e4dfd780397a0f381bbac909e709",
+      "bytes": 14532,
       "origin": "battle"
     },
     {
@@ -1928,6 +1929,78 @@
       "sha256": "11dec31ddf3a707e32c0b07f7fb0899c6422f05cd087f5a2e91eaf4c8587f225",
       "bytes": 67594,
       "origin": "stage"
+    },
+    {
+      "path": "store/gems-1.webp",
+      "sha256": "ea4c5c7ded9b7c2ad5875e3d44efee3a7d26acdd2acc4b5d636dd64d79db8068",
+      "bytes": 26802,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-2.webp",
+      "sha256": "565908aad0c03d46be3b86ad9eb875507aa1e62cad22507d71cfad1557a7c830",
+      "bytes": 36474,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-3.webp",
+      "sha256": "d5e10dab2701c078c6e46bb1d005d28075b8e13351c326ea662175ba9737ab8c",
+      "bytes": 32818,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-4.webp",
+      "sha256": "242c418cdc02ee430bc9d934739b8f05a94601a363fad559be6101b2b79c7aa9",
+      "bytes": 37276,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-5.webp",
+      "sha256": "96f4cdbd98dd849e33f3d752369af4982e64c27ceb49d1a1cabb4d128cc48997",
+      "bytes": 41262,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-6.webp",
+      "sha256": "5e3cc555e94ad44fefb543eaa0928ee8f2550e45e3981b164eab70bd8e436dd4",
+      "bytes": 48082,
+      "origin": "store"
+    },
+    {
+      "path": "store/gems-7.webp",
+      "sha256": "6d802036968745a7eb66f0e484213f25c16ec078bec9d8a3fecfc7bcc9ef8af3",
+      "bytes": 45928,
+      "origin": "store"
+    },
+    {
+      "path": "store/pack-cafe.webp",
+      "sha256": "7f029eb2423dcd8aa1c0f03ebeebe5b7cca314b89da733c4d6606c6592e4b5f5",
+      "bytes": 69910,
+      "origin": "store"
+    },
+    {
+      "path": "store/pack-night-market.webp",
+      "sha256": "9a73e0f5ae22c17b7824eac437d6dbc2866e94833090f70e62d5ac972c92ce5d",
+      "bytes": 86294,
+      "origin": "store"
+    },
+    {
+      "path": "store/pack-party.webp",
+      "sha256": "673095d374a19ef28fe4df0cc96e6f67a22657a65c06d8b507abd4b67fb2b213",
+      "bytes": 83380,
+      "origin": "store"
+    },
+    {
+      "path": "store/pack-royal.webp",
+      "sha256": "8e57bfcd7735e63493c3aaa2652f71615d47a61e0970cca2db39b8abf9359e67",
+      "bytes": 78136,
+      "origin": "store"
+    },
+    {
+      "path": "store/pack-starter.webp",
+      "sha256": "e766fd5f125d7e951abd714113d0788fabdde5ca68ad2626a97f7c1be7b0680f",
+      "bytes": 76190,
+      "origin": "store"
     },
     {
       "path": "textures/terrazzo.png",

@@ -124,7 +124,7 @@ describe('rewarded ads with the mock provider', () => {
     expect((await claim(tok, id)).body.error?.code).toBe('EXPIRED');
     expect((await wallet(tok)).coins).toBe(0);
   });
-  it('free coins: verify before claim, claim once, 3 h cooldown, 2 per day', async () => {
+  it('free coins: verify before claim, claim once, 3 h cooldown, 3 per day', async () => {
     const { id } = await player();
     let tok = await later(id);
     const s = await watch(tok, 'shopFreeCoins');
@@ -133,19 +133,19 @@ describe('rewarded ads with the mock provider', () => {
     expect(early.body.error?.code).toBe('INVALID_STATE');
     await call(h, 'POST', `/v1/ads/sessions/${s.body.data.sessionId}/mock-complete`, { token: tok, body: {} });
     const c1 = await claim(tok, s.body.data.sessionId);
-    expect(c1.body.data.reward).toEqual({ coins: 40 });
+    expect(c1.body.data.reward).toEqual({ coins: 60 });
     const c2 = await claim(tok, s.body.data.sessionId);
     expect(c2.body.data.replayed).toBe(true);
-    expect((await wallet(tok)).coins).toBe(40);
+    expect((await wallet(tok)).coins).toBe(60);
     expect((await watch(tok, 'shopFreeCoins')).body.error?.code).toBe('COOLDOWN');
     h.clock.advance(3 * 3_600_000 + 1000);
     tok = await later(id);
     await claim(tok, await watchAndVerify(tok, 'shopFreeCoins'));
-    expect((await wallet(tok)).coins).toBe(80);
+    expect((await wallet(tok)).coins).toBe(120);
     h.clock.advance(3 * 3_600_000 + 1000);
     tok = await later(id);
     const third = await watch(tok, 'shopFreeCoins');
-    // the same Taipei day unless the clock crossed midnight; either way never more than 2 in one day
+    // the same Taipei day unless the clock crossed midnight; either way never more than 3 in one day
     if (third.status === 201) expect(third.body.data.placement).toBe('shopFreeCoins');
     else expect(third.body.error?.code).toBe('DAILY_LIMIT');
   });
@@ -153,7 +153,7 @@ describe('rewarded ads with the mock provider', () => {
   it('daily gems once a day (linked accounts only); guests can recharge 靈感', async () => {
     const { tok } = await player();
     await claim(tok, await watchAndVerify(tok, 'shopDailyGems'));
-    expect((await wallet(tok)).gems).toBe(5);
+    expect((await wallet(tok)).gems).toBe(3);
     expect((await watch(tok, 'shopDailyGems')).body.error?.code).toBe('DAILY_LIMIT');
     const guest = await player(true);
     expect((await watch(guest.tok, 'shopDailyGems')).body.error?.code).toBe('GUEST_NOT_ALLOWED');
@@ -328,7 +328,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     const t = await watch(tok, 'shopFreeCoins', undefined, true);
     expect(t.status, JSON.stringify(t.body.error)).toBe(201);
     expect(t.body.data).toMatchObject({ method: 'TICKET', status: 'VERIFIED' });
-    expect((await claim(tok, t.body.data.sessionId)).body.data.reward).toEqual({ coins: 40 });
+    expect((await claim(tok, t.body.data.sessionId)).body.data.reward).toEqual({ coins: 60 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass.adFreeTickets.usedToday).toBe(1);
     // 靈感 natural cap is 15 while the pass is active
@@ -345,7 +345,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
       store: 'APP_STORE',
     });
     expect(rf.body.data.status).toBe('PROCESSED');
-    expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 40 });
+    expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 60 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
   });

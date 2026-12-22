@@ -1157,6 +1157,21 @@ export const GameConfigSchema = z.strictObject({
 export type GameConfig = z.infer<typeof GameConfigSchema>;
 
 /**
+ * The 汪鑽 ladder: [汪鑽, NT$, first-purchase bonus]. One step per picture of the seven delivered ones, each step more
+ * 汪鑽 per NT$ than the one before (3.0 up to 4.6). The four small packs pay double the first time; the big ones pay a
+ * smaller first bonus, so one purchase never empties the shop. docs/MONETIZATION_PLAN.md has the reasoning.
+ */
+export const GEM_LADDER = [
+  [100, 33, 100],
+  [330, 100, 330],
+  [600, 170, 600],
+  [1250, 330, 1250],
+  [2700, 670, 1350],
+  [7200, 1690, 2200],
+  [15000, 3290, 3000],
+] as const;
+
+/**
  * Launch store products (Owner 2026-12-22: a first-purchase pack and a monthly pass that are clearly worth it). `gems`
  * is the SKU's own 汪鑽 (ka_store_skus), everything else is the extra. No random contents, no crossed-out prices.
  */
@@ -1192,26 +1207,41 @@ export const DEFAULT_STORE_PRODUCTS: readonly {
     productId: 'quizman.club.30d',
     kind: 'CLUB_PASS',
     label: '俱樂部月卡',
-    note: '賓士貓只送給俱樂部成員',
+    note: '黑貓只送給俱樂部成員',
     gems: 100,
     bonusGems: 200,
     coins: 0,
     credits: 0,
-    itemIds: ['tug-pet-cat-tuxedo'],
+    itemIds: ['tug-pet-cat-black'],
     passDays: 30,
     purchaseLimit: 0,
-    refTwd: 120,
+    refTwd: 150,
+  },
+  {
+    // the only product that can be bought again and again besides the plain packs: 柯基幣 for the rare shelf
+    productId: 'quizman.pack.cafe',
+    kind: 'BUNDLE',
+    label: '咖啡廳野餐籃',
+    note: '缺柯基幣就買這個，可以重複買',
+    gems: 200,
+    bonusGems: 0,
+    coins: 2500,
+    credits: 10,
+    itemIds: [],
+    passDays: 0,
+    purchaseLimit: 0,
+    refTwd: 100,
   },
   {
     productId: 'quizman.pack.pals',
     kind: 'BUNDLE',
     label: '夥伴出場包',
-    note: '兩隻史詩夥伴一起上場',
+    note: '一狗一貓一起上場',
     gems: 600,
     bonusGems: 0,
     coins: 2000,
     credits: 5,
-    itemIds: ['tug-pet-samoyed', 'tug-pet-cat-ragdoll'],
+    itemIds: ['tug-pet-samoyed', 'tug-pet-cat-calico'],
     passDays: 0,
     purchaseLimit: 1,
     refTwd: 170,
@@ -1219,33 +1249,38 @@ export const DEFAULT_STORE_PRODUCTS: readonly {
   {
     productId: 'quizman.pack.collector',
     kind: 'BUNDLE',
-    label: '收藏家豪華箱',
-    note: '三隻史詩夥伴加滿滿汪鑽',
+    label: '夜市豐收籃',
+    note: '三隻夥伴加滿滿汪鑽',
     gems: 1250,
     bonusGems: 350,
     coins: 6000,
     credits: 20,
-    itemIds: ['tug-pet-dalmatian', 'tug-pet-cat-siamese', 'tug-pet-cat-sphynx'],
+    itemIds: ['tug-pet-dalmatian', 'tug-pet-husky', 'tug-pet-cat-tabby'],
     passDays: 0,
     purchaseLimit: 1,
     refTwd: 330,
   },
-  ...(
-    [
-      [100, 33],
-      [330, 100],
-      [600, 170],
-      [1250, 330],
-      [2700, 670],
-    ] as const
-  ).map(([gems, refTwd]) => ({
+  {
+    productId: 'quizman.pack.royal',
+    kind: 'BUNDLE',
+    label: '皇家典藏箱',
+    note: '兩件傳說造型只在這裡拿得到',
+    gems: 2700,
+    bonusGems: 900,
+    coins: 10_000,
+    credits: 30,
+    itemIds: ['frame-legendary-156', 'nameplate-legendary-190'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 670,
+  },
+  ...GEM_LADDER.map(([gems, refTwd, bonusGems]) => ({
     productId: `quizman.gems.${gems}`,
     kind: 'GEM_PACK' as const,
     label: `汪鑽 ${gems.toLocaleString('en-US')}`,
     note: '',
     gems,
-    // the first purchase of each pack pays double
-    bonusGems: gems,
+    bonusGems,
     coins: 0,
     credits: 0,
     itemIds: [],
@@ -1323,10 +1358,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     rankedDailyCap: 300,
     rankedChests: {
       firstWinCoins: 50,
-      bronze: { coins: 100, gems: 5 },
-      silver: { coins: 200, gems: 10 },
-      gold: { coins: 300, gems: 15 },
-      repeat: { coins: 50, gems: 3 },
+      bronze: { coins: 100, gems: 4 },
+      silver: { coins: 200, gems: 8 },
+      gold: { coins: 300, gems: 12 },
+      repeat: { coins: 60, gems: 1 },
     },
     friendMatch: 5,
     tenCoinsPerCorrect: 2,
@@ -1396,9 +1431,9 @@ export const DEFAULT_CONFIG: GameConfig = {
       placements: {
         reviveClassic: { perDay: 1 },
         sparksRecharge: { credits: 2, perDay: 5 },
-        resultCoinsDouble: { maxBonus: 100, perDay: 2 },
-        shopDailyGems: { gems: 5, perDay: 1 },
-        shopFreeCoins: { coins: 40, cooldownMs: 10_800_000, perDay: 2 },
+        resultCoinsDouble: { maxBonus: 100, perDay: 3 },
+        shopDailyGems: { gems: 3, perDay: 1 },
+        shopFreeCoins: { coins: 60, cooldownMs: 10_800_000, perDay: 3 },
       },
     },
     iap: { enabled: true, provider: 'revenuecat' },
@@ -1587,7 +1622,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   missions: {
     dailyCount: 3,
     weeklyCount: 3,
-    dailyChest: { coins: 100, gems: 3 },
+    dailyChest: { coins: 120, gems: 2 },
     weeklyChest: { coins: 200, gems: 20 },
     weeklyDesignatedItems: [
       'avatar-corgi-commuter',

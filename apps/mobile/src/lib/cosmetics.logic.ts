@@ -159,6 +159,22 @@ export function nineSliceOf(art?: CosmeticArt): NineSlice {
   };
 }
 
+/**
+ * Which part of a 1200x240 nameplate a tag shows. The plates are painted with a dark left third for the name and the
+ * scene on the right, centred near x = 885, inside a baked-in rim that some plates keep away from the edges. So the
+ * window stays inside the rim, takes the tag's own shape, and puts the scene two thirds of the way along.
+ */
+const PLATE = { left: 8, right: 1146, top: 7, bottom: 196, focus: 885, at: 0.66 } as const;
+export function plateWindow(width: number, height: number) {
+  const ratio = width / Math.max(1, height);
+  const w = Math.min(PLATE.right - PLATE.left, (PLATE.bottom - PLATE.top) * ratio);
+  const h = w / ratio;
+  const x = Math.max(PLATE.left, Math.min(PLATE.right - w, PLATE.focus - w * PLATE.at));
+  const y = PLATE.top + (PLATE.bottom - PLATE.top - h) / 2;
+  const scale = width / w;
+  return { left: -x * scale, top: -y * scale, width: 1200 * scale, height: 240 * scale };
+}
+
 /** The three nameplate slices scaled to one height, or null when any is missing (then the plain plate is drawn). */
 export function nameplateSlices(art: CosmeticArt | undefined, cdn: string | undefined | null, height: number) {
   if (!art?.f) return null;

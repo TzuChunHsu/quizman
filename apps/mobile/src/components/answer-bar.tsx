@@ -17,6 +17,7 @@ export function AnswerBar({
   canSend,
   onSend,
   onText,
+  onSkip,
   notice,
   autoFocus = true,
   clearOnSend = false,
@@ -29,6 +30,8 @@ export function AnswerBar({
   canSend(text: string): boolean;
   onSend(text: string): void;
   onText?(text: string): void;
+  /** the question can be given up: saying 「pass」 or 「跳過」 does it */
+  onSkip?(): void;
   notice?: string | null;
   autoFocus?: boolean;
   /** empty the box right away, for turns that go on after an answer (逛三園) */
@@ -71,7 +74,7 @@ export function AnswerBar({
           value={text}
           onChangeText={write}
           editable={!disabled}
-          placeholder={speaking ? '直接說出答案' : placeholder}
+          placeholder={speaking ? (onSkip ? '說出答案，或說「跳過」' : '直接說出答案') : placeholder}
           placeholderTextColor="#7E8FAD"
           maxLength={maxLength}
           autoFocus={autoFocus && !speaking}
@@ -90,6 +93,7 @@ export function AnswerBar({
           disabled={disabled}
           turn={turn}
           onText={(v) => write(Array.from(v).slice(0, maxLength).join(''))}
+          onSkip={onSkip}
           onNotice={setVoice}
         />
         <Button label="送出" compact style={s.send} onPress={send} disabled={!ready} />

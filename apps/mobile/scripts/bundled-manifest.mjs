@@ -12,6 +12,8 @@ const out = join(root, 'BUNDLED_MANIFEST.json');
 
 /** Where each top-level folder's files come from. A folder not listed here fails the run. */
 export const ORIGINS = {
+  store:
+    'Owner-provided store art: seven 汪鑽 piles and five pack covers, Drive folder 11_shop_visual, 2026-12-18 (docs/ASSET_RIGHTS.md)',
   icons: 'Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r5: 'Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r6: 'Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)',

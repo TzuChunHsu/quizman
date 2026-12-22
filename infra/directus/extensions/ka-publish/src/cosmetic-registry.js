@@ -206,7 +206,7 @@ export const COSMETIC_TYPE_DATA = {
           warnBytes: 80000,
           maxBytes: 200000,
         },
-        use: ['detail'],
+        use: ['list', 'detail', 'equipped', 'match'],
       },
       {
         name: 'preview_long',

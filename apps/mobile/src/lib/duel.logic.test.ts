@@ -8,6 +8,7 @@ import {
   parseDuelTopics,
   parseDuelUpdate,
   runningDeadline,
+  isSpokenSkip,
   spokenAnswer,
 } from './duel.logic';
 
@@ -97,6 +98,26 @@ it('restores the server coin and animation window after reconnect', () => {
     coin: 'TAILS',
     coinFlipMs: 2500,
     rules: { legBreakMs: 2500 },
+  });
+});
+
+describe('skipping by voice', () => {
+  it('takes 「pass」 and 「跳過」 on their own, never an answer that contains them', () => {
+    for (const t of [
+      'pass',
+      'Pass!',
+      'ＰＡＳＳ',
+      '跳過',
+      '跳過。',
+      '我要跳過',
+      '跳過這題',
+      'pass 掉',
+      '下一題',
+      '跳过',
+    ])
+      expect(isSpokenSkip(t), t).toBe(true);
+    for (const t of ['', '跳過柵欄', 'passport', 'compass', '過', '跳', '我不想跳過'])
+      expect(isSpokenSkip(t), t).toBe(false);
   });
 });
 

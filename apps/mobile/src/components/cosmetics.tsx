@@ -7,6 +7,7 @@ import {
   frameOpening,
   nameplateSlices,
   pickArt,
+  plateWindow,
   variantsFor,
   type ArtType,
   type ArtUse,
@@ -52,6 +53,7 @@ export function CosmeticImage({
   ];
   const remote = candidates.find((x) => x && !failed.includes(x.uri));
   if (local === null && !remote) return missing ?? null;
+  if (type === 'nameplate' && remote?.variant === 'full') return <PlateArt uri={remote.uri} />;
   return (
     <Image
       onError={() => {
@@ -65,6 +67,33 @@ export function CosmeticImage({
       contentFit={fit ?? 'contain'}
       transition={0}
     />
+  );
+}
+
+/** A nameplate's scene filling whatever box it stands in, edge to edge (plateWindow). */
+export function PlateArt({ uri }: { uri: string }) {
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
+      pointerEvents="none"
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setBox((b) => (b && b.width === width && b.height === height ? b : { width, height }));
+      }}
+    >
+      {box && box.width > 0 && box.height > 0 ? (
+        <Image
+          source={{ uri, cacheKey: uri }}
+          style={[{ position: 'absolute' }, plateWindow(box.width, box.height)]}
+          recyclingKey={uri}
+          cachePolicy="memory-disk"
+          contentFit="fill"
+          transition={0}
+          accessible={false}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -162,9 +191,9 @@ export function plateSlices(
 }
 
 /**
- * A player's nameplate filling a whole tag edge to edge (Owner 2026-12-22). The avatar stands where the plate's emblem
- * would be, so its plain middle runs under everything and the emblem moves to the free end, `emblemInset` away from
- * the edge. Draws nothing without a nameplate.
+ * A player's nameplate filling a whole tag edge to edge (Owner 2026-12-22): its scene runs under the avatar, the name
+ * and the numbers. The season plates ship as three slices: their plain middle runs under everything and the emblem
+ * stands at the free end, `emblemInset` away from the edge. Draws nothing without a nameplate.
  */
 export function PlateFill({
   outfit,
@@ -183,7 +212,16 @@ export function PlateFill({
 }) {
   // the emblem is cut for the box's real height, or its lines would not meet the middle's
   const [real, setReal] = useState(height);
-  const p = plateSlices(outfit?.nameplate?.art, outfit?.cdn, real, outfit?.nameplate?.assetId);
+  const plate = outfit?.nameplate;
+  const p = plateSlices(plate?.art, outfit?.cdn, real, plate?.assetId);
+  const scene = pickArt('nameplate', 'match', plate?.art, outfit?.cdn, 'full');
+  if (scene?.variant === 'full' && !(plate?.assetId && APP_PLATES[plate.assetId]))
+    return (
+      <View style={[StyleSheet.absoluteFill, mirror && { transform: [{ scaleX: -1 }] }]} pointerEvents="none">
+        <PlateArt uri={scene.uri} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
+      </View>
+    );
   if (!p) return null;
   return (
     <View
@@ -241,6 +279,7 @@ export function CosmeticNameplate({
   const height = compact ? 17 : 53;
   const s = plateSlices(art, cdn, height, assetId);
   if (!s) return null;
+  const scene = assetId && APP_PLATES[assetId] ? null : pickArt('nameplate', 'equipped', art, cdn, 'full');
   const slice = (source: number | { uri: string }, style: object) => (
     <Image
       source={source}
@@ -253,10 +292,21 @@ export function CosmeticNameplate({
   );
   return (
     <View style={{ width: '100%', height, flexDirection: 'row', borderRadius: compact ? 4 : 8, overflow: 'hidden' }}>
-      {slice(s.left, { width: s.leftWidth, height })}
-      {slice(s.mid, { flex: 1, height })}
-      {slice(s.right, { width: s.rightWidth, height })}
-      <View style={[StyleSheet.absoluteFill, { paddingLeft: Math.min(s.nameX, 120), justifyContent: 'center' }]}>
+      {scene?.variant === 'full' ? (
+        <PlateArt uri={scene.uri} />
+      ) : (
+        <>
+          {slice(s.left, { width: s.leftWidth, height })}
+          {slice(s.mid, { flex: 1, height })}
+          {slice(s.right, { width: s.rightWidth, height })}
+        </>
+      )}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { paddingLeft: scene?.variant === 'full' ? height * 0.3 : Math.min(s.nameX, 120), justifyContent: 'center' },
+        ]}
+      >
         <Text style={{ color: s.colour, fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
           {name}
         </Text>

@@ -49,14 +49,24 @@ const CORGI_GRIP: readonly GripPoint[] = [
 export interface TugPet {
   source: number | { uri: string; cacheKey: string };
   grip: readonly GripPoint[];
+  /** a cat stays seated: the two poses that lift it onto its hind legs give way to sitting ones */
+  seated?: boolean;
 }
+
+/** The pose an animal really takes (Owner 2026-12-22: cats sit, they never stand up). */
+export const petPose = (pet: TugPet, pose: number) => (pet.seated ? ([0, 1, 1, 3, 4, 1, 0, 7][pose] ?? 0) : pose);
 
 /** The strip and grip points of the animal a player wears; the corgi when they wear none or its art is missing. */
 export function tugPet(outfit: EquipmentArt | undefined, rival = false): TugPet {
   const slot = outfit?.tug_pet;
   const art = pickArt('tug_pet', 'match', slot?.art, outfit?.cdn);
   const own = PET_ART[slot?.assetId ?? ''];
-  if (!art && own) return { source: own.strip, grip: own.grip.map(([x, y]) => ({ x, y })) };
+  const seated = /^tug_pet-(cat-|leopard-cat$)/.test(slot?.assetId ?? '');
+  if (!art && own) return { source: own.strip, grip: own.grip.map(([x, y]) => ({ x, y })), seated };
   if (!art) return { source: rival ? CORGI_RIVAL : CORGI, grip: CORGI_GRIP };
-  return { source: { uri: art.uri, cacheKey: art.uri }, grip: renderOf('tug_pet', slot?.art).rope as GripPoint[] };
+  return {
+    source: { uri: art.uri, cacheKey: art.uri },
+    grip: renderOf('tug_pet', slot?.art).rope as GripPoint[],
+    seated,
+  };
 }

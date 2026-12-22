@@ -269,6 +269,7 @@ export function DuelStage(p: DuelStageProps) {
               maxLength={maxLength}
               canSend={(value) => canSendDuelAnswer(value, p.maxScalars)}
               onSend={(value) => p.onAnswer(view.rev, value)}
+              onSkip={() => p.onSkip(view.rev)}
               notice={p.notice}
             />
             {keyboardUp ? null : (
