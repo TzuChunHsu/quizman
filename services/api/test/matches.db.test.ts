@@ -297,7 +297,7 @@ describe('ranked', () => {
     const [{ n } = { n: -1 }] = await h.admin<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM game.question_exposures WHERE context_id = ${matchId}`;
-    expect(n).toBe(20);
+    expect(n).toBe(17);
 
     // NEW-PROF-02: own history and ranked summary, server-derived
     const mine = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, a) });

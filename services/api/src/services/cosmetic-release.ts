@@ -290,7 +290,7 @@ export async function cosmeticStoreReview(
     const revokedIds = new Set(revoked.map((r) => r.asset_version_id));
     for (const s of m.shopItems)
       if (s.assetVersionId && revokedIds.has(s.assetVersionId) && sellable(s, opts.now))
-        errors.push(`shop ${s.itemId}: its art is revoked and cannot be published`);
+        errors.push(`shop ${s.itemId}: its art is revoked and cannot be on sale`);
   }
 
   // every referenced file must already be in the cosmetic bucket
