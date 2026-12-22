@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 527 keys in 31 groups; 515 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 528 keys in 31 groups; 516 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -354,6 +354,7 @@ Summary: 527 keys in 31 groups; 515 statically read; 12 not read (known gaps). S
 | `flags.csWordChainMode` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.longTermExposure` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: tasks.ts, exposure-v2.ts, matches.ts, solo-hot.ts +1 | READ |
 | `flags.aiQuestionsLive` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: releases.ts | READ |
+| `flags.aiQuestionsRanked` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: releases.ts | READ |
 | `flags.cosmeticCollections` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, shop.ts | READ |
 | `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |
 | `flags.customRedeem` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, redeem.tsx, remote-config.logic.ts | READ |

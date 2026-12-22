@@ -20,6 +20,7 @@ import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
 import { PlayerSheet } from '../../src/components/player-card';
 import { RatingChange } from '../../src/components/rating-change';
 import { LevelUpMoment } from '../../src/components/level-up';
+import { pitHeight } from '../../src/lib/stage-fit.logic';
 import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
 import { secondsText } from '../../src/lib/room.logic';
@@ -1110,7 +1111,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
           </ResultActionRow>
         </ResultActionDeck>
-        <QuestionReport context={end.matchId ?? roomId} seen={seen} />
+        {done ? null : <QuestionReport context={end.matchId ?? roomId} seen={seen} />}
         {playerSheet}
       </Screen>
     );
@@ -1156,18 +1157,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
                 question={question.questionIndex}
                 tenths={climaxTenths}
-                tugHeight={
-                  // a picture with long answers needs the room more than the rope does
-                  question.media && question.options?.some((o) => o.text.length > 16)
-                    ? viewportHeight < 800
-                      ? 62
-                      : 84
-                    : viewportHeight < 720
-                      ? 74
-                      : question.media && viewportHeight < 800
-                        ? 84
-                        : 104
-                }
+                tugHeight={pitHeight(viewportHeight)}
                 impact={
                   rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
                     ? null

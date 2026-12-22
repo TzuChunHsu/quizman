@@ -171,7 +171,7 @@ export function BattleQuestion({
             <Animated.View
               key={o.id}
               style={[
-                { height: fit.optionHeight, width: fit.columns ? (width - OPTION_GAP) / 2 : width },
+                { height: fit.optionHeight, width },
                 revealed && mine && !right && { transform: [{ translateX: shake }] },
               ]}
             >
@@ -184,7 +184,7 @@ export function BattleQuestion({
                 onPress={() => onPick(o.id)}
                 style={({ pressed }) => [s.option, tone, pressed && !disabled && s.pressed]}
               >
-                <View style={[s.letter, fit.columns && s.letterSmall, mine && s.letterOn]}>
+                <View style={[s.letter, mine && s.letterOn]}>
                   <Text allowFontScaling={false} style={[s.letterText, mine && { color: '#14294F' }]}>
                     {KEYS[i]}
                   </Text>
@@ -195,16 +195,14 @@ export function BattleQuestion({
                 >
                   {o.text}
                 </Text>
-                {fit.columns && !right && !(revealed && mine) ? null : (
-                  <View style={fit.columns ? undefined : s.mark}>
-                    {right ? <GradeMark ok size={24} /> : revealed && mine ? <GradeMark ok={false} size={22} /> : null}
-                    {mine && !revealed ? (
-                      <Text allowFontScaling={false} style={s.locked}>
-                        鎖定
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
+                <View style={s.mark}>
+                  {right ? <GradeMark ok size={24} /> : revealed && mine ? <GradeMark ok={false} size={22} /> : null}
+                  {mine && !revealed ? (
+                    <Text allowFontScaling={false} style={s.locked}>
+                      鎖定
+                    </Text>
+                  ) : null}
+                </View>
               </Pressable>
               {people.length ? (
                 // on the key's lower edge, so naming who picked it never moves a key
@@ -299,7 +297,7 @@ const s = StyleSheet.create({
     backgroundColor: '#0D182BD9',
   },
   skipText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: OPTION_GAP },
+  options: { gap: OPTION_GAP },
   option: {
     flex: 1,
     flexDirection: 'row',
@@ -325,7 +323,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  letterSmall: { width: 24, height: 26, borderRadius: 8 },
   letterOn: { backgroundColor: '#FFFFFF' },
   letterText: { fontFamily: DISPLAY_FONT, color: '#FFD04F', fontSize: 15 },
   text: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, textAlign: 'center' },

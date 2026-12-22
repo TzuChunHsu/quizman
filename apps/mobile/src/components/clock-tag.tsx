@@ -14,6 +14,7 @@ export function ClockTag({
   name,
   outfit,
   side,
+  colour,
   ms,
   on,
   out,
@@ -26,6 +27,8 @@ export function ClockTag({
   name: string;
   outfit?: EquipmentArt;
   side: BannerSide;
+  /** this player's own colour in a room of three and more; also on their answers */
+  colour?: { back: string; edge: string };
   /** time left on this player's own clock */
   ms: number;
   /** their clock is running */
@@ -41,7 +44,7 @@ export function ClockTag({
   /** round pips and the like, beside the seconds */
   children?: ReactNode;
 }) {
-  const tone = SIDE[side];
+  const tone = colour ?? SIDE[side];
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   const urgent = on && seconds <= urgentAt;
   const height = compact ? 58 : 106;
@@ -52,6 +55,7 @@ export function ClockTag({
           s.tag,
           { minHeight: height, backgroundColor: tone.back, borderColor: tone.edge },
           on && s.on,
+          !!colour && { paddingLeft: 15 },
           urgent && s.urgent,
           out ? { opacity: 0.5 } : null,
         ]}
@@ -59,6 +63,7 @@ export function ClockTag({
         accessibilityLabel={label}
       >
         <PlateFill outfit={outfit} height={height} shade={on ? 0.24 : 0.44} mirror={side === 'blue'} />
+        {colour ? <View style={[s.band, { backgroundColor: colour.edge }]} /> : null}
         <View style={[s.row, side === 'blue' && { flexDirection: 'row-reverse' }]}>
           <PlayerFace outfit={outfit} size={compact ? 34 : 46} />
           <View style={[s.copy, side === 'blue' && { alignItems: 'flex-end' }]}>
@@ -113,6 +118,8 @@ const s = StyleSheet.create({
   tag: { borderRadius: 18, borderWidth: 2, overflow: 'hidden', padding: 8, justifyContent: 'space-between', gap: 5 },
   on: { borderColor: '#FFD36B', borderWidth: 3, padding: 7 },
   urgent: { borderColor: '#FF7A5C' },
+  // stays visible over any nameplate
+  band: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 9 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   copy: { flex: 1, minWidth: 0, gap: 2 },
   name: {

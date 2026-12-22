@@ -1,4 +1,8 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
+import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
+import { bankReport, importBank } from './bulk-import.js';
+import { answerPreview, promptPreview } from './question-editor.js';
+import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
 import { checkSurvivalDraft } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
@@ -456,6 +460,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const imports = await svc('ka_question_imports');
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
+    if (payload?.csv_file) return importBankFile(key, payload, accountability, finish);
     try {
       const schema = await getSchema();
       // image questions: the pictures of the chosen folder, by file name, with the sha256 of their bytes
@@ -517,6 +522,43 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
     }
   });
+
+  /**
+   * ADR 0039: a whole bank from one uploaded CSV, approved on the Owner's own order. Only an administrator or the Owner
+   * can fill csv_file (no other policy lists the field). Runs after the request; the row's report shows the progress.
+   */
+  async function importBankFile(key, payload, accountability, finish) {
+    try {
+      if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
+        return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
+      if (!(await aiLiveNow()))
+        return await finish('failed', '請先在「設定」打開 flags.aiQuestionsLive（AI 題目可以上架），再匯入。');
+      const { stream } = await new services.AssetsService({ schema: await getSchema() }).getAsset(payload.csv_file);
+      const chunks = [];
+      for await (const c of stream) chunks.push(c);
+      const result = await importBank(
+        Buffer.concat(chunks).toString('utf8'),
+        { ranked: payload.ranked_mc === true, retireExisting: payload.retire_existing === true },
+        {
+          database,
+          topics: officialTopics,
+          check: (csv) => signedFetch(env, 'POST', '/internal/question-drafts/check', { csv }),
+          previews: { prompt: promptPreview, answer: answerPreview },
+          progress: (text) => finish('running', text),
+        },
+      );
+      await finish(result.problems.length ? 'failed' : 'imported', bankReport(result));
+    } catch (e) {
+      logger.error(`ka-publish bank import: ${e?.stack ?? e}`);
+      await finish(
+        'failed',
+        `匯入中斷：${String(e?.message ?? e)
+          .split(' - ')
+          .at(-1)
+          .slice(0, 300)}\n再匯入同一個檔案就會接著做，已經有的題目會自動略過。`,
+      );
+    }
+  }
 
   /**
    * ADR 0038: approve the AI text questions of a finished import when flags.aiQuestionsLive is on. Runs as the system
@@ -2162,6 +2204,51 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     for (const id of keys) await queueReport(id);
   });
 
+  // ---------------------------------------------------------------- question reports (錯題回報)
+  filter(`${REPORTS_COLLECTION}.items.update`, async (payload, meta) => {
+    if (payload?.decision === undefined) return payload;
+    const reports = await svc(REPORTS_COLLECTION);
+    for (const id of meta?.keys ?? [])
+      if ((await reports.readOne(id)).status !== 'OPEN') throw refuse('這筆回報已經處理過，不能再改結果。');
+    return payload;
+  });
+  action(`${REPORTS_COLLECTION}.items.update`, async ({ keys, payload }, { accountability }) => {
+    if (payload?.decision !== 'VALID' && payload?.decision !== 'INVALID') return;
+    const reports = await svc(REPORTS_COLLECTION);
+    const staffId = await staffIdOf(accountability);
+    for (const id of keys) {
+      const row = await reports.readOne(id);
+      const r = staffId
+        ? await signedFetch(env, 'POST', `/internal/ops/question-reports/${id}/decide`, {
+            decision: payload.decision,
+            staffId,
+            ...(row.reply?.trim() ? { reply: row.reply.trim().slice(0, 500) } : {}),
+          })
+        : { ok: false, error: { message: '這個 CMS 帳號還沒有連結員工編號' } };
+      await reports.updateOne(
+        id,
+        { result: outcomeText(r), ...(r.ok ? { status: r.data.status } : { decision: null }) },
+        { emitEvents: false },
+      );
+    }
+  });
+  async function saveReports(ids) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const r = await signedFetch(env, 'POST', '/internal/ops/question-reports', { ids: ids.slice(i, i + 200) });
+      if (!r.ok) throw new Error(`question reports: ${r.error?.message ?? r.status}`);
+      const wanted = [...new Set(r.data.rows.map((x) => x.questionId))];
+      const known = new Set(
+        wanted.length ? (await database('ka_questions').whereIn('id', wanted).select('id')).map((q) => q.id) : [],
+      );
+      const reports = await svc(REPORTS_COLLECTION);
+      for (const x of r.data.rows) {
+        const exists = await reports.readOne(x.reportId).catch(() => null);
+        if (exists) await reports.updateOne(x.reportId, reportRow(x, known), { emitEvents: false });
+        else await reports.createOne(reportRow(x, known), { emitEvents: false });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)
   schedule('*/1 * * * *', () =>
     pullProjection().catch((e) => logger.warn(`ka-publish projection pull skipped: ${e?.message ?? e}`)),
@@ -2194,6 +2281,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       after = r.data.nextCursor;
     }
+    // work rows for the question reports that have none yet; also catches one a failed read left behind
+    const open = await database('ops_reports as r')
+      .leftJoin(`${REPORTS_COLLECTION} as q`, database.raw('q.id::text = r.id'))
+      .whereNull('q.id')
+      .where('r.tombstoned', false)
+      .whereRaw(`r.payload::jsonb ->> 'targetType' = 'QUESTION'`)
+      .limit(400)
+      .pluck('r.id');
+    if (open.length) await saveReports(open);
     // Every row up to `after` is now stored here (or is a kind this projection does not keep). The API deletes rows
     // at or below the acknowledged cursor 14 days later, so acknowledge only after the writes above (DBL-06).
     if (after > 0) {

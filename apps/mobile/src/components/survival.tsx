@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { ClockTag } from './clock-tag';
-import type { BannerSide } from './player-card';
+import { seatColour, type BannerSide } from './player-card';
 import { PlaySprite } from './play-feedback';
 import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
@@ -59,11 +59,14 @@ function AnswerWall({
   accepted,
   meId,
   nameOf,
+  colourOf,
   action,
 }: {
   accepted: CsView['accepted'];
   meId: string | undefined;
   nameOf: (id: string) => string;
+  /** each player's colour in a room of three and more */
+  colourOf?: (id: string) => { back: string; edge: string };
   action?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -75,7 +78,11 @@ function AnswerWall({
   const word = (item: CsView['accepted'][number], i: number) => (
     <Text
       key={`${item.canonical}-${i}`}
-      style={[styles.word, item.playerId === meId && styles.wordMine]}
+      style={[
+        styles.word,
+        item.playerId === meId && styles.wordMine,
+        colourOf && { backgroundColor: colourOf(item.playerId).back },
+      ]}
       accessibilityLabel={`${item.canonical}，${item.playerId === meId ? '你' : nameOf(item.playerId)}`}
     >
       {item.canonical}
@@ -134,6 +141,7 @@ function Seat({
   name,
   outfit,
   side,
+  colour,
   compact,
 }: {
   view: CsView;
@@ -142,6 +150,7 @@ function Seat({
   name: string;
   outfit?: EquipmentArt;
   side: BannerSide;
+  colour?: { back: string; edge: string };
   compact?: boolean;
 }) {
   const on = player.alive && player.id === view.currentPlayerId && view.phase === 'TURN' && view.turnDeadline !== null;
@@ -163,6 +172,7 @@ function Seat({
         name={name}
         outfit={outfit}
         side={side}
+        colour={colour}
         compact={compact}
         ms={ms}
         on={on}
@@ -194,6 +204,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
   useEffect(() => setConfirmPass(false), [mine, view.currentPlayerId]);
 
   const seats = boardOrder(view);
+  const colourOf = view.players.length > 2 ? (id: string) => seatColour(view.order, id) : undefined;
   // with the keyboard open only my clock and the next player's stay; the answers and the box need the room
   const next = seats.find((s) => s.id !== meId && s.alive);
   const shown = up && seats.length > 2 ? seats.filter((s) => s.id === meId || s === next) : seats;
@@ -257,6 +268,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
             name={p.nameOf(pl.id)}
             outfit={p.outfitOf?.(pl.id)}
             side={pl.id === meId ? 'red' : view.players.length === 2 ? 'blue' : 'plain'}
+            colour={colourOf?.(pl.id)}
             compact={up || seats.length > 2}
           />
         ))}
@@ -266,6 +278,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
         accepted={view.accepted}
         meId={meId}
         nameOf={p.nameOf}
+        colourOf={colourOf}
         action={
           mine ? (
             <Pressable

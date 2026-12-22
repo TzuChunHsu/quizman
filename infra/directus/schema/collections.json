@@ -2279,9 +2279,9 @@
         "field": "csv",
         "type": "text",
         "meta": {
-          "required": true,
+          "required": false,
           "interface": "input-multiline",
-          "note": "整張 CSV（含標題列），欄位見 QUESTION_IMPORT_SPEC.md；最多 500 列。看圖題在 media_file 填圖片檔名，圖片放在下面選的資料夾",
+          "note": "貼上 CSV（含標題列），最多 500 列。看圖題在 media_file 填圖片檔名，圖片放在下面選的資料夾。整個題庫請改用「題庫檔」",
           "translations": [
             {
               "language": "zh-TW",
@@ -2310,6 +2310,64 @@
         },
         "relation": {
           "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "csv_file",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "interface": "file",
+          "special": ["file"],
+          "note": "整個題庫一次匯入：上傳一個 CSV 檔，不限 500 列，只有 Owner 可以用。題目會直接核准；中斷了就再匯入同一個檔案，已經有的會略過",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題庫檔"
+            }
+          ]
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "ranked_mc",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "搭配題庫檔：題目 70 字、選項 16 字以內的選擇題可以進排位。還要在設定打開 flags.aiQuestionsRanked",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "開放選擇題排位"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "retire_existing",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "interface": "boolean",
+          "note": "搭配題庫檔：全部匯入成功後，把現在上架的題目改成「已下架」。不會刪除，可以改回來",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "下架現有題目"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
         }
       },
       {
@@ -8835,6 +8893,317 @@
             {
               "language": "zh-TW",
               "translation": "同步游標"
+            }
+          ]
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ops_question_reports",
+    "meta": {
+      "note": "錯題回報：玩家從復盤送來的回報。看完題目，在「處理結果」選屬實或不屬實再儲存；屬實會立刻發汪鑽並寄信通知玩家。",
+      "singleton": false,
+      "icon": "flag",
+      "group": null,
+      "display_template": "{{status}} {{reason}} {{question_text}}"
+    },
+    "schema": {
+      "name": "ops_question_reports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "hidden": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "回報編號"
+            }
+          ]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown",
+          "display": "labels",
+          "options": {
+            "choices": [
+              {
+                "text": "待處理",
+                "value": "OPEN"
+              },
+              {
+                "text": "屬實",
+                "value": "RESOLVED"
+              },
+              {
+                "text": "不屬實",
+                "value": "REJECTED"
+              }
+            ]
+          },
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "OPEN"
+        }
+      },
+      {
+        "field": "reason",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown",
+          "display": "labels",
+          "options": {
+            "choices": [
+              {
+                "text": "答案錯了",
+                "value": "WRONG_ANSWER"
+              },
+              {
+                "text": "題目看不懂或不只一個答案",
+                "value": "AMBIGUOUS"
+              },
+              {
+                "text": "資料過時",
+                "value": "OUTDATED"
+              },
+              {
+                "text": "內容不當",
+                "value": "OFFENSIVE"
+              },
+              {
+                "text": "其他",
+                "value": "OTHER"
+              }
+            ]
+          },
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "問題類型"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "玩家說明"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "question_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題目"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "options_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "選項與正解"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "explanation",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "解析"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "question",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown-m2o",
+          "special": ["m2o"],
+          "note": "點開就能修正這一題",
+          "display_template": "{{prompt_preview}}",
+          "options": {
+            "template": "{{prompt_preview}}"
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "題庫裡的題目"
+            }
+          ]
+        },
+        "schema": {
+          "foreign_key_table": "ka_questions"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
+        "field": "nickname",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "回報的玩家"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "same_question",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "這題共有幾筆回報"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "reported_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "datetime",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "回報時間"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "decision",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-radio",
+          "options": {
+            "choices": [
+              {
+                "text": "屬實，發汪鑽",
+                "value": "VALID"
+              },
+              {
+                "text": "不屬實",
+                "value": "INVALID"
+              }
+            ]
+          },
+          "note": "只有 Owner 可以決定，儲存後不能再改。每題只有第一位回報者有汪鑽，數量在「設定」的 rewards.questionReportGems",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "處理結果"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "reply",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "interface": "input-multiline",
+          "note": "選填，會附在寄給玩家的信裡，500 字以內",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "給玩家的話"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "result",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "發放結果"
             }
           ]
         },

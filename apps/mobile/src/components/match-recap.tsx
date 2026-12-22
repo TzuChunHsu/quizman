@@ -14,6 +14,7 @@ import { cue } from '../lib/feedback';
 import { recapInvite, recapPages, type RecapPage, type ReviewQuestion } from '../lib/match-recap.logic';
 import { DISPLAY_FONT } from '../theme';
 import { GradeMark } from './icons';
+import { ReportSheet, type ReportTarget } from './QuestionReport';
 import { QuestionPicture } from './question-picture';
 import { Button, CloseButton } from './ui';
 
@@ -63,7 +64,9 @@ export function MatchRecap({
         </View>
         <Text style={s.entryGo}>打開</Text>
       </Pressable>
-      {open ? <RecapDeck pages={pages} rivalName={rivalName} onClose={() => setOpen(false)} /> : null}
+      {open && matchId ? (
+        <RecapDeck pages={pages} rivalName={rivalName} matchId={matchId} onClose={() => setOpen(false)} />
+      ) : null}
     </>
   );
 }
@@ -71,10 +74,12 @@ export function MatchRecap({
 export function RecapDeck({
   pages: all,
   rivalName,
+  matchId,
   onClose,
 }: {
   pages: readonly RecapPage[];
   rivalName?: string;
+  matchId: string;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -88,6 +93,8 @@ export function RecapDeck({
     all.findIndex((p) => p.mine === false),
   );
   const [at, setAt] = useState(first);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const [reported, setReported] = useState<string[]>([]);
   const deck = useRef<ComponentRef<typeof ScrollView>>(null);
   const go = (index: number, animated = true) => {
     const next = Math.max(0, Math.min(pages.length - 1, index));
@@ -159,7 +166,14 @@ export function RecapDeck({
         >
           {pages.map((p, i) => (
             <View key={p.questionIndex} style={{ width, paddingHorizontal: 14 }}>
-              {Math.abs(i - at) <= 1 ? <RecapCard page={p} rivalName={rivalName} /> : null}
+              {Math.abs(i - at) <= 1 ? (
+                <RecapCard
+                  page={p}
+                  rivalName={rivalName}
+                  reported={reported.includes(p.questionId)}
+                  onReport={() => setReporting(p)}
+                />
+              ) : null}
             </View>
           ))}
         </ScrollView>
@@ -178,12 +192,28 @@ export function RecapDeck({
             <Button label="看完了" compact style={{ flex: 1 }} onPress={onClose} />
           )}
         </View>
+        <ReportSheet
+          target={reporting}
+          context={matchId}
+          onClose={() => setReporting(null)}
+          onSent={(id) => setReported((x) => [...x, id])}
+        />
       </View>
     </Modal>
   );
 }
 
-function RecapCard({ page: p, rivalName }: { page: RecapPage; rivalName?: string }) {
+function RecapCard({
+  page: p,
+  rivalName,
+  reported,
+  onReport,
+}: {
+  page: RecapPage;
+  rivalName?: string;
+  reported: boolean;
+  onReport: () => void;
+}) {
   const given = p.picked ?? (p.blank ? '沒有作答' : null);
   // short answers sit side by side, so the explanation starts higher up
   const beside = !!given && Array.from(p.answer).length <= 6 && Array.from(given).length <= 6;
@@ -235,6 +265,15 @@ function RecapCard({ page: p, rivalName }: { page: RecapPage; rivalName?: string
             {p.explanation}
           </Text>
           {p.source.text ? <Text style={s.source}>資料來源：{p.source.text}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={reported}
+            hitSlop={8}
+            onPress={onReport}
+            style={({ pressed }) => [s.report, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.reportText}>{reported ? '已收到你的回報' : '這題有錯？回報領汪鑽'}</Text>
+          </Pressable>
         </View>
       </View>
     </ScrollView>
@@ -351,5 +390,16 @@ const s = StyleSheet.create({
   paperTitle: { color: '#B8573F', fontFamily: DISPLAY_FONT, fontSize: 20 },
   paperText: { color: '#33281A', fontSize: 17, lineHeight: 28 },
   source: { color: '#7A6A52', fontSize: 13, lineHeight: 19 },
+  report: {
+    alignSelf: 'flex-start',
+    minHeight: 38,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    marginTop: 4,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    borderColor: '#B8573F',
+  },
+  reportText: { color: '#9C3F29', fontWeight: '800', fontSize: 14 },
   foot: { flexDirection: 'row', gap: 10, paddingHorizontal: 14 },
 });

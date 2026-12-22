@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { battleLayout, fitText, keyboardCover, OPTION_GAP, textLines } from './stage-fit.logic';
+import { battleLayout, fitText, keyboardCover, OPTION_GAP, pitHeight, textLines } from './stage-fit.logic';
 
 const SHORT = ['珍珠奶茶', '蚵仔煎', '臭豆腐', '大腸包小腸'];
 const LONG = [
@@ -9,8 +9,7 @@ const LONG = [
   '因為地心引力變大，熱水比較容易沉到鍋子的底部',
 ];
 const used = (l: ReturnType<typeof battleLayout>, n = 4) => {
-  const rows = l.columns ? Math.ceil(n / 2) : n;
-  return l.board + 9 + rows * l.optionHeight + (rows - 1) * OPTION_GAP;
+  return l.board + 9 + n * l.optionHeight + (n - 1) * OPTION_GAP;
 };
 
 describe('a battle page that never scrolls', () => {
@@ -26,7 +25,20 @@ describe('a battle page that never scrolls', () => {
         if (media) expect(l.picture).toBeGreaterThanOrEqual(48);
       }
   });
-  it('gives a picture most of a normal phone', () => {
+  it('draws the same four rows for every question of a match', () => {
+    const at = (options: string[], media: { width: number; height: number } | null) =>
+      battleLayout({ width: 366, height: 520, prompt: '哪一個？', options, media });
+    const all = [
+      at(SHORT, null),
+      at(LONG, null),
+      at(SHORT, { width: 800, height: 800 }),
+      at(LONG, { width: 3, height: 2 }),
+    ];
+    expect(new Set(all.map((l) => l.optionHeight)).size).toBe(1);
+    expect(new Set(all.map((l) => l.board)).size).toBe(1);
+    expect(at(SHORT, null).option.size).toBe(20);
+  });
+  it('gives a picture the larger half of a normal phone', () => {
     const l = battleLayout({
       width: 366,
       height: 560,
@@ -34,12 +46,10 @@ describe('a battle page that never scrolls', () => {
       options: SHORT,
       media: { width: 800, height: 800 },
     });
-    expect(l.columns).toBe(true);
-    expect(l.picture).toBeGreaterThan(320);
+    expect(l.picture).toBeGreaterThan(260);
   });
-  it('uses full rows for long answers and big letters for short ones', () => {
-    expect(battleLayout({ width: 366, height: 520, prompt: '為什麼？', options: LONG }).columns).toBe(false);
-    expect(battleLayout({ width: 366, height: 520, prompt: '哪一個？', options: SHORT }).option.size).toBe(21);
+  it('shrinks the pit on short screens, never the answers', () => {
+    expect([900, 780, 700, 640].map(pitHeight)).toEqual([92, 76, 58, 46]);
   });
   it('shrinks text to its box and says when it cannot', () => {
     const box = { width: 200, height: 60, max: 24, min: 12 };

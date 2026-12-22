@@ -161,44 +161,50 @@ export function plateSlices(
 }
 
 /**
- * A player's nameplate stretched behind anything of any width: both ends keep their proportions, the plain middle
- * stretches, and a box too narrow for both ends crops them toward the middle. Draws nothing without a nameplate.
+ * A player's nameplate filling a whole tag edge to edge (Owner 2026-12-22). The avatar stands where the plate's emblem
+ * would be, so its plain middle runs under everything and the emblem moves to the free end, `emblemInset` away from
+ * the edge. Draws nothing without a nameplate.
  */
 export function PlateFill({
   outfit,
   height,
   shade = 0.16,
   mirror,
+  emblemInset = 0,
 }: {
   outfit?: EquipmentArt;
   height: number;
   shade?: number;
-  /** for a tag laid out right to left: the emblem stays behind the avatar */
+  /** for a tag laid out right to left */
   mirror?: boolean;
+  /** room something else takes at the free end (a rank badge) */
+  emblemInset?: number;
 }) {
-  // the ends are cut for the box's real height, or their lines would not meet the middle's
+  // the emblem is cut for the box's real height, or its lines would not meet the middle's
   const [real, setReal] = useState(height);
   const p = plateSlices(outfit?.nameplate?.art, outfit?.cdn, real, outfit?.nameplate?.assetId);
   if (!p) return null;
-  const slice = (source: number | { uri: string }, style: object, contentPosition: 'left' | 'right' | 'center') => (
-    <Image
-      source={source}
-      style={[{ height: '100%' }, style]}
-      contentFit={contentPosition === 'center' ? 'fill' : 'cover'}
-      contentPosition={contentPosition}
-      transition={0}
-      accessible={false}
-    />
-  );
   return (
     <View
       onLayout={(e) => setReal(Math.round(e.nativeEvent.layout.height))}
-      style={[StyleSheet.absoluteFill, { flexDirection: 'row' }, mirror && { transform: [{ scaleX: -1 }] }]}
+      style={[StyleSheet.absoluteFill, mirror && { transform: [{ scaleX: -1 }] }]}
       pointerEvents="none"
     >
-      {slice(p.left, { width: p.leftWidth, flexShrink: 1 }, 'left')}
-      {slice(p.mid, { flex: 1, minWidth: 0, marginHorizontal: -1 }, 'center')}
-      {slice(p.right, { width: p.rightWidth, flexShrink: 1 }, 'right')}
+      {/* two pixels past each edge, so no seam of the tag's own colour shows */}
+      <Image
+        source={p.mid}
+        style={{ position: 'absolute', left: -2, right: -2, top: 0, bottom: 0 }}
+        contentFit="fill"
+        transition={0}
+        accessible={false}
+      />
+      <Image
+        source={p.left}
+        style={{ position: 'absolute', right: emblemInset, top: 0, bottom: 0, width: p.leftWidth, opacity: 0.62 }}
+        contentFit="fill"
+        transition={0}
+        accessible={false}
+      />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
     </View>
   );

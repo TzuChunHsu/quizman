@@ -6,6 +6,7 @@
  *   pool gates → insert immutable rows in ONE transaction → optional CAS switch of the active pointer.
  * Failure leaves the previous release active. Rollback = CAS back to an already VERIFIED release.
  */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Sql, TxSql } from '@ka/db';
 import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
@@ -344,8 +345,27 @@ export interface ValidationReport {
   cosmetics?: CosmeticPreview | null;
 }
 
+/**
+ * sha256 of the canonical JSON, fed to the hash piece by piece. A bank of 10,000 questions is 16 MB of canonical text;
+ * building it as one string on top of the parsed manifest does not fit a Worker's 128 MB.
+ */
 export async function manifestHash(m: unknown): Promise<string> {
-  return sha256(canonicalJson(m));
+  if (m === null || typeof m !== 'object' || Array.isArray(m)) return sha256(canonicalJson(m));
+  const hash = createHash('sha256');
+  const fields = m as Record<string, unknown>;
+  hash.update('{');
+  for (const [i, k] of Object.keys(fields).sort().entries()) {
+    hash.update(`${i ? ',' : ''}${JSON.stringify(k)}:`);
+    const v = fields[k];
+    if (!Array.isArray(v)) hash.update(String(canonicalJson(v)));
+    else {
+      hash.update('[');
+      v.forEach((x, n) => hash.update((n ? ',' : '') + String(canonicalJson(x))));
+      hash.update(']');
+    }
+  }
+  hash.update('}');
+  return hash.digest('hex');
 }
 
 /** Pure validation (dry-run). Pool gates: enforce → error; warn (non-production only) → warning. */
@@ -450,6 +470,7 @@ export async function validateManifest(
   const warnings: string[] = [];
   let config: GameConfig | null = null;
   let aiLive = 0;
+  let aiRankedCount = 0;
   try {
     config = resolveConfig(m.config as never);
     errors.push(...iapProviderErrors(config));
@@ -520,9 +541,14 @@ export async function validateManifest(
     }
     if (q.origin && q.origin !== 'HUMAN') {
       const msg = `question ${q.questionId}: origin ${q.origin} (not written and checked by an editor)`;
-      if (q.variants.some((v) => v.rankedEligible)) errors.push(`${msg} can never be ranked-eligible`);
-      // ADR 0038: with flags.aiQuestionsLive in this release's own config, an AI_DRAFT question may go live (never
-      // ranked, checked above). PLACEHOLDER never may.
+      // ADR 0039: the Owner may let AI multiple-choice questions into ranked play; typed ones never
+      const aiRanked =
+        q.origin === 'AI_DRAFT' && config?.flags.aiQuestionsLive === true && config.flags.aiQuestionsRanked === true;
+      if (q.variants.some((v) => v.rankedEligible && !(aiRanked && v.answerMode === 'MULTIPLE_CHOICE')))
+        errors.push(`${msg} can never be ranked-eligible`);
+      else if (q.variants.some((v) => v.rankedEligible)) aiRankedCount += 1;
+      // ADR 0038: with flags.aiQuestionsLive in this release's own config, an AI_DRAFT question may go live.
+      // PLACEHOLDER never may.
       if (q.origin === 'AI_DRAFT' && config?.flags.aiQuestionsLive) aiLive += 1;
       else if (poolGate === 'enforce') errors.push(`${msg} cannot be published`);
       else warnings.push(`${msg}; development only`);
@@ -591,7 +617,9 @@ export async function validateManifest(
   }
   if (aiLive)
     warnings.push(
-      `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked`,
+      aiRankedCount
+        ? `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); ${aiRankedCount} of them in ranked play (flags.aiQuestionsRanked, ADR 0039)`
+        : `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked`,
     );
   // pool gates per enabled topic × answer mode × difficulty
   const pool: ValidationReport['pool'] = [];

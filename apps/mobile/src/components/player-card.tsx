@@ -68,6 +68,23 @@ export const SIDE: Record<BannerSide, { back: string; edge: string }> = {
   plain: { back: '#2B4066', edge: '#5F7DAE' },
 };
 
+/**
+ * One colour per seat for rooms of three and more (Owner 2026-12-22): the tag and every answer of a player share it.
+ * Seats follow the turn order, so all phones in a room show the same colours. White text stays readable on each.
+ */
+export const SEAT_COLOURS: readonly { back: string; edge: string }[] = [
+  { back: '#B4402B', edge: '#FF9A86' },
+  { back: '#2B5FB8', edge: '#8FC0FF' },
+  { back: '#1F7A4D', edge: '#7BE6A8' },
+  { back: '#7A3FB0', edge: '#D3A6FF' },
+  { back: '#9A5B00', edge: '#FFC766' },
+  { back: '#0F7485', edge: '#7FE3F2' },
+  { back: '#A83272', edge: '#FF9FCF' },
+  { back: '#5B6473', edge: '#C6D0DF' },
+];
+export const seatColour = (order: readonly string[], id: string) =>
+  SEAT_COLOURS[Math.max(0, order.indexOf(id)) % SEAT_COLOURS.length]!;
+
 /** The title a player wears, on its own little plaque so it reads as an award on any nameplate. */
 export function TitleChip({ outfit, small }: { outfit?: EquipmentArt; small?: boolean }) {
   const title = outfit?.title;
@@ -126,7 +143,7 @@ export function PlayerBanner({
   const tone = SIDE[side];
   const body = (
     <>
-      <PlateFill outfit={outfit} height={faceSize + 20} />
+      <PlateFill outfit={outfit} height={faceSize + 20} shade={0.3} emblemInset={tier || right ? 62 : 0} />
       <View>
         <PlayerFace outfit={outfit} size={faceSize} />
         {level !== undefined ? (

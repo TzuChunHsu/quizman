@@ -268,22 +268,34 @@ export function validateBank(
         });
     }
   }
+  // near-duplicates: only pairs that share a bigram are compared, so a bank of 10,000 rows takes seconds
   const th = opts.nearDupThreshold ?? 0.8;
-  for (let i = 0; i < ok.length; i++)
-    for (let j = i + 1; j < ok.length; j++) {
-      const a = ok[i]!;
-      const b = ok[j]!;
-      if (a.factFamily === b.factFamily) continue;
-      // image prompts share their few words on purpose; their picture tells them apart
-      if (isImagePrompt(a) || isImagePrompt(b)) continue;
-      const s = jaccard(a.prompt, b.prompt);
-      if (s >= th && norm(a.prompt) !== norm(b.prompt))
+  const byBigram = new Map<string, number[]>();
+  const sizes: number[] = [];
+  ok.forEach((q, i) => {
+    // image prompts share their few words on purpose; their picture tells them apart
+    const grams = isImagePrompt(q) ? new Set<string>() : bigrams(q.prompt);
+    sizes[i] = grams.size;
+    const shared = new Map<number, number>();
+    for (const g of grams) {
+      const list = byBigram.get(g);
+      if (!list) byBigram.set(g, [i]);
+      else {
+        for (const j of list) shared.set(j, (shared.get(j) ?? 0) + 1);
+        list.push(i);
+      }
+    }
+    for (const [j, inter] of [...shared].sort((x, y) => x[0] - y[0])) {
+      const s = inter / (sizes[i]! + sizes[j]! - inter);
+      const a = ok[j]!;
+      if (s >= th && a.factFamily !== q.factFamily && norm(a.prompt) !== norm(q.prompt))
         issues.push({
-          key: b.key,
+          key: q.key,
           level: 'warning',
           message: `near-duplicate of ${a.key} (similarity ${s.toFixed(2)}) — same fact? use one fact family`,
         });
     }
+  });
   // balance
   const balance: Record<string, number> = {};
   for (const q of ok)

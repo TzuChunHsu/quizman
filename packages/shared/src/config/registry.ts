@@ -154,6 +154,7 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     highRisk: true,
     consumers: [
       'services/api/src/services/rewards.ts',
+      'services/api/src/services/question-reports.ts',
       'services/api/src/services/plans.ts',
       'services/api/src/services/solo.ts',
     ],

@@ -350,6 +350,8 @@ const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), cr
 export const RewardsSchema = z
   .strictObject({
     classicV2: ClassicV2.optional(),
+    /** 汪鑽 for the first valid report of a question; default lets older releases keep loading */
+    questionReportGems: int(0, 100).default(15),
     dailyChests: int(1, 20),
     dailyChestCoins: int(0, 10_000),
     rankedWin: int(0, 1000),
@@ -735,6 +737,11 @@ export const FlagsSchema = z.strictObject({
    * publishing removes all AI questions from play. Image questions stay drafts either way (picture rights).
    */
   aiQuestionsLive: z.boolean(),
+  /**
+   * ADR 0039: AI_DRAFT questions may also be ranked-eligible, multiple choice only (default off). Needs
+   * aiQuestionsLive. Off: the CMS sends them as not ranked and the API refuses a release that says otherwise.
+   */
+  aiQuestionsRanked: z.boolean(),
   /** V5 Cosmetic Collections & bundles (default off). */
   cosmeticCollections: z.boolean(),
   /** V5 Dynamic Loading Screen Themes (default off). */
@@ -1194,6 +1201,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   tiers: { ...DEFAULT_TIER_RULES },
   xp: { ...DEFAULT_XP_RULES },
   rewards: {
+    questionReportGems: 15,
     dailyChests: 3,
     dailyChestCoins: 300,
     rankedWin: 60,
@@ -1365,6 +1373,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     csWordChainMode: false,
     longTermExposure: false,
     aiQuestionsLive: false,
+    aiQuestionsRanked: false,
     cosmeticCollections: false,
     retentionV5: false,
     customRedeem: false,
