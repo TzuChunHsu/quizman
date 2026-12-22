@@ -74,7 +74,7 @@ export function AnswerBar({
           value={text}
           onChangeText={write}
           editable={!disabled}
-          placeholder={speaking ? (onSkip ? '說出答案，或說「跳過」' : '直接說出答案') : placeholder}
+          placeholder={speaking ? (onSkip ? '說答案或說跳過' : '直接說出答案') : placeholder}
           placeholderTextColor="#7E8FAD"
           maxLength={maxLength}
           autoFocus={autoFocus && !speaking}
