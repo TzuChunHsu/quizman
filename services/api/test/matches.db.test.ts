@@ -237,15 +237,33 @@ describe('ranked', () => {
       status: 'COMPLETED',
       questionCount: 10,
       endedAt: new Date(h.clock.now()).toISOString(),
-      exposedQuestions: { [a]: 10, [b]: 10 },
+      exposedQuestions: { [a]: 10, [b]: 7 },
       players: [
         { userId: a, total: 9000, correct: 8, answered: 10, validSubmissions: 10, abandoned: false },
         { userId: b, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
       ],
     };
+    const review = async (id: string) =>
+      (await call(h, 'GET', `/v1/me/matches/${matchId}/review`, { token: await token(h, id) })).body.data.questions;
+    // nothing is explained while the match can still be played
+    expect(await review(a)).toEqual([]);
     const summaryHash = await sha256(canonicalJson(req));
     const s1 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
     expect(s1.status, JSON.stringify(s1.body.error)).toBe(200);
+    // 復盤: each player reads back only the questions the room opened for them, in the order and wording they saw
+    const recap = await review(a);
+    expect(recap).toHaveLength(10);
+    const first = plan.body.data.questions[0];
+    expect(recap[0]).toMatchObject({
+      questionIndex: 0,
+      promptText: first.public.promptText,
+      options: first.public.options,
+      correctOptionId: first.key.correctOptionId,
+    });
+    expect(recap[0].explanation).toMatch(/測試題/);
+    expect(recap[0].answer).toBe(recap[0].options.find((o: any) => o.id === recap[0].correctOptionId).text);
+    expect(await review(b)).toHaveLength(7);
+    expect(await review(randomUUID())).toEqual([]);
     const released = await h.admin`SELECT state FROM game.activity_reservations WHERE match_id = ${matchId}`;
     expect(released).toEqual([{ state: 'COMPLETED' }, { state: 'COMPLETED' }]);
     const newQueue = await call(h, 'POST', '/v1/matchmaking/tickets', {

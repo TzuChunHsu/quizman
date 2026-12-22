@@ -55,7 +55,8 @@ export function useClaimLevels() {
   const key = useRef(newKey());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const claim = async () => {
+  /** `quiet` when the caller shows the reward itself */
+  const claim = async (quiet = false) => {
     if (busy) return false;
     setBusy(true);
     setError(null);
@@ -68,7 +69,7 @@ export function useClaimLevels() {
         },
       );
       key.current = newKey();
-      if (r.levels.length || r.items?.length)
+      if (!quiet && (r.levels.length || r.items?.length))
         showPrize(
           r.items?.length ? `新的拔河夥伴「${r.items.join('」「')}」，到衣櫃換上` : '',
           { coins: r.coins, gems: r.gems },
@@ -112,29 +113,55 @@ export function PetThumb({ item, size }: { item: LevelItem; size: number }) {
   );
 }
 
-/** The next levels and what each pays, and how far the next free cosmetic is. */
+/** The road ahead: one path from the level just reached through the next ones, each with what it pays. */
 export function LevelRoad({ track }: { track: LevelTrack }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const next = track.nextItem;
   return (
     <View style={{ gap: 8 }}>
-      <View style={s.steps}>
-        {track.upcoming.map((r) => (
+      <View style={s.road}>
+        <View style={s.stop} accessible accessibilityLabel={`目前等級 ${track.level}`}>
+          <View style={[s.line, { left: '50%' }]} />
+          <View style={s.nodeRow}>
+            <View style={[s.node, s.nodeNow]}>
+              <Text allowFontScaling={false} style={[s.nodeText, { color: '#FFFFFF' }]}>
+                {track.level}
+              </Text>
+            </View>
+          </View>
+          <Text style={s.now}>現在</Text>
+        </View>
+        {track.upcoming.map((r, i) => (
           <View
             key={r.level}
-            style={[s.step, r.milestone && s.stepBig, !!r.item && s.stepItem]}
+            style={s.stop}
             accessible
             accessibilityLabel={`等級 ${r.level}：${r.coins} ${names.coins}${r.gems ? `、${r.gems} ${names.gems}` : ''}${r.item ? `、${r.item.name}` : ''}`}
           >
-            <Text style={[s.stepLevel, r.milestone && { color: '#FFD04F' }]}>{r.level}</Text>
-            {r.item ? <PetThumb item={r.item} size={34} /> : null}
-            <Amount r={r} />
+            <View style={[s.line, i === track.upcoming.length - 1 && { right: '50%' }]} />
+            <View style={s.nodeRow}>
+              <View style={[s.node, r.milestone && s.nodeBig]}>
+                <Text allowFontScaling={false} style={[s.nodeText, r.milestone && { fontSize: 19, color: '#4A2300' }]}>
+                  {r.level}
+                </Text>
+              </View>
+            </View>
+            <View style={s.pay}>
+              <ResourceIcon kind="coins" size={15} />
+              <Text style={s.payText}>{r.coins}</Text>
+            </View>
+            {r.gems ? (
+              <View style={s.pay}>
+                <ResourceIcon kind="gems" size={15} />
+                <Text style={s.payText}>{r.gems}</Text>
+              </View>
+            ) : null}
           </View>
         ))}
       </View>
       {next ? (
         <View style={s.next}>
-          <PetThumb item={next} size={48} />
+          <PetThumb item={next} size={44} />
           <Text style={s.nextText}>
             等級 {next.level} 送「{next.name}」，再升 {next.level - track.level} 級
           </Text>
@@ -199,27 +226,26 @@ const s = StyleSheet.create({
   error: { color: ink.flame, fontSize: font.small },
   amounts: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' },
   amount: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
-  steps: { flexDirection: 'row', gap: 6 },
-  step: {
-    flex: 1,
+  road: { flexDirection: 'row' },
+  stop: { flex: 1, alignItems: 'center', gap: 1 },
+  line: { position: 'absolute', left: 0, right: 0, top: 18, height: 6, backgroundColor: '#3E5F9C' },
+  nodeRow: { height: 42, alignItems: 'center', justifyContent: 'center' },
+  node: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
-    gap: 3,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: ink.panelInset,
-    borderWidth: 1.5,
-    borderColor: '#2B3E5E',
+    justifyContent: 'center',
+    backgroundColor: '#22375F',
+    borderWidth: 2.5,
+    borderColor: '#6E93D6',
   },
-  stepBig: { borderColor: '#FFC93C', backgroundColor: '#3A2C12' },
-  stepItem: { borderColor: '#B58CFF', backgroundColor: '#3A2C5E' },
-  next: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: '#2C2350',
-  },
-  nextText: { flex: 1, color: '#EDE3FF', fontWeight: '800', fontSize: font.small + 1 },
-  stepLevel: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.lead },
+  nodeNow: { backgroundColor: '#C2452D', borderColor: '#FFD0C4' },
+  nodeBig: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
+  nodeText: { color: '#E3ECFA', fontFamily: DISPLAY_FONT, fontSize: 15 },
+  now: { color: '#FFD0C4', fontSize: 13, fontWeight: '800' },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  payText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19 },
+  next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  nextText: { flexShrink: 1, color: '#EDE3FF', fontWeight: '800', fontSize: font.small + 1 },
 });

@@ -1,6 +1,6 @@
 /**
- * Tug-of-war animals (Owner 2026-12-22). The `coat-*` corgis are drawn from art bundled with the app and can be
- * published now; every other animal stays a draft until its sprite is delivered (docs/ART_REQUESTS.md, part D).
+ * Tug-of-war animals (Owner 2026-12-22: other breeds and species, no recoloured corgis). Each stays a draft until its
+ * sprite is delivered (docs/ART_REQUESTS.md). The corgi everyone starts with is not an item.
  */
 export const TUG_PETS: readonly (readonly [
   id: string,
@@ -8,12 +8,6 @@ export const TUG_PETS: readonly (readonly [
   description: string,
   rarity: 'common' | 'rare' | 'epic',
 ])[] = [
-  ['coat-ink', '墨夜柯基', '黑亮毛色，咬住就不放。', 'common'],
-  ['coat-cocoa', '可可柯基', '巧克力毛色，力氣是甜的。', 'common'],
-  ['coat-cream', '奶油柯基', '看起來軟綿綿，拉起來不客氣。', 'rare'],
-  ['coat-slate', '藍灰柯基', '少見的藍灰毛色，冷靜使勁。', 'rare'],
-  ['coat-sakura', '櫻花柯基', '粉色毛色，整條繩子都是春天。', 'epic'],
-  ['coat-night', '星夜柯基', '夜空色的毛，越晚越有力。', 'epic'],
   ['shiba', '柴犬', '嘴咬繩、屁股後坐，一步都不讓。', 'rare'],
   ['formosan', '台灣犬', '精瘦有力，後腿一蹬就往回拉。', 'rare'],
   ['golden', '黃金獵犬', '一邊搖尾巴一邊用力拉。', 'rare'],
@@ -34,4 +28,10 @@ export const TUG_PETS: readonly (readonly [
   ['cat-ragdoll', '布偶貓', '全身放軟，用體重往下墜。', 'epic'],
   ['cat-siamese', '暹羅貓', '繩子繞上前臂，邊叫邊拉。', 'epic'],
   ['cat-sphynx', '無毛貓', '沒有毛，只有肌肉。', 'epic'],
+  ['black-bear', '台灣黑熊', '胸前一道白，兩掌一握就穩了。', 'epic'],
+  ['leopard-cat', '石虎', '山裡來的，爪子又快又準。', 'epic'],
+  ['capybara', '水豚', '表情沒變，繩子已經過來了。', 'rare'],
+  ['red-panda', '小熊貓', '站起來像投降，其實在發力。', 'epic'],
+  ['rabbit', '兔子', '後腿一蹬，全場安靜。', 'common'],
+  ['otter', '水獺', '兩手抱繩，躺著也能拉。', 'rare'],
 ];

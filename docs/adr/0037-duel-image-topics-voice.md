@@ -31,6 +31,8 @@ and the duplicate check compared stems only, so the second 「這是什麼？」
    iOS, the device's speech service on Android, `zh-TW`) into the answer box. The player still presses 送出, so a
    misheard word never costs a wrong-answer penalty by itself. QuizMan never records, stores or uploads audio. A build
    without the native module (Expo Go, web) shows no button. Needs a new app build.
+   Since 2026-12-22 the same button is in 逛三園 and on every typed question. After a player answers by voice the
+   microphone opens by itself on their next turn, until they touch the answer box.
 5. **Duplicates and bulk import of image questions.** Stems may repeat. Within a topic an image question is refused
    when the same picture (sha256 of its bytes) and answer are already there, when its answer is already pictured
    under another fact family (a second photo of an answer joins that answer's family, so two authors cannot add the

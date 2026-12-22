@@ -33,10 +33,8 @@ interface SeedRow {
 const seeds = JSON.parse(
   readFileSync(new URL('../../../infra/directus/schema/seed-items.json', import.meta.url), 'utf8'),
 ) as { items: SeedRow[] };
-// the imported art, plus one tug-of-war corgi, whose art ships with the app
-const art = seeds.items
-  .filter((s) => s.source === 'art-manifest' || s.item.id === 'tug-pet-coat-ink')
-  .map((s) => s.item);
+// the imported art, plus one tug-of-war animal
+const art = seeds.items.filter((s) => s.source === 'art-manifest' || s.item.id === 'tug-pet-rabbit').map((s) => s.item);
 const TYPES = [
   'avatar',
   'frame',

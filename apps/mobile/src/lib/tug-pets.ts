@@ -1,51 +1,41 @@
 /**
- * Tug-of-war animals (cosmetic type `tug_pet`). Every animal is one strip of eight poses facing right, 512×512 each
- * (shipped at 288), and the rope leaves each pose at a known point, so the strip between the two animals always meets
- * both mouths (or paws). The corgi everyone starts with and its coats ship with the app; others come from the CDN.
+ * Tug-of-war animals (cosmetic type `tug_pet`). Every animal is one strip of eight poses facing right. No pose holds a
+ * piece of the rope between the animals: the grip point says where the mouth or paws hold it, and the app draws one
+ * rope from grip to grip, behind both animals. tools/cosmetics/tug_sprite.py prepares the art and prints the points.
+ * The corgi ships with the app (a blue tie on the rival's side); every other animal comes from the CDN.
  */
 import { pickArt, renderOf, type EquipmentArt } from './cosmetics.logic';
 
 export const TUG_ROPE = require('../../assets/battle/tug/rope.webp') as number;
 /** the rope strip against the pose it is cut from, as shares of one pose */
-export const ROPE_STRIP = { height: 29 / 512, width: 630 / 512 };
+export const ROPE_STRIP = { height: 29 / 512, width: 1260 / 512 };
 
 const CORGI = require('../../assets/battle/tug/corgi.webp') as number;
-const COATS: Record<string, number> = {
-  'tug_pet-coat-ink': require('../../assets/battle/tug/coat-ink.webp'),
-  'tug_pet-coat-cocoa': require('../../assets/battle/tug/coat-cocoa.webp'),
-  'tug_pet-coat-slate': require('../../assets/battle/tug/coat-slate.webp'),
-  'tug_pet-coat-cream': require('../../assets/battle/tug/coat-cream.webp'),
-  'tug_pet-coat-sakura': require('../../assets/battle/tug/coat-sakura.webp'),
-  'tug_pet-coat-night': require('../../assets/battle/tug/coat-night.webp'),
-};
-
-/** one still pose per bundled animal, for tiles */
+const CORGI_RIVAL = require('../../assets/battle/tug/rival.webp') as number;
+/** one still pose, for tiles */
 export const PET_STILL_CORGI = require('../../assets/battle/tug/corgi-still.webp') as number;
 
-export type RopePoint = { x: number; y: number };
-const CORGI_ROPE: readonly RopePoint[] = [
-  [474, 257],
-  [468, 344],
-  [455, 289],
-  [471, 246],
-  [476, 248],
-  [466, 301],
-  [470, 257],
-  [472, 257],
-].map(([x, y]) => ({ x: x! / 512, y: y! / 512 }));
+export type GripPoint = { x: number; y: number };
+const CORGI_GRIP: readonly GripPoint[] = [
+  { x: 0.746, y: 0.5 },
+  { x: 0.777, y: 0.67 },
+  { x: 0.768, y: 0.562 },
+  { x: 0.766, y: 0.479 },
+  { x: 0.775, y: 0.482 },
+  { x: 0.779, y: 0.584 },
+  { x: 0.742, y: 0.5 },
+  { x: 0.746, y: 0.5 },
+];
 
 export interface TugPet {
   source: number | { uri: string; cacheKey: string };
-  rope: readonly RopePoint[];
+  grip: readonly GripPoint[];
 }
 
-/** The strip and rope points of the animal a player wears; the corgi when they wear none or its art is missing. */
-export function tugPet(outfit: EquipmentArt | undefined): TugPet {
+/** The strip and grip points of the animal a player wears; the corgi when they wear none or its art is missing. */
+export function tugPet(outfit: EquipmentArt | undefined, rival = false): TugPet {
   const slot = outfit?.tug_pet;
-  const coat = slot && COATS[slot.assetId];
-  if (coat) return { source: coat, rope: CORGI_ROPE };
   const art = pickArt('tug_pet', 'match', slot?.art, outfit?.cdn);
-  if (!art) return { source: CORGI, rope: CORGI_ROPE };
-  const rope = renderOf('tug_pet', slot?.art).rope as RopePoint[];
-  return { source: { uri: art.uri, cacheKey: art.uri }, rope };
+  if (!art) return { source: rival ? CORGI_RIVAL : CORGI, grip: CORGI_GRIP };
+  return { source: { uri: art.uri, cacheKey: art.uri }, grip: renderOf('tug_pet', slot?.art).rope as GripPoint[] };
 }

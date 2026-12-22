@@ -20,6 +20,7 @@ import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
 import { PlayerSheet } from '../../src/components/player-card';
 import { RatingChange } from '../../src/components/rating-change';
 import { LevelUpMoment } from '../../src/components/level-up';
+import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
 import { secondsText } from '../../src/lib/room.logic';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
@@ -217,6 +218,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const seen = useReportQuestions(roomId, question);
   const chestShown = useRef(false);
+  // my option of every question, for the 復盤 after the match
+  const [picks, setPicks] = useState<ReadonlyMap<number, string | null>>(new Map());
   const [locked, setLocked] = useState(false);
   const [rankedLock, setRankedLock] = useState<ReturnType<typeof lockBeat>>(null);
   const [lockedIds, setLockedIds] = useState<ReadonlySet<string>>(new Set());
@@ -514,6 +517,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             });
             state.streaks = new Map(r.results.map((x) => [x.userId, x.streak]));
             if (mine && mine.optionId !== undefined) setMyOption(mine.optionId);
+            if (mine) setPicks((all) => new Map(all).set(r.questionIndex, mine.optionId ?? null));
             setStreak(mine?.streak ?? 0);
             setReveal(r);
             setTotals(new Map(r.results.map((x) => [x.userId, x.total])));
@@ -960,7 +964,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (cs && cs.phase !== 'LOBBY')
     return (
-      <Screen onClose={onClose} backdrop={stageBackdrop}>
+      <Screen scroll={false} onClose={onClose} backdrop={stageBackdrop}>
         {leaveDialog}
         {connection}
         {err && <Banner kind="error" text={err} />}
@@ -988,7 +992,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duelTopics && !duel && !end)
     return (
-      <Screen onClose={onClose} backdrop={stageBackdrop}>
+      <Screen scroll={false} onClose={onClose} backdrop={stageBackdrop}>
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelTopicPicker
@@ -1062,6 +1066,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
         ) : (
           <Standings rows={end.standings} meId={me?.userId} onOpen={setProfileOf} />
         )}
+        {done ? (
+          <MatchRecap
+            matchId={end.matchId}
+            mine={own?.marks}
+            theirs={rival?.marks}
+            rivalName={rival?.nickname}
+            picks={picks}
+          />
+        ) : null}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
         {ranked && done && receipt?.rating ? <RatingChange rating={receipt.rating} /> : null}
         {receipt && (receipt.coins || receipt.bonus) ? (
@@ -1106,12 +1119,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (question) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
+    const timer = <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} />;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
       <Screen scroll={false} compactStage backdrop={stageBackdrop} edges={['top', 'bottom']}>
         {leaveDialog}
         <StageViewport
+          fixed
           pageKey={question?.questionId}
+          keyboardHud={reveal ? undefined : timer}
           hud={
             <View style={{ gap: 6, zIndex: 20 }}>
               <View style={styles.topRow}>
@@ -1140,7 +1156,18 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
                 question={question.questionIndex}
                 tenths={climaxTenths}
-                tugHeight={viewportHeight < 720 ? 74 : question.media && viewportHeight < 800 ? 84 : 104}
+                tugHeight={
+                  // a picture with long answers needs the room more than the rope does
+                  question.media && question.options?.some((o) => o.text.length > 16)
+                    ? viewportHeight < 800
+                      ? 62
+                      : 84
+                    : viewportHeight < 720
+                      ? 74
+                      : question.media && viewportHeight < 800
+                        ? 84
+                        : 104
+                }
                 impact={
                   rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
                     ? null
@@ -1148,12 +1175,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 }
                 sticker={visibleSticker}
               />
-              {!reveal ? <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} /> : null}
+              {/* the bar keeps its place after the reveal, so the page never jumps */}
+              <View style={reveal ? { opacity: 0 } : null}>{timer}</View>
             </View>
           }
         >
-          {connection}
-          {err && <Banner kind="error" text={err} />}
           <QuestionView
             key={question.questionIndex}
             timerPinned
@@ -1171,6 +1197,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 ? ({
                     correctOptionId: reveal.correctOptionId,
                     officialAnswer: reveal.officialAnswer,
+                    // explained after the match, in 復盤
                     explanation: '',
                     source: { text: '', url: null },
                   } satisfies Reveal)
@@ -1198,6 +1225,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
             }}
           />
         </StageViewport>
+        {/* over the page, not in it: a connection notice must not push the answers off the screen */}
+        {connection || err ? (
+          <View style={styles.overNotice}>
+            {connection}
+            {err && <Banner kind="error" text={err} />}
+          </View>
+        ) : null}
       </Screen>
     );
   }
@@ -1435,6 +1469,7 @@ function Earned({ kind, value }: { kind: 'coins' | 'gems'; value: number }) {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    overNotice: { position: 'absolute', left: 0, right: 0, top: 52, zIndex: 30, gap: 6 },
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9 },
     verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
     reason: { color: palette.ink, fontSize: font.body, textAlign: 'center' },

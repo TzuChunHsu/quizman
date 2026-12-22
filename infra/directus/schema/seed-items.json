@@ -2218,10 +2218,13 @@
         "asset_id": "tug_pet-coat-cream",
         "sort": 1302,
         "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["LEVEL"]
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
       },
-      "fill": ["unlock_only", "acquisition"]
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -2235,10 +2238,13 @@
         "asset_id": "tug_pet-coat-slate",
         "sort": 1303,
         "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["LEVEL"]
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
       },
-      "fill": ["unlock_only", "acquisition"]
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -2272,10 +2278,13 @@
         "asset_id": "tug_pet-coat-night",
         "sort": 1305,
         "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["LEVEL"]
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
       },
-      "fill": ["unlock_only", "acquisition"]
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_shop_items",
@@ -2289,13 +2298,10 @@
         "asset_id": "tug_pet-shiba",
         "sort": 1306,
         "status": "draft",
-        "currency": "coins",
-        "price": 1800,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 10
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -2705,6 +2711,119 @@
         "acquisition": ["SEASON"]
       },
       "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-black-bear",
+        "type": "tug_pet",
+        "name": "台灣黑熊",
+        "description": "胸前一道白，兩掌一握就穩了。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-black-bear",
+        "sort": 1320,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-leopard-cat",
+        "type": "tug_pet",
+        "name": "石虎",
+        "description": "山裡來的，爪子又快又準。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-leopard-cat",
+        "sort": 1321,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-capybara",
+        "type": "tug_pet",
+        "name": "水豚",
+        "description": "表情沒變，繩子已經過來了。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-capybara",
+        "sort": 1322,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-red-panda",
+        "type": "tug_pet",
+        "name": "小熊貓",
+        "description": "站起來像投降，其實在發力。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-red-panda",
+        "sort": 1323,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-rabbit",
+        "type": "tug_pet",
+        "name": "兔子",
+        "description": "後腿一蹬，全場安靜。",
+        "rarity": "common",
+        "asset_id": "tug_pet-rabbit",
+        "sort": 1324,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-otter",
+        "type": "tug_pet",
+        "name": "水獺",
+        "description": "兩手抱繩，躺著也能拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-otter",
+        "sort": 1325,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
     },
     {
       "collection": "ka_achievements",

@@ -44,7 +44,7 @@ export const DEFAULT_XP_RULES: XpRules = {
   milestoneGems: 10,
   levelCoins: 40,
   itemEvery: 10,
-  itemRewards: ['tug-pet-coat-slate', 'tug-pet-coat-cream', 'tug-pet-coat-night'],
+  itemRewards: ['tug-pet-shiba', 'tug-pet-leopard-cat', 'tug-pet-black-bear'],
 };
 
 /** XP required to go from level L to L+1 = base + step×(L−1). */

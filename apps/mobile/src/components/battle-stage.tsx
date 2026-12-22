@@ -188,19 +188,24 @@ function VerdictChar({ char, size, ink }: { char: string; size: number; ink: (ty
   );
 }
 
-/** The verdict ribbon at the top of a finished 1v1 match: the lettering sits on the ribbon's band and is sized by it. */
+/** The verdict ribbon at the top of a finished 1v1 match. */
 export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
+  return <Ribbon text={RESULT_VERDICT[outcome]} outcome={outcome} />;
+}
+
+/** Drawn lettering on the ribbon's band, sized by the ribbon. */
+export function Ribbon({ text, outcome }: { text: string; outcome: ResultOutcome }) {
   const motion = useArenaMotion();
   const [width, setWidth] = useState(0);
-  const chars = Array.from(RESULT_VERDICT[outcome]);
+  const chars = Array.from(text);
   const size = Math.round(width * RIBBON.text);
   return (
-    <Pop event={motion ? outcome : undefined} style={styles.resultWrap}>
+    <Pop event={motion ? text : undefined} style={styles.resultWrap}>
       <View
         style={styles.result}
         accessible
         accessibilityRole="header"
-        accessibilityLabel={RESULT_VERDICT[outcome]}
+        accessibilityLabel={text}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
         <Image
@@ -211,7 +216,13 @@ export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
         />
         {width > 0 ? (
           <View
-            style={[styles.verdictRow, { gap: size * 0.22, top: width * RIBBON.aspect * RIBBON.centre - size * 0.625 }]}
+            style={[
+              styles.verdictRow,
+              {
+                gap: chars.length > 2 ? 1 : size * 0.22,
+                top: width * RIBBON.aspect * RIBBON.centre - size * 0.625,
+              },
+            ]}
           >
             {chars.map((char, i) => (
               <VerdictChar key={i} char={char} size={size} ink={VERDICT_INK[outcome]} />

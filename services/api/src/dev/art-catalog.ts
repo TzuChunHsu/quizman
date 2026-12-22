@@ -9,8 +9,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_XP_RULES } from '@ka/game-engine';
-import { COSMETIC_TYPES, TUG_PETS, type CosmeticType, isCosmeticType, variantSpec } from '@ka/shared';
+import { COSMETIC_TYPES, type CosmeticType, isCosmeticType, variantSpec } from '@ka/shared';
 import { cosmeticManifestProblems, type CosmeticAssetVersion } from '../services/cosmetic-release';
 
 interface ArtFile {
@@ -193,24 +192,6 @@ export function loadDevArtCatalog(repo: string, now = Date.now()): DevArtCatalog
     for (const [, f] of used) files.set(f.sha256, f.path);
     for (const s of item.stickers ?? []) for (const f of Object.values(s.files)) files.set(f.sha256, f.path);
   }
-  // the corgi coats bundled with the app need no uploaded art
-  for (const [key, name, description, rarity] of TUG_PETS.filter(([k]) => k.startsWith('coat-')))
-    shopItems.push({
-      itemId: `tug-pet-${key}`,
-      type: 'tug_pet',
-      name,
-      description,
-      rarity,
-      // the corgis a level pays are never sold
-      ...(DEFAULT_XP_RULES.itemRewards.includes(`tug-pet-${key}`)
-        ? { unlockOnly: true, acquisition: ['LEVEL' as const] }
-        : PRICE[rarity]),
-      priceVersion: 1,
-      assetId: `tug_pet-${key}`,
-      sort: (COSMETIC_TYPES.indexOf('tug_pet') + 1) * 100 + sort++,
-      isDefault: false,
-      bundleItems: [],
-    });
   for (const p of pictures) files.set(p.file.sha256, p.file.path);
   return {
     manifestVersion: manifest.manifest_version,

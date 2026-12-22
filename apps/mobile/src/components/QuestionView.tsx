@@ -12,7 +12,17 @@ import { cue } from '../lib/feedback';
 import { countdownCue, sameBeat, stageBeat, stageTime } from '../lib/stage.logic';
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion, Reveal } from '../lib/types';
@@ -24,6 +34,9 @@ import { useEquippedSprite } from './cosmetic-scenes';
 import { GOLD, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
 import type { SpeedZone } from '../lib/gameplay-feedback.logic';
 import { playableQuestionLayout, questionPosition, stageTimerPolicy } from '../lib/play-stage.logic';
+import { fitText } from '../lib/stage-fit.logic';
+import { AnswerBar } from './answer-bar';
+import { BattleQuestion, QuestionCard, TypedQuestion } from './battle-question';
 import { useStageViewport } from './StageViewport';
 
 export interface QuestionViewProps {
@@ -233,6 +246,8 @@ export function QuestionView({
   const viewport = useWindowDimensions();
   const textScale = useTextScale();
   const stage = useStageViewport();
+  const [stageWidth, setStageWidth] = useState(0);
+  const measureWidth = (e: LayoutChangeEvent) => setStageWidth(Math.round(e.nativeEvent.layout.width));
   const layout = playableQuestionLayout({
     height: stage?.height || viewport.height - stageHeight,
     width: Math.min(664, viewport.width - 44),
@@ -280,6 +295,86 @@ export function QuestionView({
     ? reveal.officialAnswer || q.options?.find((o) => o.id === reveal.correctOptionId)?.text
     : undefined;
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
+
+  // while a question is played the page never scrolls (battle-question.tsx); the scrolling page below is for reading
+  if (stage?.fixed) {
+    if (!stage.height || !stageWidth) return <View style={{ flex: 1 }} onLayout={measureWidth} />;
+    const shared = {
+      question: q,
+      position: positionText,
+      streak: fever ? streak : undefined,
+      accent: boardAccent,
+      graded,
+    };
+    if (q.answerMode === 'MULTIPLE_CHOICE')
+      return (
+        <View style={{ flex: 1 }} onLayout={measureWidth}>
+          <BattleQuestion
+            {...shared}
+            height={stage.height - 8}
+            width={stageWidth}
+            scale={textScale}
+            disabled={disabled}
+            correctOptionId={reveal ? reveal.correctOptionId : undefined}
+            myOptionId={myOptionId}
+            voters={voters}
+            shake={offset}
+            onPick={(id) => {
+              if (serverClock.remainingMs(q.deadlineAt) > 0) onAnswerOption(id);
+            }}
+          />
+        </View>
+      );
+    // the card takes everything above the answer row, above the keyboard too
+    const cardHeight = Math.max(90, stage.height - 52 - 9 - 6);
+    const typed = fitText(q.promptText ?? '', {
+      width: stageWidth - 28,
+      // one line under a picture that the keyboard has made small
+      height: q.media ? (cardHeight < 260 ? 26 : 52) : cardHeight - 46,
+      max: q.media ? 19 : 27,
+      min: 13,
+      scale: textScale,
+    });
+    return (
+      <View style={{ flex: 1 }} onLayout={measureWidth}>
+        <TypedQuestion
+          card={
+            <QuestionCard
+              {...shared}
+              height={cardHeight}
+              picture={cardHeight - (q.promptText ? typed.lines * typed.line + 16 : 0)}
+              prompt={typed}
+              live={!reveal}
+              onSkip={reveal || disabled ? undefined : () => sendText(true)}
+            />
+          }
+        >
+          {reveal ? (
+            <View style={styles.typedAnswer}>
+              <Text style={styles.answerTag}>正解</Text>
+              <Text style={styles.typedOfficial} numberOfLines={2} adjustsFontSizeToFit>
+                {answerText}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <AnswerBar
+                turn={q.questionId}
+                disabled={disabled}
+                placeholder={locked ? '已送出' : hint ? `答案 ${hint}` : '寫下你的答案'}
+                maxLength={64}
+                canSend={(value) => !!value.trim() && serverClock.remainingMs(q.deadlineAt) > 0}
+                onSend={(value) => {
+                  Keyboard.dismiss();
+                  onAnswerText(value, false);
+                }}
+              />
+            </>
+          )}
+        </TypedQuestion>
+      </View>
+    );
+  }
 
   return (
     <View testID="quiz-stage" style={{ gap: 8, flexGrow: 1 }}>
@@ -731,6 +826,18 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: 7,
       overflow: 'hidden',
     },
+    typedAnswer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 72,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: '#7BE6A8',
+      backgroundColor: '#1C5A3A',
+    },
+    typedOfficial: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24 },
     official: { flex: 1, color: '#2A2118', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 30 },
     body: { color: '#3D3226' },
     source: { fontSize: font.caption, color: '#7A6A52' },

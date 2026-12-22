@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   canSendDuelAnswer,
-  DUEL_MIN_IMAGE,
   duelEventLine,
-  duelImageHeight,
   duelResultText,
-  keyboardOverlap,
   legTopicText,
   parseDuelLegs,
   parseDuelTopics,
@@ -103,7 +100,7 @@ it('restores the server coin and animation window after reconnect', () => {
   });
 });
 
-describe('ranked topic pick and image-first layout (ADR 0037)', () => {
+describe('ranked topic pick and voice (ADR 0037)', () => {
   it('parses the topic pick and counts down from the time the server sent', () => {
     const p = parseDuelTopics(
       {
@@ -133,19 +130,6 @@ describe('ranked topic pick and image-first layout (ADR 0037)', () => {
     expect(legTopicText(legs, 1, 'me', name)).toBe('國旗（小明選的）');
     expect(legTopicText(legs, 2, 'me', name)).toBe('地標（隨機抽出）');
     expect(legTopicText([], 0, 'me', name)).toBeNull();
-  });
-
-  it('gives the picture what is left above the keyboard, never less than the minimum', () => {
-    const base = { stageHeight: 760, boardHeight: 120, promptHeight: 24, answerHeight: 110, gaps: 36 };
-    expect(duelImageHeight({ ...base, keyboardOverlap: 0 })).toBe(470);
-    expect(duelImageHeight({ ...base, keyboardOverlap: 300 })).toBe(170);
-    expect(duelImageHeight({ ...base, keyboardOverlap: 600 })).toBe(DUEL_MIN_IMAGE);
-  });
-
-  it('measures how much of the stage the keyboard covers', () => {
-    expect(keyboardOverlap(100, 700, null)).toBe(0);
-    expect(keyboardOverlap(100, 700, 500)).toBe(300);
-    expect(keyboardOverlap(100, 700, 900)).toBe(0); // the window already shrank above the keyboard
   });
 
   it('turns a spoken transcript into a typed answer', () => {

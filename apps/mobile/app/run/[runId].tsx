@@ -741,7 +741,8 @@ function RunScreen({ runId }: { runId: string }) {
         <StageViewport
           pageKey={question ? `${question.questionId}:${topicBeat ? 'answer' : 'question'}` : undefined}
           footer={finished ? undefined : footer}
-          fixed={topicBeat}
+          fixed={topicBeat || (run.state === 'QUESTION_OPEN' && !!question && !result)}
+          keyboardHud={question ? <QuestionCountdown question={question} /> : null}
           hud={
             <>
               {!finished ? (

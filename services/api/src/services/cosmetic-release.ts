@@ -273,10 +273,10 @@ export async function cosmeticStoreReview(
     for (const c of clash) errors.push(`cosmetic ${c.asset_id} v${c.version}: version number already used`);
   }
 
-  // an animal without a sprite would look like the corgi everyone has; the coat-* corgis ship inside the app
+  // an animal without a sprite would look like the corgi everyone has
   for (const s of m.shopItems)
-    if (s.type === 'tug_pet' && !s.assetVersionId && !s.assetId.startsWith('tug_pet-coat-') && sellable(s, opts.now))
-      errors.push(`shop ${s.itemId}: this tug-of-war animal has no art yet and cannot be on sale`);
+    if (s.type === 'tug_pet' && !s.assetVersionId && sellable(s, opts.now))
+      errors.push(`shop ${s.itemId}: this tug-of-war animal has no art yet and cannot be published`);
 
   const sellableVersions = [
     ...new Set(
@@ -290,7 +290,7 @@ export async function cosmeticStoreReview(
     const revokedIds = new Set(revoked.map((r) => r.asset_version_id));
     for (const s of m.shopItems)
       if (s.assetVersionId && revokedIds.has(s.assetVersionId) && sellable(s, opts.now))
-        errors.push(`shop ${s.itemId}: its art is revoked and cannot be on sale`);
+        errors.push(`shop ${s.itemId}: its art is revoked and cannot be published`);
   }
 
   // every referenced file must already be in the cosmetic bucket

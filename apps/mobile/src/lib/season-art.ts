@@ -11,13 +11,6 @@ export const APP_COSMETICS: Record<string, Record<string, number>> = {
   ...BUNDLED_COSMETICS,
   'frame-ranked-season': { full: frame, thumb: frame, icon: frame },
   'frame-ranked-season-2': { full: frame2, thumb: frame2, icon: frame2 },
-  // corgi coats for the rope; their moving strips are in tug-pets.ts
-  'tug_pet-coat-ink': { static: require('../../assets/battle/tug/coat-ink-still.webp') },
-  'tug_pet-coat-cocoa': { static: require('../../assets/battle/tug/coat-cocoa-still.webp') },
-  'tug_pet-coat-slate': { static: require('../../assets/battle/tug/coat-slate-still.webp') },
-  'tug_pet-coat-cream': { static: require('../../assets/battle/tug/coat-cream-still.webp') },
-  'tug_pet-coat-sakura': { static: require('../../assets/battle/tug/coat-sakura-still.webp') },
-  'tug_pet-coat-night': { static: require('../../assets/battle/tug/coat-night-still.webp') },
 };
 
 /** Inner opening of a bundled frame, as a share of its size. */

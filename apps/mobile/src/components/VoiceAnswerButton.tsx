@@ -1,14 +1,25 @@
 /**
- * Voice input for typed answers (極限攻防, ADR 0037). The system speech recogniser turns speech into text and puts it
- * in the answer box; the player still presses 送出, so a misheard word never costs a wrong-answer penalty by itself.
- * The recogniser is the platform's (Apple Speech on iOS, the device's speech service on Android): QuizMan never
- * records, stores or uploads audio. A build without the native module (Expo Go, web) shows no button.
+ * Voice input for typed answers: 極限攻防, 逛三園 and every other typed question (ADR 0037). The system speech
+ * recogniser turns speech into text and puts it in the answer box; the player still presses 送出, so a misheard word
+ * never costs a wrong-answer penalty by itself. Once a player answers by voice, the microphone opens by itself on
+ * their next turn until they touch the answer box again. The recogniser is the platform's (Apple Speech on iOS, the
+ * device's speech service on Android): QuizMan never records, stores or uploads audio. A build without the native
+ * module (Expo Go, web) shows no button.
  */
 import { requireOptionalNativeModule } from 'expo';
 import type { ExpoSpeechRecognitionModuleType } from 'expo-speech-recognition/build/ExpoSpeechRecognitionModule.types';
 import { useEffect, useRef, useState } from 'react';
+import { Animated, Keyboard, Pressable, StyleSheet } from 'react-native';
+import { create } from 'zustand';
 import { spokenAnswer } from '../lib/duel.logic';
-import { Button } from './ui';
+import { Icon } from './icons';
+import { useGameplayReduceMotion } from './play-feedback';
+
+/** Whether this player is answering by voice right now; kept for the session only. */
+export const useVoiceMode = create<{ on: boolean; set(on: boolean): void }>((set) => ({
+  on: false,
+  set: (on) => set({ on }),
+}));
 
 let speech: ExpoSpeechRecognitionModuleType | null | undefined;
 function speechModule(): ExpoSpeechRecognitionModuleType | null {
@@ -32,10 +43,13 @@ export function voiceInputAvailable(): boolean {
 
 export function VoiceAnswerButton({
   disabled,
+  turn,
   onText,
   onNotice,
 }: {
   disabled: boolean;
+  /** changes with every turn or question; in voice mode the microphone opens again on each */
+  turn: string | number;
   /** the recognised words so far (interim results while the player speaks, then the final text) */
   onText(text: string): void;
   onNotice(text: string | null): void;
@@ -73,33 +87,79 @@ export function VoiceAnswerButton({
     if (disabled && listening) speechModule()?.stop();
   }, [disabled, listening]);
 
-  if (!available) return null;
-
-  const toggle = async () => {
+  const listen = async () => {
     const m = speechModule();
     if (!m) return;
-    if (listening) {
-      m.stop();
-      return;
-    }
     const permission = await m.requestPermissionsAsync();
     if (!permission.granted) {
+      useVoiceMode.getState().set(false);
       live.current.onNotice('需要麥克風與語音辨識權限才能用語音輸入，可以到系統設定開啟');
       return;
     }
     live.current.onNotice(null);
+    Keyboard.dismiss();
     setListening(true);
     m.start({ lang: 'zh-TW', interimResults: true, maxAlternatives: 1, continuous: false, addsPunctuation: false });
   };
+  const open = useRef(listen);
+  open.current = listen;
+  useEffect(() => {
+    if (!disabled && available && useVoiceMode.getState().on) void open.current();
+  }, [available, disabled, turn]);
 
+  const reduce = useGameplayReduceMotion();
+  const ring = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    ring.setValue(0);
+    if (!listening || reduce) return;
+    const loop = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1100, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [listening, reduce, ring]);
+
+  if (!available) return null;
   return (
-    <Button
-      label={listening ? '停止' : '語音'}
-      kind="quiet"
-      compact
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={listening ? '停止語音輸入' : '用說的回答'}
+      accessibilityHint={listening ? undefined : '說出答案，文字會填進答案欄，再按送出'}
+      accessibilityState={{ disabled, selected: listening }}
       disabled={disabled}
-      onPress={() => void toggle()}
-      accessibilityHint={listening ? '停止語音輸入' : '說出答案，文字會填進答案欄，再按送出'}
-    />
+      onPress={() => {
+        if (listening) {
+          speechModule()?.stop();
+          return;
+        }
+        useVoiceMode.getState().set(true);
+        void listen();
+      }}
+      style={({ pressed }) => [s.key, listening && s.keyOn, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <Animated.View
+        style={[
+          s.ring,
+          {
+            opacity: listening ? ring.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }) : 0,
+            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
+          },
+        ]}
+      />
+      <Icon name="mic" size={34} />
+    </Pressable>
   );
 }
+
+const s = StyleSheet.create({
+  key: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#22365A',
+    borderWidth: 2,
+    borderColor: '#8FB6F0',
+  },
+  keyOn: { backgroundColor: '#C8371F', borderColor: '#FFD0C4' },
+  ring: { position: 'absolute', width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: '#FF8A6E' },
+});

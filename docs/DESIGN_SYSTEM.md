@@ -247,3 +247,16 @@ node scripts/screens.mjs reports/screens/after --as=player2
 
 Web 預覽只用來檢查版面與狀態，不代表原生行為（輸入法、觸覺、商店付款、瀏海安全區）；那些仍需實機
 （`docs/DEVICE_TEST_PLAN.md`）。
+
+## Match pages (2026-12-22)
+
+- A live match never scrolls. `lib/stage-fit.logic.ts` divides the free height between the question and the answers:
+  short answers sit two by two, long ones get a full row each, and the letters shrink before anything is cut.
+- A picture fills its card edge to edge over a soft copy of itself, and opens full screen with a tap.
+- With the keyboard open (`lib/use-keyboard-cover.ts`) the scoreboard gives way to the clock, and the answer row sits right
+  above the keys. The picture always keeps the room between them.
+- Nothing is explained during a match. 復盤 (`components/match-recap.tsx`) opens from the result: a number row coloured by
+  right and wrong, then one card per question with the answer, my choice, who got it and the explanation. Its data is
+  `GET /v1/me/matches/:matchId/review`, only for a player of that match and only after settlement.
+- Level-up is a full page: the corgi on the stage with the level on its medal, the rewards, one button and the road
+  ahead. Rewards are taken on the page itself.

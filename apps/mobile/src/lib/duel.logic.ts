@@ -249,39 +249,6 @@ export function legTopicText(
   return `${l.name}（${who}）`;
 }
 
-// ------------------------------------------------------------------ image-first layout
-
-export interface DuelLayoutInput {
-  /** height of the stage container as laid out (the window minus the header, footer and safe areas) */
-  stageHeight: number;
-  /** how much of the stage the keyboard covers (0 when it is hidden or the window already shrank) */
-  keyboardOverlap: number;
-  /** measured heights of the fixed parts: the clock board, the prompt line and the answer row */
-  boardHeight: number;
-  promptHeight: number;
-  answerHeight: number;
-  /** vertical gaps between the parts, in total */
-  gaps: number;
-}
-
-/** The smallest the picture may get; below it the board turns compact first (DuelStage). */
-export const DUEL_MIN_IMAGE = 120;
-
-/**
- * Height of the picture so that it fills what is left above the keyboard and never disappears: the stage minus the
- * keyboard's overlap and the fixed parts, at least DUEL_MIN_IMAGE.
- */
-export function duelImageHeight(p: DuelLayoutInput): number {
-  const left = p.stageHeight - p.keyboardOverlap - p.boardHeight - p.promptHeight - p.answerHeight - p.gaps;
-  return Math.max(DUEL_MIN_IMAGE, Math.floor(left));
-}
-
-/** How much of a view the keyboard covers: the part of [top, top + height] below the keyboard's top edge. */
-export function keyboardOverlap(viewTop: number, viewHeight: number, keyboardTop: number | null): number {
-  if (keyboardTop === null) return 0;
-  return Math.max(0, Math.min(viewHeight, viewTop + viewHeight - keyboardTop));
-}
-
 /** A spoken answer as typed text: recogniser punctuation and spaces between CJK characters removed. */
 export function spokenAnswer(transcript: string): string {
   return transcript

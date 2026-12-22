@@ -1787,9 +1787,9 @@
       "highRisk": false,
       "kind": "json",
       "default": [
-        "tug-pet-coat-slate",
-        "tug-pet-coat-cream",
-        "tug-pet-coat-night"
+        "tug-pet-shiba",
+        "tug-pet-leopard-cat",
+        "tug-pet-black-bear"
       ]
     },
     {

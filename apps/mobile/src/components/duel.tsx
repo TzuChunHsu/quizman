@@ -3,39 +3,27 @@
  * question on screen and the leg score. The typed answer goes to the server (DUEL_ANSWER); the client never judges
  * and never decides time. The running clock is drawn from turnStartedAt + clock with the server-aligned clock.
  *
- * Image first (Owner, 2026-12-18): the picture takes what is left of the stage after the clocks, one small prompt
- * line and the answer row. The stage measures itself and the keyboard (its top edge on screen), so the picture
- * shrinks above the keyboard instead of disappearing under it; with the keyboard up the clock board turns compact.
+ * Image first (Owner, 2026-12-18): the picture takes everything the clocks and the one-row answer box leave, and the
+ * page never scrolls. An open keyboard turns the clocks compact and the picture shrinks above it, never under it.
  */
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import {
-  Animated,
-  Easing,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   canSendDuelAnswer,
-  duelImageHeight,
-  keyboardOverlap,
   legTopicText,
   runningDeadline,
   type DuelLegTopic,
   type DuelTopicPick,
   type DuelView,
 } from '../lib/duel.logic';
-import { VoiceAnswerButton } from './VoiceAnswerButton';
-import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
+import { useKeyboardCover } from '../lib/use-keyboard-cover';
+import { AnswerBar } from './answer-bar';
+import { QuestionPicture } from './question-picture';
+import { lengthHintText } from '../lib/ime.logic';
 import type { PublicQuestion } from '../lib/types';
-import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../theme';
 import { useRemaining, useRemainingBeat } from './QuestionView';
 import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CORGI_COIN } from '../lib/brand-art';
@@ -44,7 +32,6 @@ import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { ClockTag } from './clock-tag';
 import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
-import { Button } from './ui';
 
 export interface DuelStageProps {
   view: DuelView;
@@ -213,223 +200,95 @@ function DuelPhaseBeat({
 
 export function DuelStage(p: DuelStageProps) {
   const styles = useStyles();
-  const palette = usePalette();
   const { view, meId } = p;
   const opp = Object.keys(view.clocks).find((u) => u !== meId) ?? view.active;
   const mine = view.phase === 'TURN' && view.active === meId;
   const onScreen = view.current[view.active];
   const q = onScreen !== null && onScreen !== undefined ? p.questions[String(onScreen)] : undefined;
-  const [text, setText] = useState('');
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const lastChange = useRef(0);
-  // image-first layout: the stage's place on screen, the keyboard's top edge and the fixed parts' heights
-  const stageRef = useRef<ComponentRef<typeof View>>(null);
-  const [stage, setStage] = useState({ top: 0, height: 0, width: 0 });
-  const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
-  const [heights, setHeights] = useState({ board: 0, prompt: 0, answer: 0, ticker: 0 });
-  // width / height of the picture on screen, so the mat never has empty bands above and below it
-  const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
-  const measureStage = useCallback(() => {
-    stageRef.current?.measureInWindow((_x, top, width, height) => {
-      if (height > 0)
-        setStage((s) => (s.top === top && s.height === height && s.width === width ? s : { top, height, width }));
-    });
-  }, []);
-  useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
-      setKeyboardTop(e.endCoordinates.screenY);
-      requestAnimationFrame(measureStage);
-    });
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
-      setKeyboardTop(null);
-      requestAnimationFrame(measureStage);
-    });
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [measureStage]);
-  const overlap = keyboardOverlap(stage.top, stage.height, keyboardTop);
-  const keyboardUp = overlap > 0 || keyboardTop !== null;
-  const measured = (key: keyof typeof heights) => (e: LayoutChangeEvent) => {
-    const h = Math.round(e.nativeEvent.layout.height);
-    setHeights((x) => (x[key] === h ? x : { ...x, [key]: h }));
-  };
-  // a new question or a new turn clears the box; a wrong answer keeps the question and clears the text too
-  useEffect(() => {
-    setText('');
-    setVoiceNotice(null);
-  }, [view.rev]);
-  const send = () => {
-    if (!mine || !canSendDuelAnswer(text, p.maxScalars)) return;
-    p.onAnswer(view.rev, text.trim());
-  };
-  const showTicker = p.ticker.length > 0 && !keyboardUp;
-  const room = stage.height
-    ? duelImageHeight({
-        stageHeight: stage.height,
-        keyboardOverlap: overlap,
-        boardHeight: heights.board,
-        promptHeight: heights.prompt,
-        answerHeight: (mine || !keyboardUp ? heights.answer : 0) + (showTicker ? heights.ticker : 0),
-        gaps: space.sm * (showTicker ? 4 : 3),
-      })
-    : 0;
-  const ratio = shape && shape.url === q?.media?.url ? shape.ratio : null;
-  const imageHeight = room && ratio && stage.width ? Math.min(room, Math.round(stage.width / ratio)) : room;
+  const { ref, onLayout, cover, up: keyboardUp } = useKeyboardCover();
   const topic = p.legs ? legTopicText(p.legs, Math.min(view.leg, view.legs - 1), meId, () => '對手') : null;
-  const notice = voiceNotice ?? p.notice;
+  const maxLength = p.maxScalars ?? 64;
+  const hint = q ? lengthHintText(q.lengthHint) : null;
+  const wrong = view.phase === 'TURN' ? view.wrongOnCurrent : 0;
   return (
-    <View
-      ref={stageRef}
-      style={[styles.wrap, { paddingBottom: overlap }]}
-      onLayout={() => requestAnimationFrame(measureStage)}
-    >
-      <View style={{ gap: 8 }} onLayout={measured('board')}>
-        {keyboardUp ? null : (
-          <Text style={styles.kicker} numberOfLines={1}>
-            第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `　${topic}` : ''}
-          </Text>
-        )}
-        <View style={styles.clocks}>
-          {meId ? (
-            <Clock
-              view={view}
-              userId={meId}
-              name={p.nameOf(meId)}
-              me
-              outfit={p.outfitOf?.(meId)}
-              compact={keyboardUp}
-            />
-          ) : null}
-          <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} compact={keyboardUp} />
-        </View>
-        <DuelPhaseBeat
-          key={`${view.phase}:${view.leg}:${view.active}:${view.phaseEndsAt ?? ''}`}
-          view={view}
-          mine={view.active === meId}
-          activeName={p.nameOf(view.active)}
-          compact={keyboardUp}
-        />
+    <View ref={ref} onLayout={onLayout} style={[styles.wrap, { paddingBottom: keyboardUp ? cover + 6 : 0 }]}>
+      <View style={[styles.clocks, keyboardUp && { paddingTop: 0, paddingRight: 48 }]}>
+        {meId ? (
+          <Clock view={view} userId={meId} name={p.nameOf(meId)} me outfit={p.outfitOf?.(meId)} compact={keyboardUp} />
+        ) : null}
+        <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} compact={keyboardUp} />
       </View>
 
-      {q ? (
-        <View style={styles.cardSlot}>
-          <View style={styles.card}>
-            {q.media ? (
-              <Image
-                source={{ uri: q.media.url }}
-                recyclingKey={q.media.url}
-                style={[styles.media, imageHeight ? { height: imageHeight } : styles.mediaFill]}
-                accessibilityLabel={q.media.alt}
-                contentFit="contain"
-                transition={0}
-                onLoad={(e) => {
-                  const { width, height } = e.source;
-                  if (width > 0 && height > 0) setShape({ url: q.media!.url, ratio: width / height });
-                }}
-              />
+      <View style={styles.card}>
+        {q?.media ? <QuestionPicture media={q.media} live={view.phase === 'TURN'} /> : <View style={{ flex: 1 }} />}
+        <Text style={styles.kicker} numberOfLines={1} allowFontScaling={false}>
+          第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `　${topic}` : ''}
+        </Text>
+        {mine ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`跳過，扣 ${view.rules.skipPenaltyMs / 1000} 秒`}
+            accessibilityHint="換一題，仍然是你的回合"
+            hitSlop={8}
+            onPress={() => p.onSkip(view.rev)}
+            style={({ pressed }) => [styles.skip, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.skipText} allowFontScaling={false}>
+              跳過 −{view.rules.skipPenaltyMs / 1000} 秒
+            </Text>
+          </Pressable>
+        ) : null}
+        {q ? (
+          <View style={styles.promptRow}>
+            <Text style={styles.prompt} accessibilityRole="header" numberOfLines={q.media ? 1 : 4} adjustsFontSizeToFit>
+              {q.promptText || '這是什麼？'}
+            </Text>
+            {hint ? <Text style={styles.hint}>答案 {hint}</Text> : null}
+            {wrong > 0 ? (
+              <Text style={[styles.hint, styles.wrong]}>
+                答錯 {wrong} / {view.rules.maxWrongPerQuestion}
+              </Text>
             ) : null}
-            <View style={styles.promptRow} onLayout={measured('prompt')}>
-              {q.promptText ? (
-                <Text
-                  style={[styles.prompt, q.media && styles.promptSmall]}
-                  accessibilityRole="header"
-                  numberOfLines={q.media ? 1 : 3}
-                >
-                  {q.promptText}
-                </Text>
-              ) : null}
-              {lengthHintText(q.lengthHint) ? (
-                <Text style={styles.hint}>答案 {lengthHintText(q.lengthHint)}</Text>
-              ) : null}
-              {view.phase === 'TURN' && view.wrongOnCurrent > 0 ? (
-                <Text style={[styles.hint, { color: '#C8371F' }]}>
-                  已錯 {view.wrongOnCurrent} / {view.rules.maxWrongPerQuestion}
-                </Text>
-              ) : null}
-            </View>
           </View>
-        </View>
-      ) : (
-        <View style={styles.mediaFill} />
-      )}
+        ) : null}
+      </View>
 
-      {mine ? (
-        <View style={styles.answer} onLayout={measured('answer')}>
-          <View style={styles.inputRow}>
-            <TextInput
-              value={text}
-              onChangeText={(v) => {
-                lastChange.current = Date.now();
-                setText(v);
-              }}
-              placeholder="輸入答案"
-              placeholderTextColor={palette.inkSoft}
-              maxLength={p.maxScalars ?? 64}
-              autoFocus
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="send"
-              submitBehavior="submit"
-              accessibilityLabel="你的答案"
-              onSubmitEditing={() => {
-                if (returnShouldSubmit(text, lastChange.current, Date.now())) send();
-              }}
-              style={styles.input}
-            />
-            <VoiceAnswerButton
-              disabled={!mine}
-              onText={(v) => {
-                lastChange.current = Date.now();
-                setText(v.slice(0, p.maxScalars ?? 64));
-              }}
-              onNotice={setVoiceNotice}
-            />
-          </View>
-          {notice ? (
-            <Text style={styles.notice} accessibilityLiveRegion="assertive">
-              {notice}
-            </Text>
-          ) : null}
-          <View style={styles.actions}>
-            <Button
-              label="送出"
-              compact
-              style={{ flex: 2 }}
-              onPress={send}
-              disabled={!canSendDuelAnswer(text, p.maxScalars)}
-            />
-            <Button
-              label={`跳過 −${view.rules.skipPenaltyMs / 1000} 秒`}
-              kind="secondary"
-              compact
-              style={{ flex: 1.3 }}
-              onPress={() => p.onSkip(view.rev)}
-              accessibilityHint="換一題，仍然是你的回合"
-            />
-          </View>
-          {keyboardUp ? null : (
-            <Text style={styles.rule}>答錯扣 {view.rules.wrongPenaltyMs / 1000} 秒並繼續作答；答對換對手。</Text>
-          )}
-        </View>
-      ) : keyboardUp ? null : (
-        <View style={styles.waiting} onLayout={measured('answer')}>
-          <Text style={styles.waitingText}>
-            {view.phase === 'TURN' ? `${p.nameOf(view.active)}正在想，答對就換你` : '看清楚圖片，馬上開始'}
-          </Text>
-        </View>
-      )}
-
-      {showTicker ? (
-        <View style={styles.ticker} onLayout={measured('ticker')} accessibilityLabel="最新動態">
-          {p.ticker.slice(0, 2).map((l, i) => (
-            <Text key={`${i}-${l}`} style={[styles.tickerLine, i > 0 && styles.tickerOld]} numberOfLines={1}>
-              {l}
-            </Text>
-          ))}
-        </View>
+      {p.ticker.length && !keyboardUp ? (
+        <Text style={styles.ticker} numberOfLines={1} accessibilityLabel={`最新動態：${p.ticker[0]}`}>
+          {p.ticker[0]}
+        </Text>
       ) : null}
+
+      {/* one place at the bottom for whatever this phase needs, so the picture never changes size with it */}
+      <View style={!keyboardUp && styles.dock}>
+        {mine ? (
+          <>
+            <AnswerBar
+              turn={view.rev}
+              placeholder="輸入答案"
+              maxLength={maxLength}
+              canSend={(value) => canSendDuelAnswer(value, p.maxScalars)}
+              onSend={(value) => p.onAnswer(view.rev, value)}
+              notice={p.notice}
+            />
+            {keyboardUp ? null : (
+              <Text style={styles.rule}>答對換對手；答錯扣 {view.rules.wrongPenaltyMs / 1000} 秒，可以再答</Text>
+            )}
+          </>
+        ) : view.phase === 'TURN' ? (
+          <View style={styles.waiting}>
+            <Text style={styles.waitingText}>{p.nameOf(view.active)}正在想，答對就換你</Text>
+          </View>
+        ) : (
+          <DuelPhaseBeat
+            key={`${view.phase}:${view.leg}:${view.active}:${view.phaseEndsAt ?? ''}`}
+            view={view}
+            mine={view.active === meId}
+            activeName={p.nameOf(view.active)}
+            compact={keyboardUp}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -437,29 +296,36 @@ export function DuelStage(p: DuelStageProps) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     wrap: { flex: 1, gap: space.sm },
-    board: {
-      backgroundColor: 'rgba(13, 24, 43, 0.92)',
-      borderRadius: 20,
-      borderWidth: 2,
-      borderColor: '#48628C',
-      padding: space.md,
-      gap: space.xs,
-      alignItems: 'center',
-    },
     kicker: {
-      alignSelf: 'flex-start',
-      maxWidth: '86%',
-      color: '#FFE3A6',
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      maxWidth: '64%',
+      color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: font.body,
-      backgroundColor: '#0D182BD9',
-      paddingHorizontal: 14,
-      paddingVertical: 3,
-      borderRadius: 12,
+      fontSize: 14,
+      lineHeight: 18,
+      backgroundColor: '#3D5C96',
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderBottomRightRadius: 14,
       overflow: 'hidden',
-      marginBottom: 3,
     },
-    clocks: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
+    skip: {
+      position: 'absolute',
+      right: 8,
+      top: 8,
+      minHeight: 34,
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+      borderRadius: 17,
+      backgroundColor: '#0D182BD9',
+      borderWidth: 1.5,
+      borderColor: '#8FB6F0',
+    },
+    skipText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14 },
+    clocks: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', paddingTop: 48 },
+    dock: { minHeight: 78, justifyContent: 'center' },
     status: { color: palette.white, fontWeight: '700', fontSize: font.body, textAlign: 'center' },
     phaseBeat: {
       flexDirection: 'row',
@@ -476,44 +342,31 @@ const useStyles = makeThemedStyles((palette) =>
     phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
     phaseDetail: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
     coinFace: { width: 39, height: 39 },
-    // the picture is the question: a white mat edge to edge, so dark and light pictures both stand out
-    cardSlot: { flex: 1, justifyContent: 'center' },
-    card: { backgroundColor: '#FFFFFF', borderRadius: 18, overflow: 'hidden' },
-    media: { width: '100%', backgroundColor: '#FFFFFF' },
-    mediaFill: { flex: 1 },
-    promptRow: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: space.sm,
-      flexWrap: 'wrap',
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      backgroundColor: '#EAF0FA',
+    card: {
+      flex: 1,
+      minHeight: 90,
+      borderRadius: 20,
+      overflow: 'hidden',
+      borderWidth: 2,
+      borderColor: '#4A6EB0',
+      backgroundColor: '#14294F',
     },
-    prompt: { color: '#14233D', fontFamily: DISPLAY_FONT, fontSize: font.title },
-    promptSmall: { fontSize: font.body, flexShrink: 1 },
-    hint: { color: '#4A5B78', fontSize: font.small, fontWeight: '700' },
+    promptRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 38 },
+    prompt: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    hint: { color: '#C9D6EC', fontSize: font.small, fontWeight: '800' },
+    wrong: {
+      color: '#FFFFFF',
+      backgroundColor: '#C8371F',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 9,
+      overflow: 'hidden',
+    },
     pickNote: { color: '#D5E0F2', fontSize: font.body, fontWeight: '700', textAlign: 'center' },
     waiting: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#0D182BD9' },
     waitingText: { color: '#E3ECFA', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
-    answer: { gap: space.xs },
-    inputRow: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
-    input: {
-      flex: 1,
-      minHeight: 52,
-      backgroundColor: '#FFFFFF',
-      borderRadius: 16,
-      borderWidth: 2,
-      borderColor: '#8FB6F0',
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      fontSize: font.lead,
-      color: palette.ink,
-    },
-    notice: { color: '#FFB3A3', fontWeight: '700' },
-    actions: { flexDirection: 'row', gap: space.sm },
-    rule: { color: ink.soft, fontSize: font.small },
-    ticker: { gap: space.xxs },
+    rule: { color: '#D5E0F2', fontSize: font.small, textAlign: 'center', marginTop: 5, fontWeight: '700' },
+    ticker: { color: ink.ink, fontSize: font.small + 1, fontWeight: '800', textAlign: 'center' },
     picker: { flex: 1, justifyContent: 'center', gap: 16, paddingTop: 44 },
     pickerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
     pickerTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28 },
@@ -546,8 +399,6 @@ const useStyles = makeThemedStyles((palette) =>
     topicChosen: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
     topicName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
     topicMine: { color: '#6B3D00', fontWeight: '800', fontSize: font.small },
-    tickerLine: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
-    tickerOld: { color: ink.soft, fontWeight: '400' },
   }),
 );
 
@@ -567,6 +418,7 @@ export function DuelTopicPicker({
   onPick(topicId: string): void;
 }) {
   const styles = useStyles();
+  const short = useWindowDimensions().height < 720;
   const left = useRemaining(pick.closesAt, !pick.done);
   const opponentPicked = Object.entries(pick.picked).some(([u, v]) => u !== meId && v);
   const mine = pick.options.find((o) => o.topicId === pick.myPick);
@@ -602,6 +454,7 @@ export function DuelTopicPicker({
               onPress={() => onPick(o.topicId)}
               style={({ pressed }) => [
                 styles.topicCard,
+                short && { minHeight: 62 },
                 chosen && styles.topicChosen,
                 closed && !chosen && { opacity: 0.4 },
                 pressed && { transform: [{ scale: 0.97 }] },

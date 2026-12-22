@@ -14,7 +14,7 @@ export function returnShouldSubmit(text: string, lastChangeAt: number, now: numb
 /** Length hint shown under a text question, e.g. "4 個字" or "2–6 個字". */
 export function lengthHintText(h: { kind: 'range' | 'exact'; min?: number; max?: number } | undefined): string | null {
   if (!h) return null;
-  if (h.kind === 'exact' && h.min) return `${h.min} 個字`;
+  if (h.min && (h.kind === 'exact' || h.min === h.max)) return `${h.min} 個字`;
   if (h.min && h.max) return `${h.min}–${h.max} 個字`;
   if (h.max) return `最多 ${h.max} 個字`;
   if (h.min) return `至少 ${h.min} 個字`;

@@ -3,6 +3,7 @@
  * Mutations that change value are idempotent (Idempotency-Key header) and commit together with their stored response.
  * Consumers: config.global (maintenance / min client), config.flags, config.topic, config.user, config.credits.
  */
+import { matchReview } from '../services/match-review';
 import { Hono, type Context } from 'hono';
 import {
   AnswerSubmissionZ,
@@ -497,6 +498,14 @@ export function playerRoutes() {
         },
       },
     });
+  });
+
+  // 復盤: the questions the caller really saw in a settled match, with the answer and the explanation of each. Never
+  // served while the match runs, and only as long as the match plan is kept (7 days).
+  r.get('/me/matches/:matchId/review', async (c) => {
+    const d = c.get('deps');
+    const matchId = idParam(c, 'matchId');
+    return ok(c, { questions: await matchReview(d.sql, d.media, c.get('user').userId, matchId, d.now()) });
   });
 
   r.get('/me/stats', async (c) => {

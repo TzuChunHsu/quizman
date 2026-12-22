@@ -369,93 +369,27 @@
       "origin": "battle"
     },
     {
-      "path": "battle/tug/coat-cocoa-still.webp",
-      "sha256": "4b61ae31fbd139ea44abbd70619184a7b25d6c7671c457f03bb5650e5759386e",
-      "bytes": 10260,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-cocoa.webp",
-      "sha256": "e5243b26559367b1799732c4720ef167791856a2456c80248422f3e0e421fcd7",
-      "bytes": 73764,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-cream-still.webp",
-      "sha256": "d95045b5a14a906593eaad58c4101deb0151f460e8ca12a872c1ea3e42622685",
-      "bytes": 9730,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-cream.webp",
-      "sha256": "9520ee0315359c71b286a36db088a34e77db1439da03f8d80a0cd6499d7122fc",
-      "bytes": 69662,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-ink-still.webp",
-      "sha256": "c6c77d5b9ba76570ddc5460fbe50abaaee0b5bbc34cacb58caa13e2076bdfdd9",
-      "bytes": 10158,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-ink.webp",
-      "sha256": "d863a53dcebc6d6e1db65fbfa873b6160266238b54e52e8b180ab89678dd5ed4",
-      "bytes": 74580,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-night-still.webp",
-      "sha256": "fe3b954cbf985d5352609f9eccb258721ddb6bd526c2d90ec8a171b9d10af9df",
-      "bytes": 10534,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-night.webp",
-      "sha256": "0ce566f95c79435b572ec222f3817ca5d0a0c995e76ae56569831c492aaac419",
-      "bytes": 76954,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-sakura-still.webp",
-      "sha256": "7fde844cd46f302fd86227d6c9d160d15cf1cb91b293b385e98ea070e8c996ad",
-      "bytes": 10112,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-sakura.webp",
-      "sha256": "5152eb08744e3d07a5b9dbd556d70ce508535c0b3d7badc3327211ce5899c0c6",
-      "bytes": 71592,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-slate-still.webp",
-      "sha256": "2a2193a3ced73c7be09fe09bad7274762b8ee03f7b80ede42e5e406518c866db",
-      "bytes": 10140,
-      "origin": "battle"
-    },
-    {
-      "path": "battle/tug/coat-slate.webp",
-      "sha256": "ef1304c1162a8ac4a99b8e067c2c812db3cb65fd29d8a57b8c3701d7f3a04851",
-      "bytes": 74434,
-      "origin": "battle"
-    },
-    {
       "path": "battle/tug/corgi-still.webp",
-      "sha256": "be2f857954cd566e32a06ca6e7ee591aaa01cc0dcca6308fb17c988d93c49d6f",
-      "bytes": 10524,
+      "sha256": "c51577152bb6e863a4d06eddd84962e7e3a6f47b4f586aedc341b44a72acf0a7",
+      "bytes": 11734,
       "origin": "battle"
     },
     {
       "path": "battle/tug/corgi.webp",
-      "sha256": "c2c5c12e39f1aaaa16b2a3f4db285f392fbc95cfc49706a0b6990b9c9d0f0c75",
-      "bytes": 76694,
+      "sha256": "9d14c4b4c917f531babf4ca0f9e951eba1791227ace31181a7ed6199230ce09a",
+      "bytes": 126914,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/rival.webp",
+      "sha256": "86b8d1866aafeef9be0615d625b0ca4592739cefe999e8a21aacecd067f8fe50",
+      "bytes": 127374,
       "origin": "battle"
     },
     {
       "path": "battle/tug/rope.webp",
-      "sha256": "5cd9a96e085295656eb2b79921e5016d00cdb462906f637a0a80f75c9216d253",
-      "bytes": 5010,
+      "sha256": "f98c828d67b51fd20617c55bcdd7eef6022f43685bac864f2a7cca897ab41869",
+      "bytes": 13674,
       "origin": "battle"
     },
     {
