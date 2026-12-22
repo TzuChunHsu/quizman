@@ -16,6 +16,7 @@ export * from './contracts/announcements';
 export * from './contracts/social';
 export * from './cosmetics/registry';
 export * from './cosmetics/tug-pets';
+export * from './planned-items';
 export * from './rewards';
 export * from './missions';
 export * from './config/classic-v2';

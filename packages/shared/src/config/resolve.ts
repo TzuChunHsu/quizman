@@ -190,7 +190,7 @@ export function publicConfig(c: GameConfig, version: string) {
           adFreeTicketsPerDay: c.shop.clubPass.adFreeTicketsPerDay,
         }
       : null,
-    /** store page (破冰首儲包, 月卡, 汪鑽 packs): which products carry extras, and which pack is marked recommended */
+    /** store page (首儲大禮包, 月卡, 汪鑽 packs): which products carry extras, and which pack is marked recommended */
     storeProducts: {
       products: c.shop.products
 

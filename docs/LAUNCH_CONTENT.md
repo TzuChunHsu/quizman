@@ -36,7 +36,7 @@ Buyable item types: 16 avatars, 13 titles, 10 frames, 8 nameplates, 6 profile ba
 banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory animations. 幾何霓虹柯基 is the starter
 pack frame and is not sold alone.
 
-Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 破冰首儲包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /
+Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 首儲大禮包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /
 600 / 1,250 / 2,700. They are sold only after the store, RevenueCat and `ka_store_skus` mappings are verified.
 
 ## Announcements (seeded as CMS drafts)

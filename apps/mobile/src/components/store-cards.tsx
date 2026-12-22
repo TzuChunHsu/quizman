@@ -159,18 +159,18 @@ export function ClubPassCard({
           <View style={s.half}>
             <Text style={s.when}>買下就拿</Text>
             <View style={s.pay}>
-              <ResourceIcon kind="gems" size={34} />
+              <ResourceIcon kind="gems" size={30} />
               <Text style={s.big}>{n(gemsNow(row))}</Text>
             </View>
           </View>
           <View style={s.half}>
             <Text style={s.when}>每天再領</Text>
             <View style={s.pay}>
-              <ResourceIcon kind="gems" size={34} />
+              <ResourceIcon kind="gems" size={30} />
               <Text style={s.big}>{n(perks.dailyGems)}</Text>
               {perks.dailyCoins ? (
                 <>
-                  <ResourceIcon kind="coins" size={26} />
+                  <ResourceIcon kind="coins" size={22} />
                   <Text style={s.mid}>{n(perks.dailyCoins)}</Text>
                 </>
               ) : null}
@@ -235,7 +235,7 @@ export function GemPackGrid({
             >
               <ResourceIcon kind="gems" size={r.gems >= 1000 ? 66 : r.gems >= 300 ? 56 : 46} />
               <Text style={s.gemCount}>{n(r.gems)}</Text>
-              <Text style={[s.first, !bonus && { opacity: 0 }]}>首次加送 {n(bonus)}</Text>
+              <Text style={[s.first, !bonus && { opacity: 0 }]}>首購 +{n(bonus)}</Text>
               <View style={s.priceKey}>
                 <Text style={s.priceText}>{price(r) || '—'}</Text>
               </View>
@@ -297,11 +297,18 @@ const s = StyleSheet.create({
   },
   amount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 22 },
   split: { flexDirection: 'row', gap: 8 },
-  half: { flex: 1, padding: 10, borderRadius: 16, backgroundColor: 'rgba(8, 12, 26, 0.38)', gap: 2 },
+  half: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 9,
+    borderRadius: 16,
+    backgroundColor: 'rgba(8, 12, 26, 0.38)',
+    gap: 2,
+  },
   when: { color: '#D8E8FF', fontWeight: '800', fontSize: 14 },
-  pay: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  big: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 30, lineHeight: 38 },
-  mid: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 24 },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  big: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 38 },
+  mid: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
   total: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
   perks: { color: '#D8E8FF', fontWeight: '700', fontSize: 14, lineHeight: 21 },
   small: { color: '#BFD3F2', fontSize: 13, lineHeight: 19 },

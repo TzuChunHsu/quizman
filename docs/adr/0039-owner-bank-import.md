@@ -23,3 +23,13 @@ A pasted sheet stops at 500 rows and creates rows one by one. ADR 0038 kept ever
 ## Tests
 
 `infra/directus/scripts/e2e-bank-import.mjs` (real Directus), `services/api/test/unit.test.ts` (ranked gate), `cosmetic-release.test.ts` (hash unchanged).
+
+## Addition: one-tick launch and store products (Owner 2026-12-22)
+
+- `launch_catalog` on the same page approves every draft that is ready (`src/launch.js`): shop items with a picture, store
+  products whose items are on sale, all achievements and missions. It also turns on the flags they need. Items without
+  art stay drafts and are counted in the report. Players see nothing until a release is published.
+- `ka_store_products` is the form for everything sold for real money. Approved rows replace `shop.products` and the
+  汪鑽 mapping of both stores in the manifest (`src/store-products.js`). An approved row's own 汪鑽 cannot change, because
+  the SKU history is append-only; its bonus can.
+- `flags.achievementRewards` and `flags.aiQuestionsRanked` default to on.

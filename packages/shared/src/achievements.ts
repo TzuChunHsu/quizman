@@ -138,9 +138,9 @@ export const LEGENDARY_ACHIEVEMENT_ITEMS = {
 
 /** What the three steps of a track pay (Owner 2026-12-22: every achievement gives a reward). */
 export const TRACK_REWARDS: readonly [RewardSpec, RewardSpec, RewardSpec] = [
-  { coins: 60 },
-  { coins: 200, gems: 5 },
-  { coins: 500, gems: 20 },
+  { coins: 50 },
+  { coins: 180, gems: 5 },
+  { coins: 400, gems: 20 },
 ];
 
 function track(

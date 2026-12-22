@@ -49,16 +49,22 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 | 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (180 + 220 + 220 + 260 汪鑽)            | 880 汪鑽 | **660 汪鑽** |
 | 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (180 汪鑽 + 4,200 柯基幣 ≈ 600 汪鑽) | 600 汪鑽 | **450 汪鑽** |
 
-幾何霓虹柯基 (`frame-geo-neon-corgi`) is the 破冰首儲包 frame and is never sold alone (its row has an end date in the
+幾何霓虹柯基 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).
 
-## Paid products (unchanged, `docs/MONETIZATION_PLAN.md`)
+## Paid products
 
-| Product                                 | Reference price               | Content                                                                                             |
-| --------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| 破冰首儲包 `quizman.starter.icebreaker` | NT$33                         | 150 汪鑽 + 10 靈感 + 幾何霓虹柯基 frame, once                                                       |
-| 俱樂部月卡 `quizman.club.30d`           | NT$120                        | 100 汪鑽 now + 12 汪鑽 a day for 30 days (about 460 汪鑽), larger 靈感 cap, 3 ad-free tickets a day |
-| 汪鑽 100 / 330 / 600 / 1,250 / 2,700    | NT$33 / 100 / 170 / 330 / 670 | 100 汪鑽 ≈ NT$33                                                                                    |
+`docs/MONETIZATION_PLAN.md` lists them; they are edited in the CMS collection `ka_store_products`.
+
+## Review of the whole economy (2026-12-22)
+
+| Question                                   | Finding                                                                                                                                                   |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does free income stay in budget?           | Normal player 394 柯基幣 a day (target 300–450) and 205 汪鑽 a month (target about 210). An 18-game-a-day player gets 1,303, 3 over the 1,300 guide       |
+| What did rewards for all achievements add? | About 11 柯基幣 a day and 11 汪鑽 a month for a normal player                                                                                             |
+| Is there enough to buy?                    | 27 more products are drafts with prices; 30 older drafts wait for art. A normal player needs months for the 柯基幣 goods, so no new free source is needed |
+| Is paid clearly better than free?          | A month of the pass is 1,200 汪鑽, about 6 times what a normal player earns free, at 3 times the value of a plain pack                                    |
+| Largest risk                               | The doubled first purchase and the packs let one player collect about 12,500 汪鑽 once. Keep adding epic products every month                             |
 
 ## Free 汪鑽
 
@@ -92,15 +98,15 @@ The heavy profile sits at the limit. If the catalog does not grow each season, l
 
 ### Level rewards (`xp`)
 
-Every level pays 40 柯基幣 and every fifth level 200 with 10 汪鑽. Every tenth level (`itemEvery`) also pays a tug-of-war
-animal that is never sold (`itemRewards`): level 10 柴犬, level 20 石虎, level 30 台灣黑熊. Until its art is published the
-app does not announce it; a player who is already past a level gets it the next time they open level rewards.
+Every level pays 40 柯基幣 and every fifth level 200 with 10 汪鑽. Every third level up to 30 (`itemEvery`) also pays a cosmetic
+that is never sold (`itemRewards`), an animal and a title in turn: 柴犬 (3), 出道新星 (6), 石虎 (9), 寶藏獵人 (12),
+台灣黑熊 (15), 舞台常客 (18), 水獺 (21), 答題老江湖 (24), 小熊貓 (27), 活傳說 (30). The next one is always on screen, at most
+three levels away.
 
 ### Tug-of-war animals
 
-26 animals, all waiting for art: 3 level rewards and 23 for sale. Common 600 (6) and rare 1,800 (10) 柯基幣, epic 280
-汪鑽 (7). Publishing all of them adds 21,600 柯基幣 and 1,960 汪鑽 of goods, so release them in groups (for example five
-a month) rather than at once.
+26 animals ship with the app: 5 level rewards, 2 that come only with a store product (黃金獵犬 with the first purchase, 賓士貓
+with the club pass) and 19 for sale. Common 600 and rare 1,800 柯基幣, epic 280 汪鑽.
 
 ### Ranked season rewards (`rewards.season`)
 
@@ -121,7 +127,7 @@ reached counts, so a late drop never takes a reward away; LEGEND is the top of �
 `frame-ranked-season` and `nameplate-ranked-season` must be approved and published before a season ends; until then the
 reward pays only the currencies. Their art ships with the app.
 
-## Titles (40)
+## Titles (45)
 
 | id                        | 稱號           | Rarity    | Obtained from | Price        |
 | ------------------------- | -------------- | --------- | ------------- | ------------ |
@@ -165,10 +171,13 @@ reward pays only the currencies. Their art ships with the app.
 | title-friend-maker        | 揪團王         | rare      | REFERRAL      | —            |
 | title-welcome             | 新生報到       | common    | MAIL          | —            |
 | title-quiz-buddy          | 考考你好夥伴   | rare      | STARTER_PACK  | —            |
+| title-rookie-star         | 出道新星       | common    | LEVEL (6)     | —            |
+| title-chest-hunter        | 寶藏獵人       | epic      | LEVEL (12)    | —            |
+| title-stage-regular       | 舞台常客       | rare      | LEVEL (18)    | —            |
+| title-quiz-veteran        | 答題老江湖     | epic      | LEVEL (24)    | —            |
+| title-living-legend       | 活傳說         | epic      | LEVEL (30)    | —            |
 
-Two titles need an Owner step before players can get them: 考考你好夥伴 (`title-quiz-buddy`) is meant for the
-破冰首儲包, which changes a paid product (add it to `shop.products[0].itemIds` only after approval), and 新生報到
-(`title-welcome`) rides on the welcome mail draft. Event, code and referral titles are given by the campaign or event
+考考你好夥伴 (`title-quiz-buddy`) comes with the first-purchase pack. 新生報到 (`title-welcome`) rides on the welcome mail draft. Event, code and referral titles are given by the campaign or event
 that the Owner creates.
 
 ## Acquisition channels

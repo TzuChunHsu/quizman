@@ -33,9 +33,9 @@ describe('launch catalog', () => {
     for (const p of products) expect(storeProductProblem(null, p, ready), p.id).toBeNull();
     expect(launchProducts(rows('ka_store_products'), ready).waiting).toEqual([]);
     const cfg = withStoreProducts({ flags: { achievementRewards: true, missions: true } }, products);
-    expect(GameConfigSchema.safeParse({ ...DEFAULT_CONFIG, shop: { ...DEFAULT_CONFIG.shop, ...cfg.shop } }).success).toBe(
-      true,
-    );
+    expect(
+      GameConfigSchema.safeParse({ ...DEFAULT_CONFIG, shop: { ...DEFAULT_CONFIG.shop, ...cfg.shop } }).success,
+    ).toBe(true);
     const manifest = buildManifest(
       {
         topics: [],

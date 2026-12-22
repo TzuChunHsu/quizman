@@ -707,7 +707,7 @@ export const FlagsSchema = z.strictObject({
   rewardedAds: z.boolean(),
   /** QuizMan 俱樂部月卡 (2026Q4). */
   clubPass: z.boolean(),
-  /** 破冰首儲包 and the other bundle SKUs (2026Q4). */
+  /** 首儲大禮包 and the other bundle SKUs (2026Q4). */
   starterPack: z.boolean(),
   /** 每週補給 (2026Q4). */
   weeklySupply: z.boolean(),

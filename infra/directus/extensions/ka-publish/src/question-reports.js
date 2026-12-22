@@ -10,7 +10,7 @@ export function reportRow(r, knownQuestions = new Set()) {
     note: r.note ?? '',
     question_text: r.prompt ?? '（這題已經不在題庫）',
     options_text: r.options?.length
-      ? r.options.map((o) => (o === r.answer ? `✓ ${o}（正解）` : `　 ${o}`)).join('\n')
+      ? r.options.map((o) => (o === r.answer ? `✓ ${o}（正解）` : `\u3000 ${o}`)).join('\n')
       : r.answer
         ? `正解：${r.answer}`
         : '',

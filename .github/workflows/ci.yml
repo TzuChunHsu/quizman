@@ -104,6 +104,10 @@ jobs:
           psql postgres://postgres:postgres@127.0.0.1:54329/postgres -c 'create database quizman_cms_question_editor_fixture'
           DIRECTUS_FIXTURE_FROM_EMBED=1 DIRECTUS_FIXTURE_PG_PASSWORD=postgres DIRECTUS_FIXTURE_PG_PORT=54329 \
             DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" node infra/directus/scripts/e2e-question-editor.mjs
+          # Whole-bank import and the one-tick launch (ADR 0039)
+          psql postgres://postgres:postgres@127.0.0.1:54329/postgres -c 'create database quizman_cms_bank_fixture'
+          DIRECTUS_FIXTURE_FROM_EMBED=1 DIRECTUS_FIXTURE_PG_PASSWORD=postgres DIRECTUS_FIXTURE_PG_PORT=54329 \
+            DIRECTUS_LOCAL_CLI="$d/node_modules/directus/cli.js" node infra/directus/scripts/e2e-bank-import.mjs
       - name: Capacity model tables are current
         run: |
           python3 tools/capacity/model_q4.py --check

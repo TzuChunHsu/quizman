@@ -35,7 +35,7 @@ covered by `apps/mobile` unit tests (vitest, 28 files) and `tsc`. Native runs an
 | `match/[roomId].tsx`  | Lobby, shared entry payment, live quiz match, 逛三園 stage, results         | loading, error, warn, reconnecting, closed |
 | `r/[code].tsx`        | Invite deep link → join                                                     | loading, error                             |
 | `(tabs)/shop.tsx`     | 造型館: wallet, ad tiles, store entry, shelves, quote + confirm, equip      | empty, error, info                         |
-| `store.tsx`           | 儲值與禮包: 破冰首儲包, 月卡, 汪鑽 packs (blocked until store products)     | empty, error, info                         |
+| `store.tsx`           | 儲值與禮包: 首儲大禮包, 月卡, 汪鑽 packs (blocked until store products)     | empty, error, info                         |
 | `credits.tsx`         | 靈感: free slots, reserve, countdown, exchanges                             | empty, error                               |
 | `(tabs)/profile.tsx`  | 我的: ID card, report card, badges, milestones, links                       | info                                       |
 | `profile-edit.tsx`    | Nickname edit                                                               | —                                          |

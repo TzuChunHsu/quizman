@@ -6,6 +6,7 @@
  */
 import { DEFAULT_XP_RULES } from '@ka/game-engine';
 import { TUG_PETS } from './cosmetics/tug-pets';
+import { PLANNED_ITEMS } from './planned-items';
 import { DEFAULT_STORE_PRODUCTS } from './config/schema';
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
@@ -725,7 +726,23 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       status: 'draft',
     } as Record<string, unknown>,
   })).filter((r) => !shopIds.has(String(r.item.id)));
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...petRows];
+  const plannedRows = PLANNED_ITEMS.filter(([id]) => !shopIds.has(id)).map(
+    ([id, type, name, description, rarity], n) => ({
+      collection: 'ka_shop_items',
+      source: 'catalog-seed',
+      item: {
+        id,
+        type,
+        name,
+        description,
+        rarity,
+        asset_id: type === 'tug_pet' ? id.replace('tug-pet-', 'tug_pet-') : id,
+        sort: 1400 + n,
+        status: 'draft',
+      } as Record<string, unknown>,
+    }),
+  );
+  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...petRows, ...plannedRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

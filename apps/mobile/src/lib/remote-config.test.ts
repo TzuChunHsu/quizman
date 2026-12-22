@@ -152,11 +152,12 @@ describe('entry cost per mode (credits.entryCost)', () => {
       mergeDisplayConfig({ clubPass: { dailyGems: 10, sparksCapBonus: 4, adFreeTicketsPerDay: 2 } }).clubPass,
     ).toEqual({
       dailyGems: 10,
+      dailyCoins: 0,
       sparksCapBonus: 4,
       adFreeTicketsPerDay: 2,
     });
     expect(mergeDisplayConfig({ clubPass: null }).clubPass).toBeNull();
-    expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(12);
+    expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(30);
   });
 
   it('opens the redemption entry only when the release turns flags.customRedeem on', () => {
