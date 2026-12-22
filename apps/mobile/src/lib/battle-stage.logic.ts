@@ -3,21 +3,11 @@
  * closes the match. Presentation only; scores come from server envelopes.
  */
 
-export type TugMood = 'even' | 'leading' | 'sweating' | 'comeback';
-
 /** My share of the two scores, kept off the very ends so both sides stay visible (0.5 before anyone scores). */
 export function ropeShare(mine: number, theirs: number): number {
   const sum = mine + theirs;
   if (sum <= 0) return 0.5;
   return Math.max(0.08, Math.min(0.92, mine / sum));
-}
-
-/** The corgi pulls for me: fired up right after I overtake, smug ahead, sweating behind, steady when close. */
-export function tugMood(share: number, overtookNow: boolean): TugMood {
-  if (overtookNow) return 'comeback';
-  if (share >= 0.56) return 'leading';
-  if (share <= 0.44) return 'sweating';
-  return 'even';
 }
 
 export type ResultOutcome = 'win' | 'lose' | 'draw';

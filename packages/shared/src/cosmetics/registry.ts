@@ -55,6 +55,7 @@ export const COSMETIC_RENDER_SCHEMAS: Record<CosmeticType, z.ZodType<Record<stri
   }),
   answer_effect: z.strictObject({ animation: AnimationZ }),
   victory_animation: z.strictObject({ animation: AnimationZ.extend({ skippable: z.boolean() }) }),
+  tug_pet: z.strictObject({ rope: z.array(z.strictObject({ x: ratio, y: ratio })).length(8) }),
   bundle: z.strictObject({}),
 };
 

@@ -4,6 +4,7 @@
  * a return press that confirms an IME candidate does not submit (lib/ime.logic.ts), empty input is not a submission.
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
+import { STATE_ART } from '../lib/battle-art';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useDisplay } from '../state/display';
@@ -87,31 +88,19 @@ export const LiveTimerBar = memo(function LiveTimerBar({
   deadline,
   active,
   limitMs,
-  position,
   zones,
 }: {
   deadline: string | number;
   active: boolean;
   limitMs: number;
-  position: string;
   zones?: readonly SpeedZone[];
 }) {
   const remaining = useRemaining(deadline, active);
-  return <TimerBar remainingMs={remaining} limitMs={limitMs} position={position} zones={zones} />;
+  return <TimerBar remainingMs={remaining} limitMs={limitMs} zones={zones} />;
 });
 
 /** The only clock on the stage while a question is open, pinned above the scroll viewport. */
-export function QuestionCountdown({
-  question,
-  position,
-  total,
-  zones,
-}: {
-  question: PublicQuestion;
-  position?: number;
-  total?: number;
-  zones?: readonly SpeedZone[];
-}) {
+export function QuestionCountdown({ question, zones }: { question: PublicQuestion; zones?: readonly SpeedZone[] }) {
   const styles = useStyles();
   return (
     <View style={styles.timerHud} testID="gameplay-pinned-timer">
@@ -119,7 +108,6 @@ export function QuestionCountdown({
         key={question.questionId}
         deadline={question.deadlineAt}
         limitMs={question.limitMs}
-        position={questionPosition(question.questionIndex, position, total)}
         zones={zones}
         active
       />
@@ -131,12 +119,10 @@ export function QuestionCountdown({
 export function TimerBar({
   remainingMs,
   limitMs,
-  position,
   zones = [],
 }: {
   remainingMs: number;
   limitMs: number;
-  position: string;
   zones?: readonly SpeedZone[];
 }) {
   const palette = usePalette();
@@ -144,7 +130,6 @@ export function TimerBar({
   const { fraction: pct, seconds: sec, urgent, max } = stageTime(remainingMs, limitMs);
   return (
     <View style={styles.timer}>
-      <Text style={styles.qnum}>{position}</Text>
       <View
         style={styles.timerReadout}
         accessibilityRole="progressbar"
@@ -257,7 +242,7 @@ export function QuestionView({
     answerLengths: (q.options ?? []).map((option) => Array.from(option.text).length),
   });
   const fPrompt = useFont(layout.tight ? 19 : font.title, layout.line);
-  const columnFont = useFont(14, 19);
+  const columnFont = useFont(layout.columnSize, layout.columnSize === 14 ? 19 : 22);
   const fOption = useFont(layout.tight ? font.body : font.lead, layout.tight ? 21 : 23);
   const offset = useRef(new Animated.Value(0)).current;
   const wrongOption = !!reveal && !!myOptionId && myOptionId !== reveal.correctOptionId;
@@ -288,6 +273,12 @@ export function QuestionView({
       : fever
         ? ink.gold
         : undefined;
+  // after the reveal the picture steps back so the explanation fits on the same screen
+  const pictureHeight = Math.round(layout.imageHeight * (reveal ? 0.62 : 1));
+  const pictureRatio = q.media && q.media.height > 0 ? q.media.width / q.media.height : 1;
+  const answerText = reveal
+    ? reveal.officialAnswer || q.options?.find((o) => o.id === reveal.correctOptionId)?.text
+    : undefined;
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   return (
@@ -295,7 +286,11 @@ export function QuestionView({
       <View
         style={[
           styles.board,
-          { minHeight: layout.boardMinimum, justifyContent: 'center' },
+          // after the reveal the board gives its spare room to the explanation below
+          {
+            minHeight: reveal && !q.media ? Math.min(96, layout.boardMinimum) : layout.boardMinimum,
+            justifyContent: 'center',
+          },
           layout.tight && styles.tightBoard,
           boardAccent && { borderColor: boardAccent },
         ]}
@@ -311,30 +306,33 @@ export function QuestionView({
             <Rect width="100%" height="100%" fill="url(#spot)" />
           </Svg>
         </Animated.View>
-        {reveal ? (
+        <View style={styles.corner} pointerEvents="none">
           <Text style={styles.qnum}>{positionText}</Text>
-        ) : !timerPinned ? (
-          <LiveTimerBar
-            deadline={q.deadlineAt}
-            active={timing}
-            limitMs={q.limitMs}
-            position={positionText}
-            zones={speedZones}
-          />
+        </View>
+        <View style={styles.boardMeta}>
+          {fever ? (
+            <Text style={styles.fever}>{q.categoryLabel ? `連對 ${streak} 題` : `連對 ${streak} 題，手感正燙`}</Text>
+          ) : null}
+          {q.categoryLabel ? (
+            <Text style={styles.category} numberOfLines={1}>
+              {q.categoryLabel}
+            </Text>
+          ) : null}
+        </View>
+        {!reveal && !timerPinned ? (
+          <LiveTimerBar deadline={q.deadlineAt} active={timing} limitMs={q.limitMs} zones={speedZones} />
         ) : null}
-        {!!(fever || q.categoryLabel) && (
-          <View style={styles.boardMeta}>
-            {fever ? <Text style={styles.fever}>連對 {streak} 題，手感正燙</Text> : null}
-            {q.categoryLabel ? <Text style={styles.category}>{q.categoryLabel}</Text> : null}
-          </View>
-        )}
         {q.media && (
-          <View style={styles.media} testID="question-media">
+          <View
+            // the frame takes the picture's own shape, so there are no bands beside it
+            style={[styles.media, { height: pictureHeight, width: pictureHeight * pictureRatio, maxWidth: '100%' }]}
+            testID="question-media"
+          >
             <Image
               source={{ uri: q.media.url }}
               cachePolicy="none"
               recyclingKey={q.media.url}
-              style={{ width: '100%', height: layout.imageHeight, maxHeight: 180 }}
+              style={{ width: '100%', height: '100%' }}
               accessibilityLabel={q.media.alt}
               contentFit="contain"
               transition={0}
@@ -361,7 +359,12 @@ export function QuestionView({
 
       {q.answerMode === 'MULTIPLE_CHOICE' && (
         <View
-          style={[styles.sheet, { minHeight: layout.sheetMinimum }, layout.twoColumns && styles.sheetColumns]}
+          style={[
+            styles.sheet,
+            { minHeight: layout.sheetMinimum },
+            layout.twoColumns && styles.sheetColumns,
+            reveal && styles.sheetDone,
+          ]}
           accessibilityLabel="答案選項"
         >
           {(q.options ?? []).map((o, i) => {
@@ -374,7 +377,9 @@ export function QuestionView({
                 ? styles.optCorrect
                 : isMine
                   ? styles.optWrong
-                  : styles.optDim
+                  : people.length
+                    ? styles.optPicked
+                    : styles.optDim
               : isMine
                 ? styles.optMine
                 : null;
@@ -399,7 +404,8 @@ export function QuestionView({
                   style={({ pressed }) => [
                     styles.option,
                     layout.twoColumns && styles.columnOption,
-                    reveal && styles.revealedRow,
+                    reveal && !layout.twoColumns && styles.revealedRow,
+                    reveal && !layout.twoColumns && !isCorrect && !isMine && !people.length && styles.optionQuiet,
                     tone,
                     pressed && !disabled && styles.optPressed,
                   ]}
@@ -427,16 +433,19 @@ export function QuestionView({
                   </View>
                   {people.length ? (
                     <View
-                      style={[styles.voters, layout.twoColumns && styles.columnVoters]}
+                      style={styles.voters}
                       accessible
                       accessibilityLabel={people.map((p) => p.nickname).join('、')}
                     >
                       {people.map((p) => (
-                        <View
-                          key={p.userId}
-                          style={[styles.voter, layout.twoColumns && styles.columnVoter, { backgroundColor: p.color }]}
-                        >
-                          <Text style={styles.voterLabel}>{Array.from(p.nickname)[0]}</Text>
+                        <View key={p.userId} style={[styles.voter, { backgroundColor: p.color }]}>
+                          <Text
+                            style={[styles.voterLabel, layout.twoColumns && { fontSize: 11 }]}
+                            numberOfLines={1}
+                            allowFontScaling={false}
+                          >
+                            {p.nickname}
+                          </Text>
                         </View>
                       ))}
                     </View>
@@ -491,32 +500,38 @@ export function QuestionView({
         </View>
       )}
 
-      {reveal &&
-        !!(reveal.officialAnswer || reveal.explanation || reveal.source.text || answerCorrect !== undefined) && (
-          <View style={[styles.reveal, answerCorrect === true && styles.revealWin]}>
-            <View style={styles.revealHeader}>
-              <Text style={styles.revealTitle} accessibilityRole="header">
-                解題關鍵
-              </Text>
-              {fastBonus > 0 ? <Text style={styles.fast}>速度加成 +{fastBonus}</Text> : null}
-              {answerCorrect !== undefined && (
-                <Pop event={answerCorrect ? q.questionId : undefined}>
-                  <Text style={[styles.verdict, answerCorrect ? styles.verdictWin : styles.verdictMiss]}>
-                    {answerCorrect ? '答對了' : '未答對'}
-                  </Text>
-                </Pop>
-              )}
-            </View>
-            {reveal.officialAnswer ? (
-              <View style={styles.answerHighlight}>
-                <Text style={styles.answerEyebrow}>正確答案</Text>
-                <Text style={[styles.official, fOption]}>{reveal.officialAnswer}</Text>
+      {reveal && !!(answerText || reveal.explanation || reveal.source.text || answerCorrect !== undefined) && (
+        <View style={styles.reveal}>
+          <View
+            style={[
+              styles.revealHead,
+              answerCorrect === true ? styles.headWin : answerCorrect === false && styles.headMiss,
+            ]}
+          >
+            <Image source={STATE_ART.corgiPeek} style={styles.peek} contentFit="contain" accessible={false} />
+            <Text style={styles.revealTitle} accessibilityRole="header">
+              解題關鍵
+            </Text>
+            {answerCorrect !== undefined && (
+              <Pop event={answerCorrect ? q.questionId : undefined}>
+                <Text style={styles.verdict}>
+                  {answerCorrect ? (fastBonus > 0 ? `答對！快答 +${fastBonus}` : '答對！') : '這題沒拿到'}
+                </Text>
+              </Pop>
+            )}
+          </View>
+          <View style={styles.note}>
+            {answerText ? (
+              <View style={styles.answerLineUp}>
+                <Text style={styles.answerTag}>正解</Text>
+                <Text style={styles.official}>{answerText}</Text>
               </View>
             ) : null}
             {reveal.explanation ? <Text style={[styles.body, fBody]}>{reveal.explanation}</Text> : null}
-            {reveal.source.text ? <Text style={styles.source}>資料來源 · {reveal.source.text}</Text> : null}
+            {reveal.source.text ? <Text style={styles.source}>資料來源：{reveal.source.text}</Text> : null}
           </View>
-        )}
+        </View>
+      )}
     </View>
   );
 }
@@ -533,7 +548,15 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 6,
     },
     tightBoard: { padding: 8, gap: 4 },
-    boardMeta: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9 },
+    boardMeta: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      gap: 9,
+      minHeight: 18,
+      paddingLeft: 92,
+      paddingRight: 34,
+    },
     fever: {
       color: '#4A2300',
       backgroundColor: '#FFC02E',
@@ -550,33 +573,29 @@ const useStyles = makeThemedStyles((palette) =>
     speedBest: { transform: [{ scale: 1.15 }] },
     speedLine: { width: 2, height: 16, backgroundColor: palette.boardText },
     speedText: { color: GOLD, fontWeight: '800', fontSize: 10, lineHeight: 12 },
-    voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' },
-    columnVoters: { maxWidth: 96 },
+    voters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, maxWidth: '100%' },
     voter: {
-      width: 21,
-      height: 21,
-      borderRadius: 11,
-      borderWidth: 1,
-      borderColor: palette.white,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginLeft: -3,
+      maxWidth: '100%',
+      borderRadius: 9,
+      borderWidth: 1.5,
+      borderColor: '#FFFFFFCC',
+      paddingHorizontal: 8,
+      paddingVertical: 1,
     },
-    columnVoter: { width: 16, height: 16, borderRadius: 8 },
-    voterLabel: { color: palette.white, fontSize: 11, fontWeight: '800' },
+    voterLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
     spark: { position: 'absolute', right: 8, top: -14, flexDirection: 'row', alignItems: 'center' },
-    fast: {
-      color: ink.shell,
-      overflow: 'hidden',
-      borderRadius: 7,
-      backgroundColor: GOLD,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      fontSize: 11,
-      fontWeight: '900',
+    corner: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderBottomRightRadius: 14,
+      backgroundColor: '#3D5C96',
     },
-    qnum: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 13 },
+    qnum: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
     category: {
+      flexShrink: 1,
       color: palette.boardText,
       fontSize: font.caption,
       borderWidth: 1,
@@ -585,7 +604,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: 6,
       paddingVertical: 1,
     },
-    media: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: palette.plaster },
+    media: { alignSelf: 'center', borderRadius: 14, overflow: 'hidden', backgroundColor: '#FFFFFF' },
     prompt: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', textAlign: 'center' },
     hint: { color: palette.chalk, fontSize: font.small },
     grade: { position: 'absolute', right: 8, top: 3, transform: [{ rotate: '-8deg' }] },
@@ -608,11 +627,13 @@ const useStyles = makeThemedStyles((palette) =>
       fontVariant: ['tabular-nums'],
     },
     sheet: { flex: 1, flexBasis: 'auto', gap: 10, paddingBottom: 8 },
+    sheetDone: { flex: 0, minHeight: 0 },
     sheetColumns: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch' },
     optionColumn: { flexBasis: '47%', flexGrow: 1, minWidth: 0, minHeight: 52 },
-    optionRow: { flex: 1, minHeight: 72 },
+    optionRow: { flex: 1, minHeight: 58 },
     // Let vote markers expand the scrollable result instead of clipping two-line answers.
-    revealedRow: { flexBasis: 'auto' },
+    revealedRow: { flexBasis: 'auto', flexGrow: 0, minHeight: 0 },
+    optionQuiet: { paddingVertical: 4 },
     columnOption: { paddingHorizontal: 6, paddingVertical: 4, minHeight: 56 },
     option: {
       flex: 1,
@@ -622,21 +643,20 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: '#28477F',
       borderWidth: 2,
       borderColor: '#5B86D6',
-      borderBottomWidth: 7,
-      borderBottomColor: '#122549',
       borderRadius: 18,
       paddingVertical: 10,
       paddingHorizontal: 12,
-      minHeight: 68,
+      minHeight: 56,
     },
     answerLine: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
     compactLine: { gap: 6 },
     spacer: { width: 30 },
     columnSpacer: { width: 20 },
-    optPressed: { transform: [{ translateY: 4 }], borderBottomWidth: 3, marginBottom: 4 },
-    optMine: { backgroundColor: '#C98200', borderColor: '#FFE08A', borderBottomColor: '#6B3D00' },
-    optCorrect: { backgroundColor: '#1E8A4C', borderColor: '#7BE6A8', borderBottomColor: '#0B4524' },
-    optWrong: { backgroundColor: '#B7331F', borderColor: '#FF9A86', borderBottomColor: '#5C1206' },
+    optPressed: { transform: [{ scale: 0.98 }], backgroundColor: '#35589A' },
+    optMine: { backgroundColor: '#C98200', borderColor: '#FFE08A' },
+    optCorrect: { backgroundColor: '#1E8A4C', borderColor: '#7BE6A8' },
+    optWrong: { backgroundColor: '#B7331F', borderColor: '#FF9A86' },
+    optPicked: { backgroundColor: '#22365A', borderColor: '#5F7DAE' },
     optDim: { opacity: 0.45 },
     oval: {
       width: 32,
@@ -680,39 +700,39 @@ const useStyles = makeThemedStyles((palette) =>
     },
     answerActions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     reveal: {
-      backgroundColor: ink.panel,
-      borderRadius: radius.tile,
-      padding: space.md,
-      paddingLeft: space.lg,
-      gap: space.xs,
-      borderTopWidth: 3,
-      borderTopColor: ink.gold,
-      borderWidth: 1,
-      borderColor: ink.seam,
+      borderRadius: 18,
+      overflow: 'hidden',
+      borderWidth: 2,
+      borderColor: '#E7D3A4',
+      backgroundColor: '#FFF8E6',
     },
-    revealWin: { borderTopColor: palette.correct },
-    revealHeader: {
+    revealHead: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      gap: 6,
+      gap: 8,
+      minHeight: 44,
+      paddingHorizontal: 12,
+      backgroundColor: '#4A6EB0',
     },
-    verdict: { fontWeight: '800', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
-    verdictWin: { color: palette.correct, backgroundColor: palette.correctSoft },
-    verdictMiss: { color: palette.wrong, backgroundColor: palette.wrongSoft },
-    answerHighlight: {
-      alignSelf: 'stretch',
-      paddingVertical: 8,
-      paddingHorizontal: 10,
-      gap: 3,
-      borderRadius: 8,
-      backgroundColor: ink.panelInset,
+    headWin: { backgroundColor: '#2C8A55' },
+    headMiss: { backgroundColor: '#B8573F' },
+    peek: { width: 46, height: 40, alignSelf: 'flex-end' },
+    revealTitle: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
+    verdict: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body },
+    note: { paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+    answerLineUp: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    answerTag: {
+      color: '#FFFFFF',
+      backgroundColor: '#2C8A55',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 13,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 7,
+      overflow: 'hidden',
     },
-    answerEyebrow: { color: ink.gold, fontSize: font.caption, fontWeight: '700' },
-    revealTitle: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    official: { color: ink.ink, fontWeight: '700' },
-    body: { lineHeight: 25, color: ink.ink },
-    source: { fontSize: font.small, color: ink.soft },
+    official: { flex: 1, color: '#2A2118', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 30 },
+    body: { color: '#3D3226' },
+    source: { fontSize: font.caption, color: '#7A6A52' },
   }),
 );

@@ -14,7 +14,7 @@ import { prizeCaption } from '../lib/prize.logic';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT } from '../theme';
-import { ResourceIcon, type ResourceKind } from './icons';
+import { Icon, ResourceIcon, type ResourceKind } from './icons';
 import { AnimatedNumber, useGameplayReduceMotion } from './play-feedback';
 import { Button } from './ui';
 
@@ -25,7 +25,7 @@ const CHEST = {
   coins: require('../../assets/r4/reward-chest-coins.webp'),
   spark: require('../../assets/r4/reward-chest-spark.webp'),
 };
-/** Ranked chests, closed and open. The repeating chest has its own red and gold pair. */
+/** Ranked chests, closed and open. The repeating chest has its own violet pair. */
 export const RANKED_CHEST = {
   bronze: {
     closed: require('../../assets/r4/ranked-chest-bronze.webp') as number,
@@ -40,8 +40,8 @@ export const RANKED_CHEST = {
     open: require('../../assets/stage/chest-gold-open.webp') as number,
   },
   repeat: {
-    closed: require('../../assets/stage/chest-gold-closed.webp') as number,
-    open: require('../../assets/stage/chest-gold-open.webp') as number,
+    closed: require('../../assets/r5/chest-repeat-closed.webp') as number,
+    open: require('../../assets/r5/chest-repeat-open.webp') as number,
   },
 };
 const MOOD_ART = {
@@ -83,6 +83,9 @@ export function showPrize(
     queue: [...s.queue, { ...look, text, paid, title, user, done, at: Date.now() + SETTLE_MS }],
   }));
 }
+
+/** Whether a reward dialog is open or about to open; other celebrations wait for it. */
+export const usePrizeWaiting = () => usePrizes((s) => s.queue.length > 0);
 
 function chestFor(paid: Paid) {
   const kinds = [paid.coins, paid.credits, paid.gems].filter(Boolean).length;
@@ -129,7 +132,7 @@ function RewardRow({
     >
       <View style={styles.rowArt}>
         {kind === 'xp' ? (
-          <Text style={styles.xp}>XP</Text>
+          <Icon name="xp" size={36} />
         ) : kind === 'medal' ? (
           <Image source={MEDAL} style={{ width: 36, height: 36 }} contentFit="contain" accessible={false} />
         ) : (
@@ -271,8 +274,6 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 3,
     borderColor: '#FFC93C',
-    borderBottomWidth: 9,
-    borderBottomColor: '#A95A06',
     padding: 18,
     paddingTop: 34,
     gap: 14,
@@ -289,8 +290,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFB31F',
     borderWidth: 2,
     borderColor: '#FFE9A3',
-    borderBottomWidth: 6,
-    borderBottomColor: '#A95A06',
   },
   ribbonQuiet: { backgroundColor: '#2A3B57', borderColor: '#506A92', borderBottomColor: '#16233A' },
   title: { fontSize: 22, color: '#4A2300', fontFamily: DISPLAY_FONT, textAlign: 'center' },

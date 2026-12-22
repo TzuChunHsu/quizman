@@ -1,3 +1,4 @@
+import { GameSwitch } from '../src/components/game-switch';
 import { useLocalSearchParams } from 'expo-router';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
@@ -11,7 +12,7 @@ import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StageMark } from '../src/components/StageMark';
 import { Icon, type IconName } from '../src/components/icons';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
@@ -173,12 +174,10 @@ export default function SettingsScreen() {
                     <Text style={mixerStyles.channelTitle}>{label}</Text>
                     <Text style={mixerStyles.levelText}>{`${level}%${on ? '' : ' · 已關閉'}`}</Text>
                   </View>
-                  <Switch
+                  <GameSwitch
                     accessibilityLabel={label}
                     disabled={saving === channel}
                     value={on}
-                    trackColor={{ false: '#61718A', true: ink.gold }}
-                    thumbColor={ink.ink}
                     onValueChange={(value) => void patch(channel, value)}
                   />
                 </View>
@@ -398,7 +397,6 @@ const mixerStyles = StyleSheet.create({
     backgroundColor: ink.panelInset,
     borderColor: ink.seam,
     borderWidth: 1,
-    borderBottomWidth: 4,
     borderRadius: 18,
     padding: 14,
     gap: 12,

@@ -227,7 +227,7 @@ export function Button({
   const off = !!disabled || !!busy;
   const key = KEYS[kind];
   const height = hero ? 68 : small ? 42 : 54;
-  const depth = hero ? 7 : small ? 4 : 6;
+  const depth = hero ? 4 : small ? 2 : 3;
   const round = hero ? 22 : small ? 14 : 18;
   return (
     <Pressable
@@ -501,8 +501,6 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: '#22324C',
       borderWidth: 1.5,
       borderColor: '#5C7499',
-      borderBottomWidth: 4,
-      borderBottomColor: '#0D1729',
     },
     floatClose: { position: 'absolute', right: 12, zIndex: 50 },
     pageHeader: {

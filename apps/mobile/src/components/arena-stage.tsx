@@ -138,7 +138,6 @@ export function ArenaTile({
 const styles = StyleSheet.create({
   tile: {
     borderWidth: 1,
-    borderBottomWidth: 4,
     borderRadius: 16,
     overflow: 'hidden',
     minHeight: 124,

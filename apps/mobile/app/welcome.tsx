@@ -238,7 +238,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     borderWidth: 1,
     borderTopColor: 'rgba(229, 196, 131, 0.5)',
-    borderBottomWidth: 4,
     borderColor: ink.seam,
   },
   input: {

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar } from './cosmetics';
+import { CosmeticAvatar, PlateFill } from './cosmetics';
 import type { EquipmentArt, PlayerLooks } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
 import { packStickers } from '../lib/cosmetic-scenes.logic';
@@ -20,9 +20,8 @@ import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
 import { AnimatedNumber, GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
-import { bestRank, PlayerBanner, usePlayer } from './player-card';
+import { bestRank, PlayerBanner, PlayerFace, SIDE, TitleChip, usePlayer } from './player-card';
 import { TugOfWar, type TugPull } from './tug-of-war';
-import { AVATAR_DEFAULT } from '../lib/brand-art';
 
 export interface SeatPlayer {
   userId: string;
@@ -105,7 +104,7 @@ export function MatchEmotes({
           setExpanded(!expanded);
         }}
       >
-        <Text style={styles.emoteTriggerLabel}>☺</Text>
+        <Icon name="chat" size={30} />
       </Pressable>
       {expanded && (
         <View style={styles.stickerPicker}>
@@ -410,8 +409,8 @@ export function ScoreStrip({
             label={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
             pull={pull}
             heave={!revealed}
-            overtook={revealed && !!burst?.overtook}
-            overtaken={overtaken}
+            outfit={outfit}
+            rivalOutfit={outfits?.get(second.userId)}
             tenths={tenths}
             height={tugHeight}
           />
@@ -513,36 +512,32 @@ function DuelSide({
 }) {
   const styles = useStyles();
   const name = player.connected ? player.nickname : `${player.nickname}（離線）`;
+  const tone = SIDE[mine ? 'red' : 'blue'];
   return (
-    <View
-      style={[
-        styles.fighter,
-        mine ? styles.fighterMine : styles.fighterRival,
-        leading > 0 && styles.fighterLead,
-        !player.connected && { opacity: 0.58 },
-      ]}
-      accessible
-      accessibilityLabel={`${mine ? '你' : '對手'} ${name} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
-    >
-      <View>
-        <CosmeticAvatar
-          size={44}
-          use="match"
-          outfit={outfit}
-          fallback={
-            <Image source={AVATAR_DEFAULT} style={{ width: 44, height: 44 }} contentFit="cover" accessible={false} />
-          }
-        />
-        {sticker?.userId === player.userId ? (
-          <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />
-        ) : null}
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View
+        style={[
+          styles.fighter,
+          { backgroundColor: tone.back, borderColor: leading > 0 ? '#FFD36B' : tone.edge },
+          !mine && { flexDirection: 'row-reverse' },
+          !player.connected && { opacity: 0.58 },
+        ]}
+        accessible
+        accessibilityLabel={`${mine ? '你' : '對手'} ${name}${outfit?.title ? `，${outfit.title.name}` : ''} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
+      >
+        <PlateFill outfit={outfit} height={82} shade={0.34} mirror={!mine} />
+        <PlayerFace outfit={outfit} size={54} />
+        <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
+          <Text style={styles.fighterName} numberOfLines={1}>
+            {name}
+          </Text>
+          <TitleChip outfit={outfit} small />
+          <AnimatedNumber value={player.total} skip={false} fromCurrent style={styles.fighterScore} />
+        </View>
       </View>
-      <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
-        <Text style={styles.fighterName} numberOfLines={1}>
-          {name}
-        </Text>
-        <AnimatedNumber value={player.total} skip={false} fromCurrent style={styles.fighterScore} />
-      </View>
+      {sticker?.userId === player.userId ? (
+        <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />
+      ) : null}
       {tick ? (
         <Pop event={player.userId} style={[styles.lockStamp, mine ? { right: 6 } : { left: 6 }]}>
           <Text style={styles.lockText}>{mine ? '鎖定' : '搶答'}</Text>
@@ -614,8 +609,8 @@ const useStyles = makeThemedStyles((palette) =>
     duel: { gap: 6, zIndex: 3 },
     duelRow: { flexDirection: 'row', gap: 8 },
     fighter: {
-      flex: 1,
-      minWidth: 0,
+      minHeight: 82,
+      overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -623,16 +618,7 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: 4,
       borderRadius: 16,
       borderWidth: 2,
-      borderBottomWidth: 5,
     },
-    fighterMine: { backgroundColor: '#8E2A16', borderColor: '#C9543A', borderBottomColor: '#4E1206' },
-    fighterRival: {
-      flexDirection: 'row-reverse',
-      backgroundColor: '#1E4A9C',
-      borderColor: '#4479D6',
-      borderBottomColor: '#0C2351',
-    },
-    fighterLead: { borderColor: '#FFC93C' },
     openSeat: {
       minHeight: 58,
       borderRadius: 18,
@@ -655,13 +641,22 @@ const useStyles = makeThemedStyles((palette) =>
     },
     seatHost: { backgroundColor: '#FFC02E', color: '#4A2300' },
     seatReady: { backgroundColor: '#1E8A4C', color: '#FFFFFF' },
-    fighterCopy: { flex: 1, minWidth: 0 },
-    fighterName: { color: '#FFFFFF', fontWeight: '800', fontSize: 12, maxWidth: '100%' },
+    fighterCopy: { flex: 1, minWidth: 0, gap: 1 },
+    fighterName: {
+      color: '#FFFFFF',
+      fontWeight: '800',
+      fontSize: 13,
+      maxWidth: '100%',
+      textShadowColor: '#000000AA',
+      textShadowRadius: 3,
+    },
     fighterScore: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
       fontSize: 26,
-      lineHeight: 31,
+      lineHeight: 30,
+      textShadowColor: '#000000AA',
+      textShadowRadius: 3,
       fontVariant: ['tabular-nums'],
     },
     lockStamp: {
@@ -680,19 +675,18 @@ const useStyles = makeThemedStyles((palette) =>
       position: 'absolute',
       left: 2,
       right: 2,
-      top: '14%',
-      bottom: '14%',
+      top: 3,
+      bottom: 3,
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(8, 12, 26, 0.4)',
+      justifyContent: 'space-between',
     },
     calloutText: {
       color: '#FFE27A',
       fontFamily: DISPLAY_FONT,
-      fontSize: 27,
+      fontSize: 20,
       textShadowColor: '#5A1300',
-      textShadowRadius: 6,
-      textShadowOffset: { width: 0, height: 3 },
+      textShadowRadius: 5,
+      textShadowOffset: { width: 0, height: 2 },
     },
     calloutCold: { color: '#CFE2FF', textShadowColor: '#0A1F4C' },
     calloutPoints: {
@@ -727,7 +721,6 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-    emoteTriggerLabel: { color: palette.chalk, fontSize: 21 },
     stickerPicker: {
       position: 'absolute',
       top: 37,

@@ -273,6 +273,11 @@ export async function cosmeticStoreReview(
     for (const c of clash) errors.push(`cosmetic ${c.asset_id} v${c.version}: version number already used`);
   }
 
+  // an animal without a sprite would look like the corgi everyone has; the coat-* corgis ship inside the app
+  for (const s of m.shopItems)
+    if (s.type === 'tug_pet' && !s.assetVersionId && !s.assetId.startsWith('tug_pet-coat-') && sellable(s, opts.now))
+      errors.push(`shop ${s.itemId}: this tug-of-war animal has no art yet and cannot be on sale`);
+
   const sellableVersions = [
     ...new Set(
       m.shopItems.filter((s) => s.assetVersionId !== undefined && sellable(s, opts.now)).map((s) => s.assetVersionId!),

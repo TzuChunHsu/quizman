@@ -3026,6 +3026,10 @@
                 "value": "victory_animation"
               },
               {
+                "text": "拔河動物",
+                "value": "tug_pet"
+              },
+              {
                 "text": "禮包",
                 "value": "bundle"
               }
@@ -3080,6 +3084,10 @@
               {
                 "text": "勝利動畫",
                 "value": "victory_animation"
+              },
+              {
+                "text": "拔河動物",
+                "value": "tug_pet"
               },
               {
                 "text": "禮包",
@@ -3556,7 +3564,7 @@
         "type": "string",
         "meta": {
           "required": true,
-          "note": "外觀種類：avatar / frame / nameplate / title / emote_pack / bundle（造型館六大分類），或 profile_background、battle_background、vs_banner、answer_effect、victory_animation",
+          "note": "外觀種類：avatar / frame / nameplate / title / emote_pack / bundle（造型館六大分類），或 profile_background、battle_background、vs_banner、answer_effect、victory_animation、tug_pet",
           "translations": [
             {
               "language": "zh-TW",

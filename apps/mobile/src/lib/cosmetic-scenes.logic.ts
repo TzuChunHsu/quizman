@@ -136,13 +136,14 @@ export function previewUri(
 export const WHERE_SHOWN: Partial<Record<CosmeticType, string>> = {
   avatar: '個人頁、對戰與排行榜',
   frame: '頭像外圈',
-  nameplate: '個人頁與結算',
-  title: '暱稱旁',
+  nameplate: '個人頁、對戰與結算',
+  title: '名牌上的暱稱下方',
   emote_pack: '對戰中的表情選單',
   profile_background: '個人頁背景',
   battle_background: '闖關與對戰畫面背景',
   vs_banner: '對戰開場',
   answer_effect: '答對時的特效（減少動態時顯示靜態圖）',
   victory_animation: '獲勝時的動畫（減少動態時顯示靜態圖）',
+  tug_pet: '一對一對戰的拔河場上，對手也看得到',
   bundle: '組合內每一件',
 };

@@ -15,6 +15,7 @@ import {
   Easing,
   Keyboard,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -23,7 +24,6 @@ import {
 } from 'react-native';
 import {
   canSendDuelAnswer,
-  clockText,
   duelImageHeight,
   keyboardOverlap,
   legTopicText,
@@ -35,11 +35,13 @@ import {
 import { VoiceAnswerButton } from './VoiceAnswerButton';
 import { lengthHintText, returnShouldSubmit } from '../lib/ime.logic';
 import type { PublicQuestion } from '../lib/types';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { useRemaining, useRemainingBeat } from './QuestionView';
 import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CORGI_COIN } from '../lib/brand-art';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
+import { ClockTag } from './clock-tag';
 import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
 import { Button } from './ui';
@@ -49,6 +51,8 @@ export interface DuelStageProps {
   questions: Record<string, PublicQuestion>;
   meId: string | undefined;
   nameOf: (userId: string) => string;
+  /** what each player wears; missing means the plain tag */
+  outfitOf?: (userId: string) => EquipmentArt | undefined;
   ticker: string[];
   notice: string | null;
   /** ranked topic pick: the topic of every leg */
@@ -58,44 +62,57 @@ export interface DuelStageProps {
   onSkip(rev: number): void;
 }
 
-function Clock({ view, userId, label, compact }: { view: DuelView; userId: string; label: string; compact?: boolean }) {
-  const styles = useStyles();
-  const palette = usePalette();
+function Clock({
+  view,
+  userId,
+  name,
+  me,
+  outfit,
+  compact,
+}: {
+  view: DuelView;
+  userId: string;
+  name: string;
+  me?: boolean;
+  outfit?: EquipmentArt;
+  compact?: boolean;
+}) {
   const deadline = runningDeadline(view, userId);
   const running = useRemaining(deadline ?? 0, deadline !== null);
   const ms = deadline !== null ? running : (view.clocks[userId] ?? 0);
   const on = view.phase === 'TURN' && view.active === userId;
-  const urgent = on && ms < 10_000;
+  const won = view.legsWon[userId] ?? 0;
+  const need = Math.floor(view.legs / 2) + 1;
   return (
-    <View
-      style={[styles.clockTile, compact && styles.clockTileCompact, on && styles.clockOn, urgent && styles.clockUrgent]}
-      accessibilityLabel={`${label}，剩 ${Math.ceil(ms / 1000)} 秒${on ? '，作答中' : ''}`}
+    <ClockTag
+      name={name}
+      outfit={outfit}
+      side={me ? 'red' : 'blue'}
+      ms={ms}
+      on={on}
+      compact={compact}
+      status={me ? '換你答' : '作答中'}
+      label={`${me ? '你' : name}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局${on ? '，作答中' : ''}`}
     >
-      {on && !compact ? (
-        <View style={styles.turnTag}>
-          <Text style={styles.turnTagText}>作答中</Text>
-        </View>
-      ) : null}
-      <Text style={[styles.clockName, on && styles.clockNameOn]} numberOfLines={1}>
-        {label}
-        {compact ? `・贏 ${view.legsWon[userId] ?? 0}` : ''}
-      </Text>
-      <Pop event={urgent ? 'warning' : on ? 'active' : undefined}>
-        <Text
-          style={[
-            styles.clockTime,
-            on && styles.clockTimeOn,
-            compact && styles.clockTimeCompact,
-            urgent && { color: palette.wrong },
-          ]}
-        >
-          {clockText(ms)}
-        </Text>
-      </Pop>
-      {compact ? null : <Text style={[styles.legs, on && styles.clockNameOn]}>贏 {view.legsWon[userId] ?? 0} 局</Text>}
-    </View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {Array.from({ length: need }, (_, i) => (
+          <View key={i} style={[pip.dot, i < won && pip.won]} />
+        ))}
+      </View>
+    </ClockTag>
   );
 }
+const pip = StyleSheet.create({
+  dot: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#FFFFFFB0',
+    backgroundColor: '#0A1428B0',
+  },
+  won: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
+});
 
 // Phase-specific beats run only on transitions, never on the active clocks' 100 ms updates.
 function DuelPhaseBeat({
@@ -139,13 +156,8 @@ function DuelPhaseBeat({
   }, [phase, reduce, travel, view.active, view.leg, view.phaseEndsAt]);
 
   if (compact) return null;
-  if (phase === 'none') {
-    return (
-      <Text style={styles.status} accessibilityLiveRegion="polite">
-        {view.phase === 'TURN' ? (mine ? '你的回合，時間正在跑' : `${activeName}作答中`) : '比賽結束'}
-      </Text>
-    );
-  }
+  // the running name tag already says whose turn it is
+  if (phase === 'none') return view.phase === 'TURN' ? null : <Text style={styles.status}>比賽結束</Text>;
 
   const heading =
     phase === 'tiebreak' ? '決勝局' : phase === 'leg' ? `第 ${view.leg + 1} 局` : mine ? '輪到你' : '換對手作答';
@@ -212,12 +224,15 @@ export function DuelStage(p: DuelStageProps) {
   const lastChange = useRef(0);
   // image-first layout: the stage's place on screen, the keyboard's top edge and the fixed parts' heights
   const stageRef = useRef<ComponentRef<typeof View>>(null);
-  const [stage, setStage] = useState({ top: 0, height: 0 });
+  const [stage, setStage] = useState({ top: 0, height: 0, width: 0 });
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
-  const [heights, setHeights] = useState({ board: 0, prompt: 0, answer: 0 });
+  const [heights, setHeights] = useState({ board: 0, prompt: 0, answer: 0, ticker: 0 });
+  // width / height of the picture on screen, so the mat never has empty bands above and below it
+  const [shape, setShape] = useState<{ url: string; ratio: number } | null>(null);
   const measureStage = useCallback(() => {
-    stageRef.current?.measureInWindow((_x, top, _w, height) => {
-      if (height > 0) setStage((s) => (s.top === top && s.height === height ? s : { top, height }));
+    stageRef.current?.measureInWindow((_x, top, width, height) => {
+      if (height > 0)
+        setStage((s) => (s.top === top && s.height === height && s.width === width ? s : { top, height, width }));
     });
   }, []);
   useEffect(() => {
@@ -249,17 +264,20 @@ export function DuelStage(p: DuelStageProps) {
     if (!mine || !canSendDuelAnswer(text, p.maxScalars)) return;
     p.onAnswer(view.rev, text.trim());
   };
-  const imageHeight = stage.height
+  const showTicker = p.ticker.length > 0 && !keyboardUp;
+  const room = stage.height
     ? duelImageHeight({
         stageHeight: stage.height,
         keyboardOverlap: overlap,
         boardHeight: heights.board,
         promptHeight: heights.prompt,
-        answerHeight: mine ? heights.answer : 0,
-        gaps: space.sm * 3,
+        answerHeight: (mine || !keyboardUp ? heights.answer : 0) + (showTicker ? heights.ticker : 0),
+        gaps: space.sm * (showTicker ? 4 : 3),
       })
     : 0;
-  const topic = p.legs ? legTopicText(p.legs, Math.min(view.leg, view.legs - 1), meId, p.nameOf) : null;
+  const ratio = shape && shape.url === q?.media?.url ? shape.ratio : null;
+  const imageHeight = room && ratio && stage.width ? Math.min(room, Math.round(stage.width / ratio)) : room;
+  const topic = p.legs ? legTopicText(p.legs, Math.min(view.leg, view.legs - 1), meId, () => '對手') : null;
   const notice = voiceNotice ?? p.notice;
   return (
     <View
@@ -267,13 +285,24 @@ export function DuelStage(p: DuelStageProps) {
       style={[styles.wrap, { paddingBottom: overlap }]}
       onLayout={() => requestAnimationFrame(measureStage)}
     >
-      <View style={[styles.board, keyboardUp && styles.boardCompact]} onLayout={measured('board')}>
-        <Text style={styles.kicker} numberOfLines={1}>
-          極限攻防・第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `・${topic}` : ''}
-        </Text>
+      <View style={{ gap: 8 }} onLayout={measured('board')}>
+        {keyboardUp ? null : (
+          <Text style={styles.kicker} numberOfLines={1}>
+            第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `　${topic}` : ''}
+          </Text>
+        )}
         <View style={styles.clocks}>
-          {meId ? <Clock view={view} userId={meId} label="你" compact={keyboardUp} /> : null}
-          <Clock view={view} userId={opp} label={p.nameOf(opp)} compact={keyboardUp} />
+          {meId ? (
+            <Clock
+              view={view}
+              userId={meId}
+              name={p.nameOf(meId)}
+              me
+              outfit={p.outfitOf?.(meId)}
+              compact={keyboardUp}
+            />
+          ) : null}
+          <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} compact={keyboardUp} />
         </View>
         <DuelPhaseBeat
           key={`${view.phase}:${view.leg}:${view.active}:${view.phaseEndsAt ?? ''}`}
@@ -285,33 +314,41 @@ export function DuelStage(p: DuelStageProps) {
       </View>
 
       {q ? (
-        <View style={styles.card}>
-          {q.media ? (
-            <Image
-              source={{ uri: q.media.url }}
-              recyclingKey={q.media.url}
-              style={[styles.media, imageHeight ? { height: imageHeight } : styles.mediaFill]}
-              accessibilityLabel={q.media.alt}
-              contentFit="contain"
-              transition={0}
-            />
-          ) : null}
-          <View style={styles.promptRow} onLayout={measured('prompt')}>
-            {q.promptText ? (
-              <Text
-                style={[styles.prompt, q.media && styles.promptSmall]}
-                accessibilityRole="header"
-                numberOfLines={q.media ? 1 : 3}
-              >
-                {q.promptText}
-              </Text>
+        <View style={styles.cardSlot}>
+          <View style={styles.card}>
+            {q.media ? (
+              <Image
+                source={{ uri: q.media.url }}
+                recyclingKey={q.media.url}
+                style={[styles.media, imageHeight ? { height: imageHeight } : styles.mediaFill]}
+                accessibilityLabel={q.media.alt}
+                contentFit="contain"
+                transition={0}
+                onLoad={(e) => {
+                  const { width, height } = e.source;
+                  if (width > 0 && height > 0) setShape({ url: q.media!.url, ratio: width / height });
+                }}
+              />
             ) : null}
-            {lengthHintText(q.lengthHint) ? <Text style={styles.hint}>答案 {lengthHintText(q.lengthHint)}</Text> : null}
-            {view.phase === 'TURN' && view.wrongOnCurrent > 0 ? (
-              <Text style={styles.hint}>
-                已錯 {view.wrongOnCurrent} / {view.rules.maxWrongPerQuestion}
-              </Text>
-            ) : null}
+            <View style={styles.promptRow} onLayout={measured('prompt')}>
+              {q.promptText ? (
+                <Text
+                  style={[styles.prompt, q.media && styles.promptSmall]}
+                  accessibilityRole="header"
+                  numberOfLines={q.media ? 1 : 3}
+                >
+                  {q.promptText}
+                </Text>
+              ) : null}
+              {lengthHintText(q.lengthHint) ? (
+                <Text style={styles.hint}>答案 {lengthHintText(q.lengthHint)}</Text>
+              ) : null}
+              {view.phase === 'TURN' && view.wrongOnCurrent > 0 ? (
+                <Text style={[styles.hint, { color: '#C8371F' }]}>
+                  已錯 {view.wrongOnCurrent} / {view.rules.maxWrongPerQuestion}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </View>
       ) : (
@@ -356,11 +393,18 @@ export function DuelStage(p: DuelStageProps) {
             </Text>
           ) : null}
           <View style={styles.actions}>
-            <Button label="送出" compact onPress={send} disabled={!canSendDuelAnswer(text, p.maxScalars)} />
             <Button
-              label={`跳過（扣 ${view.rules.skipPenaltyMs / 1000} 秒）`}
+              label="送出"
+              compact
+              style={{ flex: 2 }}
+              onPress={send}
+              disabled={!canSendDuelAnswer(text, p.maxScalars)}
+            />
+            <Button
+              label={`跳過 −${view.rules.skipPenaltyMs / 1000} 秒`}
               kind="secondary"
               compact
+              style={{ flex: 1.3 }}
               onPress={() => p.onSkip(view.rev)}
               accessibilityHint="換一題，仍然是你的回合"
             />
@@ -369,10 +413,16 @@ export function DuelStage(p: DuelStageProps) {
             <Text style={styles.rule}>答錯扣 {view.rules.wrongPenaltyMs / 1000} 秒並繼續作答；答對換對手。</Text>
           )}
         </View>
-      ) : null}
+      ) : keyboardUp ? null : (
+        <View style={styles.waiting} onLayout={measured('answer')}>
+          <Text style={styles.waitingText}>
+            {view.phase === 'TURN' ? `${p.nameOf(view.active)}正在想，答對就換你` : '看清楚圖片，馬上開始'}
+          </Text>
+        </View>
+      )}
 
-      {p.ticker.length && !keyboardUp ? (
-        <View style={styles.ticker} accessibilityLabel="最新動態">
+      {showTicker ? (
+        <View style={styles.ticker} onLayout={measured('ticker')} accessibilityLabel="最新動態">
           {p.ticker.slice(0, 2).map((l, i) => (
             <Text key={`${i}-${l}`} style={[styles.tickerLine, i > 0 && styles.tickerOld]} numberOfLines={1}>
               {l}
@@ -388,54 +438,28 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     wrap: { flex: 1, gap: space.sm },
     board: {
-      backgroundColor: 'rgba(12, 20, 34, 0.88)',
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: ink.seam,
+      backgroundColor: 'rgba(13, 24, 43, 0.92)',
+      borderRadius: 20,
+      borderWidth: 2,
+      borderColor: '#48628C',
       padding: space.md,
       gap: space.xs,
       alignItems: 'center',
     },
-    boardCompact: { paddingVertical: space.xs },
-    kicker: { color: ink.gold, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
-    clocks: { flexDirection: 'row', gap: space.md, alignSelf: 'stretch' },
-    // the waiting clock sits back; the running clock is framed by a gold rim
-    clockTile: {
-      flex: 1,
-      backgroundColor: 'rgba(255,255,255,0.07)',
-      borderRadius: radius.tile,
-      borderWidth: 2,
-      borderColor: 'rgba(255,255,255,0.12)',
-      paddingVertical: space.sm,
-      alignItems: 'center',
-      gap: space.xxs,
+    kicker: {
+      alignSelf: 'flex-start',
+      maxWidth: '86%',
+      color: '#FFE3A6',
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.body,
+      backgroundColor: '#0D182BD9',
+      paddingHorizontal: 14,
+      paddingVertical: 3,
+      borderRadius: 12,
+      overflow: 'hidden',
+      marginBottom: 3,
     },
-    clockTileCompact: { paddingVertical: space.xxs },
-    clockTimeCompact: { fontSize: font.lead },
-    clockOn: {
-      backgroundColor: palette.plaster,
-      borderColor: ink.gold,
-      shadowColor: ink.gold,
-      shadowOpacity: 0.7,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 6,
-    },
-    clockUrgent: { borderColor: palette.wrong, shadowColor: palette.wrong },
-    clockName: { color: ink.soft, fontWeight: '800', fontSize: font.small },
-    clockNameOn: { color: palette.ink },
-    clockTime: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.hero, fontVariant: ['tabular-nums'] },
-    clockTimeOn: { color: palette.navy },
-    legs: { color: ink.soft, fontSize: font.small },
-    turnTag: {
-      position: 'absolute',
-      top: -10,
-      backgroundColor: ink.gold,
-      borderRadius: radius.pill,
-      paddingHorizontal: space.sm,
-      paddingVertical: 1,
-    },
-    turnTagText: { color: ink.shell, fontSize: font.caption, fontWeight: '900' },
+    clocks: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
     status: { color: palette.white, fontWeight: '700', fontSize: font.body, textAlign: 'center' },
     phaseBeat: {
       flexDirection: 'row',
@@ -452,47 +476,76 @@ const useStyles = makeThemedStyles((palette) =>
     phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
     phaseDetail: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
     coinFace: { width: 39, height: 39 },
-    card: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      padding: space.xs,
-      gap: space.xs,
-    },
-    media: { width: '100%', borderRadius: radius.md },
+    // the picture is the question: a white mat edge to edge, so dark and light pictures both stand out
+    cardSlot: { flex: 1, justifyContent: 'center' },
+    card: { backgroundColor: '#FFFFFF', borderRadius: 18, overflow: 'hidden' },
+    media: { width: '100%', backgroundColor: '#FFFFFF' },
     mediaFill: { flex: 1 },
     promptRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
       gap: space.sm,
       flexWrap: 'wrap',
-      paddingHorizontal: space.xs,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      backgroundColor: '#EAF0FA',
     },
-    prompt: { color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title },
-    promptSmall: { fontSize: font.small, fontFamily: undefined, fontWeight: '700', flexShrink: 1 },
-    hint: { color: palette.inkSoft, fontSize: font.small },
+    prompt: { color: '#14233D', fontFamily: DISPLAY_FONT, fontSize: font.title },
+    promptSmall: { fontSize: font.body, flexShrink: 1 },
+    hint: { color: '#4A5B78', fontSize: font.small, fontWeight: '700' },
+    pickNote: { color: '#D5E0F2', fontSize: font.body, fontWeight: '700', textAlign: 'center' },
+    waiting: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#0D182BD9' },
+    waitingText: { color: '#E3ECFA', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     answer: { gap: space.xs },
     inputRow: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
     input: {
       flex: 1,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.md,
+      minHeight: 52,
+      backgroundColor: '#FFFFFF',
+      borderRadius: 16,
       borderWidth: 2,
-      borderColor: palette.navy,
+      borderColor: '#8FB6F0',
       paddingHorizontal: space.md,
       paddingVertical: space.sm,
       fontSize: font.lead,
       color: palette.ink,
     },
-    notice: { color: palette.buzzerDeep, fontWeight: '700' },
-    actions: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+    notice: { color: '#FFB3A3', fontWeight: '700' },
+    actions: { flexDirection: 'row', gap: space.sm },
     rule: { color: ink.soft, fontSize: font.small },
     ticker: { gap: space.xxs },
-    picker: { gap: space.md },
-    pickerRule: { color: palette.chalkDeep, fontSize: font.small, textAlign: 'center' },
-    pickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    pickerCell: { flexBasis: '47%', flexGrow: 1 },
+    picker: { flex: 1, justifyContent: 'center', gap: 16, paddingTop: 44 },
+    pickerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+    pickerTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28 },
+    pickerClock: {
+      minWidth: 52,
+      textAlign: 'center',
+      color: '#3E2100',
+      backgroundColor: '#FFC93C',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 26,
+      lineHeight: 40,
+      borderRadius: 20,
+      overflow: 'hidden',
+      fontVariant: ['tabular-nums'],
+    },
+    pickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    topicCard: {
+      flexBasis: '47%',
+      flexGrow: 1,
+      minHeight: 92,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: '#5B86D6',
+      backgroundColor: '#28477F',
+    },
+    topicChosen: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
+    topicName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
+    topicMine: { color: '#6B3D00', fontWeight: '800', fontSize: font.small },
     tickerLine: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
     tickerOld: { color: ink.soft, fontWeight: '400' },
   }),
@@ -517,32 +570,56 @@ export function DuelTopicPicker({
   const left = useRemaining(pick.closesAt, !pick.done);
   const opponentPicked = Object.entries(pick.picked).some(([u, v]) => u !== meId && v);
   const mine = pick.options.find((o) => o.topicId === pick.myPick);
+  const seconds = Math.ceil(left / 1000);
   return (
     <View style={styles.picker}>
-      <View style={styles.board}>
-        <Text style={styles.kicker}>極限攻防・選主題</Text>
-        <Text style={styles.status}>
-          {pick.done ? '主題選好了，準備開始…' : `選一個你的主題，還有 ${Math.ceil(left / 1000)} 秒`}
+      <View style={styles.pickerHead}>
+        <Text style={styles.pickerTitle} accessibilityRole="header">
+          {pick.done ? '主題選好了' : '選你的拿手主題'}
         </Text>
-        <Text style={styles.pickerRule}>你和對手各選一個：第一、二局各用一方的主題，1 比 1 時第三局隨機抽主題。</Text>
+        {pick.done ? null : (
+          <Text
+            style={[styles.pickerClock, seconds <= 5 && { backgroundColor: '#C8371F', color: '#FFFFFF' }]}
+            accessibilityLabel={`還有 ${seconds} 秒`}
+          >
+            {seconds}
+          </Text>
+        )}
       </View>
-      <Text style={styles.hint} accessibilityLiveRegion="polite">
-        {mine ? `你選了「${mine.name}」。` : '沒選的話會隨機幫你抽一個。'}
-        {opponentPicked ? `${opponentName}已經選好了。` : `${opponentName}還在選。`}
-      </Text>
+      <Text style={styles.pickNote}>你們各出一局的主題，1 比 1 時第三局隨機抽。</Text>
       <View style={styles.pickerGrid}>
-        {pick.options.map((o) => (
-          <View key={o.topicId} style={styles.pickerCell}>
-            <Button
-              label={o.name}
-              kind={pick.myPick === o.topicId ? 'primary' : 'quiet'}
-              compact
-              disabled={pick.done || pick.myPick !== null}
-              onPress={() => onPick(o.topicId)}
+        {pick.options.map((o) => {
+          const chosen = pick.myPick === o.topicId;
+          const closed = pick.done || pick.myPick !== null;
+          return (
+            <Pressable
+              key={o.topicId}
+              accessibilityRole="button"
+              accessibilityState={{ selected: chosen, disabled: closed }}
+              accessibilityLabel={o.name}
               accessibilityHint="選這個主題當你的那一局"
-            />
-          </View>
-        ))}
+              disabled={closed}
+              onPress={() => onPick(o.topicId)}
+              style={({ pressed }) => [
+                styles.topicCard,
+                chosen && styles.topicChosen,
+                closed && !chosen && { opacity: 0.4 },
+                pressed && { transform: [{ scale: 0.97 }] },
+              ]}
+            >
+              <Text style={[styles.topicName, chosen && { color: '#3E2100' }]} numberOfLines={2}>
+                {o.name}
+              </Text>
+              {chosen ? <Text style={styles.topicMine}>我的主題</Text> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.waiting} accessibilityLiveRegion="polite">
+        <Text style={styles.waitingText}>
+          {opponentPicked ? `${opponentName}選好了` : `${opponentName}還在選`}
+          {mine ? '' : '，沒選會隨機抽一個'}
+        </Text>
       </View>
     </View>
   );

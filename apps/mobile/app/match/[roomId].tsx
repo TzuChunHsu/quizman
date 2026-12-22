@@ -19,6 +19,7 @@ import { Dialog } from '../../src/components/game';
 import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
 import { PlayerSheet } from '../../src/components/player-card';
 import { RatingChange } from '../../src/components/rating-change';
+import { LevelUpMoment } from '../../src/components/level-up';
 import { VersusReview } from '../../src/components/versus-review';
 import { secondsText } from '../../src/lib/room.logic';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
@@ -211,6 +212,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [lobby, setLobby] = useState<Lobby | null>(null);
   // other players' outfits; empty unless the room shares looks (server flag opponentCosmetics)
   const outfits = useOpponentOutfits(lobby?.players, me?.userId);
+  const outfitOf = (userId: string) => (userId === me?.userId ? outfit.data : outfits.get(userId));
   const [rules, setRules] = useState<MatchRulesView | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
   const seen = useReportQuestions(roomId, question);
@@ -958,7 +960,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (cs && cs.phase !== 'LOBBY')
     return (
-      <Screen onClose={onClose}>
+      <Screen onClose={onClose} backdrop={stageBackdrop}>
         {leaveDialog}
         {connection}
         {err && <Banner kind="error" text={err} />}
@@ -967,6 +969,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           category={categoryName(cs, csCategories)}
           meId={me?.userId}
           nameOf={nickname}
+          outfitOf={outfitOf}
           notice={csNotice}
           ticker={csTicker}
           maxChars={CS_MAX_ANSWER_CHARS}
@@ -985,7 +988,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duelTopics && !duel && !end)
     return (
-      <Screen onClose={onClose}>
+      <Screen onClose={onClose} backdrop={stageBackdrop}>
         {connection}
         {err && <Banner kind="error" text={err} />}
         <DuelTopicPicker
@@ -1008,6 +1011,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           questions={duelQuestions}
           meId={me?.userId}
           nameOf={nickname}
+          outfitOf={outfitOf}
           ticker={duelTicker}
           notice={null}
           legs={duelLegs}
@@ -1035,6 +1039,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
         }
       >
+        <LevelUpMoment user={me?.userId} />
         {outcome && end.standings.length === 2 ? <ResultBanner outcome={outcome} /> : null}
         {!done ? (
           <Text accessibilityRole="header" style={styles.verdict}>
@@ -1135,7 +1140,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
                 question={question.questionIndex}
                 tenths={climaxTenths}
-                tugHeight={viewportHeight < 720 ? 62 : 88}
+                tugHeight={viewportHeight < 720 ? 74 : question.media && viewportHeight < 800 ? 84 : 104}
                 impact={
                   rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
                     ? null
@@ -1143,13 +1148,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 }
                 sticker={visibleSticker}
               />
-              {!reveal ? (
-                <QuestionCountdown
-                  question={question}
-                  total={questionCount}
-                  zones={speedZones(rules, question.limitMs)}
-                />
-              ) : null}
+              {!reveal ? <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} /> : null}
             </View>
           }
         >

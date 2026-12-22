@@ -1,3 +1,4 @@
+import { GameSwitch } from './game-switch';
 import { stageChrome as broadcast } from '../lib/stage-chrome';
 /**
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
@@ -12,7 +13,6 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   View,
   type StyleProp,
@@ -23,7 +23,7 @@ import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { Icon, ResourceIcon, type ResourceKind } from './icons';
+import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { Button, Display } from './ui';
@@ -135,9 +135,12 @@ export function PlayerHud({
   onPressAvatar,
   note,
   trailing,
+  outfit,
 }: {
   nickname: string;
   level: number;
+  /** the look the player wears, so the lobby shows it too */
+  outfit?: EquipmentArt;
   xpFraction: number;
   xpLabel: string;
   resources: HudResource[];
@@ -151,6 +154,7 @@ export function PlayerHud({
   const palette = usePalette();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const face = <AvatarRing level={level} size={58} outfit={outfit} />;
   return (
     <View style={[styles.hud, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.hudTop}>
@@ -168,10 +172,10 @@ export function PlayerHud({
               accessibilityLabel="打開衣櫃，試穿和更換造型"
               hitSlop={4}
             >
-              <AvatarRing level={level} size={52} />
+              {face}
             </Pressable>
           ) : (
-            <AvatarRing level={level} size={52} />
+            face
           )}
           <View style={{ flex: 1, gap: 5 }}>
             <Display size={font.lead} color={palette.white} numberOfLines={1}>
@@ -200,13 +204,12 @@ export function PlayerHud({
 /** A round icon button on the navy HUD with an optional red count badge (the mailbox envelope). */
 export function HudIconButton({
   label,
-  short = label,
+  icon,
   badge,
   onPress,
 }: {
   label: string;
-  /** the two characters printed on the key */
-  short?: string;
+  icon: IconName;
   badge: string | null;
   onPress: () => void;
 }) {
@@ -220,9 +223,7 @@ export function HudIconButton({
       hitSlop={6}
       style={({ pressed }) => [styles.hudIconButton, pressed && { opacity: 0.7 }]}
     >
-      <Text allowFontScaling={false} style={styles.hudIconText}>
-        {short}
-      </Text>
+      <Icon name={icon} size={36} />
       {badge ? (
         <View style={styles.hudBadge}>
           <Text style={styles.hudBadgeText}>{badge}</Text>
@@ -233,8 +234,29 @@ export function HudIconButton({
 }
 
 /** Round avatar with an optional equipped frame and a level marker. */
-export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: number; size?: number; frame?: string }) {
+export function AvatarRing({
+  level,
+  size = 48,
+  frame: inputframe,
+  outfit,
+}: {
+  level?: number;
+  size?: number;
+  frame?: string;
+  outfit?: EquipmentArt;
+}) {
   const styles = useStyles();
+  if (outfit?.avatar || outfit?.frame)
+    return (
+      <View>
+        <CosmeticAvatar size={size} outfit={outfit} fallback={<AvatarRing size={size} />} />
+        {level !== undefined ? (
+          <View style={styles.levelPatch}>
+            <Text style={styles.levelText}>{level}</Text>
+          </View>
+        ) : null}
+      </View>
+    );
   return (
     <View style={{ width: size, height: size }}>
       <View
@@ -439,15 +461,12 @@ export function SwitchRow({
         <Text style={styles.menuLabel}>{label}</Text>
         <Text style={styles.switchEffect}>{effect}</Text>
       </View>
-      <Switch
+      <GameSwitch
         value={value}
         disabled={disabled}
         onValueChange={onChange}
         accessibilityLabel={label}
         accessibilityHint={effect}
-        trackColor={{ false: palette.line, true: palette.navyFill }}
-        thumbColor={palette.white}
-        ios_backgroundColor={palette.line}
       />
     </View>
   );
@@ -702,10 +721,7 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: '#2A3B57',
       borderWidth: 1.5,
       borderColor: '#506A92',
-      borderBottomWidth: 4,
-      borderBottomColor: '#16233A',
     },
-    hudIconText: { color: '#E6EDF8', fontFamily: DISPLAY_FONT, fontSize: 14 },
     hudBadge: {
       position: 'absolute',
       top: 2,
@@ -787,7 +803,7 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: '#2B3E5E',
     },
     segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-    segOn: { backgroundColor: '#FFC02E', borderBottomWidth: 3, borderBottomColor: '#A95A06' },
+    segOn: { backgroundColor: '#FFC93C' },
     segText: { color: '#A9B8CE', fontFamily: DISPLAY_FONT, fontSize: font.body },
     segTextOn: { color: '#4A2300' },
     sid: {
@@ -882,8 +898,6 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.md,
       borderWidth: 2.5,
       borderColor: '#5B7DB8',
-      borderBottomWidth: 8,
-      borderBottomColor: '#0D1729',
     },
     cost: {
       flexDirection: 'row',

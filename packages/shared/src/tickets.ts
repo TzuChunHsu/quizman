@@ -21,7 +21,7 @@ export const WS_TICKET_SKEW_MS = 5_000;
  * Public cosmetics a player wears in rooms (opponent cosmetic sync, flag `flags.opponentCosmetics`, default off).
  * Item ids only: the app resolves pictures through GET /v1/cosmetics/looks, so a ticket never carries a URL or art.
  */
-export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack'] as const;
+export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'tug_pet'] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 export type PlayerLooks = Partial<Record<LookSlot, string>>;
 const LOOK_ITEM = /^[a-z0-9_-]{1,64}$/;

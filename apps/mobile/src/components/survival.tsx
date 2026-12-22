@@ -4,9 +4,11 @@
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { PlaySprite, Pop } from './play-feedback';
-import { serverClock } from '../lib/api';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { EquipmentArt } from '../lib/cosmetics.logic';
+import { ClockTag } from './clock-tag';
+import type { BannerSide } from './player-card';
+import { PlaySprite } from './play-feedback';
 import { returnShouldSubmit } from '../lib/ime.logic';
 import {
   boardOrder,
@@ -21,9 +23,8 @@ import {
   voteRuleText,
   type CsView,
 } from '../lib/survival.logic';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { DISPLAY_FONT, font } from '../theme';
 import { Button } from './ui';
-import { GOLD, useGameplayReduceMotion } from './play-feedback';
 import { useRemaining } from './QuestionView';
 import { lightHaptic } from '../lib/feedback';
 
@@ -32,6 +33,8 @@ export interface SurvivalStageProps {
   category: string;
   meId: string | undefined;
   nameOf: (userId: string) => string;
+  /** what each player wears; missing means the plain tag */
+  outfitOf?: (userId: string) => EquipmentArt | undefined;
   /** my last refusal from the judge, e.g. a duplicate */
   notice: string | null;
   ticker: string[];
@@ -56,8 +59,6 @@ function AnswerWall({
   meId: string | undefined;
   nameOf: (id: string) => string;
 }) {
-  const styles = useStyles();
-  const palette = usePalette();
   const [q, setQ] = useState('');
   const list = filterAcceptedAnswers([...accepted].reverse(), q);
   const rows: [typeof list, typeof list] = [[], []];
@@ -71,7 +72,7 @@ function AnswerWall({
             value={q}
             onChangeText={setQ}
             placeholder="搜尋"
-            placeholderTextColor={palette.inkSoft}
+            placeholderTextColor="#8093B3"
             accessibilityLabel="搜尋已出現答案"
             style={styles.wallSearch}
           />
@@ -109,102 +110,61 @@ function AnswerWall({
   );
 }
 
-function TurnSpotlight({
-  deadline,
-  totalMs,
-  mine,
+/**
+ * One seat of the round. The player on turn shows the seconds really left; everyone still in shows the seconds they
+ * will get, and a player who is out shows why.
+ */
+function Seat({
+  view,
+  player,
+  me,
   name,
+  outfit,
+  side,
 }: {
-  deadline: number;
-  totalMs: number;
-  mine: boolean;
+  view: CsView;
+  player: CsView['players'][number];
+  me: boolean;
   name: string;
+  outfit?: EquipmentArt;
+  side: BannerSide;
 }) {
-  const styles = useStyles();
-  const reduce = useGameplayReduceMotion();
-  const left = useRemaining(deadline, true);
-  const seconds = Math.ceil(left / 1000);
-  const urgent = seconds > 0 && seconds <= 3;
-  const time = useRef(new Animated.Value(1)).current;
-  const pulse = useRef(new Animated.Value(0)).current;
-  const crossed = useRef<string | null>(null);
-
+  const on = player.alive && player.id === view.currentPlayerId && view.phase === 'TURN' && view.turnDeadline !== null;
+  const running = useRemaining(on ? view.turnDeadline! : 0, on);
+  const full = view.settings.turnSeconds * 1000;
+  const ms = on ? running : full;
+  const seconds = Math.ceil(ms / 1000);
+  const buzzed = useRef<string | null>(null);
   useEffect(() => {
-    const ms = serverClock.remainingMs(deadline);
-    time.setValue(Math.max(0, Math.min(1, ms / totalMs)));
-    if (reduce || !ms) return;
-    const frame = Animated.timing(time, {
-      toValue: 0,
-      duration: ms,
-      easing: Easing.linear,
-      useNativeDriver: true,
-      isInteraction: false,
-    });
-    frame.start();
-    return () => frame.stop();
-  }, [deadline, reduce, time, totalMs]);
-
-  useEffect(() => {
-    pulse.setValue(0);
-    if (!urgent || reduce) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 280, useNativeDriver: true, isInteraction: false }),
-        Animated.timing(pulse, { toValue: 0, duration: 330, useNativeDriver: true, isInteraction: false }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse, reduce, urgent]);
-
-  useEffect(() => {
-    const key = `${deadline}:${seconds}`;
-    if (mine && urgent && crossed.current !== key) {
-      crossed.current = key;
-      lightHaptic();
-    }
-  }, [deadline, mine, seconds, urgent]);
-
+    const key = `${view.turnDeadline}:${seconds}`;
+    if (!on || !me || seconds > 3 || seconds < 1 || buzzed.current === key) return;
+    buzzed.current = key;
+    lightHaptic();
+  }, [me, on, seconds, view.turnDeadline]);
+  const why = eliminationText[player.eliminatedReason ?? 'TIMEOUT'];
   return (
-    <View style={[styles.spot, mine && styles.spotMine, urgent && styles.spotUrgent]}>
-      {urgent && !reduce && <Animated.View pointerEvents="none" style={[styles.urgentBorder, { opacity: pulse }]} />}
-      <Text style={[styles.spotName, mine && styles.spotNameMine]} numberOfLines={1}>
-        {mine ? '輪到你！' : `輪到 ${name}`}
-      </Text>
-      <View
-        style={styles.spotTrack}
-        accessibilityRole="progressbar"
-        accessibilityLabel="本回合剩餘時間"
-        accessibilityValue={{ min: 0, max: totalMs / 1000, now: seconds }}
+    <View style={{ flexBasis: '47%', flexGrow: 1, minWidth: 0 }}>
+      <ClockTag
+        name={name}
+        outfit={outfit}
+        side={side}
+        ms={ms}
+        on={on}
+        out={player.alive ? null : why}
+        urgentAt={5}
+        status={me ? '換你說' : '正在想'}
+        label={`${me ? '你' : name}，${player.alive ? `${on ? '還剩' : '每回合'} ${seconds} 秒，答對 ${player.accepted} 個` : `出局，${why}`}`}
       >
-        <Animated.View
-          style={[
-            styles.spotFill,
-            {
-              backgroundColor: urgent ? '#FF9C82' : GOLD,
-              transform: [{ scaleX: reduce ? Math.max(0, Math.min(1, left / totalMs)) : time }],
-            },
-          ]}
-        />
-      </View>
-      <Pop event={urgent ? seconds : undefined}>
-        <Text
-          style={[
-            styles.clock,
-            mine && styles.spotNameMine,
-            urgent && { backgroundColor: '#992F19', color: 'white', paddingHorizontal: 6, borderRadius: 6 },
-          ]}
-        >
-          {seconds} 秒
-        </Text>
-      </Pop>
+        <Text style={seatText.count}>答對 {player.accepted}</Text>
+      </ClockTag>
     </View>
   );
 }
+const seatText = StyleSheet.create({
+  count: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, textShadowColor: '#000000AA', textShadowRadius: 3 },
+});
 
 export function SurvivalStage(p: SurvivalStageProps) {
-  const styles = useStyles();
-  const palette = usePalette();
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
   const [text, setText] = useState('');
@@ -227,13 +187,12 @@ export function SurvivalStage(p: SurvivalStageProps) {
     p.onSubmit(t);
     setText('');
   };
-  const current = view.currentPlayerId;
 
   return (
     <View style={styles.wrap}>
       <View style={styles.board} accessibilityRole="header" accessibilityLabel={`本局分類：${p.category}`}>
         {view.players.some((pl) => pl.id === meId && !pl.alive) && <PlaySprite kind="elimination" size={54} />}
-        <Text style={styles.boardKicker}>逛三園・{outcomeLabel(view.settings.outcome)}</Text>
+        <Text style={styles.boardKicker}>{outcomeLabel(view.settings.outcome)}</Text>
         <Text style={styles.boardTitle} numberOfLines={2} adjustsFontSizeToFit>
           {p.category}
         </Text>
@@ -252,35 +211,18 @@ export function SurvivalStage(p: SurvivalStageProps) {
         </Text>
       ) : null}
 
-      {view.phase === 'TURN' && current && view.turnDeadline !== null ? (
-        <TurnSpotlight
-          deadline={view.turnDeadline}
-          totalMs={view.settings.turnSeconds * 1000}
-          mine={mine}
-          name={p.nameOf(current)}
-        />
-      ) : null}
-
       <View style={styles.order} accessibilityLabel="出場順序">
-        {boardOrder(view).map((pl) => {
-          const on = pl.id === current && view.phase === 'TURN';
-          return (
-            <View
-              key={pl.id}
-              style={[styles.seat, on && styles.seatOn, !pl.alive && styles.seatOut]}
-              accessibilityLabel={`${pl.id === meId ? '你' : p.nameOf(pl.id)}，${
-                pl.alive ? `存活，答對 ${pl.accepted} 個` : `出局，${eliminationText[pl.eliminatedReason ?? 'TIMEOUT']}`
-              }`}
-            >
-              <Text style={[styles.seatName, !pl.alive && styles.seatNameOut]} numberOfLines={1}>
-                {pl.id === meId ? '你' : p.nameOf(pl.id)}
-              </Text>
-              <Text style={styles.seatMeta}>
-                {pl.alive ? `${pl.accepted}` : eliminationText[pl.eliminatedReason ?? 'TIMEOUT']}
-              </Text>
-            </View>
-          );
-        })}
+        {boardOrder(view).map((pl) => (
+          <Seat
+            key={pl.id}
+            view={view}
+            player={pl}
+            me={pl.id === meId}
+            name={p.nameOf(pl.id)}
+            outfit={p.outfitOf?.(pl.id)}
+            side={pl.id === meId ? 'red' : view.players.length === 2 ? 'blue' : 'plain'}
+          />
+        ))}
       </View>
 
       {view.phase !== 'CATEGORY_REVEAL' ? <AnswerWall accepted={view.accepted} meId={meId} nameOf={p.nameOf} /> : null}
@@ -294,7 +236,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
               setText(v);
             }}
             placeholder="說出一個答案"
-            placeholderTextColor={palette.inkSoft}
+            placeholderTextColor="#8093B3"
             maxLength={p.maxChars}
             autoFocus
             autoCorrect={false}
@@ -318,11 +260,12 @@ export function SurvivalStage(p: SurvivalStageProps) {
             </Text>
           ) : null}
           <View style={styles.actions}>
-            <Button label="送出" compact onPress={submit} disabled={!text.trim()} />
+            <Button label="送出" compact style={{ flex: 2 }} onPress={submit} disabled={!text.trim()} />
             <Button
-              label={confirmPass ? '確定放棄並出局' : '放棄這回合'}
+              label={confirmPass ? '確定出局' : '放棄'}
               kind={confirmPass ? 'danger' : 'quiet'}
               compact
+              style={{ flex: 1.5 }}
               onPress={() => (confirmPass ? p.onPass() : setConfirmPass(true))}
               accessibilityHint="放棄會直接出局"
             />
@@ -417,135 +360,81 @@ export function SurvivalStage(p: SurvivalStageProps) {
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    wrap: { gap: space.md },
-    board: {
-      backgroundColor: palette.board,
-      borderRadius: radius.lg,
-      borderBottomWidth: lip.lg,
-      borderBottomColor: palette.boardDeep,
-      paddingVertical: space.lg,
-      paddingHorizontal: space.lg,
-      alignItems: 'center',
-      gap: space.xs,
-    },
-    boardKicker: { color: palette.chalk, fontSize: font.small, fontWeight: '800', letterSpacing: 2 },
-    boardTitle: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.hero, textAlign: 'center' },
-    duel: {
-      marginTop: space.xs,
-      color: palette.ink,
-      backgroundColor: palette.gold,
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-      paddingHorizontal: space.md,
-      paddingVertical: space.xxs,
-      fontWeight: '900',
-      fontSize: font.small,
-    },
-    reveal: { color: palette.ink, fontSize: font.lead, fontWeight: '700', textAlign: 'center' },
-    spot: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
-    },
-    spotMine: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-    spotUrgent: { borderColor: palette.wrong },
-    spotName: { flexShrink: 1, maxWidth: '49%', color: palette.ink, fontFamily: DISPLAY_FONT, fontSize: font.title },
-    spotNameMine: { color: palette.white },
-    clock: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.body, minWidth: 43, textAlign: 'right' },
-    spotTrack: {
-      flex: 1,
-      height: 12,
-      backgroundColor: palette.navySoft,
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-    },
-    spotFill: { height: 12, borderRadius: radius.pill, backgroundColor: GOLD, transformOrigin: 'left center' },
-    urgentBorder: {
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      right: 0,
-      bottom: 0,
-      borderWidth: 2,
-      borderRadius: radius.tile,
-      borderColor: '#FF9C82',
-    },
-    order: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    seat: {
-      minWidth: 72,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      borderRadius: radius.md,
-      backgroundColor: palette.plaster,
-      borderWidth: 1,
-      borderColor: palette.line,
-      alignItems: 'center',
-    },
-    seatOn: { borderColor: palette.corgi, borderWidth: 2, backgroundColor: palette.corgiSoft },
-    seatOut: { opacity: 0.55 },
-    seatName: { color: palette.ink, fontWeight: '800', fontSize: font.small, maxWidth: 96 },
-    seatNameOut: { textDecorationLine: 'line-through' },
-    seatMeta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    answer: {
-      gap: space.sm,
-      padding: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
-      borderWidth: 2,
-      borderColor: palette.corgi,
-    },
-    input: {
-      minHeight: 52,
-      fontSize: font.lead,
-      color: palette.ink,
-      borderBottomWidth: 2,
-      borderBottomColor: palette.line,
-      paddingHorizontal: space.sm,
-    },
-    notice: { color: palette.wrong, fontSize: font.small, fontWeight: '700' },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'space-between' },
-    out: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center' },
-    ticker: { gap: space.xxs },
-    tickerLine: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    tickerOld: { color: palette.inkSoft, fontWeight: '400', fontSize: font.small },
-    wall: { gap: space.sm },
-    wallTitle: { color: palette.inkSoft, fontSize: font.small, fontWeight: '800' },
-    wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-    wallSearch: {
-      flex: 1,
-      maxWidth: 180,
-      minHeight: 36,
-      fontSize: font.small,
-      color: palette.ink,
-      borderBottomWidth: 1,
-      borderBottomColor: palette.line,
-      paddingHorizontal: space.sm,
-    },
-    wallRows: { gap: space.xs },
-    wallItems: { flexDirection: 'row', gap: space.xs },
-    hint: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    wallEmpty: { color: palette.inkSoft, fontSize: font.small },
-    word: {
-      color: palette.ink,
-      backgroundColor: palette.plaster,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-      paddingHorizontal: space.md,
-      paddingVertical: space.xxs,
-      fontSize: font.small,
-    },
-    wordMine: { borderColor: palette.corgi, backgroundColor: palette.corgiSoft },
-  }),
-);
+const styles = StyleSheet.create({
+  wrap: { gap: 12, paddingTop: 44 },
+  board: {
+    backgroundColor: '#14294F',
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#4A6EB0',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 4,
+  },
+  boardKicker: { color: '#C9D6EC', fontSize: font.small, fontWeight: '700', textAlign: 'center' },
+  boardTitle: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 34, textAlign: 'center' },
+  duel: {
+    marginTop: 4,
+    color: '#3E2100',
+    backgroundColor: '#FFC93C',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 2,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.body,
+  },
+  reveal: { color: '#FFFFFF', fontSize: font.lead, fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  order: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, rowGap: 12 },
+  answer: {
+    gap: 9,
+    padding: 12,
+    backgroundColor: '#1B3158',
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#5B86D6',
+  },
+  input: {
+    minHeight: 54,
+    fontSize: font.lead,
+    color: '#14233D',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+  },
+  notice: { color: '#FFB3A3', fontSize: font.small + 1, fontWeight: '700' },
+  actions: { flexDirection: 'row', gap: 8 },
+  out: { color: '#D5E0F2', fontSize: font.body, fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  ticker: { gap: 2 },
+  tickerLine: { color: '#FFFFFF', fontSize: font.body, fontWeight: '700' },
+  tickerOld: { color: '#A9BCDB', fontWeight: '400', fontSize: font.small },
+  wall: { gap: 8, padding: 12, borderRadius: 20, backgroundColor: '#0D182B' },
+  wallTitle: { color: '#FFE3A6', fontSize: font.body, fontFamily: DISPLAY_FONT },
+  wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  wallSearch: {
+    flex: 1,
+    maxWidth: 170,
+    minHeight: 38,
+    fontSize: font.small,
+    color: '#FFFFFF',
+    borderRadius: 12,
+    backgroundColor: '#22365A',
+    paddingHorizontal: 12,
+  },
+  wallRows: { gap: 6 },
+  wallItems: { flexDirection: 'row', gap: 6 },
+  hint: { color: '#FFE27A', fontSize: font.small, fontWeight: '700' },
+  wallEmpty: { color: '#C9D6EC', fontSize: font.small + 1 },
+  word: {
+    color: '#FFFFFF',
+    backgroundColor: '#31548F',
+    borderRadius: 10,
+    overflow: 'hidden',
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    fontSize: font.body,
+    fontWeight: '700',
+  },
+  wordMine: { backgroundColor: '#B8573F' },
+});

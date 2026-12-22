@@ -1,13 +1,16 @@
 /**
  * Level rewards (Owner decision 2026-12-21). Every level pays 柯基幣 and every fifth level pays more, with 汪鑽. The
  * player opens each reward; game.level_claims (user_id, level) makes every level pay once. Guests keep their levels and
- * can open the 汪鑽 levels after linking an account. Consumer of config.xp levelCoins, milestoneEvery, milestoneCoins
- * and milestoneGems.
+ * can open the 汪鑽 levels after linking an account. Every tenth level also pays a cosmetic that is never sold; a level
+ * opened before that cosmetic was published pays it later. Consumer of config.xp levelCoins, milestoneEvery,
+ * milestoneCoins, milestoneGems, itemEvery and itemRewards.
  */
 import type { AnySql, TxSql } from '@ka/db';
+import { levelItem } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import type { ProfileRow } from './profiles';
+import { describeItems, grantItems } from './reward-grant';
 import { credit, ensureWallets } from './wallet';
 
 type Player = Pick<ProfileRow, 'user_id' | 'is_guest' | 'level'>;
@@ -28,30 +31,62 @@ const claimedLevels = async (sql: AnySql, userId: string) =>
   );
 
 /** Unopened rewards, oldest first, and the next few levels to look forward to. */
-export async function levelTrack(sql: AnySql, cfg: GameConfig, p: Player) {
+export async function levelTrack(sql: AnySql, cfg: GameConfig, releaseId: string, p: Player) {
   const claimed = await claimedLevels(sql, p.user_id);
+  const top = Math.min(cfg.xp.maxLevel, p.level + 5);
+  // the next cosmetic is shown however far away it is, so there is always something to work towards
+  const next = (Math.floor(p.level / cfg.xp.itemEvery) + 1) * cfg.xp.itemEvery;
+  const ids = [...new Set(cfg.xp.itemRewards.slice(0, Math.floor(Math.max(top, next) / cfg.xp.itemEvery)))];
+  const published = new Map(
+    (ids.length ? await describeItems(sql, releaseId, ids) : [])
+      .filter((i) => i.type !== 'unknown')
+      .map((i) => [i.itemId, i]),
+  );
+  const owned = new Set(
+    published.size
+      ? (
+          await sql<{ item_id: string }[]>`
+            SELECT item_id FROM economy.inventory
+            WHERE user_id = ${p.user_id} AND item_id = ANY(${[...published.keys()]}::text[])`
+        ).map((r) => r.item_id)
+      : [],
+  );
+  const reward = (l: number) => {
+    const item = published.get(levelItem(cfg.xp, l) ?? '');
+    return { ...levelReward(cfg, l), item: item && !owned.has(item.itemId) ? item : null };
+  };
   const ready = [];
-  for (let l = 2; l <= p.level; l++) if (!claimed.has(l)) ready.push(levelReward(cfg, l));
+  for (let l = 2; l <= p.level; l++) {
+    const r = reward(l);
+    if (!claimed.has(l)) ready.push(r);
+    else if (r.item) ready.push({ ...r, coins: 0, gems: 0 });
+  }
   const upcoming = [];
-  for (let l = p.level + 1; l <= Math.min(cfg.xp.maxLevel, p.level + 5); l++) upcoming.push(levelReward(cfg, l));
+  for (let l = p.level + 1; l <= top; l++) upcoming.push(reward(l));
+  const nextItem = next <= cfg.xp.maxLevel ? reward(next).item : null;
   return {
     level: p.level,
     ready: ready.map((r) => ({ ...r, needsLink: p.is_guest && r.gems > 0 })),
     upcoming,
+    nextItem: nextItem ? { level: next, ...nextItem } : null,
   };
 }
 
 /** Open every reward this player can receive now. Repeating it pays nothing more. */
-export async function claimLevels(tx: TxSql, cfg: GameConfig, p: Player, now: number) {
-  const { ready } = await levelTrack(tx, cfg, p);
+export async function claimLevels(tx: TxSql, cfg: GameConfig, releaseId: string, p: Player, now: number) {
+  const { ready } = await levelTrack(tx, cfg, releaseId, p);
   const open = ready.filter((r) => !r.needsLink);
   if (!open.length) {
     if (ready.length) throw new ApiError('GUEST_NOT_ALLOWED', 'link an account to open 汪鑽 rewards');
-    return { levels: [], coins: 0, gems: 0 };
+    return { levels: [], coins: 0, gems: 0, items: [] };
   }
-  const paid = { levels: [] as number[], coins: 0, gems: 0 };
+  const paid = { levels: [] as number[], coins: 0, gems: 0, items: [] as string[] };
   await ensureWallets(tx, p.user_id);
   for (const r of open) {
+    if (r.item) {
+      const { granted } = await grantItems(tx, releaseId, p.user_id, [r.item.itemId], 'REWARD');
+      if (granted.length) paid.items.push(r.item.name);
+    }
     const [won] = await tx`
       INSERT INTO game.level_claims (user_id, level, coins) VALUES (${p.user_id}, ${r.level}, ${r.coins})
       ON CONFLICT DO NOTHING RETURNING level`;

@@ -26,6 +26,7 @@ export const REWARD_ITEM_TYPES = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
   'bundle',
 ];
 

@@ -4,6 +4,8 @@
  * (infra/directus/schema/seed-items.json); a unit test keeps the two in step. Everything here only fills CMS drafts:
  * nothing reaches players until the Owner approves the rows and publishes a release.
  */
+import { DEFAULT_XP_RULES } from '@ka/game-engine';
+import { TUG_PETS } from './cosmetics/tug-pets';
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
 
@@ -58,6 +60,11 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
     common: { currency: 'coins', price: 600 },
     rare: { currency: 'coins', price: 2400 },
     epic: { currency: 'gems', price: 350 },
+  },
+  tug_pet: {
+    common: { currency: 'coins', price: 600 },
+    rare: { currency: 'coins', price: 1800 },
+    epic: { currency: 'gems', price: 280 },
   },
   victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
 };
@@ -347,6 +354,9 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
 ];
 
+/** Level rewards (config xp.itemRewards): never sold, granted when the player opens that level. */
+export const LEVEL_ITEMS: readonly string[] = DEFAULT_XP_RULES.itemRewards;
+
 /** Ranked season rewards (config rewards.season): never sold, granted when a season reward is opened. */
 export const SEASON_ITEMS = [
   {
@@ -364,6 +374,22 @@ export const SEASON_ITEMS = [
     description: '賽季結束時達到鑽石以上的名牌。美術已隨 App 內建。',
     rarity: 'legendary' as SeedRarity,
     sort: 319,
+  },
+  {
+    id: 'frame-ranked-season-2',
+    type: 'frame',
+    name: '翡翠賽季',
+    description: '第二季的賽季頭像框。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 220,
+  },
+  {
+    id: 'nameplate-ranked-season-2',
+    type: 'nameplate',
+    name: '翡翠賽季名牌',
+    description: '第二季的賽季名牌。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 320,
   },
 ];
 
@@ -536,6 +562,7 @@ export function shopTerms(
   item: { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] },
   priceOf: (id: string) => SeedPrice | null,
 ): Record<string, unknown> {
+  if (LEVEL_ITEMS.includes(item.id)) return { unlock_only: true, acquisition: ['LEVEL'] };
   if (SEASON_ITEMS.some((x) => x.id === item.id)) return { unlock_only: true, acquisition: ['SEASON'] };
   if (FREE_DEFAULT_ITEMS.includes(item.id)) return { is_default: true, price: null, currency: null };
   const extra = EXTRA_CHANNELS[item.id] ?? [];
@@ -662,7 +689,21 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
     source: 'catalog-seed',
     item: { ...x, asset_id: x.id, status: 'draft' } as Record<string, unknown>,
   }));
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows];
+  const petRows = TUG_PETS.map(([key, name, description, rarity], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id: `tug-pet-${key}`,
+      type: 'tug_pet',
+      name,
+      description,
+      rarity,
+      asset_id: `tug_pet-${key}`,
+      sort: 1300 + n,
+      status: 'draft',
+    } as Record<string, unknown>,
+  })).filter((r) => !shopIds.has(String(r.item.id)));
+  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...petRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

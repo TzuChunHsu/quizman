@@ -35,19 +35,20 @@ app has to know how to draw the art. Use this checklist for every type, one task
 
 ## Status by type
 
-| Type                 | Drawn by the app | Task      | Notes                                                                                  |
-| -------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------- |
-| `avatar`             | yes              | ASSET-12  | shop, wardrobe, profile, match                                                         |
-| `frame`              | yes              | ASSET-12  | layered over the avatar, hole ratio from `render.holeRadiusRatio`                      |
-| `nameplate`          | yes              | ASSET-12  | nine-slice from `render.nineSlice`                                                     |
-| `title`              | yes              | ASSET-15  | icon before the title text in the nameplate, wardrobe tag and shop preview; text stays |
-| `emote_pack`         | no               | ASSET-15a | stickers stay bundled in matches until enabled                                         |
-| `profile_background` | no               | ASSET-15b | full-screen; respect `render.safeArea`                                                 |
-| `battle_background`  | no               | ASSET-15c | keep `render.quietBandY` free of busy art behind the question                          |
-| `vs_banner`          | no               | ASSET-15d | avatar slots from `render.avatarSlots`; the import tool's slot sizes are inferred      |
-| `answer_effect`      | no               | ASSET-15e | sprite sheet; needs an animation player and a reduced-motion fallback                  |
-| `victory_animation`  | no               | ASSET-15f | sprite sheet, skippable; same player as `answer_effect`                                |
-| `bundle`             | no               | ASSET-15g | thumbnail and detail only; contents come from the bundle's items                       |
+| Type                 | Drawn by the app | Task      | Notes                                                                                                                   |
+| -------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `avatar`             | yes              | ASSET-12  | shop, wardrobe, profile, match                                                                                          |
+| `frame`              | yes              | ASSET-12  | layered over the avatar, hole ratio from `render.holeRadiusRatio`                                                       |
+| `nameplate`          | yes              | ASSET-12  | nine-slice from `render.nineSlice`                                                                                      |
+| `title`              | yes              | ASSET-15  | icon before the title text in the nameplate, wardrobe tag and shop preview; text stays                                  |
+| `emote_pack`         | no               | ASSET-15a | stickers stay bundled in matches until enabled                                                                          |
+| `profile_background` | no               | ASSET-15b | full-screen; respect `render.safeArea`                                                                                  |
+| `battle_background`  | no               | ASSET-15c | keep `render.quietBandY` free of busy art behind the question                                                           |
+| `vs_banner`          | no               | ASSET-15d | avatar slots from `render.avatarSlots`; the import tool's slot sizes are inferred                                       |
+| `answer_effect`      | no               | ASSET-15e | sprite sheet; needs an animation player and a reduced-motion fallback                                                   |
+| `victory_animation`  | no               | ASSET-15f | sprite sheet, skippable; same player as `answer_effect`                                                                 |
+| `tug_pet`            | yes              | -         | an 8-pose strip in 1v1 battles, rope ends from `render.rope`; corgi coats are bundled, other animals need delivered art |
+| `bundle`             | no               | ASSET-15g | thumbnail and detail only; contents come from the bundle's items                                                        |
 
 ## `title` (first enabled type)
 

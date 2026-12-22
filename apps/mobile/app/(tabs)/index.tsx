@@ -16,6 +16,8 @@ import { TopicCard } from '../../src/components/topic';
 import { ReferralPrompt } from '../../src/components/referral-entry';
 import { SeasonRewardClaim } from '../../src/components/season-rewards';
 import { LevelRewards } from '../../src/components/level-rewards';
+import { useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { LevelUpMoment } from '../../src/components/level-up';
 import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
 import {
@@ -58,6 +60,7 @@ export default function HomeScreen() {
   const setMe = useSession((s) => s.setMe);
   const currentUser = useSession((s) => s.me?.userId);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
+  const outfit = useCosmeticEquipment();
   const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const queryClient = useQueryClient();
   const homeKey = ['home', me.data?.userId] as const;
@@ -175,6 +178,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
         <PlayerHud
           nickname={m.nickname}
+          outfit={outfit.data}
           level={m.xp.level}
           xpFraction={xpFraction(m.xp.intoLevel, m.xp.toNext)}
           xpLabel={xpLabel}
@@ -186,13 +190,14 @@ export default function HomeScreen() {
               {missions.data?.enabled ? (
                 <HudIconButton
                   label="任務"
+                  icon="mission"
                   badge={missionsBadge(missions.data)}
                   onPress={() => router.push('/missions' as never)}
                 />
               ) : null}
               <HudIconButton
                 label="官方信箱"
-                short="信箱"
+                icon="mail"
                 badge={badgeText(mailCount.data)}
                 onPress={() => router.push('/mail')}
               />
@@ -295,6 +300,7 @@ export default function HomeScreen() {
           )}
           <SeasonRewardClaim />
           <LevelRewards />
+          <LevelUpMoment user={me.data?.userId} />
           <Goal />
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
@@ -313,8 +319,6 @@ export default function HomeScreen() {
                 gap: 9,
                 borderRadius: 16,
                 backgroundColor: palette.board,
-                borderBottomWidth: 4,
-                borderBottomColor: palette.boardDeep,
               }}
             >
               <Text style={{ color: palette.chalk, fontWeight: '800' }}>

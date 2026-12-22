@@ -753,9 +753,7 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 </View>
               ) : null}
-              {run.state === 'QUESTION_OPEN' && question ? (
-                <QuestionCountdown question={question} position={Math.min(total, current + 1)} total={total} />
-              ) : null}
+              {run.state === 'QUESTION_OPEN' && question ? <QuestionCountdown question={question} /> : null}
             </>
           }
         >
@@ -856,7 +854,7 @@ function RunScreen({ runId }: { runId: string }) {
           {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
 
           {summaryVisible && readyForBadges && settlement && (
-            <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} level={settlement.levelUp} />
+            <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} />
           )}
           {summaryVisible && (settlement?.missionsCompleted ?? 0) > 0 && (
             <Banner

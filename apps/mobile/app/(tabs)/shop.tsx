@@ -12,7 +12,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CosmeticAvatar, CosmeticImage, CosmeticNameplate, hasNameplate } from '../../src/components/cosmetics';
 import { BannerPreview } from '../../src/components/BannerPreview';
 import { CostLine, Dialog, Segmented, Sheet, Tag } from '../../src/components/game';
@@ -49,6 +49,7 @@ import {
   shortfall,
 } from '../../src/lib/shop-sections.logic';
 import { Image } from 'expo-image';
+import { TugOfWar } from '../../src/components/tug-of-war';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
@@ -65,10 +66,11 @@ const TYPES: Record<string, { label: string }> = {
   victory_animation: { label: '勝利動畫' },
   emote_pack: { label: '表情包' },
   title: { label: '稱號' },
+  tug_pet: { label: '拔河動物' },
   bundle: { label: '組合包' },
 };
 /** The six 造型館 categories come first, in this order; other slots follow. */
-const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'bundle'];
+const CATEGORY_ORDER = ['avatar', 'frame', 'nameplate', 'title', 'tug_pet', 'emote_pack', 'bundle'];
 const byCategory = (a: string, b: string) => {
   const ia = CATEGORY_ORDER.indexOf(a);
   const ib = CATEGORY_ORDER.indexOf(b);
@@ -129,7 +131,6 @@ export default function ShopScreen() {
   const [replay, setReplay] = useState(0);
   const reduceMotion = useGameplayReduceMotion();
   const [busy, setBusy] = useState<string | null>(null);
-  const [choosing, choose] = useState(false);
   const [currencyFilter, setCurrencyFilter] = useState<'coins' | 'gems' | null>(null);
   const [type, setType] = useState<string | null>(null);
   const [shelf, setShelf] = useState<'daily' | 'weekly' | 'permanent' | 'event'>('daily');
@@ -158,7 +159,13 @@ export default function ShopScreen() {
   const catalogKey = catalogOptions.queryKey;
   const shop = useInfiniteQuery(catalogOptions);
   const firstPage = shop.data?.pages[0];
-  const types = [...(firstPage?.types ?? [])].sort(byCategory);
+  // keep the row while another category loads, so it does not jump back to its start
+  const [knownTypes, setKnownTypes] = useState<string[]>([]);
+  const pageTypes = firstPage?.types;
+  useEffect(() => {
+    if (pageTypes?.length) setKnownTypes(pageTypes);
+  }, [pageTypes]);
+  const types = [...(pageTypes ?? knownTypes)].sort(byCategory);
   const items = shop.data?.pages.flatMap((page) => page.items) ?? [];
   const rotation = useQuery({
     queryKey: ['shop', 'rotation', me?.userId],
@@ -392,46 +399,40 @@ export default function ShopScreen() {
           ))}
         </View>
       ) : null}
-      {shelf === 'permanent' && !shop.isLoading && firstPage ? (
-        <View style={styles.filterBar}>
-          <Text style={styles.filterText} numberOfLines={1}>
-            {type ? (TYPES[type]?.label ?? type) : '全部造型'}
-            {currencyFilter ? `，只看${names[currencyFilter]}` : ''}
-          </Text>
-          <Button
-            label="篩選"
-            kind="quiet"
-            accessibilityHint="選擇造型分類和貨幣"
-            onPress={() => choose(true)}
-            style={{ alignSelf: 'center' }}
-          />
-        </View>
-      ) : null}
-      <Sheet visible={choosing} title="篩選造型" onClose={() => choose(false)}>
-        <Segmented
-          label="貨幣"
-          options={[
-            { value: 'all', label: '全部' },
-            { value: 'coins', label: names.coins },
-            { value: 'gems', label: names.gems },
-          ]}
-          value={currencyFilter ?? 'all'}
-          onChange={(v) => setCurrencyFilter(v === 'all' ? null : (v as 'coins' | 'gems'))}
-        />
-        <View style={styles.typeGrid}>
-          {[null, ...types].map((t) => (
-            <Button
-              key={t ?? '*'}
-              label={t ? (TYPES[t]?.label ?? t) : '全部'}
-              compact
-              kind={t === type ? 'primary' : 'quiet'}
-              onPress={() => setType(t)}
-              style={{ flexGrow: 1, minWidth: '30%' }}
-            />
+      {shelf === 'permanent' ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+          accessibilityRole="tablist"
+        >
+          {(['coins', 'gems'] as const).map((kind) => (
+            <Pressable
+              key={kind}
+              accessibilityRole="button"
+              accessibilityLabel={`只看${names[kind]}商品`}
+              accessibilityState={{ selected: currencyFilter === kind }}
+              onPress={() => setCurrencyFilter(currencyFilter === kind ? null : kind)}
+              style={[styles.chip, styles.chipCoin, currencyFilter === kind && styles.chipOn]}
+            >
+              <ResourceIcon kind={kind} size={24} />
+            </Pressable>
           ))}
-        </View>
-        <Button label="看結果" kind="secondary" onPress={() => choose(false)} />
-      </Sheet>
+          {[null, ...types].map((t) => (
+            <Pressable
+              key={t ?? '*'}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: t === type }}
+              onPress={() => setType(t)}
+              style={[styles.chip, t === type && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, t === type && styles.chipTextOn]}>
+                {t ? (TYPES[t]?.label ?? t) : '全部'}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
 
       {shop.isLoading ? (
         <ShopStatus text="正在更新造型" loading />
@@ -492,7 +493,23 @@ export default function ShopScreen() {
         {preview && (
           <>
             <View style={styles.tryOn}>
-              {preview.type === 'nameplate' ? (
+              {preview.type === 'tug_pet' ? (
+                <View style={{ width: '100%' }}>
+                  <TugOfWar
+                    mine={300}
+                    theirs={260}
+                    label={`${preview.name}的拔河預覽`}
+                    heave
+                    height={132}
+                    outfit={{
+                      cdn: previewCdn ?? outfit.data?.cdn,
+                      ...(preview.assetId && {
+                        tug_pet: { assetId: preview.assetId, name: preview.name, art: tapped ?? preview.art },
+                      }),
+                    }}
+                  />
+                </View>
+              ) : preview.type === 'nameplate' ? (
                 <>
                   <CosmeticNameplate
                     art={tapped}
@@ -843,7 +860,7 @@ function ItemCard({
               assetId={item.assetId}
               art={art}
               cdn={cdn}
-              fit={item.type === 'avatar' ? 'cover' : 'contain'}
+              fit={/avatar|background/.test(item.type) ? 'cover' : 'contain'}
             />
           ) : (
             <Text style={styles.noArt}>{item.name}</Text>
@@ -908,9 +925,6 @@ const useStyles = makeThemedStyles((palette) =>
       fontSize: font.lead,
       fontVariant: ['tabular-nums'],
     },
-    filterBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    filterText: { flex: 1, color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-    typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     signNote: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.body },
     shelfItemName: {
       color: '#FFFFFF',
@@ -919,6 +933,18 @@ const useStyles = makeThemedStyles((palette) =>
       textAlign: 'center',
       paddingHorizontal: 8,
     },
+    chips: { gap: 7 },
+    chip: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: '#1B2D4E',
+    },
+    chipCoin: { paddingHorizontal: 10 },
+    chipOn: { backgroundColor: '#FFC93C' },
+    chipText: { color: '#C9D6EC', fontFamily: DISPLAY_FONT, fontSize: 15 },
+    chipTextOn: { color: '#3E2100' },
     buyPrice: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: font.title },
     item: {
       flexBasis: '47%',
@@ -926,7 +952,6 @@ const useStyles = makeThemedStyles((palette) =>
       maxWidth: '49%',
       borderRadius: 18,
       borderWidth: 2,
-      borderBottomWidth: 6,
       overflow: 'hidden',
       gap: 6,
     },

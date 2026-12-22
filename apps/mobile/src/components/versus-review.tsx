@@ -2,14 +2,13 @@
  * 1v1 review: both fighters side by side. Every line compares the same number for the two of them and lights the
  * better one, and the pips show who got which question. All numbers come from MATCH_END; nothing is recomputed.
  */
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { DISPLAY_FONT, font } from '../theme';
 import { AnimatedNumber } from './play-feedback';
-import { PlayerFace } from './player-card';
-import { Pressable } from 'react-native';
+import { PlayerBanner } from './player-card';
 
 export function VersusReview({
   mine,
@@ -28,26 +27,33 @@ export function VersusReview({
   onOpenRival: () => void;
 }) {
   const rows = reviewRows(mine, rival);
+  const decided = mine.rank !== rival.rank;
   const side = (p: ReviewStanding, outfit: EquipmentArt | undefined, me: boolean) => (
-    <View style={[s.side, me ? s.red : s.blue, p.rank === 1 && mine.rank !== rival.rank && s.lit]}>
-      <PlayerFace outfit={outfit} size={64} />
-      <Text style={s.name} numberOfLines={1}>
-        {me ? '你' : p.nickname}
-      </Text>
-      <Text style={s.score} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${p.total} ${unit}`}>
-        <AnimatedNumber value={p.total} skip={false} />
-      </Text>
+    <View>
+      <PlayerBanner
+        nickname={p.nickname}
+        outfit={outfit}
+        side={me ? 'red' : 'blue'}
+        faceSize={58}
+        style={[{ minHeight: 92 }, decided && p.rank === 1 && s.lit]}
+        right={
+          <View style={s.points} accessible accessibilityLabel={`${p.total} ${unit}`}>
+            <AnimatedNumber value={p.total} skip={false} style={s.score} />
+            <Text style={s.unit}>{unit}</Text>
+          </View>
+        }
+      />
+      {decided && p.rank === 1 ? <Text style={s.crown}>本場勝者</Text> : null}
     </View>
   );
   return (
     <View style={{ gap: 12 }}>
-      <View style={s.sides}>
+      <View style={{ gap: 12 }}>
         {side(mine, mineOutfit, true)}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`查看 ${rival.nickname} 的玩家檔案`}
           onPress={onOpenRival}
-          style={{ flex: 1 }}
         >
           {side(rival, rivalOutfit, false)}
         </Pressable>
@@ -97,22 +103,23 @@ function Pips({ marks, label, rival }: { marks: readonly boolean[]; label: strin
 }
 
 const s = StyleSheet.create({
-  sides: { flexDirection: 'row', gap: 10 },
-  side: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 7,
+  lit: { borderColor: '#FFD36B', borderWidth: 3 },
+  crown: {
+    position: 'absolute',
+    top: -9,
+    left: 18,
+    color: '#4A2300',
+    backgroundColor: '#FFD36B',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 13,
+    lineHeight: 18,
+    paddingHorizontal: 9,
+    borderRadius: 8,
+    overflow: 'hidden',
   },
-  red: { backgroundColor: '#8E2A16', borderColor: '#C9543A', borderBottomColor: '#4E1206' },
-  blue: { backgroundColor: '#1E4A9C', borderColor: '#4479D6', borderBottomColor: '#0C2351' },
-  lit: { borderColor: '#FFC93C' },
-  name: { color: '#FFFFFF', fontWeight: '800', fontSize: font.body, maxWidth: '100%' },
-  score: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 38, lineHeight: 46, fontVariant: ['tabular-nums'] },
+  points: { alignItems: 'center', minWidth: 66, paddingHorizontal: 7, borderRadius: 14, backgroundColor: '#0A1428B8' },
+  score: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 36, fontVariant: ['tabular-nums'] },
+  unit: { color: '#D5E0F2', fontSize: 12, fontWeight: '700', marginTop: -4, paddingBottom: 4 },
   table: {
     borderRadius: 20,
     backgroundColor: '#0D182B',

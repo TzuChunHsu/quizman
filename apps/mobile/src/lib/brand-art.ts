@@ -155,3 +155,11 @@ export const ACHIEVEMENT_BADGE_LOCKED: Record<string, number> = {
 export function chestState(chest: { claimed: boolean; unlocked: boolean }): ChestState {
   return chest.claimed ? 'opened' : chest.unlocked ? 'ready' : 'locked';
 }
+
+/** A burst of light: behind a promoted badge, and at the knot of the rope. */
+export const RANK_UP_BURST = require('../../assets/r5/rank-up-burst.webp') as number;
+export const RANK_STEP: Record<1 | 2 | 3, number> = {
+  1: require('../../assets/r5/rank-step-1.webp'),
+  2: require('../../assets/r5/rank-step-2.webp'),
+  3: require('../../assets/r5/rank-step-3.webp'),
+};

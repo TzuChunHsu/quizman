@@ -3,6 +3,7 @@
  * screen and lists, and the sheet that opens on tap with the badges they chose to show, their ranks and record, and
  * 加好友. Everything comes from GET /v1/players/:userId, which returns public fields only.
  */
+import { rankedModeLabels } from '../lib/remote-config.logic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
@@ -17,7 +18,7 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font } from '../theme';
-import { CosmeticAvatar, CosmeticTitleIcon, plateSlices } from './cosmetics';
+import { CosmeticAvatar, CosmeticTitleIcon, PlateFill } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
 import { RankBadge } from './rank-badge';
@@ -61,11 +62,25 @@ export function bestRank(p: PublicPlayer | undefined, mode?: string) {
 }
 
 export type BannerSide = 'red' | 'blue' | 'plain';
-const SIDE: Record<BannerSide, { back: string; edge: string; lip: string }> = {
-  red: { back: '#8E2A16', edge: '#FF8A5E', lip: '#4E1206' },
-  blue: { back: '#1E4A9C', edge: '#7DB0FF', lip: '#0C2351' },
-  plain: { back: '#22365A', edge: '#506A92', lip: '#0D1729' },
+export const SIDE: Record<BannerSide, { back: string; edge: string }> = {
+  red: { back: '#7F3F33', edge: '#E9967B' },
+  blue: { back: '#31548F', edge: '#8FB6F0' },
+  plain: { back: '#2B4066', edge: '#5F7DAE' },
 };
+
+/** The title a player wears, on its own little plaque so it reads as an award on any nameplate. */
+export function TitleChip({ outfit, small }: { outfit?: EquipmentArt; small?: boolean }) {
+  const title = outfit?.title;
+  if (!title?.name) return null;
+  return (
+    <View style={[styles.titleChip, small && styles.titleChipSmall]}>
+      <CosmeticTitleIcon slot={title} cdn={outfit?.cdn} size={small ? 12 : 15} />
+      <Text style={[styles.title, small && { fontSize: 11, lineHeight: 14 }]} numberOfLines={1}>
+        {title.name}
+      </Text>
+    </View>
+  );
+}
 
 export function PlayerFace({ outfit, size }: { outfit?: EquipmentArt; size: number }) {
   return (
@@ -91,6 +106,7 @@ export function PlayerBanner({
   dim,
   label,
   style,
+  faceSize = 60,
 }: {
   nickname: string;
   outfit?: EquipmentArt;
@@ -105,25 +121,14 @@ export function PlayerBanner({
   dim?: boolean;
   label?: string;
   style?: StyleProp<ViewStyle>;
+  faceSize?: number;
 }) {
   const tone = SIDE[side];
-  const plate = plateSlices(outfit?.nameplate?.art, outfit?.cdn, 72, outfit?.nameplate?.assetId);
-  const title = outfit?.title?.name;
-  const slice = (source: number | { uri: string }, w: object) => (
-    <Image source={source} style={[{ height: '100%' }, w]} contentFit="fill" transition={0} />
-  );
   const body = (
     <>
-      {plate ? (
-        <View style={styles.plate} pointerEvents="none">
-          {slice(plate.left, { width: plate.leftWidth })}
-          {slice(plate.mid, { flex: 1 })}
-          {slice(plate.right, { width: plate.rightWidth })}
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 10, 20, 0.36)' }]} />
-        </View>
-      ) : null}
+      <PlateFill outfit={outfit} height={faceSize + 20} />
       <View>
-        <PlayerFace outfit={outfit} size={56} />
+        <PlayerFace outfit={outfit} size={faceSize} />
         {level !== undefined ? (
           <View style={styles.level}>
             <Text allowFontScaling={false} style={styles.levelText}>
@@ -136,26 +141,14 @@ export function PlayerBanner({
         <Text style={styles.name} numberOfLines={1}>
           {nickname}
         </Text>
-        {title ? (
-          <View style={styles.titleRow}>
-            <CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={15} />
-            <Text style={styles.title} numberOfLines={1}>
-              {title}
-            </Text>
-          </View>
-        ) : null}
+        <TitleChip outfit={outfit} />
         {typeof note === 'string' ? <Text style={styles.note}>{note}</Text> : note}
       </View>
       {tier ? <RankPlaceBadge tier={tier} division={division} size={46} /> : null}
       {right}
     </>
   );
-  const box = [
-    styles.banner,
-    { backgroundColor: tone.back, borderColor: tone.edge, borderBottomColor: tone.lip },
-    dim && { opacity: 0.55 },
-    style,
-  ];
+  const box = [styles.banner, { backgroundColor: tone.back, borderColor: tone.edge }, dim && { opacity: 0.55 }, style];
   if (!onPress) return <View style={box}>{body}</View>;
   return (
     <Pressable
@@ -187,7 +180,10 @@ export function PlayerSheet({
 }) {
   const q = usePlayer(userId);
   const qc = useQueryClient();
-  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
+  // both places list ranked modes, where typed answers are played as 極限攻防
+  const labels = rankedModeLabels(baseLabels, quizDuel);
   const p = q.data;
   const outfit = useOpponentOutfits(p ? [{ userId: p.userId, looks: p.looks }] : undefined, undefined).get(
     p?.userId ?? '',
@@ -329,15 +325,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 76,
-    paddingHorizontal: 10,
+    minHeight: 80,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 18,
     borderWidth: 2,
-    borderBottomWidth: 6,
     overflow: 'hidden',
   },
-  plate: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   level: {
     position: 'absolute',
     right: -7,
@@ -351,7 +345,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   levelText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 13, lineHeight: 17 },
-  copy: { flex: 1, minWidth: 0, gap: 2 },
+  copy: { flex: 1, minWidth: 0, gap: 4 },
   name: {
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
@@ -360,8 +354,21 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title: { color: '#FFD98A', fontWeight: '800', fontSize: font.small, flexShrink: 1 },
+  titleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5C483',
+    backgroundColor: 'rgba(24, 16, 6, 0.72)',
+  },
+  titleChipSmall: { paddingHorizontal: 5, paddingVertical: 0, borderRadius: 6 },
+  title: { color: '#FFE3A6', fontWeight: '800', fontSize: font.small, flexShrink: 1 },
   note: { color: '#E3ECFA', fontWeight: '700', fontSize: font.small },
   badges: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   badge: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },

@@ -10,7 +10,8 @@ import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
-import { useClaimLevels, useLevelRewards } from './level-rewards';
+import { LevelUpMoment } from './level-up';
+import { useSession } from '../state/session';
 import { ResultAction } from './ResultActions';
 
 function authoredArt(a: AchievementView): number | undefined {
@@ -45,7 +46,9 @@ function UnlockStage({ source }: { source?: number }) {
   );
 }
 
-export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
+/** Achievements first, then the level-up moment (level-up.tsx). */
+export function Celebration({ ids }: { ids: string[] }) {
+  const user = useSession((x) => x.me?.userId);
   const [closed, setClosed] = useState(false);
   const reduce = useGameplayReduceMotion();
   const router = useRouter();
@@ -57,10 +60,8 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
   });
   const unlocked = data.data?.achievements.filter((a) => achievements.includes(a.id) && a.state === 'UNLOCKED') ?? [];
   const art = unlocked.map(authoredArt).find((source) => source !== undefined);
-  const levels = useLevelRewards();
-  const claiming = useClaimLevels();
   const close = () => setClosed(true);
-  if (closed || (!level && !ids.length)) return null;
+  if (closed || !ids.length) return <LevelUpMoment user={user} />;
   if (achievements.length > 0 && !art && data.isFetching) return null;
   return (
     <Modal transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
@@ -72,40 +73,16 @@ export function Celebration({ ids, level }: { ids: string[]; level?: number }) {
           accessibilityViewIsModal
         >
           <Text accessibilityRole="header" style={styles.title}>
-            {achievements.length ? '解鎖成就' : level ? '等級提升' : '達成里程碑'}
+            {achievements.length ? '解鎖成就' : '達成里程碑'}
           </Text>
           {art !== undefined && <UnlockStage key={art} source={art} />}
-          {level ? (
-            <View style={styles.stage}>
-              <Image
-                source={require('../../assets/p0/player-level-up-burst.webp')}
-                style={StyleSheet.absoluteFill}
-                contentFit="contain"
-                accessible={false}
-              />
-              <Text style={styles.level} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={'等級 ' + level}>
-                {level}
-              </Text>
-            </View>
-          ) : null}
           {unlocked.length > 0 && <Text style={styles.label}>{unlocked.map((a) => a.title).join('、')}</Text>}
           {ids.length > achievements.length && (
             <Text style={styles.label}>達成 {ids.length - achievements.length} 個里程碑</Text>
           )}
-          {level && (levels.data?.ready ?? []).some((r) => !r.needsLink) ? (
-            <ResultAction
-              primary
-              label="領取升級獎勵"
-              busy={claiming.busy}
-              onPress={() => {
-                close();
-                void claiming.claim();
-              }}
-            />
-          ) : null}
           {!!ids.length && (
             <ResultAction
-              primary={!level}
+              primary
               label="查看成就"
               onPress={() => {
                 close();
@@ -130,8 +107,6 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 3,
     borderColor: '#FFC93C',
-    borderBottomWidth: 9,
-    borderBottomColor: '#A95A06',
     backgroundColor: '#1B2D4E',
   },
   dialog: { padding: 16, gap: 12 },

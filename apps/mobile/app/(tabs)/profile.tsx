@@ -3,6 +3,7 @@
  * looks things up. Settings are linked from the player controls (app/settings.tsx); the
  * pencil on the card opens the rename sheet (V7 §9).
  */
+import { rankedModeLabels } from '../../src/lib/remote-config.logic';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -38,7 +39,10 @@ export default function Profile() {
   const styles = useStyles();
   const profileBg = sceneUri('profile_background', outfit.data?.profile_background, outfit.data?.cdn);
   const me = useSession((x) => x.me);
-  const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
+  // both places list ranked modes, where typed answers are played as 極限攻防
+  const labels = rankedModeLabels(baseLabels, quizDuel);
   const [renaming, setRenaming] = useState(false);
   const exp = useExperience();
   const friendsOn = useDisplay((x) => x.display.friendsEnabled);
@@ -270,7 +274,6 @@ const useStyles = makeThemedStyles(() =>
       backgroundColor: ink.panel,
       borderColor: ink.seam,
       borderWidth: 1,
-      borderBottomWidth: 4,
       borderRadius: radius.md,
     },
     consoleArt: { width: 65, height: 44, borderRadius: 8 },

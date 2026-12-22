@@ -42,6 +42,8 @@ export interface EquipmentArt {
   vs_banner?: EquippedSlot;
   answer_effect?: EquippedSlot;
   victory_animation?: EquippedSlot;
+  /** the animal on this player's end of the rope (tug-pets.ts) */
+  tug_pet?: EquippedSlot;
   /** CDN base, present when any slot carries art */
   cdn?: string;
 }
@@ -228,7 +230,7 @@ export function listPrefetchUrls(
 // ---------------------------------------------------------------- opponent cosmetic sync (flags.opponentCosmetics)
 
 /** Slots a room shows for other players; mirror of packages/shared LOOK_SLOTS. */
-export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack'] as const;
+export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'tug_pet'] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 /** Item ids per slot as the room's LOBBY view sends them (only while the server flag is on). */
 export type PlayerLooks = Partial<Record<LookSlot, string>>;

@@ -1771,6 +1771,28 @@
       "default": 40
     },
     {
+      "key": "xp.itemEvery",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 100,
+      "default": 10
+    },
+    {
+      "key": "xp.itemRewards",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "tug-pet-coat-slate",
+        "tug-pet-coat-cream",
+        "tug-pet-coat-night"
+      ]
+    },
+    {
       "key": "rewards.classicV2",
       "group": "rewards",
       "groupLabel": "獎勵與日上限",
@@ -3079,7 +3101,8 @@
         "battle_background",
         "vs_banner",
         "answer_effect",
-        "victory_animation"
+        "victory_animation",
+        "tug_pet"
       ]
     },
     {
@@ -4160,7 +4183,8 @@
         "battle_background",
         "vs_banner",
         "answer_effect",
-        "victory_animation"
+        "victory_animation",
+        "tug_pet"
       ]
     },
     {
@@ -4407,6 +4431,16 @@
           "sprite": {
             "targetBytes": 300000,
             "warnBytes": 500000
+          }
+        },
+        "tug_pet": {
+          "static": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "sprite": {
+            "targetBytes": 80000,
+            "warnBytes": 150000
           }
         },
         "bundle": {

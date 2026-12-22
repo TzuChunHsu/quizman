@@ -2169,6 +2169,544 @@
       "fill": ["unlock_only", "acquisition"]
     },
     {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-ink",
+        "type": "tug_pet",
+        "name": "墨夜柯基",
+        "description": "黑亮毛色，咬住就不放。",
+        "rarity": "common",
+        "asset_id": "tug_pet-coat-ink",
+        "sort": 1300,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-cocoa",
+        "type": "tug_pet",
+        "name": "可可柯基",
+        "description": "巧克力毛色，力氣是甜的。",
+        "rarity": "common",
+        "asset_id": "tug_pet-coat-cocoa",
+        "sort": 1301,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-cream",
+        "type": "tug_pet",
+        "name": "奶油柯基",
+        "description": "看起來軟綿綿，拉起來不客氣。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-coat-cream",
+        "sort": 1302,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-slate",
+        "type": "tug_pet",
+        "name": "藍灰柯基",
+        "description": "少見的藍灰毛色，冷靜使勁。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-coat-slate",
+        "sort": 1303,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-sakura",
+        "type": "tug_pet",
+        "name": "櫻花柯基",
+        "description": "粉色毛色，整條繩子都是春天。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-coat-sakura",
+        "sort": 1304,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-night",
+        "type": "tug_pet",
+        "name": "星夜柯基",
+        "description": "夜空色的毛，越晚越有力。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-coat-night",
+        "sort": 1305,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-shiba",
+        "type": "tug_pet",
+        "name": "柴犬",
+        "description": "嘴咬繩、屁股後坐，一步都不讓。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-shiba",
+        "sort": 1306,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-formosan",
+        "type": "tug_pet",
+        "name": "台灣犬",
+        "description": "精瘦有力，後腿一蹬就往回拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-formosan",
+        "sort": 1307,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-golden",
+        "type": "tug_pet",
+        "name": "黃金獵犬",
+        "description": "一邊搖尾巴一邊用力拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-golden",
+        "sort": 1308,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-husky",
+        "type": "tug_pet",
+        "name": "哈士奇",
+        "description": "雪橇隊出身，拉東西是本能。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-husky",
+        "sort": 1309,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-border-collie",
+        "type": "tug_pet",
+        "name": "邊境牧羊犬",
+        "description": "盯著對手，抓準時機發力。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-border-collie",
+        "sort": 1310,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-poodle",
+        "type": "tug_pet",
+        "name": "貴賓犬",
+        "description": "造型不能亂，繩子不能放。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-poodle",
+        "sort": 1311,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-french-bulldog",
+        "type": "tug_pet",
+        "name": "法國鬥牛犬",
+        "description": "重心超低，根本拉不動。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-french-bulldog",
+        "sort": 1312,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-dachshund",
+        "type": "tug_pet",
+        "name": "臘腸犬",
+        "description": "身體很長，拉力也很長。",
+        "rarity": "common",
+        "asset_id": "tug_pet-dachshund",
+        "sort": 1313,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-chihuahua",
+        "type": "tug_pet",
+        "name": "吉娃娃",
+        "description": "體型最小，火氣最大。",
+        "rarity": "common",
+        "asset_id": "tug_pet-chihuahua",
+        "sort": 1314,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-schnauzer",
+        "type": "tug_pet",
+        "name": "雪納瑞",
+        "description": "鬍子藏住了咬緊的牙。",
+        "rarity": "common",
+        "asset_id": "tug_pet-schnauzer",
+        "sort": 1315,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-dalmatian",
+        "type": "tug_pet",
+        "name": "大麥町",
+        "description": "全身斑點跟著一起使勁。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-dalmatian",
+        "sort": 1316,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-samoyed",
+        "type": "tug_pet",
+        "name": "薩摩耶",
+        "description": "笑著把你拉過來。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-samoyed",
+        "sort": 1317,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-orange",
+        "type": "tug_pet",
+        "name": "橘貓",
+        "description": "前腳抱住繩子，整隻躺著往後滾。",
+        "rarity": "common",
+        "asset_id": "tug_pet-cat-orange",
+        "sort": 1318,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-tabby",
+        "type": "tug_pet",
+        "name": "虎斑貓",
+        "description": "雙爪勾繩，後腳連環踢。",
+        "rarity": "common",
+        "asset_id": "tug_pet-cat-tabby",
+        "sort": 1319,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-black",
+        "type": "tug_pet",
+        "name": "黑貓",
+        "description": "爪子勾住繩子，壓低身體往後退。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-black",
+        "sort": 1320,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-calico",
+        "type": "tug_pet",
+        "name": "三花貓",
+        "description": "抱住繩子就是她的了。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-calico",
+        "sort": 1321,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-tuxedo",
+        "type": "tug_pet",
+        "name": "賓士貓",
+        "description": "站起來用兩隻前爪輪流拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-tuxedo",
+        "sort": 1322,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-ragdoll",
+        "type": "tug_pet",
+        "name": "布偶貓",
+        "description": "全身放軟，用體重往下墜。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-ragdoll",
+        "sort": 1323,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-siamese",
+        "type": "tug_pet",
+        "name": "暹羅貓",
+        "description": "繩子繞上前臂，邊叫邊拉。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-siamese",
+        "sort": 1324,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-sphynx",
+        "type": "tug_pet",
+        "name": "無毛貓",
+        "description": "沒有毛，只有肌肉。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-sphynx",
+        "sort": 1325,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-ranked-season-2",
+        "type": "frame",
+        "name": "翡翠賽季",
+        "description": "第二季的賽季頭像框。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 220,
+        "asset_id": "frame-ranked-season-2",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-ranked-season-2",
+        "type": "nameplate",
+        "name": "翡翠賽季名牌",
+        "description": "第二季的賽季名牌。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 320,
+        "asset_id": "nameplate-ranked-season-2",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
       "collection": "ka_achievements",
       "source": "catalog-seed",
       "item": {

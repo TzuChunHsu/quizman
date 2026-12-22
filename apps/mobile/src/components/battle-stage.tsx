@@ -144,23 +144,86 @@ function IntroCount({ end, motion }: { end: number; motion: boolean }) {
   );
 }
 
-/** The verdict ribbon at the top of a finished 1v1 match. */
+const VERDICT_INK: Record<ResultOutcome, { face: string; shine: string; edge: string }> = {
+  win: { face: '#FFD75A', shine: '#FFF6CF', edge: '#7A2A0C' },
+  lose: { face: '#DCE8FA', shine: '#FFFFFF', edge: '#23385F' },
+  draw: { face: '#FFFFFF', shine: '#FFFFFF', edge: '#4A3A78' },
+};
+/** eight copies around the face make an outline that every platform draws the same way */
+const OUTLINE = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1.4],
+  [-0.7, -0.7],
+  [0.7, -0.7],
+  [-0.7, 1],
+  [0.7, 1],
+] as const;
+
+/** One big outlined character: a dark edge, the face, and a lit upper half. */
+function VerdictChar({ char, size, ink }: { char: string; size: number; ink: (typeof VERDICT_INK)['win'] }) {
+  const base = { fontFamily: DISPLAY_FONT, fontSize: size, lineHeight: Math.round(size * 1.25) } as const;
+  const w = size * 0.075;
+  return (
+    <View>
+      {OUTLINE.map(([x, y], i) => (
+        <Text
+          key={i}
+          allowFontScaling={false}
+          style={[base, styles.charLayer, { left: x * w, top: y * w, color: ink.edge }]}
+        >
+          {char}
+        </Text>
+      ))}
+      <Text allowFontScaling={false} style={[base, { color: ink.face }]}>
+        {char}
+      </Text>
+      <View style={[styles.charLayer, { left: 0, top: 0, height: size * 0.62, overflow: 'hidden' }]}>
+        <Text allowFontScaling={false} style={[base, { color: ink.shine }]}>
+          {char}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** The verdict ribbon at the top of a finished 1v1 match: the lettering sits on the ribbon's band and is sized by it. */
 export function ResultBanner({ outcome }: { outcome: ResultOutcome }) {
   const motion = useArenaMotion();
+  const [width, setWidth] = useState(0);
+  const chars = Array.from(RESULT_VERDICT[outcome]);
+  const size = Math.round(width * RIBBON.text);
   return (
     <Pop event={motion ? outcome : undefined} style={styles.resultWrap}>
-      <View style={styles.result} accessible accessibilityRole="header" accessibilityLabel={RESULT_VERDICT[outcome]}>
+      <View
+        style={styles.result}
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={RESULT_VERDICT[outcome]}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      >
         <Image
           source={RESULT_BANNER[outcome]}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           accessible={false}
         />
-        <Text style={[styles.resultText, outcome === 'win' && styles.resultWin]}>{RESULT_VERDICT[outcome]}</Text>
+        {width > 0 ? (
+          <View
+            style={[styles.verdictRow, { gap: size * 0.22, top: width * RIBBON.aspect * RIBBON.centre - size * 0.625 }]}
+          >
+            {chars.map((char, i) => (
+              <VerdictChar key={i} char={char} size={size} ink={VERDICT_INK[outcome]} />
+            ))}
+          </View>
+        ) : null}
       </View>
     </Pop>
   );
 }
+/** where the lettering goes on the ribbon art, as shares of its box */
+const RIBBON = { aspect: 270 / 720, centre: 0.55, text: 0.115 };
 
 const styles = StyleSheet.create({
   intro: { flex: 1, justifyContent: 'center', gap: 10, paddingVertical: 8 },
@@ -189,15 +252,7 @@ const styles = StyleSheet.create({
   countSlot: { minHeight: 82, alignItems: 'center', justifyContent: 'center' },
   count: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 60, fontVariant: ['tabular-nums'] },
   resultWrap: { alignItems: 'center' },
-  result: { width: '78%', aspectRatio: 720 / 270, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  resultText: {
-    color: '#FFFFFF',
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.hero,
-    marginTop: '4%',
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowRadius: 4,
-    textShadowOffset: { width: 0, height: 2 },
-  },
-  resultWin: { color: '#FFF4CF' },
+  result: { width: '94%', aspectRatio: 720 / 270, alignSelf: 'center' },
+  verdictRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center' },
+  charLayer: { position: 'absolute' },
 });

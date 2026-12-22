@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   canSendDuelAnswer,
-  clockText,
   DUEL_MIN_IMAGE,
   duelEventLine,
   duelImageHeight,
@@ -54,13 +53,6 @@ describe('duel view', () => {
     const v = parseDuelUpdate(payload)!.view;
     expect(runningDeadline(v, A)).toBe(65_000);
     expect(runningDeadline(v, B)).toBeNull();
-  });
-
-  it('formats clocks with tenths under ten seconds', () => {
-    expect(clockText(60_000)).toBe('1:00');
-    expect(clockText(58_200)).toBe('0:59');
-    expect(clockText(5_430)).toBe('0:05.4');
-    expect(clockText(-5)).toBe('0:00.0');
   });
 
   it('writes ticker lines from my point of view, with answers only once revealed', () => {

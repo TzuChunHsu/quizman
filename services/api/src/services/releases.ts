@@ -166,6 +166,7 @@ const ShopItemZ = z.strictObject({
     'vs_banner',
     'answer_effect',
     'victory_animation',
+    'tug_pet',
     'emote_pack',
     'title',
     'bundle',

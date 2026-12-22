@@ -1,7 +1,7 @@
 import type { Wardrobe, WardrobeItem } from './experience';
 
 export type FittingState = 'equipped' | 'locked' | 'preview' | 'default';
-export type FittingScene = 'identity' | 'profile' | 'battle' | 'versus' | 'stickers' | 'answer' | 'victory';
+export type FittingScene = 'identity' | 'profile' | 'battle' | 'versus' | 'stickers' | 'answer' | 'victory' | 'tug';
 
 export function fittingScene(slot: string): FittingScene {
   switch (slot) {
@@ -17,6 +17,8 @@ export function fittingScene(slot: string): FittingScene {
       return 'answer';
     case 'victory_animation':
       return 'victory';
+    case 'tug_pet':
+      return 'tug';
     default:
       return 'identity';
   }

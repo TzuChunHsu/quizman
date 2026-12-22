@@ -6,7 +6,7 @@
  */
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
-import { DISPLAY_FONT, usePalette } from '../theme';
+import { usePalette } from '../theme';
 import { WALLET_ICON } from '../lib/brand-art';
 
 export type IconName =
@@ -58,7 +58,9 @@ export type IconName =
   | 'image'
   | 'textLines'
   | 'mic'
-  | 'stop';
+  | 'stop'
+  | 'mission'
+  | 'xp';
 
 const ART: Partial<Record<IconName, number>> = {
   home: require('../../assets/r4/nav-home.webp'),
@@ -69,6 +71,21 @@ const ART: Partial<Record<IconName, number>> = {
   medal: require('../../assets/r4/ranked-medal.webp'),
   trophy: require('../../assets/r4/ranked-medal.webp'),
   gift: require('../../assets/r4/reward-chest-common.webp'),
+  gear: require('../../assets/icons/icon-gear.webp'),
+  mail: require('../../assets/icons/icon-mail.webp'),
+  chat: require('../../assets/icons/icon-emote.webp'),
+  users: require('../../assets/icons/icon-friends.webp'),
+  search: require('../../assets/icons/icon-search.webp'),
+  lock: require('../../assets/icons/icon-lock.webp'),
+  clock: require('../../assets/icons/icon-clock.webp'),
+  mic: require('../../assets/icons/icon-mic.webp'),
+  share: require('../../assets/icons/icon-share.webp'),
+  history: require('../../assets/icons/icon-history.webp'),
+  pencil: require('../../assets/icons/icon-pencil.webp'),
+  wifiOff: require('../../assets/icons/icon-offline.webp'),
+  wrench: require('../../assets/icons/icon-wrench.webp'),
+  mission: require('../../assets/icons/icon-mission.webp'),
+  xp: require('../../assets/icons/icon-xp.webp'),
 };
 
 /** U+FE0E keeps the sign a text character instead of a platform emoji. */
@@ -82,8 +99,6 @@ const SIGN: Partial<Record<IconName, string>> = {
   star: '★',
   heart: '♥\uFE0E',
   play: '▶\uFE0E',
-  pencil: '改',
-  search: '搜',
   info: '？',
 };
 
@@ -136,7 +151,9 @@ export function Icon({
 
 export type ResourceKind = 'play_credit' | 'coins' | 'gems';
 
-/** 柯基幣 and 汪鑽 use the wallet art. 靈感 has no art yet, so it is a printed token (docs/ART_REQUESTS.md #1). */
+const SPARK = require('../../assets/icons/icon-spark.webp') as number;
+
+/** The three currencies, drawn from the wallet art and the 靈感 token. */
 export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: number }) {
   if (kind === 'coins' || kind === 'gems') {
     const art = WALLET_ICON[kind];
@@ -149,17 +166,7 @@ export function ResourceIcon({ kind, size = 22 }: { kind: ResourceKind; size?: n
       />
     );
   }
-  return (
-    <View style={[styles.token, { width: size, height: size, borderRadius: size / 2, borderWidth: size / 14 }]}>
-      <Text
-        allowFontScaling={false}
-        accessible={false}
-        style={[styles.tokenText, { fontSize: size * 0.58, lineHeight: size * 0.82 }]}
-      >
-        靈
-      </Text>
-    </View>
-  );
+  return <Image source={SPARK} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
 }
 
 /** Rating star: gold when earned, a dim one when not. */
@@ -203,12 +210,5 @@ export function GradeMark({ ok, size = 40 }: { ok: boolean; size?: number }) {
 }
 
 const styles = StyleSheet.create({
-  token: {
-    backgroundColor: '#FFD45E',
-    borderColor: '#A8621A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tokenText: { color: '#5E3208', fontFamily: DISPLAY_FONT, includeFontPadding: false },
   grade: { alignItems: 'center', justifyContent: 'center' },
 });

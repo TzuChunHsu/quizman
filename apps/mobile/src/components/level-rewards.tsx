@@ -7,12 +7,12 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api, errorText, newKey } from '../lib/api';
-import { cue } from '../lib/feedback';
 import { useRefreshRewards } from '../lib/liveops';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT, font } from '../theme';
+import { CosmeticImage } from './cosmetics';
 import { ResourceIcon } from './icons';
 import { showPrize } from './RewardChest';
 import { Button } from './ui';
@@ -23,11 +23,19 @@ export interface LevelReward {
   coins: number;
   gems: number;
   needsLink?: boolean;
+  /** a cosmetic that is never sold; only some levels pay one */
+  item?: LevelItem | null;
+}
+export interface LevelItem {
+  itemId: string;
+  name: string;
+  type: string;
 }
 export interface LevelTrack {
   level: number;
   ready: LevelReward[];
   upcoming: LevelReward[];
+  nextItem?: (LevelItem & { level: number }) | null;
 }
 
 export function useLevelRewards() {
@@ -52,15 +60,20 @@ export function useClaimLevels() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ levels: number[]; coins: number; gems: number }>('/v1/me/level-rewards/claim', {
-        method: 'POST',
-        idempotencyKey: key.current,
-      });
+      const r = await api<{ levels: number[]; coins: number; gems: number; items?: string[] }>(
+        '/v1/me/level-rewards/claim',
+        {
+          method: 'POST',
+          idempotencyKey: key.current,
+        },
+      );
       key.current = newKey();
-      if (r.levels.length) {
-        cue('level_up');
-        showPrize('', { coins: r.coins, gems: r.gems }, `等級 ${Math.max(...r.levels)} 獎勵`);
-      }
+      if (r.levels.length || r.items?.length)
+        showPrize(
+          r.items?.length ? `新的拔河夥伴「${r.items.join('」「')}」，到衣櫃換上` : '',
+          { coins: r.coins, gems: r.gems },
+          r.levels.length ? `等級 ${Math.max(...r.levels)} 獎勵` : '升級獎勵',
+        );
       await Promise.all([qc.invalidateQueries({ queryKey: ['me', 'level-rewards'] }), refresh()]);
       return true;
     } catch (e) {
@@ -83,6 +96,49 @@ function Amount({ r }: { r: LevelReward }) {
           <ResourceIcon kind="gems" size={18} />
           <Text style={s.amount}>{r.gems}</Text>
         </>
+      ) : null}
+    </View>
+  );
+}
+
+/** The picture of a cosmetic a level pays; its art ships with the app. */
+export function PetThumb({ item, size }: { item: LevelItem; size: number }) {
+  return (
+    <View style={{ width: size, height: size }}>
+      {item.type === 'tug_pet' ? (
+        <CosmeticImage type="tug_pet" assetId={item.itemId.replace('tug-pet-', 'tug_pet-')} />
+      ) : null}
+    </View>
+  );
+}
+
+/** The next levels and what each pays, and how far the next free cosmetic is. */
+export function LevelRoad({ track }: { track: LevelTrack }) {
+  const names = useDisplay((x) => x.display.resources.displayNames);
+  const next = track.nextItem;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={s.steps}>
+        {track.upcoming.map((r) => (
+          <View
+            key={r.level}
+            style={[s.step, r.milestone && s.stepBig, !!r.item && s.stepItem]}
+            accessible
+            accessibilityLabel={`等級 ${r.level}：${r.coins} ${names.coins}${r.gems ? `、${r.gems} ${names.gems}` : ''}${r.item ? `、${r.item.name}` : ''}`}
+          >
+            <Text style={[s.stepLevel, r.milestone && { color: '#FFD04F' }]}>{r.level}</Text>
+            {r.item ? <PetThumb item={r.item} size={34} /> : null}
+            <Amount r={r} />
+          </View>
+        ))}
+      </View>
+      {next ? (
+        <View style={s.next}>
+          <PetThumb item={next} size={48} />
+          <Text style={s.nextText}>
+            等級 {next.level} 送「{next.name}」，再升 {next.level - track.level} 級
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -124,21 +180,7 @@ export function LevelRewards({ track = false }: { track?: boolean }) {
           onPress={() => router.push('/settings?section=account')}
         />
       ) : null}
-      {track ? (
-        <View style={s.steps}>
-          {data.upcoming.map((r) => (
-            <View
-              key={r.level}
-              style={[s.step, r.milestone && s.stepBig]}
-              accessible
-              accessibilityLabel={`等級 ${r.level}：${r.coins} ${names.coins}${r.gems ? `、${r.gems} ${names.gems}` : ''}`}
-            >
-              <Text style={[s.stepLevel, r.milestone && { color: '#FFD04F' }]}>{r.level}</Text>
-              <Amount r={r} />
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {track ? <LevelRoad track={data} /> : null}
     </View>
   );
 }
@@ -151,10 +193,8 @@ const s = StyleSheet.create({
     backgroundColor: ink.panel,
     borderWidth: 2,
     borderColor: '#324766',
-    borderBottomWidth: 6,
-    borderBottomColor: '#0D1729',
   },
-  cardReady: { borderColor: '#FFC93C', borderBottomColor: '#A95A06', backgroundColor: '#243C66' },
+  cardReady: { borderColor: '#FFC93C', backgroundColor: '#243C66' },
   title: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
   error: { color: ink.flame, fontSize: font.small },
   amounts: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' },
@@ -171,5 +211,15 @@ const s = StyleSheet.create({
     borderColor: '#2B3E5E',
   },
   stepBig: { borderColor: '#FFC93C', backgroundColor: '#3A2C12' },
+  stepItem: { borderColor: '#B58CFF', backgroundColor: '#3A2C5E' },
+  next: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: '#2C2350',
+  },
+  nextText: { flex: 1, color: '#EDE3FF', fontWeight: '800', fontSize: font.small + 1 },
   stepLevel: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.lead },
 });

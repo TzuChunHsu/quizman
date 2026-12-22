@@ -171,7 +171,5 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 2,
     borderColor: '#FFC93C',
-    borderBottomWidth: 5,
-    borderBottomColor: '#A95A06',
   },
 });

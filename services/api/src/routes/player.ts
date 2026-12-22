@@ -443,14 +443,14 @@ export function playerRoutes() {
   });
   r.get('/me/level-rewards', async (c) => {
     const d = c.get('deps');
-    const { config } = await loadActiveConfig(d.sql, d.now());
-    return ok(c, await levelTrack(d.sql, config, c.get('profile')));
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await levelTrack(d.sql, config, releaseId, c.get('profile')));
   });
   r.post('/me/level-rewards/claim', async (c) => {
     const d = c.get('deps');
-    const { config } = await loadActiveConfig(d.sql, d.now());
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
     return idem(c, 'levels.claim', {}, async (tx) => ({
-      body: await claimLevels(tx, config, c.get('profile'), d.now()),
+      body: await claimLevels(tx, config, releaseId, c.get('profile'), d.now()),
     }));
   });
   // Another player's public card, opened from a room, the VS screen or the friend list.

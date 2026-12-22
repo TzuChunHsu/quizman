@@ -235,8 +235,6 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: palette.plaster,
       borderWidth: 2.5,
       borderColor: '#324766',
-      borderBottomWidth: 7,
-      borderBottomColor: '#0D1729',
     },
     formatOn: { borderColor: '#FFC93C', borderBottomColor: '#A95A06', backgroundColor: '#243C66' },
     formatPressed: { transform: [{ translateY: 3 }] },

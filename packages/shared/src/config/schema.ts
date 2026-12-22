@@ -338,6 +338,11 @@ export const XpSchema = z.strictObject({
   // defaults let a release published before level rewards keep loading
   milestoneGems: int(0, 100).default(10),
   levelCoins: int(0, 1000).default(40),
+  itemEvery: int(1, 100).default(DEFAULT_XP_RULES.itemEvery),
+  itemRewards: z
+    .array(z.string().regex(/^[a-z0-9_-]{1,64}$/))
+    .max(20)
+    .default([...DEFAULT_XP_RULES.itemRewards]),
 });
 
 const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), credits: int(0, 5) });
@@ -571,6 +576,7 @@ export const ShopSchema = z.strictObject({
           'vs_banner',
           'answer_effect',
           'victory_animation',
+          'tug_pet',
         ]),
       )
       .min(1),
@@ -627,6 +633,7 @@ export const COSMETIC_SLOTS = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
 ] as const;
 export const SHARE_CARD_FIELDS = [
   'nickname',
@@ -1313,6 +1320,7 @@ export const DEFAULT_CONFIG: GameConfig = {
         'vs_banner',
         'answer_effect',
         'victory_animation',
+        'tug_pet',
       ],
       seed: 1,
       dailyDiscountSlots: 0,
@@ -1447,6 +1455,7 @@ export const DEFAULT_CONFIG: GameConfig = {
         'vs_banner',
         'answer_effect',
         'victory_animation',
+        'tug_pet',
       ],
       presetLimit: 3,
     },

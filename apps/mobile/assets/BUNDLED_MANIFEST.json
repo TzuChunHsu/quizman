@@ -1,12 +1,14 @@
 {
   "version": 1,
   "origins": {
+    "icons": "Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)",
+    "r5": "Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r4": "Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21",
     "audio": "Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)",
     "brand": "QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)",
     "cosmetics-default": "Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)",
     "feedback": "QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)",
-    "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, tug-of-war corgis, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18)",
+    "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22)",
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
     "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
     "round2": "Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)",
@@ -367,33 +369,93 @@
       "origin": "battle"
     },
     {
-      "path": "battle/tug-comeback.webp",
-      "sha256": "1feaa7428285babdcb957e66f50361ddd7802c667025e2e7bcb2d1016098aaa9",
-      "bytes": 24634,
+      "path": "battle/tug/coat-cocoa-still.webp",
+      "sha256": "4b61ae31fbd139ea44abbd70619184a7b25d6c7671c457f03bb5650e5759386e",
+      "bytes": 10260,
       "origin": "battle"
     },
     {
-      "path": "battle/tug-even.webp",
-      "sha256": "3ffa8648e570b28e317e4b38e738e78f993c26003de25f67fe93ca2108c6259e",
-      "bytes": 20258,
+      "path": "battle/tug/coat-cocoa.webp",
+      "sha256": "e5243b26559367b1799732c4720ef167791856a2456c80248422f3e0e421fcd7",
+      "bytes": 73764,
       "origin": "battle"
     },
     {
-      "path": "battle/tug-leading.webp",
-      "sha256": "c47d62e7b4012dc3a92d80481be64e743cee45f153b31bf8487fb049c380d4a9",
-      "bytes": 22878,
+      "path": "battle/tug/coat-cream-still.webp",
+      "sha256": "d95045b5a14a906593eaad58c4101deb0151f460e8ca12a872c1ea3e42622685",
+      "bytes": 9730,
       "origin": "battle"
     },
     {
-      "path": "battle/tug-rope.webp",
-      "sha256": "ca173041a5caa5dc1655892caec03ea9922ff7c751c419fcaf676ff89b78859c",
-      "bytes": 16770,
+      "path": "battle/tug/coat-cream.webp",
+      "sha256": "9520ee0315359c71b286a36db088a34e77db1439da03f8d80a0cd6499d7122fc",
+      "bytes": 69662,
       "origin": "battle"
     },
     {
-      "path": "battle/tug-sweating.webp",
-      "sha256": "907e03eb46213de71dd1a7e0caf6213c056878b26c67b352cc49ad40caaac8dc",
-      "bytes": 23006,
+      "path": "battle/tug/coat-ink-still.webp",
+      "sha256": "c6c77d5b9ba76570ddc5460fbe50abaaee0b5bbc34cacb58caa13e2076bdfdd9",
+      "bytes": 10158,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-ink.webp",
+      "sha256": "d863a53dcebc6d6e1db65fbfa873b6160266238b54e52e8b180ab89678dd5ed4",
+      "bytes": 74580,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-night-still.webp",
+      "sha256": "fe3b954cbf985d5352609f9eccb258721ddb6bd526c2d90ec8a171b9d10af9df",
+      "bytes": 10534,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-night.webp",
+      "sha256": "0ce566f95c79435b572ec222f3817ca5d0a0c995e76ae56569831c492aaac419",
+      "bytes": 76954,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-sakura-still.webp",
+      "sha256": "7fde844cd46f302fd86227d6c9d160d15cf1cb91b293b385e98ea070e8c996ad",
+      "bytes": 10112,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-sakura.webp",
+      "sha256": "5152eb08744e3d07a5b9dbd556d70ce508535c0b3d7badc3327211ce5899c0c6",
+      "bytes": 71592,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-slate-still.webp",
+      "sha256": "2a2193a3ced73c7be09fe09bad7274762b8ee03f7b80ede42e5e406518c866db",
+      "bytes": 10140,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/coat-slate.webp",
+      "sha256": "ef1304c1162a8ac4a99b8e067c2c812db3cb65fd29d8a57b8c3701d7f3a04851",
+      "bytes": 74434,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/corgi-still.webp",
+      "sha256": "be2f857954cd566e32a06ca6e7ee591aaa01cc0dcca6308fb17c988d93c49d6f",
+      "bytes": 10524,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/corgi.webp",
+      "sha256": "c2c5c12e39f1aaaa16b2a3f4db285f392fbc95cfc49706a0b6990b9c9d0f0c75",
+      "bytes": 76694,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/rope.webp",
+      "sha256": "5cd9a96e085295656eb2b79921e5016d00cdb462906f637a0a80f75c9216d253",
+      "bytes": 5010,
       "origin": "battle"
     },
     {
@@ -739,6 +801,102 @@
       "origin": "fonts"
     },
     {
+      "path": "icons/icon-clock.webp",
+      "sha256": "2104395626f5c37392dbe7dc370e850bb0e603833149ec3239869a7078e64788",
+      "bytes": 6574,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-emote.webp",
+      "sha256": "ee79b4df11ff3f1678ca014c7b5b52696193f3ec4374bcab369135083a83b880",
+      "bytes": 7564,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-friends.webp",
+      "sha256": "f9d41b16837c4a6159aabe254b56b3e9e23965f8c85a9e94186a919fabb4f010",
+      "bytes": 7320,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-gear.webp",
+      "sha256": "7bf8f1d97c49578358d50cd563adeb0e0df55686ef2bc77562289ec3d14a13ff",
+      "bytes": 8540,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-history.webp",
+      "sha256": "597134a77cf80e330ccad9547b7b144663e681164ee0b642a050b5e8b7cb892e",
+      "bytes": 5792,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-lock.webp",
+      "sha256": "813e50a2ff73c318c955759dbe7921cabc16a9100cf8f9e7a05d957206455c6f",
+      "bytes": 5102,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-mail.webp",
+      "sha256": "32c8a0b201bd1623a7708e45d57fd210e1aefbb989358e5bd2a940e1722e33af",
+      "bytes": 3440,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-mic.webp",
+      "sha256": "f75b8d8e44917ccc60d64f21ce56c5d5ee1e8984324ecf3dad5a465c1c9a7a89",
+      "bytes": 6526,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-mission.webp",
+      "sha256": "0d25e3bdb3a5b3089757ad806f46c184a534e30a31030097d902c6f3eac50242",
+      "bytes": 4480,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-offline.webp",
+      "sha256": "c26f4a157ea5cc76a2abfdf72644a06e1562e90ce916ba1e51c8a420af97d783",
+      "bytes": 5900,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-pencil.webp",
+      "sha256": "fb1b784e8067c86331d45c609379f97e9fabd5d44174cb3d79c6fea0f6946513",
+      "bytes": 4422,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-search.webp",
+      "sha256": "91e84dccee0d7edb3eea9129d0b8db90097b2f0bb2c8404eb69ebe1ae00ee7ff",
+      "bytes": 5632,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-share.webp",
+      "sha256": "54664c6c0c580b4d0aac66a7752bcfbb72815856973634a899291686f385f6bd",
+      "bytes": 4998,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-spark.webp",
+      "sha256": "cdec74f30acf857364a8b4ebab8dc04573a119e78397dc64b6e172feb6ea0c90",
+      "bytes": 6444,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-wrench.webp",
+      "sha256": "3461b12cbe0b9ecca495e6507b8a557b930e205d869cbc26438795d18b4dd178",
+      "bytes": 5352,
+      "origin": "icons"
+    },
+    {
+      "path": "icons/icon-xp.webp",
+      "sha256": "253bbca08aaf3a0d784b25e5f1f47cd926abaf817163caf4ccd502733a7405e9",
+      "bytes": 5198,
+      "origin": "icons"
+    },
+    {
       "path": "loading/loading-01-corgi-stage.webp",
       "sha256": "4c6f8705ce7f40ceb503393a63c8d43fd15583b55505279fae9ed13230322aaa",
       "bytes": 93840,
@@ -1061,6 +1219,66 @@
       "sha256": "752de3664d20b97724262fcb1f4e7219ac070d0be104611cc7659f1b92506dff",
       "bytes": 59334,
       "origin": "r4"
+    },
+    {
+      "path": "r5/chest-repeat-closed.webp",
+      "sha256": "950d615d66e09b55eeed42dd923b78f9eed324eccbf884158a5a98a1fdba4094",
+      "bytes": 36252,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/chest-repeat-open.webp",
+      "sha256": "7662b519c2ce3aef4b4d2e517e6833ca7a866629590d9b423ebc932766369ccb",
+      "bytes": 39530,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/rank-step-1.webp",
+      "sha256": "5b80f209b69f347edef6c68d982ca56550f3a417f351a5c6d4683b318b1e5b0d",
+      "bytes": 4626,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/rank-step-2.webp",
+      "sha256": "d9127953b7356e2e14e0138877cba9e0ba902893000f2ae5c58acd50fe98d990",
+      "bytes": 5102,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/rank-step-3.webp",
+      "sha256": "2e3075a242fc20a6b91517c9bc92a11982c5525d2d16b7c5c1aad28370fcf9dd",
+      "bytes": 5274,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/rank-up-burst.webp",
+      "sha256": "2226f90c919dafd636f798afa4336ae4b943f65e317ecfd2ae0e13fd5ddbbd7d",
+      "bytes": 80190,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/season-frame-s2.webp",
+      "sha256": "2420c73a65ce890b79056ec58f96e23d7446bd46212affc6ae68972fec27fe00",
+      "bytes": 40520,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/season-plate-s2-left.webp",
+      "sha256": "a87b1b116494e1ac65f8c64e15afe8ce0b6f50416de1bc8b6297374e4f57f7bc",
+      "bytes": 4778,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/season-plate-s2-mid.webp",
+      "sha256": "b27448db3d86b63d0e579d062197209e6b6135bef00c66df75590ebaa67c47fb",
+      "bytes": 1068,
+      "origin": "r5"
+    },
+    {
+      "path": "r5/season-plate-s2-right.webp",
+      "sha256": "2acbd7a9083005c3ae08ab8435c102750353a71425df2838a95b2e7a4531c5c2",
+      "bytes": 15316,
+      "origin": "r5"
     },
     {
       "path": "round2/arena-friends-room.webp",

@@ -434,8 +434,6 @@ const track = StyleSheet.create({
     backgroundColor: '#1B2D4E',
     borderWidth: 2,
     borderColor: '#506A92',
-    borderBottomWidth: 6,
-    borderBottomColor: '#0D1729',
   },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body },
   bar: { height: 12, borderRadius: 6, backgroundColor: '#0A1322', overflow: 'hidden' },

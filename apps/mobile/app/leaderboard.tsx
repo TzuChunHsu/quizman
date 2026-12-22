@@ -1,3 +1,4 @@
+import { Segmented } from '../src/components/game';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 /** Seasonal ranked leaderboards per answer mode. The server remains authoritative for tier and position. */
 import { useQuery } from '@tanstack/react-query';
@@ -65,19 +66,13 @@ export default function Leaderboard() {
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.header}>
-            <View style={styles.selector} accessibilityLabel="作答方式">
-              {(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((key) => (
-                <Pressable
-                  key={key}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: mode === key }}
-                  onPress={() => setMode(key)}
-                  style={({ pressed }) => [styles.tab, mode === key && styles.tabSelected, pressed && styles.pressed]}
-                >
-                  <Text style={[styles.tabLabel, mode === key && styles.tabTextSelected]}>{labels[key]}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <Segmented
+              label="作答方式"
+              hideLabel
+              options={(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const).map((key) => ({ value: key, label: labels[key] }))}
+              value={mode}
+              onChange={setMode}
+            />
             <View style={styles.seasonHeader}>
               <Text accessibilityRole="header" style={styles.season}>
                 本季前 100 名
@@ -137,8 +132,14 @@ export default function Leaderboard() {
               <View style={styles.podium} accessibilityLabel="前三名">
                 {[1, 0, 2].map((i) => {
                   const e = top[i];
-                  if (!e) return <View key={i} style={{ flex: 1 }} />;
                   const h = i === 0 ? 96 : i === 1 ? 72 : 56;
+                  if (!e)
+                    return (
+                      <View key={i} style={styles.step}>
+                        <Text style={styles.stepName}>虛位以待</Text>
+                        <View style={[styles.block, { height: h, backgroundColor: '#22365A' }]} />
+                      </View>
+                    );
                   return (
                     <View
                       key={i}
@@ -198,27 +199,7 @@ const score = {
 const styles = StyleSheet.create({
   content: { paddingBottom: space.md },
   header: { gap: 10, marginBottom: 10 },
-  selector: {
-    flexDirection: 'row',
-    gap: 3,
-    padding: 4,
-    borderRadius: 9,
-    backgroundColor: score.surface,
-    borderWidth: 1,
-    borderColor: score.line,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 6,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabSelected: { backgroundColor: score.gold },
   tabLabel: { color: score.text, fontWeight: '800', fontSize: font.small, textAlign: 'center' },
-  tabTextSelected: { color: score.ink },
   pressed: { opacity: 0.84 },
   seasonHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 },
   season: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: font.lead, flex: 1 },

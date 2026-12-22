@@ -586,9 +586,9 @@ export function EmptyView({
 }) {
   const s = useStyles();
   return (
-    <View style={s.state}>
-      {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <CorgiArt pose="empty" size={80} />}
-      <Text style={s.stateText}>{text}</Text>
+    <View style={[s.state, s.emptyBox]}>
+      {glyph ? <Text style={{ fontSize: 32 }}>{glyph}</Text> : <CorgiArt pose="empty" size={150} />}
+      <Text style={[s.stateText, s.emptyText]}>{text}</Text>
       {action ? <Button kind="secondary" compact label={action.label} onPress={action.onPress} /> : null}
     </View>
   );
@@ -685,7 +685,6 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: palette.plaster,
       borderColor: palette.navy,
       borderRightWidth: 4,
-      borderBottomWidth: 4,
       transform: [{ rotate: '40deg' }],
     },
     bubbleTailFill: {
@@ -755,6 +754,13 @@ const useStyles = makeThemedStyles((palette) =>
     barFill: { height: '100%', borderRadius: 5 },
     state: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
     stateText: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 23 },
+    emptyBox: {
+      flexGrow: 1,
+      maxHeight: 340,
+      borderRadius: 24,
+      backgroundColor: 'rgba(27, 45, 78, 0.72)',
+    },
+    emptyText: { color: '#E3ECFA', fontFamily: DISPLAY_FONT, fontSize: font.lead, lineHeight: 26 },
     errorBox: {
       borderRadius: radius.tile,
       backgroundColor: palette.wrongSoft,

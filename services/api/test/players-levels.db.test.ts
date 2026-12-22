@@ -75,7 +75,30 @@ describe('level rewards', () => {
     const after = await wallet(p);
     expect(after.coins - before.coins).toBe(360);
     expect(after.gems - before.gems).toBe(10);
-    expect((await claim(p)).body.data).toEqual({ levels: [], coins: 0, gems: 0 });
+    expect((await claim(p)).body.data).toEqual({ levels: [], coins: 0, gems: 0, items: [] });
+  });
+
+  it('pays a level’s cosmetic once, also to a player who opened that level before it was published', async () => {
+    const p = await player();
+    await setLevel(p, 10);
+    const first = await claim(p);
+    expect(first.body.data).toMatchObject({ items: [] });
+    await publishSynthetic(
+      h,
+      {
+        releaseId: 'r-players-2',
+        seq: 2,
+        config: { flags: { friends: true }, xp: { itemRewards: ['frame_chalk'] } },
+      },
+      'r-players-1',
+    );
+    const track = await call(h, 'GET', '/v1/me/level-rewards', { token: p.tok });
+    expect(track.body.data.ready).toEqual([
+      expect.objectContaining({ level: 10, coins: 0, gems: 0, item: expect.objectContaining({ name: '粉筆框' }) }),
+    ]);
+    const [one, two] = await Promise.all([claim(p), claim(p)]);
+    expect([...one.body.data.items, ...two.body.data.items]).toEqual(['粉筆框']);
+    expect((await claim(p)).body.data).toEqual({ levels: [], coins: 0, gems: 0, items: [] });
   });
 
   it('keeps a guest’s gem level until an account is linked', async () => {

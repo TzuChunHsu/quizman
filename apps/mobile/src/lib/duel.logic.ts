@@ -115,14 +115,6 @@ export function runningDeadline(v: DuelView, userId: string): number | null {
   return v.turnStartedAt + (v.clocks[userId] ?? 0);
 }
 
-/** Clock text such as 0:58 or 0:05.4 under ten seconds. */
-export function clockText(ms: number): string {
-  const left = Math.max(0, ms);
-  if (left < 10_000) return `0:0${(Math.floor(left / 100) / 10).toFixed(1)}`;
-  const s = Math.ceil(left / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
 const secs = (ms: number) => `${Math.round(ms / 100) / 10} 秒`;
 
 /** One ticker line per event, in Traditional Chinese; null for events the screen already shows. */

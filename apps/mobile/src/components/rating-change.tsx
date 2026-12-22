@@ -2,6 +2,7 @@
  * What one ranked match did to the player's place: the badge, the points gained or lost with every reason, and the
  * bar moving from the old place to the new one. All values are the server's receipt.
  */
+import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import {
@@ -13,6 +14,7 @@ import {
   signed,
   type RatingReceipt,
 } from '../lib/ranked-result.logic';
+import { RANK_STEP, RANK_UP_BURST } from '../lib/brand-art';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { DISPLAY_FONT, font } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
@@ -57,9 +59,16 @@ export function RatingChange({ rating }: { rating: RatingReceipt }) {
         accessible
         accessibilityLabel={`排位積分 ${signed(delta)}，現在 ${after.rating} 分，${rankMoveText(rating)}`}
       >
-        <Animated.View style={{ transform: [{ scale: pop }] }}>
-          <RankBadge tier={after.tier} size={84} />
-        </Animated.View>
+        <View>
+          {up ? (
+            <Animated.View style={[s.burst, { opacity: pop, transform: [{ scale: pop }] }]} pointerEvents="none">
+              <Image source={RANK_UP_BURST} style={{ width: 190, height: 190 }} accessible={false} />
+            </Animated.View>
+          ) : null}
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            <RankPlaceBadge tier={after.tier} division={after.division} size={84} />
+          </Animated.View>
+        </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[s.place, up && { color: '#FFD04F' }]} numberOfLines={1} adjustsFontSizeToFit>
             {rankMoveText(rating)}
@@ -105,26 +114,28 @@ export function RatingChange({ rating }: { rating: RatingReceipt }) {
 
 /** The badge with its division under it. */
 export function RankPlaceBadge({ tier, division, size }: { tier: string; division?: 1 | 2 | 3 | null; size: number }) {
-  const step = rankName(tier, division).split(' ')[1];
   return (
     <View style={{ alignItems: 'center' }}>
       <RankBadge tier={tier} size={size} />
-      {step ? (
-        <View style={[s.step, { marginTop: -size * 0.14 }]}>
-          <Text allowFontScaling={false} style={[s.stepText, { fontSize: Math.max(10, Math.round(size * 0.19)) }]}>
-            {step}
-          </Text>
-        </View>
+      {division ? (
+        <Image
+          source={RANK_STEP[division]}
+          style={{ width: size * 0.62, height: size * 0.3, marginTop: -size * 0.16 }}
+          contentFit="contain"
+          accessibilityLabel={rankName(tier, division)}
+        />
       ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  burst: { position: 'absolute', left: -53, top: -50 },
   card: {
     gap: 12,
     padding: 14,
     borderRadius: 20,
+    overflow: 'hidden',
     backgroundColor: '#0D182B',
     borderWidth: 2,
     borderColor: '#2B3E5E',
@@ -151,6 +162,4 @@ const s = StyleSheet.create({
   },
   lineLabel: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
   linePoints: { color: '#7BE08A', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
-  step: { paddingHorizontal: 7, borderRadius: 8, backgroundColor: '#0D182B', borderWidth: 1.5, borderColor: '#FFC93C' },
-  stepText: { color: '#FFE27A', fontFamily: DISPLAY_FONT },
 });

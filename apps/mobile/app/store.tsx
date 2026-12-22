@@ -220,7 +220,6 @@ export default function StoreScreen() {
     <Floor>
       <ScrollView contentContainerStyle={[styles.page, contentColumn]}>
         <View style={{ gap: 4 }}>
-          <Text style={styles.h1}>儲值與禮包</Text>
           <Body muted small>
             {names.gems}只用在外觀和復活，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。
           </Body>
@@ -376,7 +375,6 @@ function Perk({ text }: { text: string }) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     page: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
-    h1: { color: palette.ink, fontSize: font.display, fontWeight: '800' },
     h2: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
     kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
     section: { color: palette.ink, fontSize: font.lead, fontWeight: '800', marginTop: space.sm },

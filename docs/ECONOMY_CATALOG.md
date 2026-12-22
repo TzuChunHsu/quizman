@@ -90,6 +90,18 @@ The heavy profile sits at the limit. If the catalog does not grow each season, l
 | Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                            |
 | Ranked season           | by the highest tier reached, see below                                                                           |
 
+### Level rewards (`xp`)
+
+Every level pays 40 柯基幣 and every fifth level 200 with 10 汪鑽. Every tenth level (`itemEvery`) also pays a tug-of-war
+corgi that is never sold (`itemRewards`): level 10 藍灰柯基, level 20 奶油柯基, level 30 星夜柯基. A player who is
+already past a level gets its corgi the next time they open level rewards.
+
+### Tug-of-war animals
+
+23 products: three corgi coats that can be published now and 20 animals waiting for art. Common 600 and rare 1,800
+柯基幣, epic 280 汪鑽. Publishing all of them adds about 20,400 柯基幣 of goods, about 40% of the catalog today, so
+release them in groups (for example five a month) rather than at once.
+
 ### Ranked season rewards (`rewards.season`)
 
 One reward per player and season, for the better of the two answer modes, after at least 10 games. The highest tier
