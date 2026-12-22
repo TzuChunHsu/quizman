@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { Image } from 'expo-image';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -213,9 +213,11 @@ function AuthGate() {
     };
   }, [setSignedIn, setMe]);
 
+  const leaving = useRef(false);
   useEffect(() => {
     if (!authReady) return;
     const onWelcome = segments[0] === 'welcome';
+    if (!onWelcome || !signedIn) leaving.current = false;
     // Do not surprise someone who arrived via a match, friend or invite deep link.
     if (signedIn && !onWelcome && pathname !== '/') loginSupply.consume();
     if (!signedIn && !onWelcome) {
@@ -227,7 +229,9 @@ function AuthGate() {
       if (friend) usePendingFriendCode.getState().set(friend);
       router.replace('/welcome');
     }
-    if (signedIn && onWelcome) {
+    if (signedIn && onWelcome && !leaving.current) {
+      // this effect can run again before the page has changed
+      leaving.current = true;
       const pending = usePendingInvite.getState();
       const href = pendingInviteHref(pending.p, Date.now());
       pending.set(null);
@@ -235,7 +239,9 @@ function AuthGate() {
       const friendHref = pendingFriendCodeHref(friend.p, Date.now());
       friend.set(null);
       if (href || friendHref) loginSupply.consume();
-      router.replace(href ?? friendHref ?? '/');
+      // the lobby can already be under the welcome page: go back to it, since a second copy would ask everything twice
+      if (href || friendHref) router.replace((href ?? friendHref)!);
+      else router.dismissTo('/');
     }
   }, [authReady, signedIn, segments, router, inviteParams, pathname]);
 
