@@ -239,3 +239,11 @@ expo, react and react-native only. It wraps Apple Speech (`SFSpeechRecognizer`) 
 config plugin adds `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` and `RECORD_AUDIO` with
 zh-TW texts in `app.json`. QuizMan never records or stores audio; recognition is the platform's. Alternatives: the
 keyboard's own microphone (no button, no permission; the Owner chose the button), a hand-written Expo module.
+
+## 2026-12-22 · plist override (GHSA-rwwr-mcmf-whxp)
+
+OSV-Scanner reports the advisory (8.7) for `plist` 3.1.1, reached through `expo-sharing` → `@expo/config-plugins` →
+`xcode` → `simple-plist`. It is a build-time tool and not in the app bundle. `apps/mobile/package.json` overrides it to
+5.0.1, the version the scanner lists as fixed. 5.x is an ES module: `require()` of it needs Node 22.12 or later, which
+CI uses. A parse and stringify round trip through `simple-plist` and loading `xcode` were checked. Remove the override
+when `simple-plist` moves to a fixed version.
