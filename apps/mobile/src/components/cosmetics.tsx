@@ -57,7 +57,8 @@ export function CosmeticImage({
       onError={() => {
         if (remote) setFailed((prev) => (prev.includes(remote.uri) ? prev : [...prev, remote.uri]));
       }}
-      source={local ?? { uri: remote!.uri, cacheKey: remote!.uri }}
+      // an animal ships with the app, but newer art from the CMS wins
+      source={local !== null && !(type === 'tug_pet' && remote) ? local : { uri: remote!.uri, cacheKey: remote!.uri }}
       style={StyleSheet.absoluteFill}
       recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"

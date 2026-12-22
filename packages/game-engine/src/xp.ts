@@ -43,8 +43,20 @@ export const DEFAULT_XP_RULES: XpRules = {
   milestoneCoins: 200,
   milestoneGems: 10,
   levelCoins: 40,
-  itemEvery: 10,
-  itemRewards: ['tug-pet-shiba', 'tug-pet-leopard-cat', 'tug-pet-black-bear'],
+  // animals and titles in turn, never more than three levels apart up to level 30
+  itemEvery: 3,
+  itemRewards: [
+    'tug-pet-shiba',
+    'title-rookie-star',
+    'tug-pet-leopard-cat',
+    'title-chest-hunter',
+    'tug-pet-black-bear',
+    'title-stage-regular',
+    'tug-pet-otter',
+    'title-quiz-veteran',
+    'tug-pet-red-panda',
+    'title-living-legend',
+  ],
 };
 
 /** XP required to go from level L to L+1 = base + step×(L−1). */

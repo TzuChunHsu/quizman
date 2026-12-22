@@ -118,8 +118,8 @@ export const AI_AUTO_REVIEWER = 'AI 自動上架';
 /** ADR 0038: the AI-questions switch as the CMS config overrides hold it (cfg = {group: overrides}); default off. */
 export const aiQuestionsLive = (cfg) => cfg?.flags?.aiQuestionsLive === true;
 
-/** ADR 0039: whether approved AI multiple-choice questions may be ranked; never without aiQuestionsLive. */
-export const aiQuestionsRanked = (cfg) => aiQuestionsLive(cfg) && cfg?.flags?.aiQuestionsRanked === true;
+/** ADR 0039: whether approved AI multiple-choice questions may be ranked; never without aiQuestionsLive. On unless switched off. */
+export const aiQuestionsRanked = (cfg) => aiQuestionsLive(cfg) && cfg?.flags?.aiQuestionsRanked !== false;
 
 /**
  * Questions a release may carry: approved HUMAN ones, plus approved AI_DRAFT ones while the switch is on, so turning

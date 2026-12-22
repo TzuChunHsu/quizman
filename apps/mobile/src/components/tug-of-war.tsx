@@ -7,11 +7,10 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { STAGE_DEFAULT } from '../lib/battle-art';
 import { ropeShare } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { RANK_UP_BURST } from '../lib/brand-art';
-import { ROPE_STRIP, TUG_ROPE, tugPet, type TugPet } from '../lib/tug-pets';
+import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, tugPet, tugPit, type TugPet } from '../lib/tug-pets';
 import { hitTug, ropeSegments, stepTug, TUG_START, tugPose, type TugPhase, type TugWorld } from '../lib/tug.logic';
 import { DISPLAY_FONT } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
@@ -19,6 +18,9 @@ import { useArenaMotion } from './ArenaMotion';
 export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3 };
 
 const FRAME_MS = 42;
+/** the rope is drawn thicker than in the art, with a dark edge, so it reads on every ground and on small screens */
+const ROPE_SCALE = 1.75;
+const ROPE_EDGE = 1.3;
 /** the ground line of every pose, as a share of the pose */
 const FEET = 462 / 512;
 
@@ -52,6 +54,7 @@ export function TugOfWar({
   height = 104,
   outfit,
   rivalOutfit,
+  ground = '',
 }: {
   mine: number;
   theirs: number;
@@ -65,6 +68,8 @@ export function TugOfWar({
   height?: number;
   outfit?: EquipmentArt;
   rivalOutfit?: EquipmentArt;
+  /** picks the painted ground; pass the match id */
+  ground?: string;
 }) {
   const motion = useArenaMotion();
   const [width, setWidth] = useState(0);
@@ -108,13 +113,13 @@ export function TugOfWar({
   const poses = [tugPose('mine', now, phase, hot), tugPose('theirs', now, phase, hot)] as const;
   const grips = [pets[0].grip[poses[0]] ?? HOLD, pets[1].grip[poses[1]] ?? HOLD] as const;
   // the rope's length never changes, so the animals follow the knot
-  const half = Math.max(24, Math.min(190, width / 2 - 2 - size * 0.76));
+  const half = Math.max(24, Math.min(190, width / 2 - 2 - size * 0.76, ROPE_STRIP.width * ROPE_SCALE * size * 0.49));
   const knot = { x: width / 2 + now.x, y: 0 };
   const a = { x: knot.x - half, y: top + grips[0].y * size };
   const b = { x: knot.x + half, y: top + grips[1].y * size };
   knot.y = (a.y + b.y) / 2;
-  const thick = ROPE_STRIP.height * size;
-  const strip = ROPE_STRIP.width * size;
+  const thick = ROPE_STRIP.height * size * ROPE_SCALE;
+  const strip = ROPE_STRIP.width * size * ROPE_SCALE;
   const rope = ropeSegments(a, b, {
     shake: moving ? now.shake + (heave ? 0.5 : 0) : 0,
     sag: phase === 'ready' ? 7 : 0,
@@ -122,6 +127,7 @@ export function TugOfWar({
   });
   const flash = strength > 1 && phase === 'result' ? Math.max(0, 1 - now.since / 0.7) : 0;
   const glow = height * 1.5;
+  const bow = height * 0.5;
   const heat = tenths >= 20 ? '#FF6A3C' : hot ? '#FFB84A' : null;
   return (
     <View
@@ -133,20 +139,34 @@ export function TugOfWar({
       testID="tug-of-war"
     >
       <Image
-        source={STAGE_DEFAULT}
-        style={styles.back}
+        source={tugPit(ground)}
+        style={StyleSheet.absoluteFill}
         contentFit="cover"
         contentPosition="bottom"
         accessible={false}
       />
+      <View style={[StyleSheet.absoluteFill, styles.shade]} />
       <View style={[styles.half, styles.halfMine]} />
       <View style={[styles.half, styles.halfRival]} />
-      <View style={[styles.floor, { height: height * 0.24 }]} />
       <View style={[styles.line, { height: height * 0.24 }]} />
       {width > 0 ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Paws at={a.x - grips[0].x * size + size * 0.16} way={-1} top={height * 0.93} w={now} on={poses[0] === 5} />
           <Paws at={b.x + grips[1].x * size - size * 0.16} way={1} top={height * 0.93} w={now} on={poses[1] === 5} />
+          {rope.map((p, i) => (
+            <View
+              key={`edge-${i}`}
+              style={{
+                position: 'absolute',
+                left: p.left - 1,
+                top: p.top - thick / 2 - ROPE_EDGE,
+                width: p.length + 2,
+                height: thick + ROPE_EDGE * 2,
+                backgroundColor: '#2A1405',
+                transform: [{ rotate: `${p.turn}deg` }],
+              }}
+            />
+          ))}
           {rope.map((p, i) => (
             <View
               key={i}
@@ -175,19 +195,21 @@ export function TugOfWar({
           <View style={{ position: 'absolute', left: b.x - (1 - grips[1].x) * size, top }}>
             <PetPose pet={pets[1]} pose={poses[1]} size={size} mirror />
           </View>
-          <View
-            style={[
-              styles.flag,
-              {
-                left: knot.x - 6,
-                top: knot.y - thick * 0.7,
-                transform: [{ rotate: `${Math.max(-26, Math.min(26, -now.v * 0.28))}deg` }],
-              },
-            ]}
-          >
-            <View style={[styles.knot, { height: thick * 1.4 }]} />
-            <View style={[styles.ribbon, { height: height * 0.2 }]} />
-          </View>
+          <Image
+            source={TUG_RIBBON}
+            style={{
+              position: 'absolute',
+              left: knot.x - bow / 4,
+              top: knot.y - bow / 8,
+              width: bow / 2,
+              height: bow,
+              transformOrigin: 'top',
+              transform: [{ rotate: `${Math.max(-26, Math.min(26, -now.v * 0.28))}deg` }],
+            }}
+            contentFit="fill"
+            transition={0}
+            accessible={false}
+          />
           {flash > 0 ? (
             <View
               style={{
@@ -213,37 +235,41 @@ export function TugOfWar({
 }
 const HOLD = { x: 0.76, y: 0.5 };
 
-/** Little clouds under an animal that is being dragged. */
+/** A puff of dust under the paws of an animal that is being dragged. */
 function Paws({ at, way, top, w, on }: { at: number; way: 1 | -1; top: number; w: TugWorld; on: boolean }) {
   if (!on) return null;
-  return [0, 1, 2].map((i) => {
-    const age = (w.t * 2.2 + i / 3) % 1;
-    const size = 7 + age * 14;
-    return (
-      <View
-        key={i}
-        style={{
-          position: 'absolute',
-          left: at + way * age * 22 - size / 2,
-          top: top - age * 12 - size / 2,
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: '#E9D9BC',
-          opacity: (1 - age) * 0.5,
-        }}
+  const size = 34;
+  const frame = Math.floor((w.t * 11) % 6);
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: at - size / 2,
+        top: top - size * 0.92,
+        width: size,
+        height: size,
+        overflow: 'hidden',
+        transform: [{ scaleX: -way }],
+      }}
+    >
+      <Image
+        source={TUG_DUST}
+        style={{ position: 'absolute', left: -frame * size, top: 0, width: size * 6, height: size }}
+        contentFit="fill"
+        transition={0}
+        accessible={false}
       />
-    );
-  });
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   pit: { borderRadius: 16, overflow: 'hidden', borderWidth: 1.5, borderColor: '#48628C', backgroundColor: '#1A2A47' },
-  back: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 260 },
+  // the painted ground steps back, so the animals and the rope stand out
+  shade: { backgroundColor: 'rgba(8, 14, 28, 0.3)' },
   half: { position: 'absolute', top: 0, bottom: 0, width: '50%' },
-  halfMine: { left: 0, backgroundColor: 'rgba(196, 84, 58, 0.34)' },
-  halfRival: { right: 0, backgroundColor: 'rgba(62, 120, 214, 0.36)' },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8, 14, 28, 0.34)' },
+  halfMine: { left: 0, backgroundColor: 'rgba(196, 84, 58, 0.2)' },
+  halfRival: { right: 0, backgroundColor: 'rgba(62, 120, 214, 0.24)' },
   line: {
     position: 'absolute',
     bottom: 0,
@@ -252,9 +278,6 @@ const styles = StyleSheet.create({
     marginLeft: -2,
     backgroundColor: '#FFFFFFB8',
   },
-  flag: { position: 'absolute', width: 12, alignItems: 'center', transformOrigin: 'top' },
-  knot: { width: 9, borderRadius: 4, backgroundColor: '#FFD98A', borderWidth: 1, borderColor: '#6B3D10' },
-  ribbon: { width: 8, backgroundColor: '#D9472F', borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
   hot: {
     position: 'absolute',
     top: 5,

@@ -67,7 +67,7 @@ export function ClockTag({
         <View style={[s.row, side === 'blue' && { flexDirection: 'row-reverse' }]}>
           <PlayerFace outfit={outfit} size={compact ? 34 : 46} />
           <View style={[s.copy, side === 'blue' && { alignItems: 'flex-end' }]}>
-            <Text style={s.name} numberOfLines={1}>
+            <Text style={[s.name, compact && s.nameCompact]} numberOfLines={compact ? 2 : 1}>
               {name}
             </Text>
             {compact ? null : <TitleChip outfit={outfit} small />}
@@ -103,12 +103,12 @@ function Seconds({
     <Pop event={urgent ? seconds : undefined}>
       <View style={[s.plaque, urgent && { backgroundColor: '#C8371F' }]}>
         <Text
-          style={[s.seconds, compact && { fontSize: 19, lineHeight: 25 }, on && !urgent && { color: '#FFD75A' }]}
+          style={[s.seconds, compact && (out ? s.outWord : s.secondsCompact), on && !urgent && { color: '#FFD75A' }]}
           allowFontScaling={false}
         >
           {out ?? seconds}
         </Text>
-        {out ? null : <Text style={s.unit}>秒</Text>}
+        {out || compact ? null : <Text style={s.unit}>秒</Text>}
       </View>
     </Pop>
   );
@@ -130,6 +130,9 @@ const s = StyleSheet.create({
     textShadowColor: '#000000AA',
     textShadowRadius: 3,
   },
+  nameCompact: { fontSize: 13, lineHeight: 16 },
+  secondsCompact: { fontSize: 20, lineHeight: 26 },
+  outWord: { fontSize: 13, lineHeight: 24 },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   plaque: {
     flexDirection: 'row',

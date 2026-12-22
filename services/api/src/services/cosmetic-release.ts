@@ -25,6 +25,7 @@ import {
   resolveRender,
   variantBudget,
   variantSpec,
+  TUG_PETS,
 } from '@ka/shared';
 import { z } from 'zod';
 import type { MediaStore } from '../deps';
@@ -273,9 +274,10 @@ export async function cosmeticStoreReview(
     for (const c of clash) errors.push(`cosmetic ${c.asset_id} v${c.version}: version number already used`);
   }
 
-  // an animal without a sprite would look like the corgi everyone has
+  // the app ships these animals; any other one without a sprite would look like the corgi everyone has
+  const shipped = new Set(TUG_PETS.map(([key]) => `tug_pet-${key}`));
   for (const s of m.shopItems)
-    if (s.type === 'tug_pet' && !s.assetVersionId && sellable(s, opts.now))
+    if (s.type === 'tug_pet' && !s.assetVersionId && !shipped.has(s.assetId ?? '') && sellable(s, opts.now))
       errors.push(`shop ${s.itemId}: this tug-of-war animal has no art yet and cannot be published`);
 
   const sellableVersions = [

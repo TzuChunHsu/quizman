@@ -88,7 +88,7 @@ describe('level rewards', () => {
       {
         releaseId: 'r-players-2',
         seq: 2,
-        config: { flags: { friends: true }, xp: { itemRewards: ['frame_chalk'] } },
+        config: { flags: { friends: true }, xp: { itemEvery: 10, itemRewards: ['frame_chalk'] } },
       },
       'r-players-1',
     );

@@ -6,6 +6,7 @@
  */
 import { DEFAULT_XP_RULES } from '@ka/game-engine';
 import { TUG_PETS } from './cosmetics/tug-pets';
+import { DEFAULT_STORE_PRODUCTS } from './config/schema';
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
 
@@ -116,6 +117,23 @@ export interface SeedTitle {
  * events, codes, mail, the starter pack and referrals. Each has a rarity and a badge icon (asset id = its id).
  */
 export const TITLE_CATALOG: readonly SeedTitle[] = [
+  // level rewards (config xp.itemRewards)
+  { id: 'title-rookie-star', name: '出道新星', rarity: 'common', acquisition: ['LEVEL'], description: '等級 6 的獎勵' },
+  {
+    id: 'title-stage-regular',
+    name: '舞台常客',
+    rarity: 'rare',
+    acquisition: ['LEVEL'],
+    description: '等級 18 的獎勵',
+  },
+  {
+    id: 'title-quiz-veteran',
+    name: '答題老江湖',
+    rarity: 'epic',
+    acquisition: ['LEVEL'],
+    description: '等級 24 的獎勵',
+  },
+  { id: 'title-living-legend', name: '活傳說', rarity: 'epic', acquisition: ['LEVEL'], description: '等級 30 的獎勵' },
   {
     id: 'title-chest-hunter',
     name: '寶藏獵人',
@@ -357,6 +375,9 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
 /** Level rewards (config xp.itemRewards): never sold, granted when the player opens that level. */
 export const LEVEL_ITEMS: readonly string[] = DEFAULT_XP_RULES.itemRewards;
 
+/** Animals that only come with a store product (config shop.products): 首儲大禮包 and 俱樂部月卡. */
+export const PACK_ONLY_ITEMS: readonly string[] = ['tug-pet-golden', 'tug-pet-cat-tuxedo'];
+
 /** Ranked season rewards (config rewards.season): never sold, granted when a season reward is opened. */
 export const SEASON_ITEMS = [
   {
@@ -563,6 +584,7 @@ export function shopTerms(
   priceOf: (id: string) => SeedPrice | null,
 ): Record<string, unknown> {
   if (LEVEL_ITEMS.includes(item.id)) return { unlock_only: true, acquisition: ['LEVEL'] };
+  if (PACK_ONLY_ITEMS.includes(item.id)) return { unlock_only: true, acquisition: ['STARTER_PACK'] };
   if (SEASON_ITEMS.some((x) => x.id === item.id)) return { unlock_only: true, acquisition: ['SEASON'] };
   if (FREE_DEFAULT_ITEMS.includes(item.id)) return { is_default: true, price: null, currency: null };
   const extra = EXTRA_CHANNELS[item.id] ?? [];
@@ -667,7 +689,7 @@ export const LAUNCH_ANNOUNCEMENTS: readonly Record<string, unknown>[] = [
 
 export function buildCatalogSeed(current: SeedFile, achievements: readonly AchievementDef[]): SeedFile {
   const kept = current.items.filter(
-    (r) => r.collection !== 'ka_achievements' && r.collection !== 'ka_missions' && r.collection !== 'ka_announcements',
+    (r) => !['ka_achievements', 'ka_missions', 'ka_announcements', 'ka_store_products'].includes(r.collection),
   );
   const shopIds = new Set(kept.filter((r) => r.collection === 'ka_shop_items').map((r) => String(r.item.id)));
   const titleRows = TITLE_CATALOG.filter((t) => !shopIds.has(t.id)).map((t, i) => ({
@@ -730,6 +752,8 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
     items.push({
       collection: 'ka_achievements',
       source: 'catalog-seed',
+      // drafts created before every achievement paid something get their reward
+      fill: Object.keys(reward(a.reward)),
       item: {
         id: a.id,
         version: a.version,
@@ -766,6 +790,29 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
         status: 'draft',
       },
     });
+  DEFAULT_STORE_PRODUCTS.forEach((p, i) =>
+    items.push({
+      collection: 'ka_store_products',
+      source: 'catalog-seed',
+      item: {
+        id: p.productId,
+        kind: p.kind,
+        label: p.label,
+        note: p.note,
+        gems: p.gems,
+        bonus_gems: p.bonusGems,
+        coins: p.coins,
+        credits: p.credits,
+        items: [...p.itemIds],
+        pass_days: p.passDays,
+        purchase_limit: p.purchaseLimit,
+        ref_twd: p.refTwd,
+        recommended: p.productId === 'quizman.gems.600',
+        sort: (i + 1) * 10,
+        status: 'draft',
+      },
+    }),
+  );
   for (const a of LAUNCH_ANNOUNCEMENTS)
     items.push({ collection: 'ka_announcements', source: 'catalog-seed', item: { ...a } });
   return { note: current.note, items };

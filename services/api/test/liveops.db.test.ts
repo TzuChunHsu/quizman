@@ -318,11 +318,12 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     const { id, tok } = await player();
     expect((await buy(id, 'quizman.club.30d', 'club-1')).body.data.status).toBe('PROCESSED');
     let lo = await call(h, 'GET', '/v1/liveops', { token: tok });
-    expect(lo.body.data.clubPass).toMatchObject({ active: true, dailyGems: 12, dailyClaimed: false });
+    expect(lo.body.data.clubPass).toMatchObject({ active: true, dailyGems: 30, dailyCoins: 100, dailyClaimed: false });
     const k = idemKey('d');
     await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: k });
     await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: idemKey('d2') });
-    expect((await wallet(tok)).gems).toBe(112);
+    // 100 from the SKU, 200 extra and 30 for today, which pays once
+    expect(await wallet(tok)).toMatchObject({ gems: 330, coins: 100 });
     // ticket path works with provider 'none'
     const t = await watch(tok, 'shopFreeCoins', undefined, true);
     expect(t.status, JSON.stringify(t.body.error)).toBe(201);
@@ -333,7 +334,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     // 靈感 natural cap is 15 while the pass is active
     const me = await call(h, 'GET', '/v1/me', { token: tok });
     expect(me.body.data.credits.freeCap ?? me.body.data.credits.cap ?? 15).toBe(15);
-    // refund: pass ends, 100 + 12 gems reversed
+    // refund: the pass ends and all its 汪鑽 and 柯基幣 go back (the 40 are from the ad ticket)
     const rf = await rc({
       id: 'ev-club-refund',
       type: 'REFUND',
@@ -344,7 +345,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
       store: 'APP_STORE',
     });
     expect(rf.body.data.status).toBe('PROCESSED');
-    expect((await wallet(tok)).gems).toBe(0);
+    expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 40 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
   });
@@ -354,14 +355,15 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     await buy(id, 'quizman.starter.icebreaker', 'st-1');
     const second = await buy(id, 'quizman.starter.icebreaker', 'st-2');
     expect(second.body.data.detail).toBe('over purchase limit: gems only');
-    expect((await wallet(tok)).gems).toBe(300);
+    // 150 + 150 extra + 3000 柯基幣 the first time, 150 the second
+    expect(await wallet(tok)).toMatchObject({ gems: 450, coins: 3000 });
     const inv =
       await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
     expect(inv.length).toBe(1);
     const grants = await h.admin<{ over_limit: boolean; credits: number }[]>`
       SELECT over_limit, credits FROM economy.store_grants WHERE user_id = ${id} ORDER BY created_at, store_transaction_id`;
     expect(grants.map((g) => [g.over_limit, g.credits])).toEqual([
-      [false, 10],
+      [false, 15],
       [true, 0],
     ]);
   });
@@ -383,6 +385,10 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
                                                           asset_id, available_to)
                   VALUES (${rel}, 'frame-geo-neon-corgi', 'frame', '幾何霓虹柯基', 'epic', 'gems', 300,
                           'frame-geo-neon-corgi', '2026-01-01T00:00:00Z')`;
+    expect(await packs(tok)).not.toContain('quizman.starter.icebreaker'); // two of its three items are still missing
+    await h.admin`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, rarity, asset_id, unlock_only)
+                  VALUES (${rel}, 'tug-pet-golden', 'tug_pet', '黃金獵犬', 'rare', 'tug_pet-golden', true),
+                         (${rel}, 'title-quiz-buddy', 'title', '考考你好夥伴', 'rare', 'title-quiz-buddy', true)`;
     expect(await packs(tok)).toContain('quizman.starter.icebreaker');
     const shopItems = async () =>
       ((await call(h, 'GET', '/v1/shop', { token: tok })).body.data.items as { itemId: string; owned: boolean }[]).find(
@@ -399,7 +405,42 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     });
     expect(q.status).toBeGreaterThanOrEqual(400);
     await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.starter.icebreaker'`;
-    await h.admin`DELETE FROM content.release_shop_items WHERE release_id = ${rel} AND item_id = 'frame-geo-neon-corgi'`;
+    await h.admin`DELETE FROM content.release_shop_items WHERE release_id = ${rel} AND item_id IN ('frame-geo-neon-corgi', 'tug-pet-golden', 'title-quiz-buddy')`;
+  });
+
+  it('doubles the first purchase of a gem pack, keeps it on sale after that, and a refund takes the double back', async () => {
+    for (const platform of ['app_store', 'play_store'])
+      await h.admin`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release)
+                    VALUES (${platform}, 'quizman.gems.330', 330, 'r-live-1') ON CONFLICT DO NOTHING`;
+    const [{ release_id: rel } = { release_id: '' }] = await h.admin<{ release_id: string }[]>`
+      SELECT release_id FROM content.active_release WHERE id = 1`;
+    await h.admin`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible)
+                  VALUES (${rel}, 'app_store', 'quizman.gems.330', 330, true) ON CONFLICT DO NOTHING`;
+    const { id, tok } = await player();
+    const pack = async () =>
+      (
+        (await call(h, 'GET', '/v1/shop', { token: tok })).body.data.gemPacks as {
+          product_id: string;
+          extras: { bonusGems: number };
+        }[]
+      ).find((p) => p.product_id === 'quizman.gems.330');
+    expect((await pack())?.extras.bonusGems).toBe(330);
+    await buy(id, 'quizman.gems.330', 'gp-1');
+    expect((await wallet(tok)).gems).toBe(660);
+    expect((await pack())?.extras.bonusGems).toBe(0);
+    await buy(id, 'quizman.gems.330', 'gp-2');
+    expect((await wallet(tok)).gems).toBe(990);
+    await rc({
+      id: 'ev-gp-1-refund',
+      type: 'REFUND',
+      app_user_id: id,
+      product_id: 'quizman.gems.330',
+      transaction_id: 'gp-1',
+      environment: 'SANDBOX',
+      store: 'APP_STORE',
+    });
+    expect((await wallet(tok)).gems).toBe(330);
+    await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.gems.330'`;
   });
 
   it('starter pack: buy → refund → buy again grants gems only, the frame stays and the pack stays sold out (D2)', async () => {
@@ -428,7 +469,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
       SELECT over_limit, credits, reversed_at IS NOT NULL AS refunded FROM economy.store_grants
       WHERE user_id = ${id} ORDER BY created_at, store_transaction_id`;
     expect(grants.map((g) => [g.over_limit, g.credits, g.refunded])).toEqual([
-      [false, 10, true],
+      [false, 15, true],
       [true, 0, false],
     ]);
     const inv =

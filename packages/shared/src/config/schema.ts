@@ -520,6 +520,9 @@ export const IapSchema = z.strictObject({
   provider: z.enum(IAP_PROVIDERS),
 });
 
+export const STORE_PRODUCT_KINDS = ['STARTER', 'CLUB_PASS', 'GEM_PACK', 'BUNDLE'] as const;
+export type StoreProductKind = (typeof STORE_PRODUCT_KINDS)[number];
+
 export const ShopSchema = z.strictObject({
   quoteTtlMs: ms(15, 120),
   ads: AdsSchema,
@@ -527,6 +530,8 @@ export const ShopSchema = z.strictObject({
   /** QuizMan 俱樂部月卡: a non-renewing 30-day pass sold as a store product (grants on the SKU row) */
   clubPass: z.strictObject({
     dailyGems: int(0, 100),
+    /** 柯基幣 paid with each day's 汪鑽; the default lets older releases keep loading */
+    dailyCoins: int(0, 1000).default(0),
     sparksCapBonus: int(0, 20),
     adFreeTicketsPerDay: int(0, 10),
   }),
@@ -534,21 +539,30 @@ export const ShopSchema = z.strictObject({
    * Store products that grant more than 汪鑽. The 汪鑽 part of every store product comes from the SKU mapping
    * (ka_store_skus, append-only history); a product listed here also grants these extras, once per store transaction,
    * recorded in economy.store_grants. Product ids must match App Store Connect / Play Console (not set up yet).
+   * The CMS collection ka_store_products is the form for this list; approved rows there replace it in a release.
    */
   products: z
     .array(
       z.strictObject({
         productId: z.string().regex(/^[A-Za-z0-9._-]{3,100}$/),
-        kind: z.enum(['STARTER', 'CLUB_PASS']),
+        /** GEM_PACK: a plain pack whose extras are its first-purchase bonus; BUNDLE: a limited pack with cosmetics */
+        kind: z.enum(STORE_PRODUCT_KINDS),
         label: z.string().min(1).max(30),
+        /** one short line under the name */
+        note: z.string().max(40).default(''),
         credits: int(0, 50),
-        itemIds: z.array(z.string().regex(/^[a-z0-9_-]{3,60}$/)).max(5),
+        /** 汪鑽 on top of the SKU's own, within the purchase limit */
+        bonusGems: int(0, 10_000).default(0),
+        coins: int(0, 50_000).default(0),
+        /** reference price in NT$, shown until the store answers with its own price; 0 = not shown */
+        refTwd: int(0, 30_000).default(0),
+        itemIds: z.array(z.string().regex(/^[a-z0-9_-]{3,60}$/)).max(8),
         passDays: int(0, 90),
-        /** 0 = unlimited; past the limit a purchase still grants its 汪鑽 (the store charged) but no extras */
+        /** 0 = unlimited; past the limit a purchase still grants its SKU's 汪鑽 (the store charged) but no extras */
         purchaseLimit: int(0, 10),
       }),
     )
-    .max(10)
+    .max(30)
     .refine((ps) => new Set(ps.map((p) => p.productId)).size === ps.length, { message: 'duplicate productId' })
     .refine((ps) => ps.every((p) => (p.kind === 'CLUB_PASS') === p.passDays > 0), {
       message: 'CLUB_PASS products need passDays > 0, other kinds 0',
@@ -1142,6 +1156,105 @@ export const GameConfigSchema = z.strictObject({
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
 
+/**
+ * Launch store products (Owner 2026-12-22: a first-purchase pack and a monthly pass that are clearly worth it). `gems`
+ * is the SKU's own 汪鑽 (ka_store_skus), everything else is the extra. No random contents, no crossed-out prices.
+ */
+export const DEFAULT_STORE_PRODUCTS: readonly {
+  productId: string;
+  kind: StoreProductKind;
+  label: string;
+  note: string;
+  gems: number;
+  bonusGems: number;
+  coins: number;
+  credits: number;
+  itemIds: readonly string[];
+  passDays: number;
+  purchaseLimit: number;
+  refTwd: number;
+}[] = [
+  {
+    productId: 'quizman.starter.icebreaker',
+    kind: 'STARTER',
+    label: '首儲大禮包',
+    note: '黃金獵犬、頭像框和稱號只在這裡拿得到',
+    gems: 150,
+    bonusGems: 150,
+    coins: 3000,
+    credits: 15,
+    itemIds: ['tug-pet-golden', 'frame-geo-neon-corgi', 'title-quiz-buddy'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 33,
+  },
+  {
+    productId: 'quizman.club.30d',
+    kind: 'CLUB_PASS',
+    label: '俱樂部月卡',
+    note: '賓士貓只送給俱樂部成員',
+    gems: 100,
+    bonusGems: 200,
+    coins: 0,
+    credits: 0,
+    itemIds: ['tug-pet-cat-tuxedo'],
+    passDays: 30,
+    purchaseLimit: 0,
+    refTwd: 120,
+  },
+  {
+    productId: 'quizman.pack.pals',
+    kind: 'BUNDLE',
+    label: '夥伴出場包',
+    note: '兩隻史詩夥伴一起上場',
+    gems: 600,
+    bonusGems: 0,
+    coins: 2000,
+    credits: 5,
+    itemIds: ['tug-pet-samoyed', 'tug-pet-cat-ragdoll'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 170,
+  },
+  {
+    productId: 'quizman.pack.collector',
+    kind: 'BUNDLE',
+    label: '收藏家豪華箱',
+    note: '三隻史詩夥伴加滿滿汪鑽',
+    gems: 1250,
+    bonusGems: 350,
+    coins: 6000,
+    credits: 20,
+    itemIds: ['tug-pet-dalmatian', 'tug-pet-cat-siamese', 'tug-pet-cat-sphynx'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 330,
+  },
+  ...(
+    [
+      [100, 33],
+      [330, 100],
+      [600, 170],
+      [1250, 330],
+      [2700, 670],
+    ] as const
+  ).map(([gems, refTwd]) => ({
+    productId: `quizman.gems.${gems}`,
+    kind: 'GEM_PACK' as const,
+    label: `汪鑽 ${gems.toLocaleString('en-US')}`,
+    note: '',
+    gems,
+    // the first purchase of each pack pays double
+    bonusGems: gems,
+    coins: 0,
+    credits: 0,
+    itemIds: [],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd,
+  })),
+];
+
 export const DEFAULT_CONFIG: GameConfig = {
   schemaVersion: 1,
   global: {
@@ -1289,27 +1402,8 @@ export const DEFAULT_CONFIG: GameConfig = {
       },
     },
     iap: { enabled: true, provider: 'revenuecat' },
-    clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
-    products: [
-      {
-        productId: 'quizman.starter.icebreaker',
-        kind: 'STARTER',
-        label: '破冰首儲包',
-        credits: 10,
-        itemIds: ['frame-geo-neon-corgi'],
-        passDays: 0,
-        purchaseLimit: 1,
-      },
-      {
-        productId: 'quizman.club.30d',
-        kind: 'CLUB_PASS',
-        label: 'QuizMan 俱樂部月卡',
-        credits: 0,
-        itemIds: [],
-        passDays: 30,
-        purchaseLimit: 0,
-      },
-    ],
+    clubPass: { dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+    products: DEFAULT_STORE_PRODUCTS.map(({ gems: _, ...p }) => ({ ...p, itemIds: [...p.itemIds] })),
     recommendedProductIds: ['quizman.gems.600'],
     rotation: {
       dailySlots: 6,
@@ -1373,7 +1467,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     csWordChainMode: false,
     longTermExposure: false,
     aiQuestionsLive: false,
-    aiQuestionsRanked: false,
+    aiQuestionsRanked: true,
     cosmeticCollections: false,
     retentionV5: false,
     customRedeem: false,
@@ -1392,7 +1486,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     friends: false,
     referrals: false,
     missions: false,
-    achievementRewards: false,
+    achievementRewards: true,
     opponentCosmetics: false,
     accountCenter: false,
   },

@@ -185,6 +185,7 @@ export function publicConfig(c: GameConfig, version: string) {
     clubPass: c.flags.clubPass
       ? {
           dailyGems: c.shop.clubPass.dailyGems,
+          dailyCoins: c.shop.clubPass.dailyCoins,
           sparksCapBonus: c.shop.clubPass.sparksCapBonus,
           adFreeTicketsPerDay: c.shop.clubPass.adFreeTicketsPerDay,
         }
@@ -192,11 +193,16 @@ export function publicConfig(c: GameConfig, version: string) {
     /** store page (破冰首儲包, 月卡, 汪鑽 packs): which products carry extras, and which pack is marked recommended */
     storeProducts: {
       products: c.shop.products
-        .filter((p) => (p.kind === 'STARTER' ? c.flags.starterPack : c.flags.clubPass))
+
+        // the starter pack and the club pass have their own switches
+        .filter((p) => (p.kind === 'STARTER' ? c.flags.starterPack : p.kind !== 'CLUB_PASS' || c.flags.clubPass))
         .map((p) => ({
           productId: p.productId,
           kind: p.kind,
           label: p.label,
+          note: p.note,
+          bonusGems: p.bonusGems,
+          coins: p.coins,
           credits: p.credits,
           itemIds: p.itemIds,
           passDays: p.passDays,

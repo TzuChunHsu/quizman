@@ -2335,13 +2335,10 @@
         "asset_id": "tug_pet-golden",
         "sort": 1308,
         "status": "draft",
-        "currency": "coins",
-        "price": 1800,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 10
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -2610,13 +2607,10 @@
         "asset_id": "tug_pet-cat-tuxedo",
         "sort": 1322,
         "status": "draft",
-        "currency": "coins",
-        "price": 1800,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 10
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -2778,13 +2772,10 @@
         "asset_id": "tug_pet-red-panda",
         "sort": 1323,
         "status": "draft",
-        "currency": "gems",
-        "price": 280,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 6
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -2817,20 +2808,86 @@
         "asset_id": "tug_pet-otter",
         "sort": 1325,
         "status": "draft",
-        "currency": "coins",
-        "price": 1800,
-        "acquisition": ["SHOP"],
-        "shop_section": "ROTATION",
-        "rotation_weight": 10
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-rookie-star",
+        "type": "title",
+        "name": "出道新星",
+        "description": "等級 6 的獎勵",
+        "rarity": "common",
+        "asset_id": "title-rookie-star",
+        "sort": 421,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-stage-regular",
+        "type": "title",
+        "name": "舞台常客",
+        "description": "等級 18 的獎勵",
+        "rarity": "rare",
+        "asset_id": "title-stage-regular",
+        "sort": 422,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-quiz-veteran",
+        "type": "title",
+        "name": "答題老江湖",
+        "description": "等級 24 的獎勵",
+        "rarity": "epic",
+        "asset_id": "title-quiz-veteran",
+        "sort": 423,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-living-legend",
+        "type": "title",
+        "name": "活傳說",
+        "description": "等級 30 的獎勵",
+        "rarity": "epic",
+        "asset_id": "title-living-legend",
+        "sort": 424,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_exam",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "初次登場",
@@ -2851,9 +2908,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_ten_right",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "漸入佳境",
@@ -2874,9 +2932,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_ranked",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "排位初登場",
@@ -2897,9 +2956,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_survival",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "逛三園新手",
@@ -2920,9 +2980,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_mission",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "任務新手",
@@ -2943,9 +3004,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_collect",
-        "version": 3,
+        "version": 4,
         "category": "NEWCOMER",
         "rarity": "common",
         "title": "第一件收藏",
@@ -2966,9 +3028,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_100",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "common",
         "title": "百題通",
@@ -2989,9 +3052,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_1000",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "rare",
         "title": "千題達人",
@@ -3012,9 +3076,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_5000",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "epic",
         "title": "人體百科",
@@ -3035,9 +3100,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_10000",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "legendary",
         "title": "知識王者",
@@ -3058,9 +3124,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "typist_100",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "rare",
         "title": "一字不差",
@@ -3081,9 +3148,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "typist_500",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "epic",
         "title": "鍵盤神手",
@@ -3104,9 +3172,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_5",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "common",
         "title": "五關過關",
@@ -3127,9 +3196,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_10",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "十關不倒",
@@ -3150,9 +3220,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_15",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "十五關達陣",
@@ -3173,9 +3244,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_20",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "legendary",
         "title": "闖關鐵人",
@@ -3196,9 +3268,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_games_50",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "common",
         "title": "經典常客",
@@ -3219,9 +3292,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_games_200",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "經典老手",
@@ -3242,9 +3316,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_1",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "三星全對",
@@ -3265,9 +3340,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_10",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "模範生",
@@ -3288,9 +3364,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_30",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "三星收藏家",
@@ -3311,9 +3388,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_mastery_1",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "九星精通",
@@ -3334,9 +3412,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_mastery_5",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "五科精通",
@@ -3357,9 +3436,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_games_50",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "主題探索者",
@@ -3380,9 +3460,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_first_win",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "common",
         "title": "初嚐勝利",
@@ -3403,9 +3484,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_10",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "rare",
         "title": "排位常勝",
@@ -3426,9 +3508,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_50",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "epic",
         "title": "排位強者",
@@ -3449,9 +3532,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_100",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "legendary",
         "title": "榮耀加冕",
@@ -3472,9 +3556,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_games_100",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "rare",
         "title": "排位百戰",
@@ -3495,9 +3580,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "streak_breaker_1",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "common",
         "title": "終結者登場",
@@ -3518,9 +3604,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "streak_breaker_10",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "legendary",
         "title": "連勝終結",
@@ -3541,9 +3628,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_first",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "好友開局",
@@ -3564,9 +3652,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_10",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "班上風雲人物",
@@ -3587,9 +3676,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_50",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "揪團達人",
@@ -3610,9 +3700,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "survival_10",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "逛三園常客",
@@ -3633,9 +3724,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "survival_50",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "逛三園達人",
@@ -3656,9 +3748,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_3",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "三天打卡",
@@ -3679,9 +3772,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_7",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "連戰七日",
@@ -3702,9 +3796,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_30",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "三十日不缺席",
@@ -3725,9 +3820,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "active_days_30",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "老朋友",
@@ -3748,9 +3844,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "active_days_100",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "百日同行",
@@ -3771,9 +3868,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_10",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "使命必達",
@@ -3794,9 +3892,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_100",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "任務專家",
@@ -3817,9 +3916,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_500",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "任務大師",
@@ -3840,9 +3940,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_missions_10",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "週週有收穫",
@@ -3863,9 +3964,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "questions_1000",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "題海入門",
@@ -3886,9 +3988,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "questions_5000",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "學海無涯",
@@ -3909,9 +4012,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "games_200",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "身經百戰",
@@ -3932,9 +4036,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_5",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "common",
         "title": "小小收藏",
@@ -3955,9 +4060,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_20",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "rare",
         "title": "衣櫃滿滿",
@@ -3978,9 +4084,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_50",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "epic",
         "title": "收藏家",
@@ -4001,9 +4108,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_10",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "common",
         "title": "獨立作答",
@@ -4013,7 +4121,7 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4024,9 +4132,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_50",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "rare",
         "title": "單人常客",
@@ -4036,9 +4145,9 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 530,
         "status": "draft"
@@ -4047,9 +4156,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_250",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "epic",
         "title": "自成一派",
@@ -4059,9 +4169,9 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 540,
         "status": "draft"
@@ -4070,9 +4180,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_1",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "common",
         "title": "零失誤",
@@ -4082,7 +4193,7 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4093,9 +4204,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_10",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "rare",
         "title": "滴水不漏",
@@ -4105,9 +4217,9 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 560,
         "status": "draft"
@@ -4116,9 +4228,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_50",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "epic",
         "title": "完美主義者",
@@ -4128,9 +4241,9 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 570,
         "status": "draft"
@@ -4139,9 +4252,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_10",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "common",
         "title": "落筆有據",
@@ -4151,7 +4265,7 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4162,9 +4276,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_1000",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "rare",
         "title": "鍵盤快手",
@@ -4174,9 +4289,9 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 1000,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 590,
         "status": "draft"
@@ -4185,9 +4300,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_5000",
-        "version": 3,
+        "version": 4,
         "category": "KNOWLEDGE",
         "rarity": "epic",
         "title": "下筆如神",
@@ -4197,9 +4313,9 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 5000,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 600,
         "status": "draft"
@@ -4208,9 +4324,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_50",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "刪去法",
@@ -4220,7 +4337,7 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4231,9 +4348,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_500",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "精準判斷",
@@ -4243,9 +4361,9 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 620,
         "status": "draft"
@@ -4254,9 +4372,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_5000",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "洞察先機",
@@ -4266,9 +4385,9 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 5000,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 630,
         "status": "draft"
@@ -4277,9 +4396,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_5",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "common",
         "title": "一鼓作氣",
@@ -4289,7 +4409,7 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4300,9 +4420,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_10",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "勢如破竹",
@@ -4312,9 +4433,9 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 650,
         "status": "draft"
@@ -4323,9 +4444,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_20",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "epic",
         "title": "連環正解",
@@ -4335,9 +4457,9 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 20,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 660,
         "status": "draft"
@@ -4346,9 +4468,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_50",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "common",
         "title": "穩紮穩打",
@@ -4358,7 +4481,7 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4369,9 +4492,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_500",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "闖關熟手",
@@ -4381,9 +4505,9 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 680,
         "status": "draft"
@@ -4392,9 +4516,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_2500",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "epic",
         "title": "百戰成鋼",
@@ -4404,9 +4529,9 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 690,
         "status": "draft"
@@ -4415,9 +4540,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_5",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "common",
         "title": "初探賽道",
@@ -4427,7 +4553,7 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4438,9 +4564,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_25",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "rare",
         "title": "漸入佳境",
@@ -4450,9 +4577,9 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 710,
         "status": "draft"
@@ -4461,9 +4588,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_100",
-        "version": 3,
+        "version": 4,
         "category": "CLASSIC",
         "rarity": "epic",
         "title": "百場考驗",
@@ -4473,9 +4601,9 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 720,
         "status": "draft"
@@ -4484,9 +4612,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_3",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "切入重點",
@@ -4496,7 +4625,7 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4507,9 +4636,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_5",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "熟門熟路",
@@ -4519,9 +4649,9 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 740,
         "status": "draft"
@@ -4530,9 +4660,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_10",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "專業領域",
@@ -4542,9 +4673,9 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 750,
         "status": "draft"
@@ -4553,9 +4684,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_50",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "略知一二",
@@ -4565,7 +4697,7 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4576,9 +4708,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_500",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "深入研究",
@@ -4588,9 +4721,9 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 770,
         "status": "draft"
@@ -4599,9 +4732,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_2500",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "博學多聞",
@@ -4611,9 +4745,9 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 780,
         "status": "draft"
@@ -4622,9 +4756,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_5",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "初選主題",
@@ -4634,7 +4769,7 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4645,9 +4780,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_25",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "主題探索者",
@@ -4657,9 +4793,9 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 800,
         "status": "draft"
@@ -4668,9 +4804,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_100",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "百場專研",
@@ -4680,9 +4817,9 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 810,
         "status": "draft"
@@ -4691,9 +4828,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_10",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "common",
         "title": "手寫答案",
@@ -4703,7 +4841,7 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4714,9 +4852,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_50",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "rare",
         "title": "專題筆記",
@@ -4726,9 +4865,9 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 830,
         "status": "draft"
@@ -4737,9 +4876,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_250",
-        "version": 3,
+        "version": 4,
         "category": "TOPIC",
         "rarity": "epic",
         "title": "寫出專業",
@@ -4749,9 +4889,9 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 840,
         "status": "draft"
@@ -4760,9 +4900,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_50",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "common",
         "title": "迎戰",
@@ -4772,7 +4913,7 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4783,9 +4924,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_500",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "rare",
         "title": "強敵環伺",
@@ -4795,9 +4937,9 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 860,
         "status": "draft"
@@ -4806,9 +4948,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_2500",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "epic",
         "title": "臨場不亂",
@@ -4818,9 +4961,9 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 870,
         "status": "draft"
@@ -4829,9 +4972,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_5",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "common",
         "title": "新秀登場",
@@ -4841,7 +4985,7 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4852,9 +4996,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_25",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "rare",
         "title": "競技常客",
@@ -4864,9 +5009,9 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 890,
         "status": "draft"
@@ -4875,9 +5020,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_250",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "epic",
         "title": "久經沙場",
@@ -4887,9 +5033,9 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 900,
         "status": "draft"
@@ -4898,9 +5044,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_3",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "common",
         "title": "攔截者",
@@ -4910,7 +5057,7 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4921,9 +5068,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_5",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "rare",
         "title": "逆風阻擊",
@@ -4933,9 +5081,9 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 920,
         "status": "draft"
@@ -4944,9 +5092,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_25",
-        "version": 3,
+        "version": 4,
         "category": "RANKED",
         "rarity": "epic",
         "title": "連勝剋星",
@@ -4956,9 +5105,9 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 930,
         "status": "draft"
@@ -4967,9 +5116,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_10",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "好友切磋",
@@ -4979,7 +5129,7 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4990,9 +5140,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_100",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "聚會焦點",
@@ -5002,9 +5153,9 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 950,
         "status": "draft"
@@ -5013,9 +5164,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_500",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "壓軸好手",
@@ -5025,9 +5177,9 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 960,
         "status": "draft"
@@ -5036,9 +5188,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_5",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "再約一局",
@@ -5048,7 +5201,7 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5059,9 +5212,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_25",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "固定班底",
@@ -5071,9 +5225,9 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 980,
         "status": "draft"
@@ -5082,9 +5236,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_100",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "百場之交",
@@ -5094,9 +5249,9 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 990,
         "status": "draft"
@@ -5105,9 +5260,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_1",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "留到最後",
@@ -5117,7 +5273,7 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5128,9 +5284,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_10",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "園中常勝",
@@ -5140,9 +5297,9 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1010,
         "status": "draft"
@@ -5151,9 +5308,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_50",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "三園霸主",
@@ -5163,9 +5321,9 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1020,
         "status": "draft"
@@ -5174,9 +5332,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_10",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "接得上",
@@ -5186,7 +5345,7 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5197,9 +5356,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_100",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "詞庫充足",
@@ -5209,9 +5369,9 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1040,
         "status": "draft"
@@ -5220,9 +5380,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_500",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "妙語連珠",
@@ -5232,9 +5393,9 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1050,
         "status": "draft"
@@ -5243,9 +5404,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_5",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "common",
         "title": "走逛三園",
@@ -5255,7 +5417,7 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5266,9 +5428,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_25",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "rare",
         "title": "熟悉園路",
@@ -5278,9 +5441,9 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1070,
         "status": "draft"
@@ -5289,9 +5452,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_100",
-        "version": 3,
+        "version": 4,
         "category": "SOCIAL",
         "rarity": "epic",
         "title": "百回遊園",
@@ -5301,9 +5465,9 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1080,
         "status": "draft"
@@ -5312,9 +5476,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_1",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "開箱時刻",
@@ -5324,7 +5489,7 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5335,9 +5500,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_7",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "七次收穫",
@@ -5347,9 +5513,9 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 7,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1100,
         "status": "draft"
@@ -5358,9 +5524,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_30",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "滿載而歸",
@@ -5370,9 +5537,9 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 30,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1110,
         "status": "draft"
@@ -5381,9 +5548,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_1",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "每週起步",
@@ -5393,7 +5561,7 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5404,9 +5572,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_5",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "按表操課",
@@ -5416,9 +5585,9 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1130,
         "status": "draft"
@@ -5427,9 +5596,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_50",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "持之以恆",
@@ -5439,9 +5609,9 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1140,
         "status": "draft"
@@ -5450,9 +5620,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_3",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "common",
         "title": "再度回訪",
@@ -5462,7 +5633,7 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5473,9 +5644,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_14",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "rare",
         "title": "日積月累",
@@ -5485,9 +5657,9 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 14,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1160,
         "status": "draft"
@@ -5496,9 +5668,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_60",
-        "version": 3,
+        "version": 4,
         "category": "GROWTH",
         "rarity": "epic",
         "title": "長期投入",
@@ -5508,9 +5681,9 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 60,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1170,
         "status": "draft"
@@ -5519,9 +5692,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_3",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "common",
         "title": "衣櫃起步",
@@ -5531,7 +5705,7 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 60,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5542,9 +5716,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_10",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "rare",
         "title": "搭配達人",
@@ -5554,9 +5729,9 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 200,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1190,
         "status": "draft"
@@ -5565,9 +5740,10 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_30",
-        "version": 3,
+        "version": 4,
         "category": "COLLECTION",
         "rarity": "epic",
         "title": "收藏成列",
@@ -5577,9 +5753,9 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 30,
-        "reward_coins": null,
+        "reward_coins": 500,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1200,
         "status": "draft"
@@ -6282,6 +6458,195 @@
         "reward_items": null,
         "weight": 3,
         "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.starter.icebreaker",
+        "kind": "STARTER",
+        "label": "首儲大禮包",
+        "note": "黃金獵犬、頭像框和稱號只在這裡拿得到",
+        "gems": 150,
+        "bonus_gems": 150,
+        "coins": 3000,
+        "credits": 15,
+        "items": ["tug-pet-golden", "frame-geo-neon-corgi", "title-quiz-buddy"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 33,
+        "recommended": false,
+        "sort": 10,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.club.30d",
+        "kind": "CLUB_PASS",
+        "label": "俱樂部月卡",
+        "note": "賓士貓只送給俱樂部成員",
+        "gems": 100,
+        "bonus_gems": 200,
+        "coins": 0,
+        "credits": 0,
+        "items": ["tug-pet-cat-tuxedo"],
+        "pass_days": 30,
+        "purchase_limit": 0,
+        "ref_twd": 120,
+        "recommended": false,
+        "sort": 20,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.pals",
+        "kind": "BUNDLE",
+        "label": "夥伴出場包",
+        "note": "兩隻史詩夥伴一起上場",
+        "gems": 600,
+        "bonus_gems": 0,
+        "coins": 2000,
+        "credits": 5,
+        "items": ["tug-pet-samoyed", "tug-pet-cat-ragdoll"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 170,
+        "recommended": false,
+        "sort": 30,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.collector",
+        "kind": "BUNDLE",
+        "label": "收藏家豪華箱",
+        "note": "三隻史詩夥伴加滿滿汪鑽",
+        "gems": 1250,
+        "bonus_gems": 350,
+        "coins": 6000,
+        "credits": 20,
+        "items": ["tug-pet-dalmatian", "tug-pet-cat-siamese", "tug-pet-cat-sphynx"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 330,
+        "recommended": false,
+        "sort": 40,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.100",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 100",
+        "note": "",
+        "gems": 100,
+        "bonus_gems": 100,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 33,
+        "recommended": false,
+        "sort": 50,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.330",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 330",
+        "note": "",
+        "gems": 330,
+        "bonus_gems": 330,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 100,
+        "recommended": false,
+        "sort": 60,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.600",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 600",
+        "note": "",
+        "gems": 600,
+        "bonus_gems": 600,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 170,
+        "recommended": true,
+        "sort": 70,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.1250",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 1,250",
+        "note": "",
+        "gems": 1250,
+        "bonus_gems": 1250,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 330,
+        "recommended": false,
+        "sort": 80,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.2700",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 2,700",
+        "note": "",
+        "gems": 2700,
+        "bonus_gems": 2700,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 670,
+        "recommended": false,
+        "sort": 90,
         "status": "draft"
       }
     },

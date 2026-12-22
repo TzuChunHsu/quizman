@@ -1,6 +1,9 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
 import { bankReport, importBank } from './bulk-import.js';
+import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop } from './launch.js';
+import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
+import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
 import { checkSurvivalDraft } from './survival-draft.js';
@@ -460,7 +463,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const imports = await svc('ka_question_imports');
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
-    if (payload?.csv_file) return importBankFile(key, payload, accountability, finish);
+    if (payload?.csv_file || payload?.launch_catalog) return importBankFile(key, payload, accountability, finish);
     try {
       const schema = await getSchema();
       // image questions: the pictures of the chosen folder, by file name, with the sha256 of their bytes
@@ -531,6 +534,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     try {
       if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
         return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
+      if (!payload.csv_file) return await finish('imported', await launchCatalog());
       if (!(await aiLiveNow()))
         return await finish('failed', '請先在「設定」打開 flags.aiQuestionsLive（AI 題目可以上架），再匯入。');
       const { stream } = await new services.AssetsService({ schema: await getSchema() }).getAsset(payload.csv_file);
@@ -547,7 +551,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           progress: (text) => finish('running', text),
         },
       );
-      await finish(result.problems.length ? 'failed' : 'imported', bankReport(result));
+      const failed = result.problems.length > 0;
+      const launched = !failed && payload.launch_catalog ? `\n\n${await launchCatalog()}` : '';
+      await finish(failed ? 'failed' : 'imported', bankReport(result) + launched);
     } catch (e) {
       logger.error(`ka-publish bank import: ${e?.stack ?? e}`);
       await finish(
@@ -558,6 +564,42 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           .slice(0, 300)}\n再匯入同一個檔案就會接著做，已經有的題目會自動略過。`,
       );
     }
+  }
+
+  /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */
+  async function launchCatalog() {
+    const schema = await getSchema();
+    const items = (c) => new ItemsService(c, { schema });
+    const all = async (c) => (schema.collections[c] ? await items(c).readByQuery({ limit: -1 }) : []);
+    const approve = async (c, ids) => {
+      for (const id of ids) await items(c).updateOne(id, { status: 'approved' });
+      return ids.length;
+    };
+    const shopRows = await all('ka_shop_items');
+    const shop = launchShop(shopRows, new Set(BUNDLED_ART));
+    for (const id of shop.retire) await items('ka_shop_items').updateOne(id, { status: 'retired' });
+    const ready = new Set([...shopRows.filter((r) => r.status === 'approved').map((r) => r.id), ...shop.approve]);
+    const products = launchProducts(await all('ka_store_products'), ready);
+    const drafts = async (c) => (await all(c)).filter((r) => r.status === 'draft').map((r) => r.id);
+    const report = {
+      items: await approve('ka_shop_items', shop.approve),
+      retired: shop.retire.length,
+      waiting: shop.waiting,
+      products: await approve('ka_store_products', products.approve),
+      productsWaiting: products.waiting.length,
+      achievements: await approve('ka_achievements', await drafts('ka_achievements')),
+      missions: await approve('ka_missions', await drafts('ka_missions')),
+      flags: [],
+    };
+    const row = (await all('ka_config')).find((r) => r.group === 'flags');
+    report.flags = LAUNCH_FLAGS.filter((f) => row?.overrides?.[f] !== true);
+    if (report.flags.length) {
+      const overrides = { ...(row?.overrides ?? {}), ...Object.fromEntries(report.flags.map((f) => [f, true])) };
+      const change_reason = 'Owner 全部上架（題目匯入頁）';
+      if (row) await items('ka_config').updateOne('flags', { overrides, change_reason });
+      else await items('ka_config').createOne({ group: 'flags', overrides, change_reason });
+    }
+    return launchReport(report);
   }
 
   /**
@@ -939,6 +981,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       if (row.overrides && Object.keys(row.overrides).length) cfg[row.group] = row.overrides;
     }
+    // a CMS that has not run access migration 0022 yet has no store products of its own
+    const products = await readAll('ka_store_products').catch(() => []);
+    const config = withStoreProducts(cfg, products);
     const shopItems = await readAll('ka_shop_items');
     // a CMS that has not created ka_cosmetic_assets yet has no art to send; once any item links a version, a read
     // failure stops the publish instead of sending the item without its art
@@ -957,17 +1002,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         media: await readAll('ka_media'),
         shopItems,
         cosmeticAssets,
-        skus: await readAll('ka_store_skus'),
+        skus: storeSkusOf(await readAll('ka_store_skus'), products),
         announcements: await readAll('ka_announcements'),
         offers: await readAll('ka_official_offers'),
         // operations-ready catalogs: a CMS that has not run access migration 0016 yet has none to send
         achievements: await readAll('ka_achievements').catch(() => []),
         missions: await readAll('ka_missions').catch(() => []),
-        cfg,
+        cfg: config,
       },
       { ...rel, approvals, now: Date.parse(rel.date_created) },
     );
-    return { cfg, manifest };
+    return { cfg: config, manifest };
   }
 
   // The operating mode and the staff role come from the API (the Owner's stored choice, else OPERATING_MODE on the API
@@ -1852,6 +1897,24 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   );
   action('ka_shop_items.items.update', ({ keys, payload }) =>
     'status' in (payload ?? {}) ? run('shop item', stampRetired(keys)) : undefined,
+  );
+
+  // store products: the same checks on every save, so a release never fails on a row the form accepted
+  const storeProductSave = async (payload, keys, context) => {
+    const schema = context?.schema ?? (await getSchema());
+    const products = new ItemsService('ka_store_products', { schema });
+    const known = new Set(
+      (await new ItemsService('ka_shop_items', { schema }).readByQuery({ limit: -1, fields: ['id'] })).map((r) => r.id),
+    );
+    for (const prev of keys.length ? await products.readMany(keys) : [null]) {
+      const problem = storeProductProblem(prev, { ...(prev ?? {}), ...payload }, known);
+      if (problem) throw refuse(problem);
+    }
+    return payload;
+  };
+  filter('ka_store_products.items.create', (payload, meta, context) => storeProductSave(payload, [], context));
+  filter('ka_store_products.items.update', (payload, meta, context) =>
+    storeProductSave(payload, meta?.keys ?? [], context),
   );
 
   const cosmeticBudgets = async () =>

@@ -3,6 +3,7 @@
  * one with 汪鑽. Nothing is shown until the server lists it, and the server pays each level once.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -71,7 +72,7 @@ export function useClaimLevels() {
       key.current = newKey();
       if (!quiet && (r.levels.length || r.items?.length))
         showPrize(
-          r.items?.length ? `新的拔河夥伴「${r.items.join('」「')}」，到衣櫃換上` : '',
+          r.items?.length ? `新造型「${r.items.join('」「')}」，到衣櫃換上` : '',
           { coins: r.coins, gems: r.gems },
           r.levels.length ? `等級 ${Math.max(...r.levels)} 獎勵` : '升級獎勵',
         );
@@ -102,13 +103,40 @@ function Amount({ r }: { r: LevelReward }) {
   );
 }
 
+const KIND: Record<string, string> = { tug_pet: '夥伴', title: '稱號' };
+
 /** The picture of a cosmetic a level pays; its art ships with the app. */
 export function PetThumb({ item, size }: { item: LevelItem; size: number }) {
   return (
     <View style={{ width: size, height: size }}>
       {item.type === 'tug_pet' ? (
         <CosmeticImage type="tug_pet" assetId={item.itemId.replace('tug-pet-', 'tug_pet-')} />
-      ) : null}
+      ) : (
+        <View style={s.titleGift}>
+          <Text allowFontScaling={false} style={[s.titleGiftText, { fontSize: size * 0.36, lineHeight: size * 0.5 }]}>
+            稱號
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const MEDAL = {
+  now: { source: require('../../assets/r6/level-node-now.webp') as number, size: 46 },
+  next: { source: require('../../assets/r6/level-node-next.webp') as number, size: 42 },
+  big: { source: require('../../assets/r6/level-node-big.webp') as number, size: 54 },
+};
+
+/** One stop on the road: the level number in the middle of its painted medal. */
+function Medal({ level, kind }: { level: number; kind: keyof typeof MEDAL }) {
+  const { source, size } = MEDAL[kind];
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Image source={source} style={StyleSheet.absoluteFill} transition={0} accessible={false} />
+      <Text allowFontScaling={false} style={[s.nodeText, { fontSize: size * (level > 99 ? 0.29 : 0.36) }]}>
+        {level}
+      </Text>
     </View>
   );
 }
@@ -123,11 +151,7 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
         <View style={s.stop} accessible accessibilityLabel={`目前等級 ${track.level}`}>
           <View style={[s.line, { left: '50%' }]} />
           <View style={s.nodeRow}>
-            <View style={[s.node, s.nodeNow]}>
-              <Text allowFontScaling={false} style={[s.nodeText, { color: '#FFFFFF' }]}>
-                {track.level}
-              </Text>
-            </View>
+            <Medal level={track.level} kind="now" />
           </View>
           <Text style={s.now}>現在</Text>
         </View>
@@ -140,12 +164,9 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
           >
             <View style={[s.line, i === track.upcoming.length - 1 && { right: '50%' }]} />
             <View style={s.nodeRow}>
-              <View style={[s.node, r.milestone && s.nodeBig]}>
-                <Text allowFontScaling={false} style={[s.nodeText, r.milestone && { fontSize: 19, color: '#4A2300' }]}>
-                  {r.level}
-                </Text>
-              </View>
+              <Medal level={r.level} kind={r.milestone ? 'big' : 'next'} />
             </View>
+            {r.item ? <PetThumb item={r.item} size={34} /> : null}
             <View style={s.pay}>
               <ResourceIcon kind="coins" size={15} />
               <Text style={s.payText}>{r.coins}</Text>
@@ -163,7 +184,7 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
         <View style={s.next}>
           <PetThumb item={next} size={44} />
           <Text style={s.nextText}>
-            等級 {next.level} 送「{next.name}」，再升 {next.level - track.level} 級
+            再升 {next.level - track.level} 級送{KIND[next.type] ?? '造型'}「{next.name}」
           </Text>
         </View>
       ) : null}
@@ -226,23 +247,23 @@ const s = StyleSheet.create({
   error: { color: ink.flame, fontSize: font.small },
   amounts: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' },
   amount: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
+  titleGift: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '22%',
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#FFF1C2',
+    backgroundColor: '#C98A1C',
+    alignItems: 'center',
+  },
+  titleGiftText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT },
   road: { flexDirection: 'row' },
   stop: { flex: 1, alignItems: 'center', gap: 1 },
-  line: { position: 'absolute', left: 0, right: 0, top: 18, height: 6, backgroundColor: '#3E5F9C' },
-  nodeRow: { height: 42, alignItems: 'center', justifyContent: 'center' },
-  node: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#22375F',
-    borderWidth: 2.5,
-    borderColor: '#6E93D6',
-  },
-  nodeNow: { backgroundColor: '#C2452D', borderColor: '#FFD0C4' },
-  nodeBig: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
-  nodeText: { color: '#E3ECFA', fontFamily: DISPLAY_FONT, fontSize: 15 },
+  line: { position: 'absolute', left: 0, right: 0, top: 24, height: 6, backgroundColor: '#3E5F9C' },
+  nodeRow: { height: 54, alignItems: 'center', justifyContent: 'center' },
+  nodeText: { color: '#4A2300', fontFamily: DISPLAY_FONT, textAlign: 'center', includeFontPadding: false },
   now: { color: '#FFD0C4', fontSize: 13, fontWeight: '800' },
   pay: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   payText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19 },

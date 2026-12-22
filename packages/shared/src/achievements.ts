@@ -136,7 +136,13 @@ export const LEGENDARY_ACHIEVEMENT_ITEMS = {
   ranked_wins_100: 'frame-glory-crown', // 榮耀冠冕
 } as const;
 
-// Recognition-only tiers. Rewards can be budgeted separately in a future CMS release.
+/** What the three steps of a track pay (Owner 2026-12-22: every achievement gives a reward). */
+export const TRACK_REWARDS: readonly [RewardSpec, RewardSpec, RewardSpec] = [
+  { coins: 60 },
+  { coins: 200, gems: 5 },
+  { coins: 500, gems: 20 },
+];
+
 function track(
   prefix: string,
   category: AchievementCategory,
@@ -153,7 +159,7 @@ function track(
       title,
       label.replace('#', String(target)),
       c(metric, scope, target),
-      null,
+      TRACK_REWARDS[Math.min(index, 2) as 0 | 1 | 2],
     ),
   );
 }

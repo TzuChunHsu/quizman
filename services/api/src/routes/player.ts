@@ -50,6 +50,7 @@ import { storeAppleAuthorizationCode } from '../services/apple-signin-tokens';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 
 import { loadActiveConfig } from '../services/config-provider';
+import { storeProductLive } from '../services/store-settlement';
 import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { history, rankedSummary } from '../services/history';
@@ -1078,15 +1079,16 @@ export function playerRoutes() {
       // a product whose extras are not in this release's catalogue is not offered: the store would take the money
       // and the player would get an item the app cannot show (TASKS LIVEOPS-13, frame-geo-neon-corgi)
       const extraIds = [...new Set(cfg.shop.products.flatMap((p) => p.itemIds))];
-      const catalogued = new Set(
-        extraIds.length
-          ? (
-              await d.sql<{ item_id: string }[]>`
-                SELECT item_id FROM content.release_shop_items
-                WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
-            ).map((r) => r.item_id)
-          : [],
+      const catalogued = new Map(
+        (extraIds.length
+          ? await d.sql<{ item_id: string; item_type: string; name: string; asset_id: string }[]>`
+              SELECT item_id, item_type, name, asset_id FROM content.release_shop_items
+              WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
+          : []
+        ).map((r) => [r.item_id, { itemId: r.item_id, type: r.item_type, name: r.name, assetId: r.asset_id }]),
       );
+      const scope = artScope(cfg, c.req.header('X-Client-Version'));
+      const art = await itemArt(d.sql, active.releaseId, [...catalogued.keys()], ['list'], { scope, now });
       for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
           WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
@@ -1094,10 +1096,11 @@ export function playerRoutes() {
       return rows.flatMap((k) => {
         const productId = String(k.product_id);
         const product = cfg.shop.products.find((p) => p.productId === productId);
-        const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
+        const live = product && storeProductLive(cfg.flags, product.kind);
         if (product && (!live || !product.itemIds.every((i) => catalogued.has(i)))) return [];
-        if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
-          return [];
+        // a plain pack stays on sale after its first-purchase bonus; a limited pack is gone
+        const spent = !!product?.purchaseLimit && (bought.get(productId) ?? 0) >= product.purchaseLimit;
+        if (spent && product.kind !== 'GEM_PACK') return [];
         return [
           {
             ...k,
@@ -1106,8 +1109,14 @@ export function playerRoutes() {
               ? {
                   kind: product.kind,
                   label: product.label,
-                  credits: product.credits,
-                  itemIds: product.itemIds,
+                  note: product.note,
+                  refTwd: product.refTwd,
+                  bonusGems: spent ? 0 : product.bonusGems,
+                  coins: spent ? 0 : product.coins,
+                  credits: spent ? 0 : product.credits,
+                  itemIds: spent ? [] : product.itemIds,
+                  ...(art.size ? { cdn: scope.cdn } : {}),
+                  items: spent ? [] : product.itemIds.map((id) => ({ ...catalogued.get(id)!, art: art.get(id) })),
                   passDays: product.passDays,
                 }
               : null,

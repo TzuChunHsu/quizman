@@ -413,6 +413,8 @@ export function ScoreStrip({
             rivalOutfit={outfits?.get(second.userId)}
             tenths={tenths}
             height={tugHeight}
+            // the same ground on both phones
+            ground={[first.userId, second.userId].sort().join()}
           />
           {callout ? (
             <Slam event={`reveal:${question ?? 0}`} style={styles.callout}>

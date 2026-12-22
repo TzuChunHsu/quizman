@@ -39,6 +39,10 @@ const KEEP = [
   'ka_config',
   'ka_topics',
   'ka_question_imports',
+  'ka_shop_items',
+  'ka_store_products',
+  'ka_achievements',
+  'ka_missions',
 ];
 
 // the API's own check, answered over stdin and stdout
@@ -282,7 +286,46 @@ try {
   assert.match(again.report, /新增 0 題/);
   assert.equal(count(`status = 'approved'`), rows);
   assert.equal(count(`status = 'retired'`), 1);
-  console.log('ok: whole-bank import');
+
+  // 全部上架 on its own: drafts with a picture go on sale, the rest stay drafts, and the features open
+  const item = (id, type, asset) =>
+    ok('POST', '/items/ka_shop_items', { id, type, name: id, rarity: 'rare', asset_id: asset });
+  await item('title-e2e', 'title', 'title-e2e');
+  await item('tug-pet-golden', 'tug_pet', 'tug_pet-golden');
+  await item('answer-e2e', 'answer_effect', 'answer_effect-e2e');
+  const product = { id: 'quizman.e2e', kind: 'STARTER', label: '首儲', gems: 150, items: ['tug-pet-golden'] };
+  assert.equal((await call('POST', '/items/ka_store_products', { ...product, items: ['nope'] })).status >= 400, true);
+  await ok('POST', '/items/ka_store_products', product);
+  await ok('POST', '/items/ka_achievements', {
+    id: 'e2e_goal',
+    version: 3,
+    category: 'GROWTH',
+    rarity: 'common',
+    title: 't',
+    description: 'd',
+    metric: 'games',
+    scope: 'ALL',
+    target: 1,
+  });
+  const made = await ok('POST', '/items/ka_question_imports', { title: '上架', launch_catalog: true });
+  let launched;
+  for (let i = 0; i < 60 && launched?.status !== 'imported'; i++) {
+    launched = await ok('GET', `/items/ka_question_imports/${made.id}?fields=status,report`);
+    assert.notEqual(launched.status, 'failed', launched.report);
+    await sleep(500);
+  }
+  console.log(launched.report);
+  assert.equal(
+    sql(`select string_agg(id || ':' || status, ',' order by id) from ka_shop_items`),
+    'answer-e2e:draft,title-e2e:approved,tug-pet-golden:approved',
+  );
+  assert.equal(sql(`select status from ka_store_products`), 'approved');
+  assert.equal(sql(`select status from ka_achievements`), 'approved');
+  assert.match(sql(`select overrides::text from ka_config where "group" = 'flags'`), /"cosmeticAssets":\s*true/);
+  const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
+  assert.ok(locked.status >= 400);
+  await ok('PATCH', '/items/ka_store_products/quizman.e2e', { bonus_gems: 200, label: '首儲大禮包' });
+  console.log('ok: whole-bank import and launch');
 } catch (e) {
   console.error(log.slice(-4000));
   throw e;

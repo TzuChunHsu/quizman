@@ -1,7 +1,7 @@
 {
   "version": "0022",
-  "title": "錯題回報與整份題庫匯入",
-  "note": "Owner policy = 0020 plus: read ops_question_reports and update only decision and reply. The whole-bank file (csv_file, ranked_mc, retire_existing) of ka_question_imports stays with the Owner.",
+  "title": "錯題回報、整份題庫匯入與儲值商品",
+  "note": "Owner policy = 0020 plus: read ops_question_reports and update only decision and reply. The whole-bank file (csv_file, ranked_mc, retire_existing) of ka_question_imports stays with the Owner. Also create, read and update ka_store_products, and delete its drafts.",
   "policies": [
     {
       "name": "QuizMan Owner",
@@ -265,6 +265,31 @@
           }
         },
         {
+          "collection": "ka_store_products",
+          "action": "create",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_store_products",
+          "action": "read",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_store_products",
+          "action": "update",
+          "fields": ["*"]
+        },
+        {
+          "collection": "ka_store_products",
+          "action": "delete",
+          "fields": ["*"],
+          "permissions": {
+            "status": {
+              "_in": ["draft"]
+            }
+          }
+        },
+        {
           "collection": "ka_store_skus",
           "action": "create",
           "fields": ["*"]
@@ -480,7 +505,7 @@
         {
           "collection": "ka_question_imports",
           "action": "create",
-          "fields": ["csv", "csv_file", "image_folder", "ranked_mc", "retire_existing", "title"]
+          "fields": ["csv", "csv_file", "image_folder", "launch_catalog", "ranked_mc", "retire_existing", "title"]
         },
         {
           "collection": "ka_question_imports",

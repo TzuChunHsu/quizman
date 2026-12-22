@@ -3,12 +3,13 @@
   "origins": {
     "icons": "Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r5": "Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)",
+    "r6": "Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r4": "Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21",
     "audio": "Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)",
     "brand": "QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)",
     "cosmetics-default": "Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)",
     "feedback": "QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)",
-    "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22)",
+    "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22); 26 tug-of-war animals, grounds, ribbon and dust from the batch 6 Drive delivery (2026-12-22)",
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
     "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
     "round2": "Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)",
@@ -345,6 +346,318 @@
       "origin": "battle"
     },
     {
+      "path": "battle/pets/black-bear-still.webp",
+      "sha256": "1ed051274c08960eb84ebc87ffdc52ed999eeced9e67c712648267e5d1990594",
+      "bytes": 8312,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/black-bear.webp",
+      "sha256": "e1e41746489b53b1c91cc37136f3bc3556c3af41f2b57beaa362a2d2b765621d",
+      "bytes": 57784,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/border-collie-still.webp",
+      "sha256": "cc91edb98b0e2ed067c171c68fc3eb610eba540f5d4ba4cbd8a263bfdef4be3d",
+      "bytes": 14426,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/border-collie.webp",
+      "sha256": "253815699945c135f29445bbbf858494945ee2db37bc383c08c218fac400fd9d",
+      "bytes": 92142,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/capybara-still.webp",
+      "sha256": "15aee95aeb163203948be9868c18e11c81f8e277bd1671ed69ed204e925342cb",
+      "bytes": 10178,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/capybara.webp",
+      "sha256": "46f9ab432005a4cebb56169b5daa51301c692ac0177532d9f1971fd9d6620c7f",
+      "bytes": 57252,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-black-still.webp",
+      "sha256": "0facbcfb2096579c2fdcdf1b51e9aa11a9a6976e249ba884ffe2db7299f4811e",
+      "bytes": 9942,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-black.webp",
+      "sha256": "a222ff5783f5c7230188e7a01cfbcac32466a4f15aa50de59c9ea95c3d569f47",
+      "bytes": 65834,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-calico-still.webp",
+      "sha256": "07ab50729674d449e9d64ea6bdea9e18a4b2ec4573e6bec6e220843830e4bff1",
+      "bytes": 12142,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-calico.webp",
+      "sha256": "9342ba10ba70c6d2ffd7e278b38870bd484430d930a1b91d4e93fc778ed492d7",
+      "bytes": 78542,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-orange-still.webp",
+      "sha256": "85d4a0da92daa324f04fe0209e3121edec6639d4d8d5f727305ecc882c45dada",
+      "bytes": 12922,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-orange.webp",
+      "sha256": "ba7c2df032130d91df165174c8342b3ebde9f08e8d6871a6eb2e5829fa02d758",
+      "bytes": 83792,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-ragdoll-still.webp",
+      "sha256": "39cb9fdcf1b20a30e4704a5c940a55db00b3a8c07023704b00299df65ca28200",
+      "bytes": 13768,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-ragdoll.webp",
+      "sha256": "3ae3f63bb7e4abb70f072ec5474fb049592c0acc16667d62e4e4b7d3701b322f",
+      "bytes": 74742,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-siamese-still.webp",
+      "sha256": "13e70325dee290174b8717f4c5681bc6f7df94585ac4387fbd03123d4444c2b3",
+      "bytes": 12022,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-siamese.webp",
+      "sha256": "e7eee8abd2c1cb7c8368bf536aa26511e1464397c43791224126e10b1fbf7aee",
+      "bytes": 74262,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-sphynx-still.webp",
+      "sha256": "083e90fdc429f22db7d294592a186b924a6a5ffa320349a33160c4d1ac38174d",
+      "bytes": 12526,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-sphynx.webp",
+      "sha256": "6473f87f9be35ed46305bc100e64928104422ee6879a3198b84fcbd55b4d517e",
+      "bytes": 77222,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-tabby-still.webp",
+      "sha256": "e65731b6f4b1f6f1bdf43bc329928251212d92b4a2a5dfb18d39c32289947b66",
+      "bytes": 13098,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-tabby.webp",
+      "sha256": "234cbced587f4c799284c850f0b33d78704846b03494acfb7eb6e4577f001dfb",
+      "bytes": 87014,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-tuxedo-still.webp",
+      "sha256": "b88a05b9eaa58cd74ec47632b706c4f79f8ec5d2afba8ec3424ae22670a5f1df",
+      "bytes": 11740,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/cat-tuxedo.webp",
+      "sha256": "d603277ab8b61e046e5607665f0d4f91a9159b26d2268fd804a781e85513b311",
+      "bytes": 67122,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/chihuahua-still.webp",
+      "sha256": "3681da940039136be708af36c0c1f0277868d65a0ccc7b317bc5043c9c1eacaf",
+      "bytes": 15100,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/chihuahua.webp",
+      "sha256": "5d8a1c10b5fe4464d096e63932507a4c33800b47746ee41d3def95ac1b8c36c4",
+      "bytes": 87060,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/dachshund-still.webp",
+      "sha256": "f349c60d1e28ca70190e633568ca0d9195022b7bab95842a5d1a1c568a8c093e",
+      "bytes": 13378,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/dachshund.webp",
+      "sha256": "dc396cea3ec4807ea57d3b1ac6984b66a424dd0be303e7bdc33413e8df34678f",
+      "bytes": 83720,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/dalmatian-still.webp",
+      "sha256": "d1e7770c80b02ba9ae022362c822984bd656bd7c4586c449e33af7b89494ed25",
+      "bytes": 15694,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/dalmatian.webp",
+      "sha256": "bb77072a5ca91c6bb57d6c2f19c1efd529d6178d3e4df3f2946f8c02c99ffb91",
+      "bytes": 102804,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/formosan-still.webp",
+      "sha256": "05f8c7fe3e8c4cc6c64839182bf5175098fe5cdc36b7bedaf5c4286fcc5cdfb7",
+      "bytes": 14394,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/formosan.webp",
+      "sha256": "a9bc5d978ae75e896c845e9b33c4bc4bc52bb3e30150418a8fdd33ec2acb75db",
+      "bytes": 84720,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/french-bulldog-still.webp",
+      "sha256": "2eb66fd754885616513f6a7931d718ea3122e2e0a2e0256f3c43a9878739544e",
+      "bytes": 14822,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/french-bulldog.webp",
+      "sha256": "1c0bf66a08e53913681fb610d259e6a46f6171c0a557aa9b1543b90e6ac024be",
+      "bytes": 80402,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/golden-still.webp",
+      "sha256": "28cb6581ed7db9546cb3c5986842848669836fa0bcb222daf863dfa44bf6050d",
+      "bytes": 14676,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/golden.webp",
+      "sha256": "b529c309f27f08c79b4ef9b8f13aaf198eaddc97e9748e26e5a79b414750e59b",
+      "bytes": 91702,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/husky-still.webp",
+      "sha256": "86d995de8c23950ad28426ecffb491fa8018bfae31f81690cad940d5da44a724",
+      "bytes": 15502,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/husky.webp",
+      "sha256": "23314939ff9a524053557ee4ffc20f96c3e1a57e5d4e6f4b7b574f2a76036c08",
+      "bytes": 84934,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/leopard-cat-still.webp",
+      "sha256": "f454751fdf91bef0d1e647dbc3851515f11c40cb8faa147d78cdf091b3f89270",
+      "bytes": 13238,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/leopard-cat.webp",
+      "sha256": "24428fcb06745c81d370cd41e8e60a8abce13d0f97fa9b3b7da4b44c8c32ad86",
+      "bytes": 90778,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/otter-still.webp",
+      "sha256": "05c5dc993f4472b553bbd6e68825734f3f18abb159373ded183653a8c22bf539",
+      "bytes": 10484,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/otter.webp",
+      "sha256": "7d0ad07e79a555a7b6f2732f768a888b22b1ed6e2a0041da5dbb7ad3d7c3114a",
+      "bytes": 64628,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/poodle-still.webp",
+      "sha256": "15cea5cd63a6502fd7cf39bdb04da038f09cb943e85f0701ee90ebef2c6f6a15",
+      "bytes": 16086,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/poodle.webp",
+      "sha256": "5238ab36f5440ddb429b34e73a2c914a8314301960dd8d7ae3bc0bf77a160ad4",
+      "bytes": 91008,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/rabbit-still.webp",
+      "sha256": "94a09b60c375447d8b1aa5a54a49268915e6b2c94056d7a1b18c7e0b7596d710",
+      "bytes": 10506,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/rabbit.webp",
+      "sha256": "7fb3f0d3751f7f98affab8353b5e791d07111ddae2c776b11c486c8405cb8108",
+      "bytes": 65336,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/red-panda-still.webp",
+      "sha256": "28f4d261de9902f995918f05e79ce8e960814e3990564d5b4da1a9437d60cc1f",
+      "bytes": 11764,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/red-panda.webp",
+      "sha256": "66d8702c0cc01d7e9f8e73112808e8ee36f421ff2e2813da4bb7aa21b67d1faf",
+      "bytes": 70388,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/samoyed-still.webp",
+      "sha256": "52ec839d627f39e132548baa2b809fa9a14ea06577faf7322667af66614b2e65",
+      "bytes": 15476,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/samoyed.webp",
+      "sha256": "87a06744ee03663ad0a4a943cac4f74cf663bcbd1112283cffc77e0e42e6b81b",
+      "bytes": 91122,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/schnauzer-still.webp",
+      "sha256": "0c1db322058542d4d749a1d544b793c161dca47e41b9301de5c0e093823224cb",
+      "bytes": 15378,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/schnauzer.webp",
+      "sha256": "78a77155421aea44d393576ce64e69dcf1c43ff883c8512c8f0ea642c4a7a118",
+      "bytes": 94318,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/shiba-still.webp",
+      "sha256": "8ad21e67c89cb110dac06a1878050a735716e5114526c16407b5d225d8e803e8",
+      "bytes": 15644,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/shiba.webp",
+      "sha256": "cf49121cae482c0b5209d9f4815e48e8e43fec900fe307a8f7f95b915b42edec",
+      "bytes": 89622,
+      "origin": "battle"
+    },
+    {
       "path": "battle/result-banner-draw.webp",
       "sha256": "e5611bfc958c841511a4aa8002f42a58c00a9b03abc6c2608a76add4f5485892",
       "bytes": 41980,
@@ -378,6 +691,36 @@
       "path": "battle/tug/corgi.webp",
       "sha256": "9d14c4b4c917f531babf4ca0f9e951eba1791227ace31181a7ed6199230ce09a",
       "bytes": 126914,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/dust.webp",
+      "sha256": "14835d63a2df7ecf625f9fb60f6e8aa3e724ea043ea6ba23b1bb463d1a9f149b",
+      "bytes": 18098,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/pit-dojo.webp",
+      "sha256": "c88af71ba7b9d90566d90d265c8d978ea0708d53b35e39ba43649fa3c2a08026",
+      "bytes": 45340,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/pit-market.webp",
+      "sha256": "1fa442f3aec32805b39f0017db931e1738e816823434423ed378e78c667aab48",
+      "bytes": 102016,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/pit-night.webp",
+      "sha256": "af6fa3bb51d344568b928cdbf89ff9ab56612afe6869d760bb313b08b2cb3626",
+      "bytes": 63216,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/tug/ribbon.webp",
+      "sha256": "f1d2a31e1d5baa3d750ad2b0f220bc7d93e2ab764e593ea580027e9fd72c3e78",
+      "bytes": 10404,
       "origin": "battle"
     },
     {
@@ -1213,6 +1556,66 @@
       "sha256": "2acbd7a9083005c3ae08ab8435c102750353a71425df2838a95b2e7a4531c5c2",
       "bytes": 15316,
       "origin": "r5"
+    },
+    {
+      "path": "r6/level-node-big.webp",
+      "sha256": "a541a55637dfcd91b1c038f200c50731262a11c322a191ce884f85152816305d",
+      "bytes": 9610,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/level-node-next.webp",
+      "sha256": "cdc5fd3b403c264a641a6781ab508f24cb7e7e9b8b9e422552350a4cc418b7cb",
+      "bytes": 7076,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/level-node-now.webp",
+      "sha256": "ddc792cf1ea058f69d911fe282a62d640c20a6e82a360036cb745cbda3ce2bcf",
+      "bytes": 7170,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/level-up-corgi.webp",
+      "sha256": "b6f27fc2df222ede77601023f6ff1e32e3779e9f5a983cc8f411d6c65e3f4c01",
+      "bytes": 76248,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/mic-key-on.webp",
+      "sha256": "4732f71f0c4a3c2c8c56427bbad3e006b3f8ba7ec9922d6016d5d570bc4a7e1b",
+      "bytes": 12182,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/mic-key.webp",
+      "sha256": "40e215600912905458a0477d603530f31c7d9ba40e2f369ee6866a3f9409e066",
+      "bytes": 10924,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/recap-corgi.webp",
+      "sha256": "86c0a27d4911eaf9f944985b1e427cabf7186d4fc72db8d707a788672ee07cdf",
+      "bytes": 28066,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/recap-paper-foot.webp",
+      "sha256": "2d0429d3a4a15a4571bb5dc29af7c1d62672fac962d4236190ec8d3299508c4f",
+      "bytes": 11722,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/recap-paper-mid.webp",
+      "sha256": "602d4804d7bca372300c2cda226779057cc70f43dc06a58d952334c41dc4952e",
+      "bytes": 9688,
+      "origin": "r6"
+    },
+    {
+      "path": "r6/recap-paper-top.webp",
+      "sha256": "008cdb9514d646de2e2f7f8c329a7574d04231e5f13ada6bd4ece33ce86399f3",
+      "bytes": 17042,
+      "origin": "r6"
     },
     {
       "path": "round2/arena-friends-room.webp",

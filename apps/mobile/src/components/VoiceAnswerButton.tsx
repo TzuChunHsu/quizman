@@ -6,14 +6,17 @@
  * device's speech service on Android): QuizMan never records, stores or uploads audio. A build without the native
  * module (Expo Go, web) shows no button.
  */
+import { Image } from 'expo-image';
 import { requireOptionalNativeModule } from 'expo';
 import type { ExpoSpeechRecognitionModuleType } from 'expo-speech-recognition/build/ExpoSpeechRecognitionModule.types';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Pressable, StyleSheet } from 'react-native';
 import { create } from 'zustand';
 import { spokenAnswer } from '../lib/duel.logic';
-import { Icon } from './icons';
 import { useGameplayReduceMotion } from './play-feedback';
+
+const KEY = require('../../assets/r6/mic-key.webp') as number;
+const KEY_ON = require('../../assets/r6/mic-key-on.webp') as number;
 
 /** Whether this player is answering by voice right now; kept for the session only. */
 export const useVoiceMode = create<{ on: boolean; set(on: boolean): void }>((set) => ({
@@ -133,7 +136,7 @@ export function VoiceAnswerButton({
         useVoiceMode.getState().set(true);
         void listen();
       }}
-      style={({ pressed }) => [s.key, listening && s.keyOn, (pressed || disabled) && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.key, (pressed || disabled) && { opacity: 0.6 }]}
     >
       <Animated.View
         style={[
@@ -144,7 +147,7 @@ export function VoiceAnswerButton({
           },
         ]}
       />
-      <Icon name="mic" size={34} />
+      <Image source={listening ? KEY_ON : KEY} style={s.face} transition={0} accessible={false} />
     </Pressable>
   );
 }
@@ -156,10 +159,7 @@ const s = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#22365A',
-    borderWidth: 2,
-    borderColor: '#8FB6F0',
   },
-  keyOn: { backgroundColor: '#C8371F', borderColor: '#FFD0C4' },
+  face: { width: 56, height: 56, margin: -2 },
   ring: { position: 'absolute', width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: '#FF8A6E' },
 });

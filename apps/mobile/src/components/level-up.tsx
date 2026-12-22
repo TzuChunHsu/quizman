@@ -21,11 +21,12 @@ import { usePrizeWaiting } from './RewardChest';
 import { Button } from './ui';
 
 const STAGE = require('../../assets/stage/share-result.webp') as number;
-const CORGI = require('../../assets/r4/ranked-first-win.webp') as number;
-/** the podium's top edge in the stage picture, and the medal in the corgi's paw, as shares of their pictures */
+const CORGI = require('../../assets/r6/level-up-corgi.webp') as number;
+/** the podium's top edge in the stage picture, and the face of the medal the corgi leans on, as shares of its width and height */
 const PODIUM = 0.79;
 const STAGE_RATIO = 1920 / 1080;
-const MEDAL = { x: 0.754, y: 0.369, size: 0.15 };
+const CORGI_RATIO = 1031 / 640;
+const MEDAL = { x: 0.5, y: 0.709, size: 0.757 };
 
 /** the highest level already celebrated in this session, per player and level */
 const seen = new Set<string>();
@@ -104,9 +105,12 @@ export function LevelUp({
 
   // the ribbon, then the corgi on the podium in what the lower half leaves
   const ribbon = Math.min(width * 0.94 * (270 / 720), top * 0.34);
-  const corgi = Math.max(0, Math.min(width * 0.86, top - ribbon - insets.top + 10));
-  const stageWidth = Math.max(window, corgi * 1.25);
-  const foot = top - corgi * 0.06;
+  const tall = Math.max(0, Math.min(width * 1.02, top - ribbon - insets.top + 6));
+  const corgi = tall / CORGI_RATIO;
+  const face = corgi * MEDAL.size;
+  const glow = tall * 1.25;
+  const stageWidth = Math.max(window, tall * 1.1);
+  const foot = top - tall * 0.03;
   return (
     <Modal visible animationType={reduce ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={s.page} accessibilityViewIsModal>
@@ -128,8 +132,8 @@ export function LevelUp({
               <Animated.View
                 style={{
                   position: 'absolute',
-                  left: (window - corgi * 1.35) / 2,
-                  top: foot - corgi * 1.2,
+                  left: (window - glow) / 2,
+                  top: top - tall * 0.62 - glow / 2,
                   opacity: 0.85,
                   transform: [
                     { scale: enter },
@@ -137,19 +141,15 @@ export function LevelUp({
                   ],
                 }}
               >
-                <Image
-                  source={RANK_UP_BURST}
-                  style={{ width: corgi * 1.35, height: corgi * 1.35 }}
-                  accessible={false}
-                />
+                <Image source={RANK_UP_BURST} style={{ width: glow, height: glow }} accessible={false} />
               </Animated.View>
               <Animated.View
                 style={{
                   position: 'absolute',
                   left: (window - corgi) / 2,
-                  top: top - corgi,
+                  top: top - tall,
                   width: corgi,
-                  height: corgi,
+                  height: tall,
                   transform: [
                     { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) },
                     { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
@@ -160,20 +160,12 @@ export function LevelUp({
                 <View
                   style={[
                     s.medal,
-                    {
-                      left: corgi * (MEDAL.x - MEDAL.size / 2),
-                      top: corgi * (MEDAL.y - MEDAL.size / 2),
-                      width: corgi * MEDAL.size,
-                      height: corgi * MEDAL.size,
-                    },
+                    { left: corgi * MEDAL.x - face / 2, top: tall * MEDAL.y - face / 2, width: face, height: face },
                   ]}
                 >
                   <Text
                     allowFontScaling={false}
-                    style={[
-                      s.medalText,
-                      { fontSize: corgi * (track.level > 99 ? 0.066 : 0.092), lineHeight: corgi * 0.12 },
-                    ]}
+                    style={[s.medalText, { fontSize: face * (track.level > 99 ? 0.46 : 0.6) }]}
                   >
                     {track.level}
                   </Text>
@@ -246,7 +238,7 @@ function Gift({ label, amount, kind }: { label: string; amount: number; kind: 'c
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#0A1226', overflow: 'hidden' },
   medal: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  medalText: { color: '#5A2A00', fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  medalText: { color: '#6B2F00', fontFamily: DISPLAY_FONT, textAlign: 'center', includeFontPadding: false },
   floor: {
     alignItems: 'center',
     paddingTop: 14,

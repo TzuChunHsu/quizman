@@ -3,11 +3,12 @@ import {
   ACHIEVEMENTS,
   LEGENDARY_ACHIEVEMENT_ITEMS,
   MILESTONES,
+  TRACK_REWARDS,
   catalogProblems,
   definitionProblems,
   milestoneAwardId,
 } from './achievements';
-import { REWARD_LIMITS } from './rewards';
+import { isEmptyReward, REWARD_LIMITS } from './rewards';
 
 describe('achievement and milestone definitions', () => {
   it('are well formed', () => {
@@ -21,8 +22,13 @@ describe('achievement and milestone definitions', () => {
     );
     expect(catalogProblems(ACHIEVEMENTS.map((a) => ({ ...a, version: 2 })))).toHaveLength(120);
   });
+  it('pays something for every achievement, more for a harder one', () => {
+    expect(ACHIEVEMENTS.every((a) => !isEmptyReward(a.reward))).toBe(true);
+    const worth = TRACK_REWARDS.map((r) => (r.coins ?? 0) + (r.gems ?? 0) * 10);
+    expect(worth[0]).toBeLessThan(worth[1]!);
+    expect(worth[1]).toBeLessThan(worth[2]!);
+  });
   it('keeps the 51 budgeted rewards', () => {
-    expect(ACHIEVEMENTS.filter((a) => a.reward)).toHaveLength(51);
     for (const a of ACHIEVEMENTS.slice(0, 51)) {
       expect(a.reward, a.id).not.toBeNull();
       const r = a.reward!;

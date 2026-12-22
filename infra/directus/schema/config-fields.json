@@ -1778,7 +1778,7 @@
       "kind": "integer",
       "min": 1,
       "max": 100,
-      "default": 10
+      "default": 3
     },
     {
       "key": "xp.itemRewards",
@@ -1788,8 +1788,15 @@
       "kind": "json",
       "default": [
         "tug-pet-shiba",
+        "title-rookie-star",
         "tug-pet-leopard-cat",
-        "tug-pet-black-bear"
+        "title-chest-hunter",
+        "tug-pet-black-bear",
+        "title-stage-regular",
+        "tug-pet-otter",
+        "title-quiz-veteran",
+        "tug-pet-red-panda",
+        "title-living-legend"
       ]
     },
     {
@@ -1800,6 +1807,16 @@
       "kind": "json",
       "default": null,
       "help": "經典大眾題庫、寶箱與重玩獎勵。機率單位為萬分之一，普通、稀有、史詩依序排列。移除覆寫即停用。"
+    },
+    {
+      "key": "rewards.questionReportGems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 15
     },
     {
       "key": "rewards.dailyChests",
@@ -2961,7 +2978,17 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 12
+      "default": 30
+    },
+    {
+      "key": "shop.clubPass.dailyCoins",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 100
     },
     {
       "key": "shop.clubPass.sparksCapBonus",
@@ -2993,22 +3020,132 @@
         {
           "productId": "quizman.starter.icebreaker",
           "kind": "STARTER",
-          "label": "破冰首儲包",
-          "credits": 10,
+          "label": "首儲大禮包",
+          "note": "黃金獵犬、頭像框和稱號只在這裡拿得到",
+          "bonusGems": 150,
+          "coins": 3000,
+          "credits": 15,
           "itemIds": [
-            "frame-geo-neon-corgi"
+            "tug-pet-golden",
+            "frame-geo-neon-corgi",
+            "title-quiz-buddy"
           ],
           "passDays": 0,
-          "purchaseLimit": 1
+          "purchaseLimit": 1,
+          "refTwd": 33
         },
         {
           "productId": "quizman.club.30d",
           "kind": "CLUB_PASS",
-          "label": "QuizMan 俱樂部月卡",
+          "label": "俱樂部月卡",
+          "note": "賓士貓只送給俱樂部成員",
+          "bonusGems": 200,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [
+            "tug-pet-cat-tuxedo"
+          ],
+          "passDays": 30,
+          "purchaseLimit": 0,
+          "refTwd": 120
+        },
+        {
+          "productId": "quizman.pack.pals",
+          "kind": "BUNDLE",
+          "label": "夥伴出場包",
+          "note": "兩隻史詩夥伴一起上場",
+          "bonusGems": 0,
+          "coins": 2000,
+          "credits": 5,
+          "itemIds": [
+            "tug-pet-samoyed",
+            "tug-pet-cat-ragdoll"
+          ],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 170
+        },
+        {
+          "productId": "quizman.pack.collector",
+          "kind": "BUNDLE",
+          "label": "收藏家豪華箱",
+          "note": "三隻史詩夥伴加滿滿汪鑽",
+          "bonusGems": 350,
+          "coins": 6000,
+          "credits": 20,
+          "itemIds": [
+            "tug-pet-dalmatian",
+            "tug-pet-cat-siamese",
+            "tug-pet-cat-sphynx"
+          ],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 330
+        },
+        {
+          "productId": "quizman.gems.100",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 100",
+          "note": "",
+          "bonusGems": 100,
+          "coins": 0,
           "credits": 0,
           "itemIds": [],
-          "passDays": 30,
-          "purchaseLimit": 0
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 33
+        },
+        {
+          "productId": "quizman.gems.330",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 330",
+          "note": "",
+          "bonusGems": 330,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 100
+        },
+        {
+          "productId": "quizman.gems.600",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 600",
+          "note": "",
+          "bonusGems": 600,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 170
+        },
+        {
+          "productId": "quizman.gems.1250",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 1,250",
+          "note": "",
+          "bonusGems": 1250,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 330
+        },
+        {
+          "productId": "quizman.gems.2700",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 2,700",
+          "note": "",
+          "bonusGems": 2700,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 670
         }
       ]
     },
@@ -3488,7 +3625,7 @@
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
       "key": "flags.cosmeticCollections",
@@ -3640,7 +3777,7 @@
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
       "key": "flags.opponentCosmetics",

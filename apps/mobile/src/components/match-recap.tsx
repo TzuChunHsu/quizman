@@ -9,7 +9,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
-import { ARENA_MAIN, STATE_ART } from '../lib/battle-art';
+import { ARENA_MAIN } from '../lib/battle-art';
 import { cue } from '../lib/feedback';
 import { recapInvite, recapPages, type RecapPage, type ReviewQuestion } from '../lib/match-recap.logic';
 import { DISPLAY_FONT } from '../theme';
@@ -17,6 +17,41 @@ import { GradeMark } from './icons';
 import { ReportSheet, type ReportTarget } from './QuestionReport';
 import { QuestionPicture } from './question-picture';
 import { Button, CloseButton } from './ui';
+
+const RECAP_CORGI = require('../../assets/r6/recap-corgi.webp') as number;
+/** a taped sheet in three pieces, so it grows with the explanation without stretching the tape */
+const PAPER = {
+  top: require('../../assets/r6/recap-paper-top.webp') as number,
+  mid: require('../../assets/r6/recap-paper-mid.webp') as number,
+  foot: require('../../assets/r6/recap-paper-foot.webp') as number,
+};
+
+/** The sheet of paper behind the explanation. */
+function PaperBack() {
+  const [w, setW] = useState(0);
+  const top = Math.round(w * (280 / 1200));
+  const foot = Math.round(w * (240 / 1200));
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
+    >
+      {w > 0 ? (
+        <>
+          <Image source={PAPER.top} style={{ width: w, height: top }} contentFit="fill" accessible={false} />
+          <Image
+            source={PAPER.mid}
+            style={{ width: w, flex: 1, marginVertical: -1 }}
+            contentFit="fill"
+            accessible={false}
+          />
+          <Image source={PAPER.foot} style={{ width: w, height: foot }} contentFit="fill" accessible={false} />
+        </>
+      ) : null}
+    </View>
+  );
+}
 
 export function MatchRecap({
   matchId,
@@ -57,7 +92,7 @@ export function MatchRecap({
         }}
         style={({ pressed }) => [s.entry, pressed && { opacity: 0.85 }]}
       >
-        <Image source={STATE_ART.corgiPeek} style={s.entryArt} contentFit="contain" accessible={false} />
+        <Image source={RECAP_CORGI} style={s.entryArt} contentFit="contain" accessible={false} />
         <View style={{ flex: 1 }}>
           <Text style={s.entryTitle}>復盤</Text>
           <Text style={s.entryNote}>{recapInvite(mine)}</Text>
@@ -247,7 +282,7 @@ function RecapCard({
       </View>
 
       <View style={s.paperWrap}>
-        <Image source={STATE_ART.corgiPeek} style={s.peek} contentFit="contain" accessible={false} />
+        <Image source={RECAP_CORGI} style={s.peek} contentFit="contain" accessible={false} />
         {p.mine !== null && p.theirs !== null ? (
           <Text style={s.both} numberOfLines={1}>
             {p.mine && p.theirs
@@ -260,6 +295,7 @@ function RecapCard({
           </Text>
         ) : null}
         <View style={s.paper}>
+          <PaperBack />
           <Text style={s.paperTitle}>解析</Text>
           <Text style={s.paperText} selectable>
             {p.explanation}
@@ -376,17 +412,10 @@ const s = StyleSheet.create({
   answerLabel: { color: '#FFFFFFC8', fontSize: 13, fontWeight: '800' },
   answerText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
   plates: { gap: 9 },
-  both: { position: 'absolute', left: 6, right: 104, top: 14, color: '#D5E0F2', fontSize: 15, fontWeight: '800' },
-  paperWrap: { paddingTop: 44 },
-  peek: { position: 'absolute', right: 18, top: 0, width: 78, height: 70 },
-  paper: {
-    borderRadius: 20,
-    padding: 18,
-    gap: 8,
-    backgroundColor: '#FFF7E3',
-    borderWidth: 2,
-    borderColor: '#E7D3A4',
-  },
+  both: { position: 'absolute', left: 6, right: 166, top: 26, color: '#D5E0F2', fontSize: 15, fontWeight: '800' },
+  paperWrap: { paddingTop: 62 },
+  peek: { position: 'absolute', right: 62, top: 0, width: 96, height: 84 },
+  paper: { minHeight: 230, paddingHorizontal: 40, paddingTop: 48, paddingBottom: 52, gap: 8 },
   paperTitle: { color: '#B8573F', fontFamily: DISPLAY_FONT, fontSize: 20 },
   paperText: { color: '#33281A', fontSize: 17, lineHeight: 28 },
   source: { color: '#7A6A52', fontSize: 13, lineHeight: 19 },

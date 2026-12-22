@@ -3,12 +3,14 @@
  * it is opened. Keyed by asset id, then variant name, like BUNDLED_COSMETICS.
  */
 import { BUNDLED_COSMETICS } from './cosmetics-bundled';
+import { PET_ART } from './tug-pets-art';
 
 const frame = require('../../assets/r4/ranked-season-frame.webp') as number;
 const frame2 = require('../../assets/r5/season-frame-s2.webp') as number;
 
 export const APP_COSMETICS: Record<string, Record<string, number>> = {
   ...BUNDLED_COSMETICS,
+  ...Object.fromEntries(Object.entries(PET_ART).map(([id, a]) => [id, { static: a.still }])),
   'frame-ranked-season': { full: frame, thumb: frame, icon: frame },
   'frame-ranked-season-2': { full: frame2, thumb: frame2, icon: frame2 },
 };

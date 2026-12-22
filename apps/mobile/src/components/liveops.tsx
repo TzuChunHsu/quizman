@@ -420,7 +420,7 @@ export function ClubCard({
           </Body>
         ) : (
           <Button
-            label={`領今天的 ${c.dailyGems} ${names.gems}`}
+            label={`領今天的 ${c.dailyGems} ${names.gems}${c.dailyCoins ? `和 ${c.dailyCoins} ${names.coins}` : ''}`}
             kind="secondary"
             compact
             busy={busy}

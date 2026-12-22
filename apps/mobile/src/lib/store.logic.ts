@@ -1,51 +1,58 @@
 /**
- * 儲值與禮包 page (docs/MONETIZATION_PLAN.md): sorts what `GET /v1/shop` returned into 破冰首儲包, 俱樂部月卡 and the
- * 汪鑽 packs. The 汪鑽 a product grants come from the server's SKU mapping; the extras (靈感, items, pass days) from the
- * published config. Prices shown before the store answers are the Owner's reference prices in NT$ (2026Q4 spec);
- * the platform's own localised price replaces them once App Store / Google Play return the product (BLOCKED until
- * the products exist there).
+ * 儲值與禮包 page (docs/MONETIZATION_PLAN.md): sorts what `GET /v1/shop` returned into 首儲大禮包, 俱樂部月卡, the
+ * limited packs and the 汪鑽 packs. The 汪鑽 a product always grants come from the server's SKU mapping; the extras
+ * from the published config. The reference price (NT$) shows until the store answers with its own localised price.
  */
+import type { CosmeticArt } from './cosmetics.logic';
+
+export interface StoreItem {
+  itemId: string;
+  type: string;
+  name: string;
+  assetId: string;
+  art?: CosmeticArt | null;
+}
 export interface GemPackRow {
   platform: string;
   product_id: string;
   gems: number;
   recommended?: boolean;
   extras?: {
-    kind: 'STARTER' | 'CLUB_PASS';
+    kind: 'STARTER' | 'CLUB_PASS' | 'GEM_PACK' | 'BUNDLE';
     label: string;
+    note?: string;
     credits: number;
+    /** older servers leave these out */
+    bonusGems?: number;
+    coins?: number;
+    refTwd?: number;
     itemIds: string[];
+    items?: StoreItem[];
+    cdn?: string;
     passDays: number;
   } | null;
 }
 
-/** Reference prices (NT$) from the 2026Q4 spec: 100 汪鑽 ≈ NT$33. */
-export const REFERENCE_TWD_BY_GEMS: Record<number, number> = { 100: 33, 330: 100, 600: 170, 1250: 330, 2700: 670 };
-export const REFERENCE_TWD_BY_KIND = { STARTER: 33, CLUB_PASS: 120 } as const;
-
 export function referencePrice(row: GemPackRow): string | null {
-  const twd = row.extras ? REFERENCE_TWD_BY_KIND[row.extras.kind] : REFERENCE_TWD_BY_GEMS[row.gems];
-  return twd ? `NT$${twd}` : null;
+  return row.extras?.refTwd ? `NT$${row.extras.refTwd.toLocaleString('en-US')}` : null;
 }
 
-/** Bonus versus the 100-汪鑽 base rate, e.g. 600 for NT$170 → 「多送 16%」; null for the base pack or no price. */
-export function bonusText(row: GemPackRow): string | null {
-  const twd = REFERENCE_TWD_BY_GEMS[row.gems];
-  if (!twd || row.extras) return null;
-  const base = (twd / 33) * 100;
-  const pct = Math.round((row.gems / base - 1) * 100);
-  return pct >= 1 ? `多送 ${pct}%` : null;
+/** What one purchase puts in the wallet right away. */
+export const gemsNow = (row: GemPackRow) => row.gems + (row.extras?.bonusGems ?? 0);
+
+/** Everything a pass pays when each day is claimed. */
+export function passTotal(row: GemPackRow, daily: { dailyGems: number; dailyCoins: number }) {
+  const days = row.extras?.passDays ?? 0;
+  return { gems: gemsNow(row) + daily.dailyGems * days, coins: daily.dailyCoins * days };
 }
 
 export function sortStore(rows: readonly GemPackRow[], platform: string) {
   const mine = rows.filter((r) => r.platform === platform);
+  const kind = (r: GemPackRow) => r.extras?.kind ?? 'GEM_PACK';
   return {
-    starter: mine.find((r) => r.extras?.kind === 'STARTER') ?? null,
-    club: mine.find((r) => r.extras?.kind === 'CLUB_PASS') ?? null,
-    packs: mine.filter((r) => !r.extras).sort((a, b) => a.gems - b.gems),
+    starter: mine.find((r) => kind(r) === 'STARTER') ?? null,
+    club: mine.find((r) => kind(r) === 'CLUB_PASS') ?? null,
+    bundles: mine.filter((r) => kind(r) === 'BUNDLE').sort((a, b) => a.gems - b.gems),
+    packs: mine.filter((r) => kind(r) === 'GEM_PACK').sort((a, b) => a.gems - b.gems),
   };
 }
-
-/** Item ids → player-facing names for the extras line; unknown ids show as 「限定造型」. */
-const ITEM_NAMES: Record<string, string> = { 'frame-geo-neon-corgi': '頭像框「幾何霓虹柯基」' };
-export const itemName = (id: string) => ITEM_NAMES[id] ?? '限定造型';

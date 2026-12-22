@@ -1,7 +1,7 @@
 /**
  * Level rewards (Owner decision 2026-12-21). Every level pays 柯基幣 and every fifth level pays more, with 汪鑽. The
  * player opens each reward; game.level_claims (user_id, level) makes every level pay once. Guests keep their levels and
- * can open the 汪鑽 levels after linking an account. Every tenth level also pays a cosmetic that is never sold; a level
+ * can open the 汪鑽 levels after linking an account. Every `itemEvery` levels also pays a cosmetic that is never sold; a level
  * opened before that cosmetic was published pays it later. Consumer of config.xp levelCoins, milestoneEvery,
  * milestoneCoins, milestoneGems, itemEvery and itemRewards.
  */
@@ -34,9 +34,9 @@ const claimedLevels = async (sql: AnySql, userId: string) =>
 export async function levelTrack(sql: AnySql, cfg: GameConfig, releaseId: string, p: Player) {
   const claimed = await claimedLevels(sql, p.user_id);
   const top = Math.min(cfg.xp.maxLevel, p.level + 5);
-  // the next cosmetic is shown however far away it is, so there is always something to work towards
-  const next = (Math.floor(p.level / cfg.xp.itemEvery) + 1) * cfg.xp.itemEvery;
-  const ids = [...new Set(cfg.xp.itemRewards.slice(0, Math.floor(Math.max(top, next) / cfg.xp.itemEvery)))];
+  // every cosmetic still to come: the next one not owned yet is always shown, so there is something to work towards
+  const last = Math.min(cfg.xp.maxLevel, cfg.xp.itemEvery * cfg.xp.itemRewards.length);
+  const ids = [...new Set(cfg.xp.itemRewards)];
   const published = new Map(
     (ids.length ? await describeItems(sql, releaseId, ids) : [])
       .filter((i) => i.type !== 'unknown')
@@ -63,12 +63,16 @@ export async function levelTrack(sql: AnySql, cfg: GameConfig, releaseId: string
   }
   const upcoming = [];
   for (let l = p.level + 1; l <= top; l++) upcoming.push(reward(l));
-  const nextItem = next <= cfg.xp.maxLevel ? reward(next).item : null;
+  let nextItem = null;
+  for (let l = p.level + 1; l <= last && !nextItem; l++) {
+    const { item } = reward(l);
+    if (item) nextItem = { level: l, ...item };
+  }
   return {
     level: p.level,
     ready: ready.map((r) => ({ ...r, needsLink: p.is_guest && r.gems > 0 })),
     upcoming,
-    nextItem: nextItem ? { level: next, ...nextItem } : null,
+    nextItem,
   };
 }
 

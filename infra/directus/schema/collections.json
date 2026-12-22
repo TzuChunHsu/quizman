@@ -2193,7 +2193,8 @@
           ],
           "sort": 3,
           "width": "full",
-          "group": null
+          "group": null,
+          "note": "建議 16 字以內（一行）；最多 32 字（兩行）。更長會縮小字級，手機不好讀"
         },
         "schema": {}
       },
@@ -2363,6 +2364,24 @@
             {
               "language": "zh-TW",
               "translation": "下架現有題目"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "launch_catalog",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "核准所有有圖的造型、儲值商品、成就和任務，並打開需要的功能。可以和題庫檔一起，也可以單獨勾選",
+          "interface": "boolean",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "全部商品與玩法上架"
             }
           ]
         },
@@ -3591,7 +3610,7 @@
   {
     "collection": "ka_shop_items",
     "meta": {
-      "note": "造型館外觀物品（只影響外觀）。玩家看到的分類：頭像 avatar、頭像框 frame、個人名牌 nameplate、稱號 title、表情包 emote_pack、組合包 bundle；其他欄位值照舊可用。破冰首儲包附的頭像框 id 為 frame-geo-neon-corgi（需先在這裡建立）。",
+      "note": "造型館物品，只影響外觀。名稱、說明、價格、稀有度、取得方式、上下架時間都能改；改完在下一次發布後生效。用真錢買的商品在「儲值商品」。",
       "singleton": false,
       "icon": "storefront",
       "group": null
@@ -4197,9 +4216,349 @@
     ]
   },
   {
+    "collection": "ka_store_products",
+    "meta": {
+      "note": "用真錢買的商品：首儲大禮包、月卡、組合包、汪鑽。改完按核准，下一次發布後生效。App Store 和 Google Play 要各建立一個同代號的商品；實際收費以商店設定為準。",
+      "singleton": false,
+      "icon": "redeem",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_store_products"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "和 App Store Connect、Google Play 的商品 ID 完全一樣，例如 quizman.gems.600；建立後不能改",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "商品代號"
+            }
+          ]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "首儲包和組合包買完就下架；汪鑽買過後仍可再買，只是沒有首購加送",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "首儲包",
+                "value": "STARTER"
+              },
+              {
+                "text": "月卡",
+                "value": "CLUB_PASS"
+              },
+              {
+                "text": "組合包",
+                "value": "BUNDLE"
+              },
+              {
+                "text": "汪鑽",
+                "value": "GEM_PACK"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "首儲包",
+                "value": "STARTER"
+              },
+              {
+                "text": "月卡",
+                "value": "CLUB_PASS"
+              },
+              {
+                "text": "組合包",
+                "value": "BUNDLE"
+              },
+              {
+                "text": "汪鑽",
+                "value": "GEM_PACK"
+              }
+            ],
+            "format": false
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "種類"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "label",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "玩家看到的名稱，最多 30 字",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "名稱"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "名稱下面的一句話，最多 40 字",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "一句說明"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "gems",
+        "type": "integer",
+        "meta": {
+          "required": true,
+          "note": "每次購買都會入帳的汪鑽；核准後不能改",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "汪鑽"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "bonus_gems",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "在限購次數內加送。汪鑽商品填一樣的數字、限購 1 次，就是首購雙倍",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "加送汪鑽"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "coins",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "在限購次數內加送",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "柯基幣"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "credits",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "在限購次數內加送，最多 50",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "靈感"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "items",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "造型館物品的編號，最多 8 件，例如 tug-pet-golden",
+          "interface": "tags",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "造型"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "pass_days",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "只有月卡要填，例如 30",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "月卡天數"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "purchase_limit",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "0＝不限。超過後再買只給上面的「汪鑽」",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "限購次數"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "ref_twd",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "商店回應前先顯示的台幣價格；0＝不顯示",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "參考價"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "recommended",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "最多 3 個商品",
+          "interface": "boolean",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "推薦標籤"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "sort",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "小的在前",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "排序"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "核准後在下一次發布版本時生效",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已下架",
+                "value": "retired"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "草稿",
+                "value": "draft"
+              },
+              {
+                "text": "已核准",
+                "value": "approved"
+              },
+              {
+                "text": "已下架",
+                "value": "retired"
+              }
+            ],
+            "format": false
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "draft"
+        }
+      }
+    ]
+  },
+  {
     "collection": "ka_store_skus",
     "meta": {
-      "note": "平台 SKU → 汪鑽（內部鍵 gems；已上架的對應不可改，只能新增）。2026Q4 商品 id：quizman.starter.icebreaker（破冰首儲包，150 汪鑽）、quizman.club.30d（俱樂部月卡，買下 100 汪鑽）、quizman.gems.100 / 330 / 600 / 1250 / 2700。額外內容（靈感、頭像框、月卡天數、推薦標籤）在 ka_config 的 shop 群組 products 與 recommendedProductIds。App Store / Google Play 商品尚未建立（BLOCKED）。",
+      "note": "舊的平台商品對照，只留給舊訂單用。新商品請到「儲值商品」新增；同代號以「儲值商品」為準。",
       "singleton": false,
       "icon": "article",
       "group": null

@@ -39,7 +39,7 @@ export interface DisplayConfig {
   /** reaction lines (copy.*), display only */
   copy: FeedbackDeck;
   /** 俱樂部月卡 perks for the store page (shop.clubPass); null when the pass is switched off */
-  clubPass: { dailyGems: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
+  clubPass: { dailyGems: number; dailyCoins: number; sparksCapBonus: number; adFreeTicketsPerDay: number } | null;
   /** flags.customRedeem: shows the 兌換碼 entry; the server checks the flag, keys and platform again */
   roomsEnabled: boolean;
   redeemEnabled: boolean;
@@ -119,7 +119,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   },
   entryCost: { CLASSIC: 1, TOPIC: 1, ROOM: 0, RANKED: 0 },
   copy: FALLBACK_DECK,
-  clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+  clubPass: { dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
   roomsEnabled: true,
   redeemEnabled: false,
   redeemIosEnabled: false,
@@ -199,7 +199,12 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
     const b = n(k.sparksCapBonus, 20);
     const t = n(k.adFreeTicketsPerDay, 10);
     if (g !== null && b !== null && t !== null)
-      out.clubPass = { dailyGems: g, sparksCapBonus: b, adFreeTicketsPerDay: t };
+      out.clubPass = {
+        dailyGems: g,
+        dailyCoins: n(k.dailyCoins, 1000) ?? 0,
+        sparksCapBonus: b,
+        adFreeTicketsPerDay: t,
+      };
   }
   const controls = raw as { flags?: { rooms?: unknown }; modeEnabled?: { ROOM?: unknown } };
   out.roomsEnabled = controls.flags?.rooms !== false && controls.modeEnabled?.ROOM !== false;

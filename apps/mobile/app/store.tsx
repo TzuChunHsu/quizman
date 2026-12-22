@@ -1,23 +1,23 @@
 /**
- * 儲值與禮包 (docs/MONETIZATION_PLAN.md, docs/UI_REBRAND_GUIDE.md §Store): 破冰首儲包, 俱樂部月卡 and the 汪鑽 packs
- * on one calm page. One recommended pack, no countdown timers, no fake discounts, every perk written out.
+ * 儲值與禮包 (docs/MONETIZATION_PLAN.md): 首儲大禮包, 俱樂部月卡, the limited packs and the 汪鑽 packs, each showing the
+ * things themselves. No countdown timers, no crossed-out prices, nothing random.
  *
  * Buying goes through App Store / Google Play (RevenueCat); the server grants everything from the verified webhook.
  * IAP-05: when the server selects the native provider and this build carries StoreKit (native-iap profile only), iOS
  * buys through native-iap.ts instead, and the server grants from Apple's signed transaction. Never both at once.
- * BLOCKED until the products exist in App Store Connect / Play Console and the SKUs are mapped in the CMS: while
- * purchases are off the page still shows what each product would give, with buttons disabled and a plain notice.
+ * While purchases are off the page still shows what each product gives, with the keys off and a plain notice.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
-import { Sheet, Tag } from '../src/components/game';
-import { ResourceIcon } from '../src/components/icons';
+import { Sheet } from '../src/components/game';
+import { ClubPassCard, GemPackGrid, PackCard, StoreTitle } from '../src/components/store-cards';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { TransactionRecoveryBanner } from '../src/components/loading';
-import { Banner, TransientNotice, Body, Button, Card, Floor } from '../src/components/ui';
+import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
 import { transitionTransactionOnTimeout } from '../src/lib/loading.logic';
@@ -31,10 +31,9 @@ import {
   savePendingReceipt,
   type PendingReceipt,
 } from '../src/lib/receipt-recovery';
-import { bonusText, itemName, referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
+import { referencePrice, sortStore, type GemPackRow } from '../src/lib/store.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { contentColumn, font, makeThemedStyles, radius, space } from '../src/theme';
 
 const receiptStorage = {
   getItem: SecureStore.getItemAsync,
@@ -52,7 +51,7 @@ interface ShopView {
 }
 
 export default function StoreScreen() {
-  const styles = useStyles();
+  const router = useRouter();
   const d = useDisplay((x) => x.display);
   const names = d.resources.displayNames;
   const club = d.clubPass;
@@ -64,7 +63,9 @@ export default function StoreScreen() {
     enabled: !!me,
   });
   const sorted = sortStore(shop.data?.gemPacks ?? [], storePlatform);
-  const ids = [sorted.starter, sorted.club, ...sorted.packs].filter(Boolean).map((r) => r!.product_id);
+  const ids = [sorted.starter, sorted.club, ...sorted.bundles, ...sorted.packs]
+    .filter(Boolean)
+    .map((r) => r!.product_id);
   // native only when the server selects it AND this build links StoreKit; a native selection without it stays closed
   const native = shop.data?.storeProvider === 'native' && nativeIapLinked();
   const storeReady = native || (shop.data?.storeProvider !== 'native' && purchasesConfigured());
@@ -217,13 +218,9 @@ export default function StoreScreen() {
   const recovery = transitionTransactionOnTimeout('SUBMITTING', 'IAP');
 
   return (
-    <Floor>
-      <ScrollView contentContainerStyle={[styles.page, contentColumn]}>
-        <View style={{ gap: 4 }}>
-          <Body muted small>
-            {names.gems}只用在外觀和復活，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。
-          </Body>
-        </View>
+    <Screen onClose={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}>
+      <View style={{ gap: 16, paddingBottom: 24 }}>
+        <StoreTitle />
         {pending && (
           <TransactionRecoveryBanner
             state={recovery.nextState}
@@ -262,144 +259,63 @@ export default function StoreScreen() {
           <ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
         ) : (
           <>
-            {sorted.starter && (
-              <Card style={styles.feature}>
-                <View style={styles.featureHead}>
-                  <Text style={styles.kicker}>新玩家限購一次</Text>
-                  <Text style={styles.price}>{price(sorted.starter)}</Text>
-                </View>
-                <Text style={styles.h2}>{sorted.starter.extras!.label}</Text>
-                <View style={styles.perks}>
-                  <Perk text={`${sorted.starter.gems} ${names.gems}`} />
-                  {sorted.starter.extras!.credits > 0 && (
-                    <Perk text={`${sorted.starter.extras!.credits} ${names.play_credit}`} />
-                  )}
-                  {sorted.starter.extras!.itemIds.map((id) => (
-                    <Perk key={id} text={itemName(id)} />
-                  ))}
-                </View>
-                <Button
-                  label={`買${sorted.starter.extras!.label}`}
-                  disabled={!available(sorted.starter)}
-                  busy={busy === sorted.starter.product_id}
-                  onPress={() => void buy(sorted.starter!)}
-                />
-              </Card>
-            )}
-
-            {sorted.club && (
-              <Card style={styles.feature}>
-                <View style={styles.featureHead}>
-                  <Text style={styles.kicker}>{sorted.club.extras!.passDays} 天・不自動續訂</Text>
-                  <Text style={styles.price}>{price(sorted.club)}</Text>
-                </View>
-                <Text style={styles.h2}>{sorted.club.extras!.label}</Text>
-                <View style={styles.perks}>
-                  <Perk text={`買下立刻得 ${sorted.club.gems} ${names.gems}`} />
-                  {club && <Perk text={`每天登入領 ${club.dailyGems} ${names.gems}`} />}
-                  {club && <Perk text={`${names.play_credit}自然上限 +${club.sparksCapBonus}`} />}
-                  {club && <Perk text={`每天 ${club.adFreeTicketsPerDay} 張免廣告券`} />}
-                  <Perk text="俱樂部徽章" />
-                </View>
-                <Body muted small>
-                  期間內再買會接在後面延長。每天的{names.gems}要自己領，沒領的不會補發。
-                </Body>
-                <Button
-                  label="買月卡"
-                  kind="secondary"
-                  disabled={!available(sorted.club)}
-                  busy={busy === sorted.club.product_id}
-                  onPress={() => void buy(sorted.club!)}
-                />
-              </Card>
-            )}
-
-            <Text style={styles.section}>{names.gems}</Text>
-            {sorted.packs.length === 0 ? (
-              <EmptyView text={`${names.gems}組合還沒上架。`} />
+            {sorted.starter ? (
+              <PackCard
+                row={sorted.starter}
+                tone="starter"
+                kicker="第一次儲值限定"
+                price={price(sorted.starter)}
+                disabled={!available(sorted.starter)}
+                busy={busy === sorted.starter.product_id}
+                onBuy={() => void buy(sorted.starter!)}
+              />
+            ) : null}
+            {sorted.club && club ? (
+              <ClubPassCard
+                row={sorted.club}
+                perks={club}
+                price={price(sorted.club)}
+                disabled={!available(sorted.club)}
+                busy={busy === sorted.club.product_id}
+                onBuy={() => void buy(sorted.club!)}
+              />
+            ) : null}
+            {sorted.bundles.map((r) => (
+              <PackCard
+                key={r.product_id}
+                row={r}
+                tone="bundle"
+                kicker="限購一次"
+                price={price(r)}
+                disabled={!available(r)}
+                busy={busy === r.product_id}
+                onBuy={() => void buy(r)}
+              />
+            ))}
+            {sorted.packs.length ? (
+              <GemPackGrid
+                rows={sorted.packs}
+                price={price}
+                available={available}
+                busy={busy}
+                onBuy={(r) => void buy(r)}
+              />
             ) : (
-              <View style={styles.grid}>
-                {sorted.packs.map((p) => {
-                  const bonus = bonusText(p);
-                  return (
-                    <Pressable
-                      key={p.product_id}
-                      onPress={() => void buy(p)}
-                      disabled={!available(p)}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: !available(p) }}
-                      accessibilityLabel={`${p.gems} ${names.gems}，${price(p)}${p.recommended ? '，推薦' : ''}`}
-                      style={({ pressed }) => [
-                        styles.pack,
-                        p.recommended && styles.packRecommended,
-                        !available(p) && { opacity: 0.6 },
-                        pressed && { opacity: 0.8 },
-                      ]}
-                    >
-                      {p.recommended ? <Tag text="推薦" tone="corgi" /> : <View style={{ height: 22 }} />}
-                      <ResourceIcon kind="gems" size={32} />
-                      <Text style={styles.packNum}>{p.gems.toLocaleString('zh-TW')}</Text>
-                      <Text style={styles.packPrice}>{price(p)}</Text>
-                      <Text style={styles.packBonus}>{bonus ?? ' '}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <EmptyView text={`${names.gems}組合還沒上架。`} />
             )}
             <Body muted small>
-              顯示的價格在商店回應前是參考價，付款時以 App Store 或 Google Play 顯示的金額為準。
+              {names.gems}只用在造型和復活，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。付款金額以 App Store
+              或 Google Play 顯示的為準。
             </Body>
           </>
         )}
-      </ScrollView>
+      </View>
 
       <Sheet visible={needLink && !!me?.isGuest} onClose={() => setNeedLink(false)} title="先綁定帳號">
         <Body>{LINK_TO_BUY}</Body>
         <LinkAccountButtons onLinked={() => setNeedLink(false)} />
         <Button label="先不要" kind="quiet" onPress={() => setNeedLink(false)} />
       </Sheet>
-    </Floor>
+    </Screen>
   );
 }
-
-function Perk({ text }: { text: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.perk}>
-      <View style={styles.dot} />
-      <Text style={styles.perkText}>{text}</Text>
-    </View>
-  );
-}
-
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    page: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
-    h2: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
-    kicker: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700', letterSpacing: 1 },
-    section: { color: palette.ink, fontSize: font.lead, fontWeight: '800', marginTop: space.sm },
-    feature: { gap: space.md, borderRadius: radius.lg, padding: space.lg },
-    featureHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    price: { color: palette.ink, fontSize: font.lead, fontWeight: '800' },
-    perks: { gap: space.xs },
-    perk: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.buzzer },
-    perkText: { color: palette.ink, fontSize: font.body },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    pack: {
-      flexGrow: 1,
-      flexBasis: 100,
-      alignItems: 'center',
-      gap: 4,
-      padding: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: palette.line,
-    },
-    packRecommended: { borderColor: palette.corgi, borderWidth: 2 },
-    packNum: { color: palette.ink, fontSize: font.title, fontWeight: '800' },
-    packPrice: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    packBonus: { color: palette.corgiDeep, fontSize: font.caption, fontWeight: '700' },
-  }),
-);
