@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
+import { StoreRecovery } from '../src/components/StoreRecovery';
 import { TrialEntry } from '../src/components/TrialEntry';
 import { CorgiArt } from '../src/components/campus';
 import { Body, Button, Floor, PageHeader, Title } from '../src/components/ui';
@@ -439,6 +440,7 @@ export default function RootLayout() {
           </AppNavigationShell>
           <RewardChest />
           <LinkReminder />
+          <StoreRecovery />
           <OfflineStrip />
           <MaintenanceScreen />
           <UpdateGateScreen />

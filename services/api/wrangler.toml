@@ -19,7 +19,7 @@ crons = ["*/1 * * * *"]
 
 # Secrets (never in this file):
 #   DATABASE_URL (local only) | SUPABASE_JWKS_URL or SUPABASE_JWT_SECRET
-#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH
+#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET
 #   MEDIA_SIGNING_SECRET (with var PUBLIC_API_URL: turns on signed /v1/media links)
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -40,13 +40,16 @@ crons = ["*/1 * * * *"]
 #
 # Secrets per environment (Workers & Pages → <worker> → Settings → Variables and Secrets → Add → Type: Secret):
 #   SUPABASE_JWKS_URL is a plain var below; HS256 (SUPABASE_JWT_SECRET) is refused outside development.
-#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  REVENUECAT_WEBHOOK_AUTH  (each ≥ 32 characters)
+#   PUBLISH_SIGNING_SECRET  SERVICE_SIGNING_SECRET  TICKET_SECRET  (each ≥ 32 characters)
 #   MEDIA_SIGNING_SECRET (≥ 32 characters, turns on signed /v1/media links)
 #   SERVICE_SIGNING_SECRET and TICKET_SECRET must equal the realtime Worker's values in the same environment.
-#   Native App Store purchases (ADR 0032, all optional and unused while NATIVE_IAP_AVAILABLE is false):
+#   App Store purchases (ADR 0032). Top-ups stay closed on iPhone until APPLE_BUNDLE_ID is set:
 #     vars APPLE_BUNDLE_ID, APPLE_APP_APPLE_ID (numeric, needed for the Production verifier), APPLE_IAP_KEY_ID,
 #     APPLE_IAP_ISSUER_ID; secret APPLE_IAP_PRIVATE_KEY (the App Store Connect In-App Purchase key, PKCS#8 PEM).
 #     Without all four Server API values the reconciliation job reports "unconfigured" and does nothing.
+#   Google Play purchases (ADR 0040). Top-ups stay closed on Android until the first two are set:
+#     var ANDROID_PACKAGE_NAME; secret GOOGLE_PLAY_SERVICE_ACCOUNT (the service account key file, whole JSON);
+#     var GOOGLE_PLAY_PUSH_EMAIL (the service account of the Pub/Sub push subscription to /webhooks/google).
 #   Sign in with Apple token revocation (ADR 0035, migration 0061, all optional):
 #     vars APPLE_BUNDLE_ID (also the native Sign in with Apple client id), APPLE_TEAM_ID, APPLE_SIGNIN_KEY_ID;
 #     secrets APPLE_SIGNIN_PRIVATE_KEY (the Sign in with Apple key, PKCS#8 PEM) and APPLE_SIGNIN_TOKEN_KEY (base64 of

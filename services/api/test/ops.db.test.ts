@@ -352,10 +352,10 @@ describe('request body size (B11)', () => {
     const tooBig = await call(h, 'POST', '/v1/reports', { token: tok, body: big });
     expect(tooBig.status).toBe(400);
     expect(tooBig.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: { maxBytes: 16 * 1024 } });
-    const hook = await h.app.request('/webhooks/revenuecat', {
+    const hook = await h.app.request('/webhooks/apple', {
       method: 'POST',
-      headers: { Authorization: 'Bearer rc-test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event: { pad: 'x'.repeat(70 * 1024) } }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signedPayload: { pad: 'x'.repeat(70 * 1024) } }),
     });
     expect(hook.status).toBe(400);
     // an ordinary request on the same route still goes through to validation

@@ -16,12 +16,11 @@ import type { AppleNotification } from './apple/verifier';
 import {
   acceptedEnvironments,
   environmentOf,
-  settleAppleTransaction,
   verifierFor,
   verifyAppleTransaction,
   type AppleVerifiers,
-  type VerifiedAppleTransaction,
 } from './iap-apple';
+import { settleStoreTransaction, type VerifiedStoreTransaction } from './iap-ledger';
 import type { StoreEnvironment } from './store-settlement';
 
 export type NotificationOutcome = 'SETTLED' | 'HELD' | 'IGNORED' | 'REVIEW';
@@ -76,7 +75,7 @@ export async function handleAppleNotification(
 
   // The signed transaction inside is verified before the database transaction (verification may use the network).
   const signedTx = typeof n.data?.signedTransactionInfo === 'string' ? n.data.signedTransactionInfo : null;
-  let tx: VerifiedAppleTransaction | null = null;
+  let tx: VerifiedStoreTransaction | null = null;
   let outcome: NotificationOutcome = 'IGNORED';
   let detail: string | null = null;
   if (type === 'TEST') detail = 'test notification';
@@ -104,7 +103,7 @@ export async function handleAppleNotification(
     const [again] = await db`SELECT 1 FROM economy.iap_store_notifications WHERE notification_uuid = ${uuid}::uuid`;
     if (again) return { notificationUuid: uuid, outcome: 'IGNORED' as const, duplicate: true };
     if (tx && SETTLE_TYPES.has(type)) {
-      const r = await settleAppleTransaction(db, tx, {
+      const r = await settleStoreTransaction(db, tx, {
         source: 'notification',
         callerUserId: null,
         now: input.now,

@@ -9,7 +9,7 @@
  */
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { pickLoadingTrivia } from '../lib/loading-trivia';
-import { computeRealProgress, resolveLoadingTier, type TransactionRecoveryState } from '../lib/loading.logic';
+import { computeRealProgress, resolveLoadingTier } from '../lib/loading.logic';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { LoadingView } from './campus';
 import { Button } from './ui';
@@ -159,27 +159,6 @@ export function ReconnectingOverlay({ attempt = 1, onCancel }: { attempt?: numbe
       <ActivityIndicator size="small" color={palette.buzzer} />
       <Text style={styles.bannerText}>網路不穩，正在重新連線（第 {attempt} 次）…</Text>
       {onCancel ? <Button label="離開" kind="quiet" compact onPress={onCancel} /> : null}
-    </View>
-  );
-}
-
-export function TransactionRecoveryBanner({
-  state,
-  message,
-  onResync,
-}: {
-  state: TransactionRecoveryState;
-  message: string;
-  onResync?: () => void;
-}) {
-  const styles = useStyles();
-  if (state === 'IDLE' || state === 'CONFIRMED') return null;
-  return (
-    <View style={styles.banner} accessibilityLiveRegion="polite">
-      <Text style={styles.bannerText}>{message}</Text>
-      {onResync && (state === 'PENDING_WEBHOOK' || state === 'PENDING_AD_SSV' || state === 'NEEDS_RESYNC') ? (
-        <Button label="重新同步權益" compact onPress={onResync} />
-      ) : null}
     </View>
   );
 }

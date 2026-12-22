@@ -1,0 +1,41 @@
+import { DEFAULT_CONFIG, validateConfig } from '@ka/shared';
+import { describe, expect, it } from 'vitest';
+import { readableReleaseConfig } from '../src/services/config-provider.js';
+
+type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** The release that was live on 2026-12-22 lacked these keys, and the first deploy of that day rolled back on it. */
+function olderRelease(): Loose {
+  const c = structuredClone(DEFAULT_CONFIG) as Loose;
+  delete c.rating.performance;
+  delete c.xp.itemRewards;
+  delete c.rewards.season;
+  delete c.shop.clubPass.dailyCoins;
+  delete c.flags.aiQuestionsRanked;
+  delete c.cosmetics.budgets.tug_pet;
+  c.rewards.rankedLoss = 21;
+  c.shop.iap.provider = 'revenuecat';
+  c.flags.dynamicHomeThemes = false;
+  c.experience.wardrobe.slots.push('home_theme');
+  return c;
+}
+
+describe('reading a release published by an earlier version', () => {
+  it('is refused as it stands', () => {
+    expect(() => validateConfig(olderRelease())).toThrow(/invalid configuration|retired/i);
+  });
+
+  it('takes defaults for keys it never had and keeps its own values', () => {
+    const c = validateConfig(readableReleaseConfig(olderRelease()));
+    expect(c.rewards.rankedLoss).toBe(21);
+    expect(c.rating.performance).toEqual(DEFAULT_CONFIG.rating.performance);
+    expect(c.flags.aiQuestionsRanked).toBe(DEFAULT_CONFIG.flags.aiQuestionsRanked);
+    expect(c.experience.wardrobe.slots).not.toContain('home_theme');
+  });
+
+  it('still refuses a wrong value', () => {
+    const c = olderRelease();
+    c.rewards.rankedLoss = 'many';
+    expect(() => validateConfig(readableReleaseConfig(c))).toThrow(/rankedLoss/);
+  });
+});

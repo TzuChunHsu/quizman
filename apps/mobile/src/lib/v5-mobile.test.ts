@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeRealProgress, resolveLoadingTier, transitionTransactionOnTimeout } from './loading.logic';
+import { computeRealProgress, resolveLoadingTier } from './loading.logic';
 import { pickLoadingTrivia } from './loading-trivia';
 import { QueryClient } from '@tanstack/react-query';
 import { computeBackoffMs, parseRetryAfterMs, resolveConditionalValue } from './request-optimizer';
@@ -12,7 +12,7 @@ import {
 } from './survival.logic';
 
 describe('V5 Mobile Loading, Recovery & Network Optimizer (Parts E, F, H)', () => {
-  it('transitions loading tiers accurately and prevents double-charge on IAP/SSV timeout', () => {
+  it('transitions loading tiers accurately', () => {
     expect(resolveLoadingTier(100)).toBe('IMMEDIATE');
     expect(resolveLoadingTier(500)).toBe('SUBTLE');
     expect(resolveLoadingTier(2000)).toBe('SKELETON');
@@ -22,12 +22,6 @@ describe('V5 Mobile Loading, Recovery & Network Optimizer (Parts E, F, H)', () =
     expect(computeRealProgress(null, null)).toEqual({ indeterminate: true, ratio: null });
     expect(computeRealProgress(500, 1000)).toEqual({ indeterminate: false, ratio: 0.5 });
 
-    const iapTimeout = transitionTransactionOnTimeout('SUBMITTING', 'IAP');
-    expect(iapTimeout.nextState).toBe('PENDING_WEBHOOK');
-    expect(iapTimeout.allowRetryCharge).toBe(false);
-
-    const adTimeout = transitionTransactionOnTimeout('SUBMITTING', 'AD_SSV');
-    expect(adTimeout.nextState).toBe('PENDING_AD_SSV');
     expect(pickLoadingTrivia(3).length).toBeGreaterThan(5);
   });
 

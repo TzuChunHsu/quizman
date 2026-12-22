@@ -4,6 +4,8 @@ import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
 import type { AppStoreServerApi } from './services/apple/server-api';
+import type { PlayApi } from './services/google/play-api';
+import type { PushVerifier } from './services/google/push-auth';
 import type { AppleSignInClient } from './services/apple/sign-in';
 import type { AppleVerifier } from './services/apple/verifier';
 import type { MediaSigner } from './services/content';
@@ -55,7 +57,6 @@ export interface Secrets {
   publishSigning: string;
   serviceSigning: string;
   ticket: string;
-  revenuecatWebhookAuth: string;
 }
 
 /**
@@ -107,6 +108,10 @@ export interface Deps {
    * client turns off reconciliation and the CMS test notification for that environment.
    */
   appleServerApi?: (environment: 'Production' | 'Sandbox') => Promise<AppStoreServerApi | null>;
+  /** Google Play Developer API (ADR 0040), built from ANDROID_PACKAGE_NAME and GOOGLE_PLAY_SERVICE_ACCOUNT */
+  playApi?: PlayApi | null;
+  /** authenticates Google Play's Pub/Sub notifications; absent: /webhooks/google answers FEATURE_UNAVAILABLE */
+  playPush?: PushVerifier | null;
   /**
    * Sign in with Apple token exchange and revocation (ADR 0035), built from APPLE_BUNDLE_ID, APPLE_TEAM_ID and the
    * APPLE_SIGNIN_* secrets; absent: the authorization-code route answers FEATURE_UNAVAILABLE and deletion skips the

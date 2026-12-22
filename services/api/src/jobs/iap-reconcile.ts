@@ -8,7 +8,10 @@
  * - {@link sweepNotificationHistory}, hourly: Apple's notification history for the last 26 hours is read page by page
  *   and every notification not yet in the inbox is handled as if it had just arrived, so a missed webhook (outage,
  *   wrong URL) still settles purchases and refunds.
- * - Both report what needs a person (long-held transactions, REVIEW notifications) as warnings in the Worker log.
+ * - {@link sweepVoidedPurchases}, hourly: Google Play's refunds and chargebacks of the last three days that the ledger
+ *   does not show as refunded yet. A held Google purchase needs no retry here: the app sends it again, and Google gives
+ *   the money back when it stays unacknowledged for three days.
+ * - They report what needs a person (long-held transactions, REVIEW notifications) as warnings in the Worker log.
  *
  * Projection to the CMS needs no job here: every settlement writes its ops.projection_outbox row in the same database
  * transaction (store-settlement.ts), and the CMS pulls the outbox by cursor and retries on its own.
@@ -18,14 +21,11 @@ import { ApiError, type GameConfig } from '@ka/shared';
 import type { AppStoreServerApi } from '../services/apple/server-api';
 import { AppStoreServerApiError } from '../services/apple/server-api';
 import type { AppleEnvironment } from '../services/apple/verifier';
-import {
-  acceptedEnvironments,
-  settleAppleTransaction,
-  verifierFor,
-  verifyAppleTransaction,
-  type AppleVerifiers,
-} from '../services/iap-apple';
+import { acceptedEnvironments, verifierFor, verifyAppleTransaction, type AppleVerifiers } from '../services/iap-apple';
+import { settleStoreTransaction } from '../services/iap-ledger';
 import { handleAppleNotification } from '../services/iap-notifications';
+import { PlayApiError, type PlayApi } from '../services/google/play-api';
+import { recordGooglePurchase } from '../services/iap-google';
 import type { StoreEnvironment } from '../services/store-settlement';
 
 export const RECONCILE_BATCH = 20;
@@ -34,10 +34,14 @@ export const RECONCILE_BASE_DELAY_MS = 5 * 60_000;
 export const RECONCILE_MAX_DELAY_MS = 24 * 60 * 60_000;
 export const HISTORY_WINDOW_MS = 26 * 60 * 60_000;
 export const HISTORY_MAX_PAGES = 5;
+/** Voided purchases are read this far back, so a day without the job loses nothing. */
+export const VOIDED_WINDOW_MS = 3 * 24 * 60 * 60_000;
 /** A transaction held longer than this is reported as needing a person. */
 export const STALE_HELD_MS = 60 * 60_000;
 
 export interface IapJobDeps {
+  /** Google Play (ADR 0040); null or absent: no sweep of voided purchases */
+  playApi?: PlayApi | null;
   verifiers: AppleVerifiers;
   serverApi: (environment: AppleEnvironment) => Promise<AppStoreServerApi | null>;
   storeEnvironment: StoreEnvironment;
@@ -80,7 +84,7 @@ export async function reconcileHeld(sql: Sql, deps: IapJobDeps, now: number, log
         if (!verifier) throw new ApiError('FEATURE_UNAVAILABLE', 'no verifier');
         const v = await verifyAppleTransaction(verifier, signed, [row.environment]);
         const r = await sql.begin((tx) =>
-          settleAppleTransaction(tx, v, {
+          settleStoreTransaction(tx, v, {
             source: 'reconcile',
             callerUserId: null,
             now,
@@ -153,6 +157,52 @@ export async function sweepNotificationHistory(sql: Sql, deps: IapJobDeps, now: 
         reason: e instanceof AppStoreServerApiError ? `${e.kind}:${e.status}` : 'error',
       });
     }
+  }
+  return counts;
+}
+
+export async function sweepVoidedPurchases(sql: Sql, deps: IapJobDeps, now: number, log: Log) {
+  const api = deps.playApi;
+  if (!api) return { skipped: 'not_configured' };
+  const config = await deps.config?.();
+  const counts = { seen: 0, refunded: 0, failed: 0 };
+  let next: string | null = null;
+  try {
+    for (let page = 0; page < HISTORY_MAX_PAGES; page++) {
+      const r = await api.listVoided(now - VOIDED_WINDOW_MS, next);
+      for (const p of r.purchases) {
+        counts.seen++;
+        if (!p.purchaseToken) continue;
+        if (p.orderId) {
+          const [done] = await sql`
+            SELECT 1 FROM economy.iap_transactions
+            WHERE platform = 'play_store' AND store_transaction_id = ${p.orderId} AND status IN ('REFUNDED', 'REJECTED')`;
+          if (done) continue;
+        }
+        try {
+          const voidedAt = new Date(Number(p.voidedTimeMillis) || now);
+          const input = { source: 'reconcile', callerUserId: null, now, config, voidedAt } as const;
+          await recordGooglePurchase(
+            sql,
+            api,
+            p.purchaseToken,
+            { ...input, storeEnvironment: deps.storeEnvironment },
+            log,
+          );
+          counts.refunded++;
+        } catch (e) {
+          counts.failed++;
+          log('warn', 'google play voided purchase failed', { reason: e instanceof ApiError ? e.code : 'error' });
+        }
+      }
+      next = r.next;
+      if (!next) break;
+    }
+  } catch (e) {
+    counts.failed++;
+    log('warn', 'google play voided purchases unavailable', {
+      reason: e instanceof PlayApiError ? `${e.kind}:${e.status}` : 'error',
+    });
   }
   return counts;
 }

@@ -35,7 +35,7 @@ if (-not (Test-Path -LiteralPath $SettingsPath)) {
         apiPort = 8797; realtimePort = 8798; gameDbPort = 54339; cmsPort = 8065; metroPort = 8081
         gameDbPassword = New-DevSecret; gameApiPassword = New-DevSecret
         jwtSecret = New-DevSecret; publishSecret = New-DevSecret; serviceSecret = New-DevSecret
-        ticketSecret = New-DevSecret; webhookSecret = New-DevSecret; mediaSecret = New-DevSecret
+        ticketSecret = New-DevSecret; mediaSecret = New-DevSecret
         cmsDbPassword = New-DevSecret; directusKey = New-DevSecret; directusSecret = New-DevSecret
         directusAdminEmail = 'admin@example.com'; directusAdminPassword = New-DevSecret
         playerEmails = @('player1@quizman.test', 'player2@quizman.test')

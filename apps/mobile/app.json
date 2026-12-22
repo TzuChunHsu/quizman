@@ -85,8 +85,6 @@
       "supabaseUrl": "http://127.0.0.1:54321",
       "supabasePublishableKey": "",
       "supabaseAnonKey": "PUBLIC_ANON_KEY_PLACEHOLDER",
-      "revenuecatAppleKey": "",
-      "revenuecatGoogleKey": "",
       "protocol": 1,
       "eas": {
         "projectId": "da7e3a08-e716-4b11-8da2-222bad017d1a"

@@ -12,8 +12,6 @@ export const APP_CONFIG = {
     process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || String(extra.supabasePublishableKey ?? ''),
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || String(extra.supabaseAnonKey ?? ''),
   ),
-  revenuecatAppleKey: String(process.env.EXPO_PUBLIC_RC_APPLE_KEY ?? extra.revenuecatAppleKey ?? ''),
-  revenuecatGoogleKey: String(process.env.EXPO_PUBLIC_RC_GOOGLE_KEY ?? extra.revenuecatGoogleKey ?? ''),
   /** Owner-provided legal pages (https); no row is shown in Settings while unset */
   privacyUrl: String(process.env.EXPO_PUBLIC_PRIVACY_URL ?? extra.privacyUrl ?? ''),
   termsUrl: String(process.env.EXPO_PUBLIC_TERMS_URL ?? extra.termsUrl ?? ''),

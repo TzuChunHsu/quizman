@@ -4,6 +4,8 @@
  * through Hyperdrive, which only inherits the least-privilege runtime role `ka_api`
  * (so grants, RLS and append-only triggers are exercised for real).
  */
+import { loadActiveConfig } from '../src/services/config-provider';
+import { settlePurchase, settleRefund } from '../src/services/store-settlement';
 import { connect, type Sql } from '@ka/db';
 import { migrate } from '@ka/db/tooling';
 import { seededRng, type Rng } from '@ka/game-engine';
@@ -24,7 +26,6 @@ export const SECRETS = {
   publishSigning: 'publish-secret',
   serviceSigning: 'service-secret',
   ticket: 'ticket-secret',
-  revenuecatWebhookAuth: 'Bearer rc-test',
 };
 
 export class Clock {
@@ -245,4 +246,33 @@ export function uid(): string {
 export function idemKey(prefix = 'k'): string {
   counter++;
   return `${prefix}-${counter.toString(36)}-${Date.now().toString(36)}`;
+}
+
+/** A verified store event, settled the way both store adapters do it (services/api/src/services/store-settlement.ts). */
+export async function storeEvent(
+  h: Harness,
+  e: {
+    id: string;
+    type: 'PURCHASE' | 'REFUND';
+    userId: string;
+    productId: string;
+    txId: string;
+    platform?: 'app_store' | 'play_store';
+  },
+): Promise<{ status: string; detail?: string }> {
+  const now = h.clock.now();
+  const { config } = await loadActiveConfig(h.api, now);
+  const ref = {
+    platform: e.platform ?? 'app_store',
+    txId: e.txId,
+    environment: 'SANDBOX' as const,
+    userId: e.userId,
+    productId: e.productId,
+    eventId: e.id,
+  };
+  return h.api.begin((tx) =>
+    e.type === 'PURCHASE'
+      ? settlePurchase(tx, { ...ref, purchasedAt: new Date(now) }, { now, config })
+      : settleRefund(tx, ref, { now, config }),
+  );
 }

@@ -13,7 +13,7 @@ import {
 
 const tx = (productId: string, n = 1): StorePurchase => ({
   productId,
-  signedTransaction: `h.${productId}.${n}`,
+  evidence: `h.${productId}.${n}`,
   handle: { productId, n },
 });
 
@@ -25,7 +25,7 @@ function fakes(answers: Record<string, NativeSettleStatus | Error>, bought: Stor
     purchase: vi.fn(async () => bought),
     unfinished: vi.fn(async () => []),
     finish: vi.fn(async (p) => {
-      finished.push(p.signedTransaction);
+      finished.push(p.evidence);
     }),
   };
   const api: NativeApi = {
@@ -40,7 +40,7 @@ function fakes(answers: Record<string, NativeSettleStatus | Error>, bought: Stor
   return { store, api, finished, submitted };
 }
 
-describe('native App Store purchases (IAP-05)', () => {
+describe('store purchases', () => {
   it('buys with the intent token and finishes only after the server granted', async () => {
     const f = fakes({ 'h.gems_60.1': 'GRANTED' });
     expect(await buyNativeProduct(f.api, f.store, 'gems_60', () => undefined)).toBe('GRANTED');
@@ -55,12 +55,14 @@ describe('native App Store purchases (IAP-05)', () => {
     expect(f.finished).toEqual(['h.gems_60.1']);
   });
 
-  it('leaves a held (VERIFIED) or unknown answer unfinished so StoreKit replays it', async () => {
+  it('leaves a held, unpaid or unknown answer unfinished so the store returns it', async () => {
     const held = fakes({ 'h.gems_60.1': 'VERIFIED' });
     expect(await settleNativePurchase(held.api, held.store, tx('gems_60'))).toBe('VERIFIED');
     const odd = fakes({ 'h.gems_60.1': 'SOMETHING_NEW' as NativeSettleStatus });
     expect(await settleNativePurchase(odd.api, odd.store, tx('gems_60'))).toBe('VERIFIED');
-    expect([...held.finished, ...odd.finished]).toEqual([]);
+    const unpaid = fakes({ 'h.gems_60.1': 'PENDING' });
+    expect(await settleNativePurchase(unpaid.api, unpaid.store, tx('gems_60'))).toBe('PENDING');
+    expect([...held.finished, ...odd.finished, ...unpaid.finished]).toEqual([]);
   });
 
   it('a server error leaves the transaction unfinished and surfaces the error', async () => {
@@ -111,20 +113,22 @@ describe('native App Store purchases (IAP-05)', () => {
   it('tells the player what happened in plain zh-TW', () => {
     expect(nativeResultText('GRANTED')?.kind).toBe('success');
     expect(nativeResultText('VERIFIED')?.text).toContain('確認中');
+    expect(nativeResultText('PENDING')?.text).toContain('付清');
     expect(nativeResultText('REJECTED')?.kind).toBe('error');
     expect(nativeResultText('CANCELLED')).toBeNull();
   });
 });
 
-it('matches the current StoreKit intent despite UUID casing and skips unrelated or unsigned replays', () => {
+it('matches the current intent despite UUID casing and skips unrelated or unsigned replays', () => {
   const token = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
   const current = { productId: 'gems', appAccountToken: token.toUpperCase(), purchaseToken: 'signed' };
+  const intentOf = (p: { appAccountToken?: string | null }) => p.appAccountToken;
   const other = [
     { ...current, appAccountToken: 'other' },
     { ...current, productId: 'pack' },
     { ...current, purchaseToken: null },
     { ...current, appAccountToken: null },
   ];
-  expect(purchaseForIntent(other, 'gems', token)).toBeUndefined();
-  expect(purchaseForIntent([...other, current], 'gems', token)).toBe(current);
+  expect(purchaseForIntent(other, 'gems', token, intentOf)).toBeUndefined();
+  expect(purchaseForIntent([...other, current], 'gems', token, intentOf)).toBe(current);
 });

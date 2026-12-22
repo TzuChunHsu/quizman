@@ -1,14 +1,14 @@
 /**
  * ADR 0031 (IAP-02) against real PostgreSQL: the provider-neutral settlement service, purchase intents and the Apple
  * adapter. The verifier is a fake that returns decoded payloads; Apple's own signature, chain and OCSP checks are
- * covered by test/apple-verifier.test.ts and the workerd vectors. Native purchases stay closed in every deployed
- * build, so the routes are checked only for that.
+ * covered by test/apple-verifier.test.ts and the workerd vectors.
  */
 import type { AppleTransaction, AppleVerifier, AppleVerifyOutcome } from '../src/services/apple/verifier';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { newId } from '../src/lib/ids';
-import { createPurchaseIntent, recordAppleTransaction } from '../src/services/iap-apple';
+import { recordAppleTransaction } from '../src/services/iap-apple';
+import { createPurchaseIntent } from '../src/services/iap-ledger';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -16,7 +16,7 @@ const RELEASE = 'r-native-1';
 
 beforeAll(async () => {
   h = await setup('iap_native');
-  const config = { ...TEST_CONFIG_LAYER, shop: { iap: { enabled: true, provider: 'revenuecat' } } };
+  const config = { ...TEST_CONFIG_LAYER, shop: { iap: { enabled: true } } };
   await publishSynthetic(h, { releaseId: RELEASE, seq: 1, config: config as never });
 }, 60_000);
 afterAll(async () => h?.close());
@@ -98,23 +98,28 @@ async function ledgerInvariant() {
   expect(bad).toEqual([]);
 }
 
-describe('native purchase routes stay closed', () => {
-  it('answers FEATURE_UNAVAILABLE while the provider is RevenueCat, before touching the request', async () => {
+describe('store purchase routes', () => {
+  it('sells nothing and settles nothing while this deployment cannot verify the store', async () => {
     const { tok } = await player();
-    const intent = await call(h, 'POST', '/v1/iap/intents', {
-      token: tok,
-      idem: idemKey(),
-      body: { platform: 'app_store', productId: 'gems_60' },
-    });
-    expect(intent.status).toBe(503);
-    expect(intent.body.error?.code).toBe('FEATURE_UNAVAILABLE');
-    const tx = await call(h, 'POST', '/v1/iap/transactions', {
-      token: tok,
-      idem: idemKey(),
-      body: { platform: 'app_store', signedTransaction: jws({}) },
-    });
-    expect(tx.status).toBe(503);
-    expect(tx.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    for (const platform of ['app_store', 'play_store']) {
+      const intent = await call(h, 'POST', '/v1/iap/intents', {
+        token: tok,
+        idem: idemKey(),
+        body: { platform, productId: 'gems_60' },
+      });
+      expect(intent.status).toBe(503);
+      expect(intent.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+      const tx = await call(h, 'POST', '/v1/iap/transactions', {
+        token: tok,
+        idem: idemKey(),
+        body:
+          platform === 'app_store' ? { platform, signedTransaction: jws({}) } : { platform, purchaseToken: 'token-1' },
+      });
+      expect(tx.status).toBe(503);
+      expect(tx.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    }
+    const shop = await call(h, 'GET', '/v1/shop?includeItems=false', { token: tok });
+    expect(shop.body.data.purchasesEnabled).toBe(false);
     expect((await h.admin`SELECT count(*)::int AS n FROM economy.iap_purchase_intents`)[0]?.n).toBe(0);
   });
 });
@@ -250,33 +255,6 @@ describe('Apple adapter over the shared settlement service', () => {
     expect((await record(jws(early), a.id)).status).toBe('REFUNDED');
     expect(await gems(a.id)).toBe(before);
     await ledgerInvariant();
-  });
-
-  it('RevenueCat and the Apple adapter never grant the same store transaction twice', async () => {
-    const a = await player();
-    const txId = `apple-shared-${txSeq++}`;
-    const before = await gems(a.id);
-    const rc = await h.app.request('/webhooks/revenuecat', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer rc-test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        event: {
-          id: `ev-${txId}`,
-          type: 'NON_RENEWING_PURCHASE',
-          app_user_id: a.id,
-          product_id: 'gems_60',
-          transaction_id: txId,
-          environment: 'SANDBOX',
-          store: 'APP_STORE',
-          purchased_at_ms: h.clock.now(),
-        },
-      }),
-    });
-    expect(rc.status).toBe(200);
-    expect(await gems(a.id)).toBe(before + 60);
-    expect((await record(jws({ transactionId: txId }), a.id)).status).toBe('GRANTED');
-    expect(await gems(a.id)).toBe(before + 60);
-    expect((await ledger(txId))?.user_id).toBe(a.id);
   });
 
   it('keeps sandbox and production apart and records nothing it could not verify', async () => {

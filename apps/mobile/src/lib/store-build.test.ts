@@ -88,23 +88,8 @@ describe('Expo store build', () => {
     vi.stubEnv('EXPO_PUBLIC_LOCAL_LOGIN', '1');
     expect(run).toThrow('Disable local login');
   });
-  it('links native StoreKit only in the native-iap profile (ADR 0032)', () => {
-    vi.stubEnv('QUIZMAN_NATIVE_IAP', undefined);
-    vi.stubEnv('EAS_BUILD_PROFILE', undefined);
-    const standard = run();
-    expect(standard.plugins).not.toContain('expo-iap');
-    expect(standard.extra.nativeIap).toBe(false);
-
-    vi.stubEnv('QUIZMAN_NATIVE_IAP', '1');
-    expect(run).toThrow('only built by the native-iap profile');
-    vi.stubEnv('EAS_BUILD_PROFILE', 'production');
-    expect(run).toThrow('only built by the native-iap profile');
-    vi.stubEnv('EAS_BUILD_PROFILE', 'native-iap');
-    const native = run();
-    expect(native.plugins).toContain('expo-iap');
-    expect(native.extra.nativeIap).toBe(true);
-
-    vi.stubEnv('QUIZMAN_NATIVE_IAP', 'yes');
-    expect(run).toThrow('Invalid QUIZMAN_NATIVE_IAP');
+  it('links the store client in every build (ADR 0040)', () => {
+    expect(run().plugins).toContain('expo-iap');
+    expect(require('../../package.json').expo?.autolinking?.exclude).toBeUndefined();
   });
 });

@@ -88,19 +88,6 @@ describe('config contract (T01-12)', () => {
     });
   });
 
-  it('validates the configured IAP provider', () => {
-    expect(DEFAULT_CONFIG.shop.iap.provider).toBe('revenuecat');
-    for (const provider of ['disabled', 'stripe', '', 'NATIVE']) {
-      const bad = structuredClone(DEFAULT_CONFIG) as any;
-      bad.shop.iap.provider = provider;
-      expect(() => validateConfig(bad)).toThrow(ConfigValidationError);
-    }
-    const native = structuredClone(DEFAULT_CONFIG) as any;
-    native.shop.iap.provider = 'native';
-    // the schema accepts it; the API refuses to publish it while the native path is not built (iap-provider.ts)
-    expect(validateConfig(native).shop.iap.provider).toBe('native');
-  });
-
   it('ADR 0038: AI questions stay out of play unless the Owner turns flags.aiQuestionsLive on', () => {
     expect(DEFAULT_CONFIG.flags.aiQuestionsLive).toBe(false);
     const bad = structuredClone(DEFAULT_CONFIG) as any;

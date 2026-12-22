@@ -11,6 +11,8 @@ import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
+import { createPlayApi, parseServiceAccount } from './services/google/play-api';
+import { createPushVerifier } from './services/google/push-auth';
 import { appleRuntime } from './services/apple/runtime';
 import { appleSignInConfig, createAppleSignInClient } from './services/apple/sign-in';
 
@@ -31,7 +33,6 @@ export interface EnvBindings {
   PUBLISH_SIGNING_SECRET?: string;
   SERVICE_SIGNING_SECRET?: string;
   TICKET_SECRET?: string;
-  REVENUECAT_WEBHOOK_AUTH?: string;
   MEDIA_SIGNING_SECRET?: string;
   PUBLIC_API_URL?: string;
   REALTIME_PUBLIC_URL?: string;
@@ -44,6 +45,13 @@ export interface EnvBindings {
   APPLE_IAP_KEY_ID?: string;
   APPLE_IAP_ISSUER_ID?: string;
   APPLE_IAP_PRIVATE_KEY?: string;
+  /**
+   * Google Play purchases (ADR 0040). The package name and the push identity are vars; the service account key file
+   * (JSON) is a secret.
+   */
+  ANDROID_PACKAGE_NAME?: string;
+  GOOGLE_PLAY_SERVICE_ACCOUNT?: string;
+  GOOGLE_PLAY_PUSH_EMAIL?: string;
   /** Sign in with Apple revocation (ADR 0035): team id is a var; the key id, private key and sealing key are secrets */
   APPLE_TEAM_ID?: string;
   APPLE_SIGNIN_KEY_ID?: string;
@@ -211,7 +219,6 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     publishSigning: required(env, 'PUBLISH_SIGNING_SECRET'),
     serviceSigning: required(env, 'SERVICE_SIGNING_SECRET'),
     ticket: required(env, 'TICKET_SECRET'),
-    revenuecatWebhookAuth: required(env, 'REVENUECAT_WEBHOOK_AUTH'),
   };
   if (prod)
     for (const [k, v] of Object.entries(secrets))
@@ -225,6 +232,9 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     throw new ConfigError('invalid APPLE_APP_APPLE_ID');
   // Nothing here touches the network or the Apple library: verifiers and API clients are built on first use.
   const apple = appleRuntime(env, storeEnvironment, true);
+  const playAccount = parseServiceAccount(env.GOOGLE_PLAY_SERVICE_ACCOUNT);
+  if (env.GOOGLE_PLAY_SERVICE_ACCOUNT?.trim() && !playAccount)
+    throw new ConfigError('GOOGLE_PLAY_SERVICE_ACCOUNT is not a service account key file');
   return {
     sql: connect({ url, max: 5, prepare: false }),
     now,
@@ -248,6 +258,15 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     appleVerifier: apple.verifier,
     appleSandboxVerifier: apple.sandboxVerifier,
     appleServerApi: apple.serverApi,
+    playApi:
+      playAccount && env.ANDROID_PACKAGE_NAME ? createPlayApi(env.ANDROID_PACKAGE_NAME.trim(), playAccount) : null,
+    playPush:
+      env.GOOGLE_PLAY_PUSH_EMAIL && env.PUBLIC_API_URL
+        ? createPushVerifier({
+            audience: `${env.PUBLIC_API_URL}/webhooks/google`,
+            serviceAccountEmail: env.GOOGLE_PLAY_PUSH_EMAIL.trim(),
+          })
+        : null,
     appleSignIn: (() => {
       const cfg = appleSignInConfig(env);
       return cfg ? createAppleSignInClient(cfg) : null;

@@ -29,7 +29,6 @@ import {
   type GameConfig,
 } from '@ka/shared';
 import { clearConfigCache } from './config-provider';
-import { iapProviderErrors } from './iap-provider';
 
 import { resetCatalogCache } from './catalogs';
 import {
@@ -473,7 +472,6 @@ export async function validateManifest(
   let aiRankedCount = 0;
   try {
     config = resolveConfig(m.config as never);
-    errors.push(...iapProviderErrors(config));
     const policy = config.rewards.classicV2;
     if (policy) {
       const pool = m.topics.find((t) => t.topicId === policy.topicId);

@@ -21,6 +21,7 @@ export default {
           ? {
               verifiers: { primary: deps.appleVerifier ?? null, sandbox: deps.appleSandboxVerifier ?? null },
               serverApi: deps.appleServerApi,
+              playApi: deps.playApi ?? null,
               storeEnvironment: deps.storeEnvironment,
               config: async () => (await loadActiveConfig(deps.sql, deps.now())).config,
             }

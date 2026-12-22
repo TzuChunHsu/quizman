@@ -1,10 +1,11 @@
-/** Store webhooks (plan §09 /webhooks/revenuecat). Auth = shared Authorization header configured in RevenueCat. */
+/** Store and ad callbacks. Each one is authenticated by the sender's own signature (Apple, Google). */
 import { Hono } from 'hono';
 import { ApiError } from '@ka/shared';
+import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok } from '../lib/http';
 import { loadActiveConfig } from '../services/config-provider';
-import { handleRevenueCatEvent, verifyWebhookAuth } from '../services/iap';
+import { handleGoogleNotification } from '../services/iap-google';
 import { handleAppleNotification } from '../services/iap-notifications';
 import {
   admobKeys,
@@ -14,28 +15,12 @@ import {
   verifyAdmobSsv,
 } from '../services/ads';
 
+const PubSubZ = z.object({
+  message: z.object({ messageId: z.string().min(1).max(256), data: z.string().min(1).max(65536) }),
+});
+
 export function webhookRoutes() {
   const r = new Hono<AppEnv>();
-  r.post('/revenuecat', async (c) => {
-    const d = c.get('deps');
-    if (!(await verifyWebhookAuth(c.req.header('Authorization'), d.secrets.revenuecatWebhookAuth)))
-      throw new ApiError('SIGNATURE_INVALID', 'bad webhook authorization');
-    const text = await c.req.text();
-    if (text.length > 64 * 1024) throw new ApiError('VALIDATION_FAILED', 'payload too large');
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      throw new ApiError('VALIDATION_FAILED', 'invalid JSON');
-    }
-    const now = d.now();
-    // store products with extras (starter pack, club pass) are read from the live config; gems never depend on it
-    // A transient config failure must not turn a bundle purchase or refund into a permanent gems-only grant.
-    const { config } = await loadActiveConfig(d.sql, now);
-    const out = await handleRevenueCatEvent(d.sql, raw, { storeEnvironment: d.storeEnvironment, now, config });
-    d.log('info', 'revenuecat webhook', { status: out.status });
-    return ok(c, out);
-  });
   /**
    * App Store Server Notifications V2 (IAP-04, ADR 0032). Apple's signature is the authentication; the same URL serves
    * Production and Sandbox (the payload's environment picks the verifier, which then checks it). Active whenever a
@@ -63,6 +48,39 @@ export function webhookRoutes() {
     );
     d.log('info', 'apple notification', { outcome: out.outcome, duplicate: out.duplicate });
     return ok(c, { outcome: out.outcome, duplicate: out.duplicate });
+  });
+  /**
+   * Google Play Real-time Developer Notifications, pushed by Cloud Pub/Sub (ADR 0040). Like Apple's, independent of the
+   * purchase switches. Any answer but 2xx makes Pub/Sub deliver again, so an unreadable message is acknowledged with a
+   * warning instead of returning forever.
+   */
+  r.post('/google', async (c) => {
+    const d = c.get('deps');
+    if (!d.playApi || !d.playPush) throw new ApiError('FEATURE_UNAVAILABLE', 'Google Play is not configured');
+    if (!(await d.playPush(c.req.header('Authorization'))))
+      throw new ApiError('SIGNATURE_INVALID', 'bad push authorization');
+    const parsed = PubSubZ.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      d.log('warn', 'google play notification unreadable');
+      return ok(c, { outcome: 'IGNORED', duplicate: false });
+    }
+    const now = d.now();
+    const { config } = await loadActiveConfig(d.sql, now);
+    try {
+      const out = await handleGoogleNotification(
+        d.sql,
+        d.playApi,
+        parsed.data.message,
+        { storeEnvironment: d.storeEnvironment, now, config },
+        d.log,
+      );
+      d.log('info', 'google play notification', { outcome: out.outcome, duplicate: out.duplicate });
+      return ok(c, { outcome: out.outcome, duplicate: out.duplicate });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'VALIDATION_FAILED') throw e;
+      d.log('warn', 'google play notification refused', { reason: e.message });
+      return ok(c, { outcome: 'IGNORED', duplicate: false });
+    }
   });
   /** Google-signed rewarded callback. A signed setup probe has no session and cannot touch the database. */
   r.get('/admob-ssv', async (c) => {

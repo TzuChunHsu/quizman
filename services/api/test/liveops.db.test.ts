@@ -12,7 +12,7 @@ import { grantXp } from '../src/services/rewards';
 import { credit } from '../src/services/wallet';
 import { verifyAdPlacement } from '../src/services/ads';
 import { loadActiveConfig } from '../src/services/config-provider';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { call, idemKey, publishSynthetic, setup, token, uid, type Harness, storeEvent } from './helpers';
 
 let h: Harness;
 let seq = 1;
@@ -39,25 +39,15 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 
-const rc = (event: Record<string, unknown>) =>
-  Promise.resolve(
-    h.app.request('/webhooks/revenuecat', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer rc-test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event }),
-    }),
-  ).then(async (r: Response) => ({ status: r.status, body: (await r.json()) as any }));
+const rc = (event: Parameters<typeof storeEvent>[1]) => storeEvent(h, event);
 
 const buy = (userId: string, productId: string, txId: string) =>
   rc({
     id: `ev-${txId}`,
-    type: 'NON_RENEWING_PURCHASE',
-    app_user_id: userId,
-    product_id: productId,
-    transaction_id: txId,
-    environment: 'SANDBOX',
-    store: 'APP_STORE',
-    purchased_at_ms: h.clock.now(),
+    type: 'PURCHASE' as const,
+    userId: userId,
+    productId: productId,
+    txId: txId,
   });
 
 async function player(guest = false) {
@@ -289,34 +279,10 @@ describe('classic revive', () => {
 });
 
 describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
-  it('confirms only a matching store webhook for the signed-in buyer, including refunds', async () => {
-    const { tok, id } = await player();
-    const other = await player();
-    const productId = 'quizman.club.30d',
-      transactionId = 'status-1';
-    const receipt = async (t: string, platform = 'app_store') =>
-      (await call(h, 'POST', '/v1/shop/delivery', { token: t, body: { productId, platform, transactionId } })).body
-        .data;
-    expect(await receipt(tok)).toEqual({ status: 'PENDING' });
-    await buy(id, productId, transactionId);
-    expect(await receipt(tok)).toEqual({ status: 'GRANTED' });
-    expect(await receipt(other.tok)).toEqual({ status: 'PENDING' });
-    expect(await receipt(tok, 'play_store')).toEqual({ status: 'PENDING' });
-    await rc({
-      id: 'status-refund',
-      type: 'REFUND',
-      app_user_id: id,
-      product_id: productId,
-      transaction_id: transactionId,
-      environment: 'SANDBOX',
-      store: 'APP_STORE',
-    });
-    expect(await receipt(tok)).toEqual({ status: 'REFUNDED' });
-  });
   it('club pass: store grant, daily gems once, ad-free ticket without a provider, refund ends it', async () => {
     await publishWith('none');
     const { id, tok } = await player();
-    expect((await buy(id, 'quizman.club.30d', 'club-1')).body.data.status).toBe('PROCESSED');
+    expect((await buy(id, 'quizman.club.30d', 'club-1')).status).toBe('PROCESSED');
     let lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toMatchObject({ active: true, dailyGems: 30, dailyCoins: 100, dailyClaimed: false });
     const k = idemKey('d');
@@ -337,14 +303,12 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     // refund: the pass ends and all its 汪鑽 and 柯基幣 go back (the 40 are from the ad ticket)
     const rf = await rc({
       id: 'ev-club-refund',
-      type: 'REFUND',
-      app_user_id: id,
-      product_id: 'quizman.club.30d',
-      transaction_id: 'club-1',
-      environment: 'SANDBOX',
-      store: 'APP_STORE',
+      type: 'REFUND' as const,
+      userId: id,
+      productId: 'quizman.club.30d',
+      txId: 'club-1',
     });
-    expect(rf.body.data.status).toBe('PROCESSED');
+    expect(rf.status).toBe('PROCESSED');
     expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 60 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
@@ -354,7 +318,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     const { id, tok } = await player();
     await buy(id, 'quizman.starter.icebreaker', 'st-1');
     const second = await buy(id, 'quizman.starter.icebreaker', 'st-2');
-    expect(second.body.data.detail).toBe('over purchase limit: gems only');
+    expect(second.detail).toBe('over purchase limit: gems only');
     // 150 + 150 extra + 3000 柯基幣 the first time, 150 the second
     expect(await wallet(tok)).toMatchObject({ gems: 450, coins: 3000 });
     const inv =
@@ -432,12 +396,10 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     expect((await wallet(tok)).gems).toBe(990);
     await rc({
       id: 'ev-gp-1-refund',
-      type: 'REFUND',
-      app_user_id: id,
-      product_id: 'quizman.gems.330',
-      transaction_id: 'gp-1',
-      environment: 'SANDBOX',
-      store: 'APP_STORE',
+      type: 'REFUND' as const,
+      userId: id,
+      productId: 'quizman.gems.330',
+      txId: 'gp-1',
     });
     expect((await wallet(tok)).gems).toBe(330);
     await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.gems.330'`;
@@ -448,14 +410,12 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     await buy(id, 'quizman.starter.icebreaker', 'st-r1');
     const rf = await rc({
       id: 'ev-st-r1-refund',
-      type: 'REFUND',
-      app_user_id: id,
-      product_id: 'quizman.starter.icebreaker',
-      transaction_id: 'st-r1',
-      environment: 'SANDBOX',
-      store: 'APP_STORE',
+      type: 'REFUND' as const,
+      userId: id,
+      productId: 'quizman.starter.icebreaker',
+      txId: 'st-r1',
     });
-    expect(rf.body.data.status).toBe('PROCESSED');
+    expect(rf.status).toBe('PROCESSED');
     expect((await wallet(tok)).gems).toBe(0);
     // the refunded pack is still sold out on the store page
     const shop = await call(h, 'GET', '/v1/shop', { token: tok });
@@ -463,7 +423,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     expect(ids).not.toContain('quizman.starter.icebreaker');
     // a repeat purchase gets the gems only
     const again = await buy(id, 'quizman.starter.icebreaker', 'st-r2');
-    expect(again.body.data.detail).toBe('over purchase limit: gems only');
+    expect(again.detail).toBe('over purchase limit: gems only');
     expect((await wallet(tok)).gems).toBe(150);
     const grants = await h.admin<{ over_limit: boolean; credits: number; refunded: boolean }[]>`
       SELECT over_limit, credits, reversed_at IS NOT NULL AS refunded FROM economy.store_grants
