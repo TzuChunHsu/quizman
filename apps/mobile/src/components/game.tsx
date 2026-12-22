@@ -1,3 +1,4 @@
+import { GameSwitch } from './game-switch';
 import { stageChrome as broadcast } from '../lib/stage-chrome';
 /**
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
@@ -12,7 +13,6 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   View,
   type StyleProp,
@@ -31,6 +31,7 @@ import { Pop, useGameplayReduceMotion } from './play-feedback';
 import { feedbackMotion } from '../lib/experience';
 import { useExperience } from '../lib/experience-query';
 import { useFeedback } from '../state/feedback';
+import { tapFeedback } from '../lib/tap';
 
 // ---------------------------------------------------------------- HUD
 
@@ -134,9 +135,12 @@ export function PlayerHud({
   onPressAvatar,
   note,
   trailing,
+  outfit,
 }: {
   nickname: string;
   level: number;
+  /** the look the player wears, so the lobby shows it too */
+  outfit?: EquipmentArt;
   xpFraction: number;
   xpLabel: string;
   resources: HudResource[];
@@ -150,6 +154,7 @@ export function PlayerHud({
   const palette = usePalette();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const face = <AvatarRing level={level} size={58} outfit={outfit} />;
   return (
     <View style={[styles.hud, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.hudTop}>
@@ -167,10 +172,10 @@ export function PlayerHud({
               accessibilityLabel="打開衣櫃，試穿和更換造型"
               hitSlop={4}
             >
-              <AvatarRing level={level} size={52} />
+              {face}
             </Pressable>
           ) : (
-            <AvatarRing level={level} size={52} />
+            face
           )}
           <View style={{ flex: 1, gap: 5 }}>
             <Display size={font.lead} color={palette.white} numberOfLines={1}>
@@ -198,13 +203,13 @@ export function PlayerHud({
 
 /** A round icon button on the navy HUD with an optional red count badge (the mailbox envelope). */
 export function HudIconButton({
-  icon,
   label,
+  icon,
   badge,
   onPress,
 }: {
-  icon: IconName;
   label: string;
+  icon: IconName;
   badge: string | null;
   onPress: () => void;
 }) {
@@ -218,7 +223,7 @@ export function HudIconButton({
       hitSlop={6}
       style={({ pressed }) => [styles.hudIconButton, pressed && { opacity: 0.7 }]}
     >
-      <Icon name={icon} size={26} color={palette.white} />
+      <Icon name={icon} size={36} />
       {badge ? (
         <View style={styles.hudBadge}>
           <Text style={styles.hudBadgeText}>{badge}</Text>
@@ -229,8 +234,29 @@ export function HudIconButton({
 }
 
 /** Round avatar with an optional equipped frame and a level marker. */
-export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: number; size?: number; frame?: string }) {
+export function AvatarRing({
+  level,
+  size = 48,
+  frame: inputframe,
+  outfit,
+}: {
+  level?: number;
+  size?: number;
+  frame?: string;
+  outfit?: EquipmentArt;
+}) {
   const styles = useStyles();
+  if (outfit?.avatar || outfit?.frame)
+    return (
+      <View>
+        <CosmeticAvatar size={size} outfit={outfit} fallback={<AvatarRing size={size} />} />
+        {level !== undefined ? (
+          <View style={styles.levelPatch}>
+            <Text style={styles.levelText}>{level}</Text>
+          </View>
+        ) : null}
+      </View>
+    );
   return (
     <View style={{ width: size, height: size }}>
       <View
@@ -253,67 +279,6 @@ export function AvatarRing({ level, size = 48, frame: inputframe }: { level?: nu
         </View>
       ) : null}
     </View>
-  );
-}
-
-// ---------------------------------------------------------------- mode tiles
-
-/**
- * Mode entry as a line tile (路線牌): a white tile with a coloured line roundel and stripe, the way transit lines
- * are told apart. Tiles sit in a row under the buzzer, which stays the one primary action. (Named DoorPlate for
- * history; `band` is the line colour.)
- */
-export function DoorPlate({
-  title,
-  caption,
-  icon,
-  band,
-  onPress,
-  badge,
-  disabled,
-  style,
-}: {
-  title: string;
-  caption: string;
-  icon: IconName;
-  band: string;
-  onPress: () => void;
-  badge?: string;
-  disabled?: boolean;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const fCap = useFont(font.caption, 16);
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityLabel={`${title}：${caption}${badge ? `，${badge}` : ''}`}
-      style={({ pressed }) => [styles.plate, pressed && styles.platePressed, disabled && { opacity: 0.5 }, style]}
-    >
-      <View style={[styles.plateStripe, { backgroundColor: band }]} />
-      <View style={styles.plateTop}>
-        <View style={[styles.plateRoundel, { backgroundColor: band }]}>
-          <Icon name={icon} size={20} color={palette.white} />
-        </View>
-        {badge ? (
-          <View style={styles.plateBadge}>
-            <Text style={styles.plateBadgeText}>{badge}</Text>
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.plateBody}>
-        <Display size={font.body + 1} color={palette.ink} numberOfLines={1}>
-          {title}
-        </Display>
-        <Text style={[styles.plateCaption, fCap]} numberOfLines={2}>
-          {caption}
-        </Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -368,9 +333,10 @@ export function StudentId({
           avatar
         )}
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn) ? (
+          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId) ? (
             <CosmeticNameplate
               name={name}
+              assetId={outfit?.nameplate?.assetId}
               art={outfit?.nameplate?.art}
               cdn={outfit?.cdn}
               title={outfit?.title?.name}
@@ -436,14 +402,12 @@ export function MenuGroup({ children }: { children: ReactNode }) {
 
 /** One navigation row: icon, label, an optional value, and a chevron. The whole row is the touch target. */
 export function MenuRow({
-  icon,
   label,
   value,
   onPress,
   first,
   danger,
 }: {
-  icon: IconName;
   label: string;
   value?: string;
   onPress: () => void;
@@ -464,9 +428,6 @@ export function MenuRow({
         pressed && { backgroundColor: palette.navySoft },
       ]}
     >
-      <View style={[styles.menuIcon, danger && { backgroundColor: palette.buzzerSoft }]}>
-        <Icon name={icon} size={20} color={danger ? palette.buzzerDeep : palette.navy} />
-      </View>
       <Text style={[styles.menuLabel, danger && { color: palette.buzzerDeep }]}>{label}</Text>
       {value ? <Text style={styles.menuValue}>{value}</Text> : null}
       {danger ? null : <Icon name="chevron" size={18} color={palette.inkSoft} />}
@@ -500,39 +461,38 @@ export function SwitchRow({
         <Text style={styles.menuLabel}>{label}</Text>
         <Text style={styles.switchEffect}>{effect}</Text>
       </View>
-      <Switch
+      <GameSwitch
         value={value}
         disabled={disabled}
         onValueChange={onChange}
         accessibilityLabel={label}
         accessibilityHint={effect}
-        trackColor={{ false: palette.line, true: palette.navyFill }}
-        thumbColor={palette.white}
-        ios_backgroundColor={palette.line}
       />
     </View>
   );
 }
 
-/** Pick one of a few steps (text size, volume): a navy plate slides between printed labels. */
+/** Small switch tabs: one dark track, the chosen one is a raised gold key. */
 export function Segmented<T extends string | number>({
   label,
   options,
   value,
   onChange,
   disabled,
+  hideLabel,
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   disabled?: boolean;
+  /** the label is always spoken; hide it when the choices explain themselves */
+  hideLabel?: boolean;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   return (
     <View style={{ gap: space.xs }}>
-      <Text style={styles.menuLabel}>{label}</Text>
+      {hideLabel ? null : <Text style={styles.menuLabel}>{label}</Text>}
       <View
         style={[styles.seg, disabled && { opacity: 0.5 }]}
         accessibilityRole="radiogroup"
@@ -543,6 +503,7 @@ export function Segmented<T extends string | number>({
           return (
             <Pressable
               key={String(o.value)}
+              onPressIn={tapFeedback}
               onPress={() => onChange(o.value)}
               disabled={disabled}
               accessibilityRole="radio"
@@ -550,68 +511,13 @@ export function Segmented<T extends string | number>({
               accessibilityLabel={o.label}
               style={[styles.segItem, on && styles.segOn]}
             >
-              <Text style={[styles.segText, on && { color: palette.white }]}>{o.label}</Text>
+              <Text style={[styles.segText, on && styles.segTextOn]} numberOfLines={1} adjustsFontSizeToFit>
+                {o.label}
+              </Text>
             </Pressable>
           );
         })}
       </View>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------- player card
-
-/**
- * Player card (公開名片). Shows only public fields: nickname or alias, level, tier, equipped title. The student
- * number line is the public alias embroidered like the name on a school uniform (繡學號), never the user id.
- */
-export function PlayerCard({
-  name,
-  alias,
-  level,
-  title,
-  tier,
-  compact,
-  right,
-  side,
-}: {
-  name: string;
-  alias?: string;
-  level?: number;
-  title?: string | null;
-  tier?: string | null;
-  compact?: boolean;
-  right?: ReactNode;
-  side?: 'red' | 'white' | 'none';
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const stripe = side === 'red' ? palette.teamRed : side === 'white' ? palette.navy : palette.corgi;
-  return (
-    <View style={[styles.card, compact && { padding: space.sm }]}>
-      <View style={[styles.cardStripe, { backgroundColor: stripe }]} />
-      <AvatarRing
-        level={level}
-        size={compact ? 40 : 52}
-        frame={side === 'red' || side === 'white' ? stripe : undefined}
-      />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Display size={compact ? font.body : font.lead} color={palette.ink} numberOfLines={1}>
-          {name}
-        </Display>
-        {alias ? (
-          <Text style={styles.embroidery} numberOfLines={1}>
-            {alias}
-          </Text>
-        ) : null}
-        {title || tier ? (
-          <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>
-            {tier ? <Tag text={tier} tone="navy" /> : null}
-            {title ? <Tag text={title} tone="corgi" /> : null}
-          </View>
-        ) : null}
-      </View>
-      {right}
     </View>
   );
 }
@@ -809,10 +715,12 @@ const useStyles = makeThemedStyles((palette) =>
     hudIconButton: {
       width: 48,
       height: 48,
-      borderRadius: 24,
+      borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.12)',
+      backgroundColor: '#2A3B57',
+      borderWidth: 1.5,
+      borderColor: '#506A92',
     },
     hudBadge: {
       position: 'absolute',
@@ -877,37 +785,6 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     levelText: { fontFamily: DISPLAY_FONT, color: broadcast.panelInset, fontSize: 12 },
-    plate: {
-      flex: 1,
-      minHeight: 124,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
-      overflow: 'hidden',
-    },
-    platePressed: { transform: [{ translateY: 1 }], opacity: 0.9 },
-    plateStripe: { height: 5 },
-    plateTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: space.sm },
-    plateRoundel: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 3,
-      borderColor: palette.white,
-    },
-    plateBadge: {
-      backgroundColor: palette.chalk,
-      borderRadius: radius.pill,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-    },
-    plateBadgeText: { color: broadcast.panelInset, fontSize: 11, fontWeight: '900' },
-    plateBody: { paddingHorizontal: space.sm, paddingBottom: space.sm, gap: 2 },
-    plateCaption: { color: palette.inkSoft },
     switchRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -918,20 +795,17 @@ const useStyles = makeThemedStyles((palette) =>
     switchEffect: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.45 },
     seg: {
       flexDirection: 'row',
-      backgroundColor: palette.navySoft,
-      borderRadius: radius.md,
-      padding: 3,
-      gap: 3,
+      backgroundColor: '#0A1322',
+      borderRadius: 16,
+      padding: 4,
+      gap: 4,
+      borderWidth: 1.5,
+      borderColor: '#2B3E5E',
     },
-    segItem: {
-      flex: 1,
-      minHeight: touch - 6,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.md - 3,
-    },
-    segOn: { backgroundColor: palette.navyFill },
-    segText: { color: palette.navy, fontWeight: '800', fontSize: font.body },
+    segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+    segOn: { backgroundColor: '#FFC93C' },
+    segText: { color: '#A9B8CE', fontFamily: DISPLAY_FONT, fontSize: font.body },
+    segTextOn: { color: '#4A2300' },
     sid: {
       backgroundColor: broadcast.panel,
       borderRadius: radius.lg,
@@ -977,36 +851,8 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     menuRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    menuIcon: {
-      width: 34,
-      height: 34,
-      borderRadius: radius.sm + 4,
-      backgroundColor: palette.navySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
     menuValue: { color: palette.inkSoft, fontSize: font.small },
-    card: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      padding: space.md,
-      paddingLeft: space.md + 4,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      overflow: 'hidden',
-    },
-    cardStripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-    embroidery: {
-      color: palette.inkSoft,
-      fontSize: font.small,
-      fontWeight: '600',
-      letterSpacing: 0.5,
-    },
     tag: { borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
     tagText: { fontSize: font.caption, fontWeight: '800' },
     vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120, borderRadius: radius.lg, overflow: 'hidden' },
@@ -1027,7 +873,9 @@ const useStyles = makeThemedStyles((palette) =>
     vsCaption: { color: broadcast.soft, fontSize: font.caption, textAlign: 'center' },
     scrim: { flex: 1, backgroundColor: palette.scrim },
     sheet: {
-      backgroundColor: palette.plaster,
+      backgroundColor: '#1B2D4E',
+      borderTopWidth: 3,
+      borderColor: '#5B7DB8',
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,
       padding: space.xl,
@@ -1044,12 +892,12 @@ const useStyles = makeThemedStyles((palette) =>
     },
     dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
     dialog: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
+      backgroundColor: '#1B2D4E',
+      borderRadius: 26,
       padding: space.xl,
       gap: space.md,
-      borderBottomWidth: lip.lg,
-      borderBottomColor: palette.navy,
+      borderWidth: 2.5,
+      borderColor: '#5B7DB8',
     },
     cost: {
       flexDirection: 'row',

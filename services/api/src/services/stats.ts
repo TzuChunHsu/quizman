@@ -424,6 +424,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
     showcase: showcaseIds(profile?.showcase ?? [], at, new Set(defs.map((d) => d.id))),
     showcaseSlots: SHOWCASE_SLOTS,
     unlockedCount: achievements.filter((a) => a.state === 'UNLOCKED').length,
+    achievementRewardsEnabled: open,
     claimableCount: achievements.filter((a) => a.claimable).length,
     rewardItems,
     total: achievements.length,
@@ -482,7 +483,8 @@ export async function claimAchievement(
     now,
     releaseId,
   );
-  if (paid.items.skipped.length) throw new ApiError('INVALID_STATE', 'achievement item unavailable');
+  if (paid.items.skipped.length)
+    throw new ApiError('INVALID_STATE', 'achievement item unavailable', { reason: 'ITEM_UNAVAILABLE' });
   if (paid.items.granted.length) await evaluateAwards(tx, p.user_id, now, 'achievement:' + awardId);
   return { awardId, alreadyClaimed: false, ...paid };
 }
@@ -493,7 +495,7 @@ export async function claimAllAchievements(
   cfg: GameConfig,
   p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
   now: number,
-): Promise<{ claimed: AchievementClaim[]; waiting: string[] }> {
+): Promise<{ claimed: AchievementClaim[]; waiting: string[]; unavailable?: string[] }> {
   if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
   // Listing the full profile DTO here fetched progress counters, showcase, milestones and item display names
   // even when nothing was claimable. Find the unpaid, earned snapshots directly and keep payout validation
@@ -509,6 +511,7 @@ export async function claimAllAchievements(
       )
     ORDER BY a.award_id`;
   const claimed: AchievementClaim[] = [];
+  const unavailable: string[] = [];
   const waiting: string[] = [];
   for (const {
     award_id,
@@ -519,9 +522,16 @@ export async function claimAllAchievements(
       waiting.push(award_id);
       continue;
     }
-    claimed.push(await claimAchievement(tx, cfg, p, award_id, now));
+    // A missing cosmetic must roll back the entire individual grant, but not unrelated claims.
+    try {
+      const pay = (sql: TxSql) => claimAchievement(sql, cfg, p, award_id, now);
+      claimed.push(reward?.items?.length ? await tx.savepoint((sp) => pay(sp as unknown as TxSql)) : await pay(tx));
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'INVALID_STATE' || e.details?.reason !== 'ITEM_UNAVAILABLE') throw e;
+      unavailable.push(award_id);
+    }
   }
-  return { claimed, waiting };
+  return { claimed, waiting, ...(unavailable.length ? { unavailable } : {}) };
 }
 
 const paidOf = (r: RewardSpec): RewardPaid => ({

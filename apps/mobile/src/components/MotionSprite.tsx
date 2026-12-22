@@ -5,10 +5,6 @@ import { frameTrack, SPRITE_COLUMNS, SPRITE_FRAMES, SPRITE_ROWS, spriteTime } fr
 import { useArenaMotion } from './ArenaMotion';
 
 const ART = {
-  tug: {
-    sprite: require('../../assets/round3/arena-quick-tug.sprite.webp'),
-    still: require('../../assets/round3/arena-quick-tug.still.webp'),
-  },
   handoff: {
     sprite: require('../../assets/round3/arena-duel-handoff.sprite.webp'),
     still: require('../../assets/round3/arena-duel-handoff.still.webp'),

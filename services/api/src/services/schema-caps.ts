@@ -16,7 +16,16 @@ export function supportRequestsKnownPresent(): boolean {
   return !supportRequestsGone;
 }
 
+/** game.season_rewards arrives with migration 0064. Until then seasons roll over as before and pay nothing extra. */
+let seasonRewardsHere = false;
+export async function seasonRewardsPresent(sql: AnySql): Promise<boolean> {
+  if (seasonRewardsHere) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.season_rewards') IS NOT NULL AS ok`;
+  return (seasonRewardsHere = !!row?.ok);
+}
+
 /** Tests that drop and recreate the schema reset the cached answer. */
 export function resetSchemaCapsCache(): void {
   supportRequestsGone = false;
+  seasonRewardsHere = false;
 }

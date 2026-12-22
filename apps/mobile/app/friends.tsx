@@ -4,11 +4,13 @@
  * Guests can see their code but must link an account before sending or accepting requests. Adding someone always goes
  * through a lookup that names the player first, so a typo never sends a request to a stranger by surprise.
  */
+import { GameSwitch } from '../src/components/game-switch';
+import { Segmented } from '../src/components/game';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Chip, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Badge } from '../src/components/PlayerRecord';
 import type { AchievementView } from '../src/lib/record.logic';
 import { Image } from 'expo-image';
@@ -126,12 +128,16 @@ export default function FriendsScreen() {
           action={{ label: '去綁定', onPress: () => router.push('/settings') }}
         />
       )}
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {SECTIONS.map(([k, label]) => {
-          const badge = k === 'requests' && social.data?.counts.incoming ? ` ${social.data.counts.incoming}` : '';
-          return <Chip key={k} label={label + badge} selected={section === k} onPress={() => setSection(k)} />;
-        })}
-      </View>
+      <Segmented
+        label="好友分頁"
+        hideLabel
+        options={SECTIONS.map(([k, label]) => ({
+          value: k,
+          label: k === 'requests' && social.data?.counts.incoming ? `${label} ${social.data.counts.incoming}` : label,
+        }))}
+        value={section}
+        onChange={setSection}
+      />
       {section === 'friends' && <FriendsList guest={guest} social={social.data} act={act} />}
       {section === 'requests' && <Requests guest={guest} act={act} />}
       {section === 'add' && <AddFriend guest={guest} initial={params.add} onDone={refresh} />}
@@ -151,7 +157,7 @@ function MyCode({ code, display }: { code: string; display: string }) {
       <Body muted small>
         好友碼永久不變，也是你的推薦邀請碼。長按可以複製，或用分享傳給朋友。
       </Body>
-      <Button label="分享好友碼" kind="secondary" icon="share" compact onPress={() => void shareFriendCode(code)} />
+      <Button label="分享好友碼" kind="secondary" compact onPress={() => void shareFriendCode(code)} />
     </View>
   );
 }
@@ -251,7 +257,6 @@ function FriendsList({
                 {ticket?.code && f.acceptsInvites ? (
                   <Button
                     label="邀請進房"
-                    icon="door"
                     compact
                     kind="secondary"
                     onPress={() =>
@@ -337,7 +342,7 @@ function Privacy({
         {rows.map(([k, label], i) => (
           <View key={k} style={[styles.switchRow, i > 0 && styles.itemRule]}>
             <Text style={styles.title}>{label}</Text>
-            <Switch value={settings[k]} onValueChange={(v) => onChange({ [k]: v })} accessibilityLabel={label} />
+            <GameSwitch value={settings[k]} onValueChange={(v) => onChange({ [k]: v })} accessibilityLabel={label} />
           </View>
         ))}
       </View>
@@ -395,7 +400,6 @@ function Requests({
                 <View style={styles.actions}>
                   <Button
                     label="加入"
-                    icon="door"
                     compact
                     onPress={() =>
                       void act(async () => {
@@ -449,12 +453,7 @@ function Requests({
               </Text>
               <Text style={styles.meta}>{taipeiDate(r.sentAt)} 送出</Text>
               <View style={styles.actions}>
-                <Button
-                  label="接受"
-                  icon="check"
-                  compact
-                  onPress={() => void decide(r, 'accept', `已和 ${r.nickname} 成為好友`)}
-                />
+                <Button label="接受" compact onPress={() => void decide(r, 'accept', `已和 ${r.nickname} 成為好友`)} />
                 <Button label="拒絕" compact kind="quiet" onPress={() => void decide(r, 'reject', '已拒絕申請')} />
               </View>
             </View>
@@ -563,7 +562,6 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
       />
       <Button
         label="查詢"
-        icon="search"
         kind="secondary"
         busy={busy && !found}
         disabled={!code || busy}
@@ -584,7 +582,6 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
             ) : found.canRequest || found.relation === 'REQUESTED_YOU' ? (
               <Button
                 label={found.relation === 'REQUESTED_YOU' ? '成為好友' : '送出好友申請'}
-                icon="plus"
                 busy={busy}
                 disabled={busy}
                 onPress={() => void send()}
@@ -642,11 +639,10 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
     codeCard: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
+      backgroundColor: '#1B2D4E',
+      borderRadius: 20,
       borderWidth: 2,
-      borderColor: palette.navy,
-      borderBottomWidth: 2 + lip.sm,
+      borderColor: '#5B86D6',
       padding: space.md,
       gap: space.xs,
       alignItems: 'center',

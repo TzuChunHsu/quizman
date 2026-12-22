@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, catalogProblems } from './achievements';
 import {
   BUNDLE_DISCOUNT,
+  LEGENDARY_PRICE,
+  LEGENDARY_WAVE,
+  PACK_ONLY_ITEMS,
   FREE_DEFAULT_ITEMS,
   MISSION_SEED_POOL,
   TITLE_CATALOG,
@@ -12,7 +15,7 @@ import {
   type SeedFile,
   type SeedRarity,
 } from './catalog-seed';
-import { DEFAULT_CONFIG } from './config/schema';
+import { DEFAULT_CONFIG, DEFAULT_STORE_PRODUCTS, GEM_LADDER } from './config/schema';
 import { MissionCatalogZ } from './missions';
 
 const file = fileURLToPath(new URL('../../../infra/directus/schema/seed-items.json', import.meta.url));
@@ -53,7 +56,9 @@ describe('operations-ready launch catalog (seed-items.json)', () => {
         expect(i.currency).toBe('gems');
         continue;
       }
-      const p = seedPrice(String(i.type), i.rarity as SeedRarity);
+      const p = LEGENDARY_WAVE.some(([id]) => id === i.id)
+        ? LEGENDARY_PRICE
+        : seedPrice(String(i.type), i.rarity as SeedRarity);
       expect(p, String(i.id)).not.toBeNull();
       expect({ price: i.price, currency: i.currency }, String(i.id)).toEqual(p);
     }
@@ -61,20 +66,29 @@ describe('operations-ready launch catalog (seed-items.json)', () => {
   it('prices bundles at about three quarters of their parts in 汪鑽', () => {
     expect(BUNDLE_DISCOUNT).toBe(0.75);
     const b = shop.find((i) => i.id === 'bundle-midnight-stage-black-gold')!;
-    expect(b.price).toBe(660);
+    expect(b.price).toBe(740);
     expect((b.bundle_items as string[]).every((id) => shopIds.has(id))).toBe(true);
   });
   it('keeps the legendary achievement cosmetics unlock-only', () => {
-    for (const id of [
-      'avatar-corgi-champion',
-      'frame-glory-crown',
-      'nameplate-streak-breaker',
-      'home-theme-knowledge-champion',
-    ]) {
+    for (const id of ['avatar-corgi-champion', 'frame-glory-crown', 'nameplate-streak-breaker']) {
       const i = shop.find((x) => x.id === id);
       expect(i?.unlock_only, id).toBe(true);
       expect(i?.acquisition, id).toEqual(['ACHIEVEMENT']);
     }
+  });
+  it('sells the first legendary wave and keeps two of them for 皇家典藏箱', () => {
+    const wave = LEGENDARY_WAVE.map(([id]) => shop.find((x) => x.id === id)!);
+    expect(wave.filter((i) => i.price === 680 && i.shop_section === 'ROTATION')).toHaveLength(12);
+    const packed = wave.filter((i) => i.unlock_only).map((i) => String(i.id));
+    expect(packed).toEqual(['frame-legendary-156', 'nameplate-legendary-190']);
+    expect(packed.every((id) => PACK_ONLY_ITEMS.includes(id))).toBe(true);
+  });
+  it('gives more 汪鑽 per NT$ on every step of the ladder, and the pass beats every plain pack', () => {
+    const rate = GEM_LADDER.map(([gems, twd]) => gems / twd);
+    expect(rate).toEqual([...rate].sort((a, b) => a - b));
+    const pass = DEFAULT_STORE_PRODUCTS.find((p) => p.kind === 'CLUB_PASS')!;
+    const total = pass.gems + pass.bonusGems + DEFAULT_CONFIG.shop.clubPass.dailyGems * pass.passDays;
+    expect(total / pass.refTwd).toBeGreaterThan(1.5 * rate.at(-1)!);
   });
   it('rewards only items the catalog carries', () => {
     expect(catalogProblems(ACHIEVEMENTS, { itemIds: shopIds })).toEqual([]);

@@ -123,7 +123,7 @@
         "sort": 106,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -183,7 +183,7 @@
         "sort": 109,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -243,7 +243,7 @@
         "sort": 112,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -263,7 +263,7 @@
         "sort": 113,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -283,7 +283,7 @@
         "sort": 114,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP", "EVENT"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -320,7 +320,7 @@
         "sort": 116,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -360,7 +360,7 @@
         "sort": 118,
         "status": "draft",
         "currency": "gems",
-        "price": 180,
+        "price": 200,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -495,7 +495,7 @@
         "sort": 207,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -515,7 +515,7 @@
         "sort": 208,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -535,7 +535,7 @@
         "sort": 209,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -555,7 +555,7 @@
         "sort": 210,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -608,7 +608,7 @@
         "sort": 302,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -648,7 +648,7 @@
         "sort": 304,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -688,7 +688,7 @@
         "sort": 306,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -728,7 +728,7 @@
         "sort": 308,
         "status": "draft",
         "currency": "gems",
-        "price": 220,
+        "price": 260,
         "acquisition": ["SHOP"],
         "shop_section": "ROTATION",
         "rotation_weight": 6
@@ -1459,7 +1459,7 @@
           "emote-pack-stage-players"
         ],
         "currency": "gems",
-        "price": 660,
+        "price": 740,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -1479,7 +1479,7 @@
         "status": "draft",
         "bundle_items": ["avatar-corgi-suit", "avatar-corgi-commuter", "frame-city-night", "nameplate-city-nightwalk"],
         "currency": "gems",
-        "price": 450,
+        "price": 470,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -2121,794 +2121,6 @@
       "collection": "ka_shop_items",
       "source": "catalog-seed",
       "item": {
-        "id": "home-theme-matcha-kyoto",
-        "type": "home_theme",
-        "name": "京都抹茶",
-        "description": "首頁主題「京都抹茶」。",
-        "rarity": "rare",
-        "asset_id": "matcha-kyoto-v1",
-        "theme_manifest": {
-          "theme_id": "matcha-kyoto",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#F4F6F0",
-            "surface": "#FFFFFF",
-            "surfaceAlt": "#E7EDE0",
-            "textPrimary": "#1E2A1E",
-            "textSecondary": "#516351",
-            "accent": "#4F7A46",
-            "accentFill": "#4F7A46",
-            "border": "#D2DEC9",
-            "navBackground": "#FFFFFF",
-            "navActive": "#4F7A46",
-            "navInactive": "#778A74",
-            "correct": "#2E7D4F",
-            "wrong": "#C2413B"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": false,
-            "prefersWifiDownload": false
-          }
-        },
-        "sort": 801,
-        "status": "draft",
-        "currency": "coins",
-        "price": 2500,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-ocean-story",
-        "type": "home_theme",
-        "name": "海洋物語",
-        "description": "首頁主題「海洋物語」。",
-        "rarity": "rare",
-        "asset_id": "ocean-story-v1",
-        "theme_manifest": {
-          "theme_id": "ocean-story",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#F0F6FA",
-            "surface": "#FFFFFF",
-            "surfaceAlt": "#E1EEF6",
-            "textPrimary": "#142636",
-            "textSecondary": "#4B647A",
-            "accent": "#1F6FA8",
-            "accentFill": "#1F6FA8",
-            "border": "#C8DDEA",
-            "navBackground": "#FFFFFF",
-            "navActive": "#1F6FA8",
-            "navInactive": "#6E8BA3",
-            "correct": "#1F7A55",
-            "wrong": "#C8283A"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": false,
-            "prefersWifiDownload": false
-          }
-        },
-        "sort": 802,
-        "status": "draft",
-        "currency": "coins",
-        "price": 2500,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-warm-corgi",
-        "type": "home_theme",
-        "name": "暖暖柯基",
-        "description": "首頁主題「暖暖柯基」。",
-        "rarity": "rare",
-        "asset_id": "warm-corgi-v1",
-        "theme_manifest": {
-          "theme_id": "warm-corgi",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#FDF7EE",
-            "surface": "#FFFFFF",
-            "surfaceAlt": "#F7EBD9",
-            "textPrimary": "#2D2016",
-            "textSecondary": "#6F5845",
-            "accent": "#C96F28",
-            "accentFill": "#C96F28",
-            "border": "#EAD8C0",
-            "navBackground": "#FFFFFF",
-            "navActive": "#C96F28",
-            "navInactive": "#947B66",
-            "correct": "#1F7A55",
-            "wrong": "#C8283A"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": false,
-            "prefersWifiDownload": false
-          }
-        },
-        "sort": 803,
-        "status": "draft",
-        "currency": "coins",
-        "price": 2500,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-midnight-sky",
-        "type": "home_theme",
-        "name": "午夜星空",
-        "description": "首頁主題「午夜星空」。",
-        "rarity": "epic",
-        "asset_id": "midnight-sky-v1",
-        "theme_manifest": {
-          "theme_id": "midnight-sky",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#0D1326",
-            "surface": "#161F3B",
-            "surfaceAlt": "#1F2B50",
-            "textPrimary": "#F2F5FF",
-            "textSecondary": "#9CA8CC",
-            "accent": "#7B96FF",
-            "accentFill": "#4B6BE6",
-            "border": "#2B3A66",
-            "navBackground": "#121A33",
-            "navActive": "#7B96FF",
-            "navInactive": "#7582A8",
-            "correct": "#34B37E",
-            "wrong": "#F26457"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 804,
-        "status": "draft",
-        "currency": "gems",
-        "price": 380,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-sakura-garden",
-        "type": "home_theme",
-        "name": "櫻花庭園",
-        "description": "首頁主題「櫻花庭園」。",
-        "rarity": "epic",
-        "asset_id": "sakura-garden-v1",
-        "theme_manifest": {
-          "theme_id": "sakura-garden",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#FDF4F6",
-            "surface": "#FFFFFF",
-            "surfaceAlt": "#F8E6EB",
-            "textPrimary": "#2E1A22",
-            "textSecondary": "#6F4F5C",
-            "accent": "#C94B72",
-            "accentFill": "#C94B72",
-            "border": "#ECCCD6",
-            "navBackground": "#FFFFFF",
-            "navActive": "#C94B72",
-            "navInactive": "#967281",
-            "correct": "#1F7A55",
-            "wrong": "#C8283A"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 805,
-        "status": "draft",
-        "currency": "gems",
-        "price": 380,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-cyber-future",
-        "type": "home_theme",
-        "name": "賽博未來",
-        "description": "首頁主題「賽博未來」。",
-        "rarity": "epic",
-        "asset_id": "cyber-future-v1",
-        "theme_manifest": {
-          "theme_id": "cyber-future",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#0B0F1A",
-            "surface": "#141B2D",
-            "surfaceAlt": "#1D2640",
-            "textPrimary": "#ECF9FF",
-            "textSecondary": "#8EA8C3",
-            "accent": "#22C6D6",
-            "accentFill": "#0D8FA0",
-            "border": "#243554",
-            "navBackground": "#101626",
-            "navActive": "#22C6D6",
-            "navInactive": "#6B829E",
-            "correct": "#2DD49A",
-            "wrong": "#FF5E7E"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 806,
-        "status": "draft",
-        "currency": "gems",
-        "price": 380,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-aurora",
-        "type": "home_theme",
-        "name": "極光幻境",
-        "description": "首頁主題「極光幻境」。",
-        "rarity": "epic",
-        "asset_id": "aurora-v1",
-        "theme_manifest": {
-          "theme_id": "aurora",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#0D191E",
-            "surface": "#14262E",
-            "surfaceAlt": "#1C343F",
-            "textPrimary": "#EFFBF8",
-            "textSecondary": "#94B8B3",
-            "accent": "#3AD1A5",
-            "accentFill": "#1B8C6B",
-            "border": "#254450",
-            "navBackground": "#102026",
-            "navActive": "#3AD1A5",
-            "navInactive": "#6E948E",
-            "correct": "#3AD1A5",
-            "wrong": "#F26457"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 807,
-        "status": "draft",
-        "currency": "gems",
-        "price": 380,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-vintage-library",
-        "type": "home_theme",
-        "name": "復古書房",
-        "description": "首頁主題「復古書房」。",
-        "rarity": "epic",
-        "asset_id": "vintage-library-v1",
-        "theme_manifest": {
-          "theme_id": "vintage-library",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#F5EFE4",
-            "surface": "#FCF9F2",
-            "surfaceAlt": "#E9DFCE",
-            "textPrimary": "#2A2118",
-            "textSecondary": "#635343",
-            "accent": "#8C4A27",
-            "accentFill": "#8C4A27",
-            "border": "#D9CBB5",
-            "navBackground": "#FCF9F2",
-            "navActive": "#8C4A27",
-            "navInactive": "#8A7865",
-            "correct": "#2E6F4E",
-            "wrong": "#B33232"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": false,
-            "prefersWifiDownload": false
-          }
-        },
-        "sort": 808,
-        "status": "draft",
-        "currency": "gems",
-        "price": 380,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-golden-palace",
-        "type": "home_theme",
-        "name": "金輝殿堂",
-        "description": "首頁主題「金輝殿堂」。",
-        "rarity": "legendary",
-        "asset_id": "golden-palace-v1",
-        "theme_manifest": {
-          "theme_id": "golden-palace",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#17130C",
-            "surface": "#231C12",
-            "surfaceAlt": "#302619",
-            "textPrimary": "#FCF5E5",
-            "textSecondary": "#C2B18E",
-            "accent": "#E2B44F",
-            "accentFill": "#A87D22",
-            "border": "#473924",
-            "navBackground": "#1D170E",
-            "navActive": "#E2B44F",
-            "navInactive": "#948364",
-            "correct": "#34B37E",
-            "wrong": "#F26457"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 809,
-        "status": "draft",
-        "currency": "gems",
-        "price": 680,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-starry-traveler",
-        "type": "home_theme",
-        "name": "星際旅人",
-        "description": "首頁主題「星際旅人」。",
-        "rarity": "legendary",
-        "asset_id": "starry-traveler-v1",
-        "theme_manifest": {
-          "theme_id": "starry-traveler",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#0E0D1F",
-            "surface": "#191733",
-            "surfaceAlt": "#242147",
-            "textPrimary": "#F4F2FF",
-            "textSecondary": "#A8A2CC",
-            "accent": "#A98BFF",
-            "accentFill": "#6E4FD6",
-            "border": "#343061",
-            "navBackground": "#141229",
-            "navActive": "#A98BFF",
-            "navInactive": "#7E78A3",
-            "correct": "#34B37E",
-            "wrong": "#F26457"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 810,
-        "status": "draft",
-        "currency": "gems",
-        "price": 680,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
-      },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-knowledge-champion",
-        "type": "home_theme",
-        "name": "知識王者",
-        "description": "首頁主題「知識王者」。",
-        "rarity": "limited",
-        "asset_id": "knowledge-champion-v1",
-        "theme_manifest": {
-          "theme_id": "knowledge-champion",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#F7F5F0",
-            "surface": "#FFFFFF",
-            "surfaceAlt": "#EFEAE0",
-            "textPrimary": "#1A1C24",
-            "textSecondary": "#585E6E",
-            "accent": "#B58222",
-            "accentFill": "#9A6D18",
-            "border": "#DFD5C2",
-            "navBackground": "#FFFFFF",
-            "navActive": "#9A6D18",
-            "navInactive": "#7B808E",
-            "correct": "#1F7A55",
-            "wrong": "#C8283A"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "classic-light",
-          "compatibility_flags": {
-            "supportsDarkMode": false,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 811,
-        "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["ACHIEVEMENT"]
-      },
-      "fill": ["unlock_only", "acquisition"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
-        "id": "home-theme-founders-edition",
-        "type": "home_theme",
-        "name": "初代紀念版",
-        "description": "首頁主題「初代紀念版」。",
-        "rarity": "limited",
-        "asset_id": "founders-edition-v1",
-        "theme_manifest": {
-          "theme_id": "founders-edition",
-          "version": 1,
-          "schema_version": 1,
-          "min_app_version": "0.1.0",
-          "asset_hashes": {},
-          "asset_sizes": {},
-          "color_tokens": {
-            "background": "#141418",
-            "surface": "#1F2026",
-            "surfaceAlt": "#2B2C34",
-            "textPrimary": "#F7F5F0",
-            "textSecondary": "#ADA9A0",
-            "accent": "#D69F4E",
-            "accentFill": "#A6752D",
-            "border": "#3E3C38",
-            "navBackground": "#191A1F",
-            "navActive": "#D69F4E",
-            "navInactive": "#87837A",
-            "correct": "#34B37E",
-            "wrong": "#F26457"
-          },
-          "component_tokens": {
-            "cardRadius": 14,
-            "buttonRadius": 14,
-            "borderWidth": 1,
-            "typographyDisplay": "QuizManRound",
-            "typographyBody": "System",
-            "cardElevation": "lip-sm"
-          },
-          "asset_references": {
-            "background": null,
-            "iconPack": null,
-            "mascot": null,
-            "decorative": [],
-            "loadingBackground": null
-          },
-          "animation_references": {},
-          "audio_references": {},
-          "fallback_theme_id": "minimal-dark",
-          "compatibility_flags": {
-            "supportsDarkMode": true,
-            "supportsReducedMotion": true,
-            "isDynamic": true,
-            "prefersWifiDownload": true
-          }
-        },
-        "sort": 812,
-        "status": "draft",
-        "unlock_only": true,
-        "acquisition": ["EVENT"]
-      },
-      "fill": ["unlock_only", "acquisition"]
-    },
-    {
-      "collection": "ka_shop_items",
-      "source": "catalog-seed",
-      "item": {
         "id": "title-chest-hunter",
         "type": "title",
         "name": "寶藏獵人",
@@ -2923,8 +2135,1566 @@
       "fill": ["unlock_only", "acquisition"]
     },
     {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-ranked-season",
+        "type": "frame",
+        "name": "賽季榮耀",
+        "description": "賽季結束時達到金牌以上的頭像框。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 219,
+        "asset_id": "frame-ranked-season",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-ranked-season",
+        "type": "nameplate",
+        "name": "賽季榮耀名牌",
+        "description": "賽季結束時達到鑽石以上的名牌。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 319,
+        "asset_id": "nameplate-ranked-season",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-ink",
+        "type": "tug_pet",
+        "name": "墨夜柯基",
+        "description": "黑亮毛色，咬住就不放。",
+        "rarity": "common",
+        "asset_id": "tug_pet-coat-ink",
+        "sort": 1300,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-cocoa",
+        "type": "tug_pet",
+        "name": "可可柯基",
+        "description": "巧克力毛色，力氣是甜的。",
+        "rarity": "common",
+        "asset_id": "tug_pet-coat-cocoa",
+        "sort": 1301,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-cream",
+        "type": "tug_pet",
+        "name": "奶油柯基",
+        "description": "看起來軟綿綿，拉起來不客氣。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-coat-cream",
+        "sort": 1302,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-slate",
+        "type": "tug_pet",
+        "name": "藍灰柯基",
+        "description": "少見的藍灰毛色，冷靜使勁。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-coat-slate",
+        "sort": 1303,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-sakura",
+        "type": "tug_pet",
+        "name": "櫻花柯基",
+        "description": "粉色毛色，整條繩子都是春天。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-coat-sakura",
+        "sort": 1304,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-coat-night",
+        "type": "tug_pet",
+        "name": "星夜柯基",
+        "description": "夜空色的毛，越晚越有力。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-coat-night",
+        "sort": 1305,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-shiba",
+        "type": "tug_pet",
+        "name": "柴犬",
+        "description": "嘴咬繩、屁股後坐，一步都不讓。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-shiba",
+        "sort": 1306,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-formosan",
+        "type": "tug_pet",
+        "name": "台灣犬",
+        "description": "精瘦有力，後腿一蹬就往回拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-formosan",
+        "sort": 1307,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-golden",
+        "type": "tug_pet",
+        "name": "黃金獵犬",
+        "description": "一邊搖尾巴一邊用力拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-golden",
+        "sort": 1308,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-husky",
+        "type": "tug_pet",
+        "name": "哈士奇",
+        "description": "雪橇隊出身，拉東西是本能。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-husky",
+        "sort": 1309,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-border-collie",
+        "type": "tug_pet",
+        "name": "邊境牧羊犬",
+        "description": "盯著對手，抓準時機發力。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-border-collie",
+        "sort": 1310,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-poodle",
+        "type": "tug_pet",
+        "name": "貴賓犬",
+        "description": "造型不能亂，繩子不能放。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-poodle",
+        "sort": 1311,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-french-bulldog",
+        "type": "tug_pet",
+        "name": "法國鬥牛犬",
+        "description": "重心超低，根本拉不動。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-french-bulldog",
+        "sort": 1312,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-dachshund",
+        "type": "tug_pet",
+        "name": "臘腸犬",
+        "description": "身體很長，拉力也很長。",
+        "rarity": "common",
+        "asset_id": "tug_pet-dachshund",
+        "sort": 1313,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-chihuahua",
+        "type": "tug_pet",
+        "name": "吉娃娃",
+        "description": "體型最小，火氣最大。",
+        "rarity": "common",
+        "asset_id": "tug_pet-chihuahua",
+        "sort": 1314,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-schnauzer",
+        "type": "tug_pet",
+        "name": "雪納瑞",
+        "description": "鬍子藏住了咬緊的牙。",
+        "rarity": "common",
+        "asset_id": "tug_pet-schnauzer",
+        "sort": 1315,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-dalmatian",
+        "type": "tug_pet",
+        "name": "大麥町",
+        "description": "全身斑點跟著一起使勁。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-dalmatian",
+        "sort": 1316,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-samoyed",
+        "type": "tug_pet",
+        "name": "薩摩耶",
+        "description": "笑著把你拉過來。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-samoyed",
+        "sort": 1317,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-orange",
+        "type": "tug_pet",
+        "name": "橘貓",
+        "description": "前腳抱住繩子，整隻躺著往後滾。",
+        "rarity": "common",
+        "asset_id": "tug_pet-cat-orange",
+        "sort": 1318,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-tabby",
+        "type": "tug_pet",
+        "name": "虎斑貓",
+        "description": "雙爪勾繩，後腳連環踢。",
+        "rarity": "common",
+        "asset_id": "tug_pet-cat-tabby",
+        "sort": 1319,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-black",
+        "type": "tug_pet",
+        "name": "黑貓",
+        "description": "爪子勾住繩子，壓低身體往後退。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-black",
+        "sort": 1320,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-calico",
+        "type": "tug_pet",
+        "name": "三花貓",
+        "description": "抱住繩子就是她的了。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-calico",
+        "sort": 1321,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-tuxedo",
+        "type": "tug_pet",
+        "name": "賓士貓",
+        "description": "站起來用兩隻前爪輪流拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-cat-tuxedo",
+        "sort": 1322,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-ragdoll",
+        "type": "tug_pet",
+        "name": "布偶貓",
+        "description": "全身放軟，用體重往下墜。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-ragdoll",
+        "sort": 1323,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-siamese",
+        "type": "tug_pet",
+        "name": "暹羅貓",
+        "description": "繩子繞上前臂，邊叫邊拉。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-siamese",
+        "sort": 1324,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-cat-sphynx",
+        "type": "tug_pet",
+        "name": "無毛貓",
+        "description": "沒有毛，只有肌肉。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-cat-sphynx",
+        "sort": 1325,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-ranked-season-2",
+        "type": "frame",
+        "name": "翡翠賽季",
+        "description": "第二季的賽季頭像框。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 220,
+        "asset_id": "frame-ranked-season-2",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-ranked-season-2",
+        "type": "nameplate",
+        "name": "翡翠賽季名牌",
+        "description": "第二季的賽季名牌。美術已隨 App 內建。",
+        "rarity": "legendary",
+        "sort": 320,
+        "asset_id": "nameplate-ranked-season-2",
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["SEASON"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-black-bear",
+        "type": "tug_pet",
+        "name": "台灣黑熊",
+        "description": "胸前一道白，兩掌一握就穩了。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-black-bear",
+        "sort": 1320,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-leopard-cat",
+        "type": "tug_pet",
+        "name": "石虎",
+        "description": "山裡來的，爪子又快又準。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-leopard-cat",
+        "sort": 1321,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-capybara",
+        "type": "tug_pet",
+        "name": "水豚",
+        "description": "表情沒變，繩子已經過來了。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-capybara",
+        "sort": 1322,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-red-panda",
+        "type": "tug_pet",
+        "name": "小熊貓",
+        "description": "站起來像投降，其實在發力。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-red-panda",
+        "sort": 1323,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-rabbit",
+        "type": "tug_pet",
+        "name": "兔子",
+        "description": "後腿一蹬，全場安靜。",
+        "rarity": "common",
+        "asset_id": "tug_pet-rabbit",
+        "sort": 1324,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-otter",
+        "type": "tug_pet",
+        "name": "水獺",
+        "description": "兩手抱繩，躺著也能拉。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-otter",
+        "sort": 1325,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-rookie-star",
+        "type": "title",
+        "name": "出道新星",
+        "description": "等級 6 的獎勵",
+        "rarity": "common",
+        "asset_id": "title-rookie-star",
+        "sort": 421,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-stage-regular",
+        "type": "title",
+        "name": "舞台常客",
+        "description": "等級 18 的獎勵",
+        "rarity": "rare",
+        "asset_id": "title-stage-regular",
+        "sort": 422,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-quiz-veteran",
+        "type": "title",
+        "name": "答題老江湖",
+        "description": "等級 24 的獎勵",
+        "rarity": "epic",
+        "asset_id": "title-quiz-veteran",
+        "sort": 423,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "title-living-legend",
+        "type": "title",
+        "name": "活傳說",
+        "description": "等級 30 的獎勵",
+        "rarity": "epic",
+        "asset_id": "title-living-legend",
+        "sort": 424,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["LEVEL"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-panda",
+        "type": "tug_pet",
+        "name": "貓熊",
+        "description": "坐著不動，就已經很難拉。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-panda",
+        "sort": 1400,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-macaque",
+        "type": "tug_pet",
+        "name": "台灣獼猴",
+        "description": "兩手兩腳都能抓繩子。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-macaque",
+        "sort": 1401,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-sika-deer",
+        "type": "tug_pet",
+        "name": "梅花鹿",
+        "description": "低頭一頂，整條繩子跟著走。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-sika-deer",
+        "sort": 1402,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-pangolin",
+        "type": "tug_pet",
+        "name": "穿山甲",
+        "description": "尾巴撐地，一片鱗也不退。",
+        "rarity": "epic",
+        "asset_id": "tug_pet-pangolin",
+        "sort": 1403,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-penguin",
+        "type": "tug_pet",
+        "name": "企鵝",
+        "description": "肚子一滑，全場都在笑。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-penguin",
+        "sort": 1404,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-fox",
+        "type": "tug_pet",
+        "name": "狐狸",
+        "description": "假裝沒力，其實在等你鬆手。",
+        "rarity": "rare",
+        "asset_id": "tug_pet-fox",
+        "sort": 1405,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-raccoon",
+        "type": "tug_pet",
+        "name": "浣熊",
+        "description": "手很巧，抓到就不放。",
+        "rarity": "common",
+        "asset_id": "tug_pet-raccoon",
+        "sort": 1406,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-sloth",
+        "type": "tug_pet",
+        "name": "樹懶",
+        "description": "反應很慢，力氣很大。",
+        "rarity": "common",
+        "asset_id": "tug_pet-sloth",
+        "sort": 1407,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-sky-lantern",
+        "type": "answer_effect",
+        "name": "天燈升空",
+        "description": "答對時一盞天燈往上飄。",
+        "rarity": "epic",
+        "asset_id": "answer-effect-sky-lantern",
+        "sort": 1408,
+        "status": "draft",
+        "currency": "gems",
+        "price": 350,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-firecracker",
+        "type": "answer_effect",
+        "name": "鞭炮開花",
+        "description": "一串紅紙屑炸開來。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-firecracker",
+        "sort": 1409,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-stamp",
+        "type": "answer_effect",
+        "name": "蓋章過關",
+        "description": "一枚大紅印章蓋下去。",
+        "rarity": "common",
+        "asset_id": "answer-effect-stamp",
+        "sort": 1410,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-ribbon-cannon",
+        "type": "answer_effect",
+        "name": "彩帶砲",
+        "description": "兩邊噴出彩帶。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-ribbon-cannon",
+        "sort": 1411,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-podium-lift",
+        "type": "victory_animation",
+        "name": "眾人抬轎",
+        "description": "動物們把冠軍抬起來。",
+        "rarity": "epic",
+        "asset_id": "victory-podium-lift",
+        "sort": 1412,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-lantern-release",
+        "type": "victory_animation",
+        "name": "千燈祈福",
+        "description": "滿天天燈一起升起。",
+        "rarity": "epic",
+        "asset_id": "victory-lantern-release",
+        "sort": 1413,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-drum-roll",
+        "type": "victory_animation",
+        "name": "擂鼓慶功",
+        "description": "大鼓敲三下，金光散開。",
+        "rarity": "rare",
+        "asset_id": "victory-drum-roll",
+        "sort": 1414,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-parade-float",
+        "type": "victory_animation",
+        "name": "遊行花車",
+        "description": "花車載著獎盃開過舞台。",
+        "rarity": "epic",
+        "asset_id": "victory-parade-float",
+        "sort": 1415,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-temple-plaza",
+        "type": "battle_background",
+        "name": "廟埕擂台",
+        "description": "石獅、紅燈籠和戲台。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-temple-plaza",
+        "sort": 1416,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-tea-mountain",
+        "type": "battle_background",
+        "name": "茶山晨霧",
+        "description": "一層一層的茶園和晨霧。",
+        "rarity": "rare",
+        "asset_id": "battle-bg-tea-mountain",
+        "sort": 1417,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-snow-peak",
+        "type": "battle_background",
+        "name": "玉山日出",
+        "description": "雪線上的第一道光。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-snow-peak",
+        "sort": 1418,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-lion-dance",
+        "type": "vs_banner",
+        "name": "舞獅對決",
+        "description": "紅獅對藍獅，彩球在中間。",
+        "rarity": "epic",
+        "asset_id": "vs-banner-lion-dance",
+        "sort": 1419,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-ink-duel",
+        "type": "vs_banner",
+        "name": "水墨對決",
+        "description": "兩筆濃墨迎面撞上。",
+        "rarity": "rare",
+        "asset_id": "vs-banner-ink-duel",
+        "sort": 1420,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-old-street",
+        "type": "profile_background",
+        "name": "老街午後",
+        "description": "紅磚拱廊和木頭招牌。",
+        "rarity": "rare",
+        "asset_id": "profile-bg-old-street",
+        "sort": 1421,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2000,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-seaside-station",
+        "type": "profile_background",
+        "name": "海邊小站",
+        "description": "月台外面就是海。",
+        "rarity": "epic",
+        "asset_id": "profile-bg-seaside-station",
+        "sort": 1422,
+        "status": "draft",
+        "currency": "gems",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-lantern-sky",
+        "type": "profile_background",
+        "name": "天燈夜空",
+        "description": "山谷上空飄滿天燈。",
+        "rarity": "epic",
+        "asset_id": "profile-bg-lantern-sky",
+        "sort": 1423,
+        "status": "draft",
+        "currency": "gems",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "emote-pack-cat-moods",
+        "type": "emote_pack",
+        "name": "貓貓心情",
+        "description": "貓貓心情表情包，共 6 張。",
+        "rarity": "rare",
+        "asset_id": "emote-pack-cat-moods",
+        "sort": 1424,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "emote-pack-animal-cheer",
+        "type": "emote_pack",
+        "name": "動物啦啦隊",
+        "description": "動物啦啦隊表情包，共 6 張。",
+        "rarity": "epic",
+        "asset_id": "emote-pack-animal-cheer",
+        "sort": 1425,
+        "status": "draft",
+        "currency": "gems",
+        "price": 260,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "emote-pack-snack-order",
+        "type": "emote_pack",
+        "name": "夜市點餐",
+        "description": "夜市點餐表情包，共 6 張。",
+        "rarity": "common",
+        "asset_id": "emote-pack-snack-order",
+        "sort": 1426,
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-153",
+        "type": "frame",
+        "name": "櫻珠花圈",
+        "description": "粉櫻纏著枝條，四顆珍珠。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-153",
+        "sort": 500,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-155",
+        "type": "frame",
+        "name": "金橡典藏",
+        "description": "橡葉與橡實的金色雕花。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-155",
+        "sort": 501,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-156",
+        "type": "frame",
+        "name": "赤金海潮",
+        "description": "兩道金浪拍上朱紅。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-156",
+        "sort": 502,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "frame-legendary-159",
+        "type": "frame",
+        "name": "翠藤祕境",
+        "description": "藤蔓爬過綠寶石。",
+        "rarity": "legendary",
+        "asset_id": "frame-legendary-159",
+        "sort": 503,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-156",
+        "type": "nameplate",
+        "name": "翡翠祥雲",
+        "description": "金線勾邊的翡翠雲。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-156",
+        "sort": 504,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-157",
+        "type": "nameplate",
+        "name": "日蝕金環",
+        "description": "黑日外圍一圈火光。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-157",
+        "sort": 505,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-158",
+        "type": "nameplate",
+        "name": "紫霞星雲",
+        "description": "一整片紫色星雲。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-158",
+        "sort": 506,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-159",
+        "type": "nameplate",
+        "name": "沙海銀河",
+        "description": "沙丘上空的銀河。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-159",
+        "sort": 507,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-160",
+        "type": "nameplate",
+        "name": "稜光水晶",
+        "description": "水晶折出七色光。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-160",
+        "sort": 508,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-161",
+        "type": "nameplate",
+        "name": "銀河之心",
+        "description": "旋臂繞著金色核心。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-161",
+        "sort": 509,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-162",
+        "type": "nameplate",
+        "name": "星鯨",
+        "description": "星座連成的鯨魚尾鰭。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-162",
+        "sort": 510,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-163",
+        "type": "nameplate",
+        "name": "晨曦聖光",
+        "description": "雲層後面的金色日輪。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-163",
+        "sort": 511,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-166",
+        "type": "nameplate",
+        "name": "獅子座",
+        "description": "金線描出的獅子星座。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-166",
+        "sort": 512,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "nameplate-legendary-190",
+        "type": "nameplate",
+        "name": "銀河沙漏",
+        "description": "沙漏裡裝著一條銀河。",
+        "rarity": "legendary",
+        "asset_id": "nameplate-legendary-190",
+        "sort": 513,
+        "status": "draft",
+        "unlock_only": true,
+        "acquisition": ["STARTER_PACK"]
+      },
+      "fill": ["unlock_only", "acquisition"]
+    },
+    {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_exam",
         "version": 3,
@@ -2948,6 +3718,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_ten_right",
         "version": 3,
@@ -2971,6 +3742,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_ranked",
         "version": 3,
@@ -2994,6 +3766,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_survival",
         "version": 3,
@@ -3017,6 +3790,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_mission",
         "version": 3,
@@ -3040,6 +3814,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "first_collect",
         "version": 3,
@@ -3063,6 +3838,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_100",
         "version": 3,
@@ -3086,6 +3862,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_1000",
         "version": 3,
@@ -3109,6 +3886,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_5000",
         "version": 3,
@@ -3132,6 +3910,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "right_10000",
         "version": 3,
@@ -3147,7 +3926,7 @@
         "reward_coins": null,
         "reward_credits": null,
         "reward_gems": null,
-        "reward_items": ["home-theme-knowledge-champion", "title-knowledge-king"],
+        "reward_items": ["title-knowledge-king"],
         "sort": 100,
         "status": "draft"
       }
@@ -3155,6 +3934,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "typist_100",
         "version": 3,
@@ -3178,6 +3958,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "typist_500",
         "version": 3,
@@ -3201,6 +3982,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_5",
         "version": 3,
@@ -3224,6 +4006,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_10",
         "version": 3,
@@ -3247,6 +4030,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_15",
         "version": 3,
@@ -3270,6 +4054,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_level_20",
         "version": 3,
@@ -3293,6 +4078,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_games_50",
         "version": 3,
@@ -3316,6 +4102,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_games_200",
         "version": 3,
@@ -3339,6 +4126,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_1",
         "version": 3,
@@ -3362,6 +4150,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_10",
         "version": 3,
@@ -3385,6 +4174,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "three_star_30",
         "version": 3,
@@ -3408,6 +4198,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_mastery_1",
         "version": 3,
@@ -3431,6 +4222,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_mastery_5",
         "version": 3,
@@ -3454,6 +4246,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_games_50",
         "version": 3,
@@ -3477,6 +4270,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_first_win",
         "version": 3,
@@ -3500,6 +4294,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_10",
         "version": 3,
@@ -3523,6 +4318,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_50",
         "version": 3,
@@ -3546,6 +4342,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_wins_100",
         "version": 3,
@@ -3569,6 +4366,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "ranked_games_100",
         "version": 3,
@@ -3592,6 +4390,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "streak_breaker_1",
         "version": 3,
@@ -3615,6 +4414,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "streak_breaker_10",
         "version": 3,
@@ -3638,6 +4438,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_first",
         "version": 3,
@@ -3661,6 +4462,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_10",
         "version": 3,
@@ -3684,6 +4486,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_50",
         "version": 3,
@@ -3707,6 +4510,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "survival_10",
         "version": 3,
@@ -3730,6 +4534,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "survival_50",
         "version": 3,
@@ -3753,6 +4558,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_3",
         "version": 3,
@@ -3776,6 +4582,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_7",
         "version": 3,
@@ -3799,6 +4606,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "login_30",
         "version": 3,
@@ -3822,6 +4630,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "active_days_30",
         "version": 3,
@@ -3845,6 +4654,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "active_days_100",
         "version": 3,
@@ -3868,6 +4678,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_10",
         "version": 3,
@@ -3891,6 +4702,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_100",
         "version": 3,
@@ -3914,6 +4726,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "missions_500",
         "version": 3,
@@ -3937,6 +4750,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_missions_10",
         "version": 3,
@@ -3960,6 +4774,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "questions_1000",
         "version": 3,
@@ -3983,6 +4798,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "questions_5000",
         "version": 3,
@@ -4006,6 +4822,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "games_200",
         "version": 3,
@@ -4029,6 +4846,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_5",
         "version": 3,
@@ -4052,6 +4870,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_20",
         "version": 3,
@@ -4075,6 +4894,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "collect_50",
         "version": 3,
@@ -4098,6 +4918,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_10",
         "version": 3,
@@ -4110,7 +4931,7 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4121,6 +4942,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_50",
         "version": 3,
@@ -4133,9 +4955,9 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 530,
         "status": "draft"
@@ -4144,6 +4966,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "solo_250",
         "version": 3,
@@ -4156,9 +4979,9 @@
         "metric": "soloGames",
         "scope": "ALL",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 540,
         "status": "draft"
@@ -4167,6 +4990,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_1",
         "version": 3,
@@ -4179,7 +5003,7 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4190,6 +5014,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_10",
         "version": 3,
@@ -4202,9 +5027,9 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 560,
         "status": "draft"
@@ -4213,6 +5038,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "perfect_50",
         "version": 3,
@@ -4225,9 +5051,9 @@
         "metric": "perfectSolo",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 570,
         "status": "draft"
@@ -4236,6 +5062,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_10",
         "version": 3,
@@ -4248,7 +5075,7 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4259,6 +5086,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_1000",
         "version": 3,
@@ -4271,9 +5099,9 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 1000,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 590,
         "status": "draft"
@@ -4282,6 +5110,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "type_right_5000",
         "version": 3,
@@ -4294,9 +5123,9 @@
         "metric": "typedCorrect",
         "scope": "ALL",
         "target": 5000,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 600,
         "status": "draft"
@@ -4305,6 +5134,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_50",
         "version": 3,
@@ -4317,7 +5147,7 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4328,6 +5158,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_500",
         "version": 3,
@@ -4340,9 +5171,9 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 620,
         "status": "draft"
@@ -4351,6 +5182,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_choice_5000",
         "version": 3,
@@ -4363,9 +5195,9 @@
         "metric": "correct",
         "scope": "TOPIC:MULTIPLE_CHOICE",
         "target": 5000,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 630,
         "status": "draft"
@@ -4374,6 +5206,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_5",
         "version": 3,
@@ -4386,7 +5219,7 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4397,6 +5230,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_10",
         "version": 3,
@@ -4409,9 +5243,9 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 650,
         "status": "draft"
@@ -4420,6 +5254,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_chain_20",
         "version": 3,
@@ -4432,9 +5267,9 @@
         "metric": "bestStreak",
         "scope": "CLASSIC",
         "target": 20,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 660,
         "status": "draft"
@@ -4443,6 +5278,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_50",
         "version": 3,
@@ -4455,7 +5291,7 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4466,6 +5302,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_500",
         "version": 3,
@@ -4478,9 +5315,9 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 680,
         "status": "draft"
@@ -4489,6 +5326,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_right_2500",
         "version": 3,
@@ -4501,9 +5339,9 @@
         "metric": "correct",
         "scope": "CLASSIC",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 690,
         "status": "draft"
@@ -4512,6 +5350,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_5",
         "version": 3,
@@ -4524,7 +5363,7 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4535,6 +5374,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_25",
         "version": 3,
@@ -4547,9 +5387,9 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 710,
         "status": "draft"
@@ -4558,6 +5398,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "classic_runs_100",
         "version": 3,
@@ -4570,9 +5411,9 @@
         "metric": "games",
         "scope": "CLASSIC",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 720,
         "status": "draft"
@@ -4581,6 +5422,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_3",
         "version": 3,
@@ -4593,7 +5435,7 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4604,6 +5446,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_5",
         "version": 3,
@@ -4616,9 +5459,9 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 740,
         "status": "draft"
@@ -4627,6 +5470,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_chain_10",
         "version": 3,
@@ -4639,9 +5483,9 @@
         "metric": "bestStreak",
         "scope": "TOPIC",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 750,
         "status": "draft"
@@ -4650,6 +5494,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_50",
         "version": 3,
@@ -4662,7 +5507,7 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4673,6 +5518,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_500",
         "version": 3,
@@ -4685,9 +5531,9 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 770,
         "status": "draft"
@@ -4696,6 +5542,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_right_2500",
         "version": 3,
@@ -4708,9 +5555,9 @@
         "metric": "correct",
         "scope": "TOPIC",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 780,
         "status": "draft"
@@ -4719,6 +5566,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_5",
         "version": 3,
@@ -4731,7 +5579,7 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4742,6 +5590,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_25",
         "version": 3,
@@ -4754,9 +5603,9 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 800,
         "status": "draft"
@@ -4765,6 +5614,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_runs_100",
         "version": 3,
@@ -4777,9 +5627,9 @@
         "metric": "games",
         "scope": "TOPIC",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 810,
         "status": "draft"
@@ -4788,6 +5638,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_10",
         "version": 3,
@@ -4800,7 +5651,7 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4811,6 +5662,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_50",
         "version": 3,
@@ -4823,9 +5675,9 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 830,
         "status": "draft"
@@ -4834,6 +5686,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "topic_type_250",
         "version": 3,
@@ -4846,9 +5699,9 @@
         "metric": "correct",
         "scope": "TOPIC:TEXT_ENTRY",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 840,
         "status": "draft"
@@ -4857,6 +5710,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_50",
         "version": 3,
@@ -4869,7 +5723,7 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4880,6 +5734,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_500",
         "version": 3,
@@ -4892,9 +5747,9 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 860,
         "status": "draft"
@@ -4903,6 +5758,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_right_2500",
         "version": 3,
@@ -4915,9 +5771,9 @@
         "metric": "correct",
         "scope": "RANKED",
         "target": 2500,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 870,
         "status": "draft"
@@ -4926,6 +5782,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_5",
         "version": 3,
@@ -4938,7 +5795,7 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -4949,6 +5806,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_25",
         "version": 3,
@@ -4961,9 +5819,9 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 890,
         "status": "draft"
@@ -4972,6 +5830,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_games_250",
         "version": 3,
@@ -4984,9 +5843,9 @@
         "metric": "games",
         "scope": "RANKED",
         "target": 250,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 900,
         "status": "draft"
@@ -4995,6 +5854,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_3",
         "version": 3,
@@ -5007,7 +5867,7 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5018,6 +5878,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_5",
         "version": 3,
@@ -5030,9 +5891,9 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 920,
         "status": "draft"
@@ -5041,6 +5902,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "rank_break_25",
         "version": 3,
@@ -5053,9 +5915,9 @@
         "metric": "streakBreaks",
         "scope": "ALL",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 930,
         "status": "draft"
@@ -5064,6 +5926,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_10",
         "version": 3,
@@ -5076,7 +5939,7 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5087,6 +5950,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_100",
         "version": 3,
@@ -5099,9 +5963,9 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 950,
         "status": "draft"
@@ -5110,6 +5974,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_right_500",
         "version": 3,
@@ -5122,9 +5987,9 @@
         "metric": "correct",
         "scope": "ROOM",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 960,
         "status": "draft"
@@ -5133,6 +5998,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_5",
         "version": 3,
@@ -5145,7 +6011,7 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5156,6 +6022,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_25",
         "version": 3,
@@ -5168,9 +6035,9 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 980,
         "status": "draft"
@@ -5179,6 +6046,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "room_sessions_100",
         "version": 3,
@@ -5191,9 +6059,9 @@
         "metric": "games",
         "scope": "ROOM",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 990,
         "status": "draft"
@@ -5202,6 +6070,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_1",
         "version": 3,
@@ -5214,7 +6083,7 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5225,6 +6094,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_10",
         "version": 3,
@@ -5237,9 +6107,9 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1010,
         "status": "draft"
@@ -5248,6 +6118,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_win_50",
         "version": 3,
@@ -5260,9 +6131,9 @@
         "metric": "survivalWins",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1020,
         "status": "draft"
@@ -5271,6 +6142,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_10",
         "version": 3,
@@ -5283,7 +6155,7 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5294,6 +6166,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_100",
         "version": 3,
@@ -5306,9 +6179,9 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1040,
         "status": "draft"
@@ -5317,6 +6190,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_words_500",
         "version": 3,
@@ -5329,9 +6203,9 @@
         "metric": "survivalAnswers",
         "scope": "ALL",
         "target": 500,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1050,
         "status": "draft"
@@ -5340,6 +6214,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_5",
         "version": 3,
@@ -5352,7 +6227,7 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5363,6 +6238,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_25",
         "version": 3,
@@ -5375,9 +6251,9 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 25,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1070,
         "status": "draft"
@@ -5386,6 +6262,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "garden_runs_100",
         "version": 3,
@@ -5398,9 +6275,9 @@
         "metric": "survivalGames",
         "scope": "ALL",
         "target": 100,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1080,
         "status": "draft"
@@ -5409,6 +6286,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_1",
         "version": 3,
@@ -5421,7 +6299,7 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5432,6 +6310,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_7",
         "version": 3,
@@ -5444,9 +6323,9 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 7,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1100,
         "status": "draft"
@@ -5455,6 +6334,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "chests_30",
         "version": 3,
@@ -5467,9 +6347,9 @@
         "metric": "dailyChests",
         "scope": "ALL",
         "target": 30,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1110,
         "status": "draft"
@@ -5478,6 +6358,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_1",
         "version": 3,
@@ -5490,7 +6371,7 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 1,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5501,6 +6382,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_5",
         "version": 3,
@@ -5513,9 +6395,9 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 5,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1130,
         "status": "draft"
@@ -5524,6 +6406,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "weekly_done_50",
         "version": 3,
@@ -5536,9 +6419,9 @@
         "metric": "weeklyMissionsCompleted",
         "scope": "ALL",
         "target": 50,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1140,
         "status": "draft"
@@ -5547,6 +6430,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_3",
         "version": 3,
@@ -5559,7 +6443,7 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5570,6 +6454,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_14",
         "version": 3,
@@ -5582,9 +6467,9 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 14,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1160,
         "status": "draft"
@@ -5593,6 +6478,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "days_played_60",
         "version": 3,
@@ -5605,9 +6491,9 @@
         "metric": "activeDays",
         "scope": "ALL",
         "target": 60,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1170,
         "status": "draft"
@@ -5616,6 +6502,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_3",
         "version": 3,
@@ -5628,7 +6515,7 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 3,
-        "reward_coins": null,
+        "reward_coins": 50,
         "reward_credits": null,
         "reward_gems": null,
         "reward_items": null,
@@ -5639,6 +6526,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_10",
         "version": 3,
@@ -5651,9 +6539,9 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 10,
-        "reward_coins": null,
+        "reward_coins": 180,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 5,
         "reward_items": null,
         "sort": 1190,
         "status": "draft"
@@ -5662,6 +6550,7 @@
     {
       "collection": "ka_achievements",
       "source": "catalog-seed",
+      "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],
       "item": {
         "id": "wardrobe_30",
         "version": 3,
@@ -5674,9 +6563,9 @@
         "metric": "ownedCosmetics",
         "scope": "ALL",
         "target": 30,
-        "reward_coins": null,
+        "reward_coins": 400,
         "reward_credits": null,
-        "reward_gems": null,
+        "reward_gems": 20,
         "reward_items": null,
         "sort": 1200,
         "status": "draft"
@@ -6379,6 +7268,279 @@
         "reward_items": null,
         "weight": 3,
         "guests": true,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.starter.icebreaker",
+        "kind": "STARTER",
+        "label": "首儲大禮包",
+        "note": "黃金獵犬、頭像框和稱號只在這裡拿得到",
+        "gems": 150,
+        "bonus_gems": 150,
+        "coins": 3000,
+        "credits": 15,
+        "items": ["tug-pet-golden", "frame-geo-neon-corgi", "title-quiz-buddy"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 33,
+        "recommended": false,
+        "sort": 10,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.club.30d",
+        "kind": "CLUB_PASS",
+        "label": "俱樂部月卡",
+        "note": "黑貓只送給俱樂部成員",
+        "gems": 100,
+        "bonus_gems": 200,
+        "coins": 0,
+        "credits": 0,
+        "items": ["tug-pet-cat-black"],
+        "pass_days": 30,
+        "purchase_limit": 0,
+        "ref_twd": 150,
+        "recommended": false,
+        "sort": 20,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.cafe",
+        "kind": "BUNDLE",
+        "label": "咖啡廳野餐籃",
+        "note": "缺柯基幣就買這個，可以重複買",
+        "gems": 200,
+        "bonus_gems": 0,
+        "coins": 2500,
+        "credits": 10,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 0,
+        "ref_twd": 100,
+        "recommended": false,
+        "sort": 30,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.pals",
+        "kind": "BUNDLE",
+        "label": "夥伴出場包",
+        "note": "一狗一貓一起上場",
+        "gems": 600,
+        "bonus_gems": 0,
+        "coins": 2000,
+        "credits": 5,
+        "items": ["tug-pet-samoyed", "tug-pet-cat-calico"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 170,
+        "recommended": false,
+        "sort": 40,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.collector",
+        "kind": "BUNDLE",
+        "label": "夜市豐收籃",
+        "note": "三隻夥伴加滿滿汪鑽",
+        "gems": 1250,
+        "bonus_gems": 350,
+        "coins": 6000,
+        "credits": 20,
+        "items": ["tug-pet-dalmatian", "tug-pet-husky", "tug-pet-cat-tabby"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 330,
+        "recommended": false,
+        "sort": 50,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.pack.royal",
+        "kind": "BUNDLE",
+        "label": "皇家典藏箱",
+        "note": "兩件傳說造型只在這裡拿得到",
+        "gems": 2700,
+        "bonus_gems": 900,
+        "coins": 10000,
+        "credits": 30,
+        "items": ["frame-legendary-156", "nameplate-legendary-190"],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 670,
+        "recommended": false,
+        "sort": 60,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.100",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 100",
+        "note": "",
+        "gems": 100,
+        "bonus_gems": 100,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 33,
+        "recommended": false,
+        "sort": 70,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.330",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 330",
+        "note": "",
+        "gems": 330,
+        "bonus_gems": 330,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 100,
+        "recommended": false,
+        "sort": 80,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.600",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 600",
+        "note": "",
+        "gems": 600,
+        "bonus_gems": 600,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 170,
+        "recommended": true,
+        "sort": 90,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.1250",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 1,250",
+        "note": "",
+        "gems": 1250,
+        "bonus_gems": 1250,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 330,
+        "recommended": false,
+        "sort": 100,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.2700",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 2,700",
+        "note": "",
+        "gems": 2700,
+        "bonus_gems": 1350,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 670,
+        "recommended": false,
+        "sort": 110,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.7200",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 7,200",
+        "note": "",
+        "gems": 7200,
+        "bonus_gems": 2200,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 1690,
+        "recommended": false,
+        "sort": 120,
+        "status": "draft"
+      }
+    },
+    {
+      "collection": "ka_store_products",
+      "source": "catalog-seed",
+      "item": {
+        "id": "quizman.gems.15000",
+        "kind": "GEM_PACK",
+        "label": "汪鑽 15,000",
+        "note": "",
+        "gems": 15000,
+        "bonus_gems": 3000,
+        "coins": 0,
+        "credits": 0,
+        "items": [],
+        "pass_days": 0,
+        "purchase_limit": 1,
+        "ref_twd": 3290,
+        "recommended": false,
+        "sort": 130,
         "status": "draft"
       }
     },

@@ -167,6 +167,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ka_achievements', 'ka_missions');
     // question revisions (question-editor.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)
     unused.push('ka_question_revisions');
+    // store products and question reports (store-products.test.js, question-reports.db.test.ts and e2e-bank-import.mjs)
+    unused.push('ka_store_products', 'ops_question_reports');
     // Category Survival drafts stay in on purpose: they are the 26th collection, one over the Core limit. The hook
     // skips the table the licence has no room for and still applies every other table and all access versions
     // (2026-12-19: one refused table used to stop the whole setup on the live CMS).

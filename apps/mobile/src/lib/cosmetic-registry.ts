@@ -11,6 +11,7 @@ export const COSMETIC_TYPES = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
   'bundle',
 ] as const;
 export type CosmeticType = (typeof COSMETIC_TYPES)[number];
@@ -206,7 +207,7 @@ export const COSMETIC_TYPE_DATA = {
           warnBytes: 80000,
           maxBytes: 200000,
         },
-        use: ['detail'],
+        use: ['list', 'detail', 'equipped', 'match'],
       },
       {
         name: 'preview_long',
@@ -519,6 +520,44 @@ export const COSMETIC_TYPE_DATA = {
     renderedByClient: true,
     minAppVersion: '0.1.0',
   },
+  tug_pet: {
+    type: 'tug_pet',
+    master: {
+      width: 512,
+      height: 512,
+      alpha: true,
+    },
+    variants: [
+      {
+        name: 'static',
+        width: 256,
+        height: 256,
+        derive: 'resize',
+        budget: {
+          targetBytes: 10000,
+          warnBytes: 20000,
+          maxBytes: 50000,
+        },
+        use: ['list'],
+      },
+      {
+        name: 'sprite',
+        width: 2304,
+        height: 288,
+        derive: 'exact',
+        from: 'sprite',
+        budget: {
+          targetBytes: 80000,
+          warnBytes: 150000,
+          maxBytes: 300000,
+        },
+        use: ['detail', 'equipped', 'match'],
+      },
+    ],
+    extraSources: 'sprite',
+    renderedByClient: true,
+    minAppVersion: '0.1.0',
+  },
   bundle: {
     type: 'bundle',
     master: {
@@ -633,6 +672,42 @@ export const COSMETIC_RENDER_DEFAULTS = {
       durationMs: 800,
       skippable: true,
     },
+  },
+  tug_pet: {
+    rope: [
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+      {
+        x: 1,
+        y: 0.5,
+      },
+    ],
   },
   bundle: {},
 };

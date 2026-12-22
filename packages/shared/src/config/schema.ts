@@ -17,6 +17,7 @@ import {
   DEFAULT_CLASSIC_RULES,
   DEFAULT_CREDIT_POLICY,
   DEFAULT_MATCHMAKING_RULES,
+  DEFAULT_PERFORMANCE_RULES,
   DEFAULT_RATING_RULES,
   DEFAULT_TIER_RULES,
   DEFAULT_TOPIC_RULES,
@@ -243,12 +244,71 @@ export const RankedSchema = z
       ctx.addIssue({ code: 'custom', message: 'difficulty weights must sum to 100', path: ['difficultyWeights'] });
   });
 
+const points = int(0, 50);
+const pct = int(0, 200);
+export const PerformanceSchema = z.strictObject({
+  placementGames: int(0, 20),
+  placementKPct: int(100, 300),
+  streak3: points,
+  streak5: points,
+  streak8: points,
+  fastSharePct: pct,
+  fastPoints: points,
+  accuratePct: pct,
+  accuratePoints: points,
+  poorPct: pct,
+  poorPoints: points,
+  closePct: pct,
+  closePoints: points,
+  dominantPct: pct,
+  dominantPoints: points,
+  breakerPoints: points,
+  leavePenalty: points,
+  maxBonus: points,
+  maxMalus: points,
+  highTierPct: pct,
+});
+
+const SeasonPrize = z.strictObject({
+  coins: int(0, 20_000),
+  gems: int(0, 2000),
+  /** cosmetics from the published catalog; an id that is not there is skipped */
+  items: z.array(z.string().regex(/^[a-z0-9_-]{1,64}$/)).max(5),
+});
+export const SeasonRewardSchema = z.strictObject({
+  /** ranked games needed in the season */
+  minGames: int(1, 100),
+  BRONZE: SeasonPrize,
+  SILVER: SeasonPrize,
+  GOLD: SeasonPrize,
+  PLATINUM: SeasonPrize,
+  DIAMOND: SeasonPrize,
+  MASTER: SeasonPrize,
+  GRANDMASTER: SeasonPrize,
+  LEGEND: SeasonPrize,
+});
+const SEASON_FRAME = 'frame-ranked-season';
+const SEASON_PLATE = 'nameplate-ranked-season';
+export const DEFAULT_SEASON_REWARDS: z.infer<typeof SeasonRewardSchema> = {
+  minGames: 10,
+  BRONZE: { coins: 100, gems: 0, items: [] },
+  SILVER: { coins: 300, gems: 10, items: [] },
+  GOLD: { coins: 600, gems: 20, items: [SEASON_FRAME] },
+  PLATINUM: { coins: 1000, gems: 40, items: [SEASON_FRAME] },
+  DIAMOND: { coins: 1500, gems: 70, items: [SEASON_FRAME, SEASON_PLATE] },
+  MASTER: { coins: 2200, gems: 110, items: [SEASON_FRAME, SEASON_PLATE] },
+  GRANDMASTER: { coins: 3000, gems: 160, items: [SEASON_FRAME, SEASON_PLATE] },
+  LEGEND: { coins: 4000, gems: 240, items: [SEASON_FRAME, SEASON_PLATE] },
+};
+
 export const RatingSchema = z.strictObject({
   initial: int(0, 5000),
   k: int(8, 64),
   floor: int(0, 5000),
   softResetFactor: z.number().min(0).max(1),
   seasonDays: int(14, 120),
+  /** how the match was played moves a few points on top of Elo */
+  performance: PerformanceSchema.default(DEFAULT_PERFORMANCE_RULES),
 });
 
 export const TierSchema = z
@@ -275,6 +335,14 @@ export const XpSchema = z.strictObject({
   maxLevel: int(1, 1000),
   milestoneEvery: int(1, 100),
   milestoneCoins: int(0, 10_000),
+  // defaults let a release published before level rewards keep loading
+  milestoneGems: int(0, 100).default(10),
+  levelCoins: int(0, 1000).default(40),
+  itemEvery: int(1, 100).default(DEFAULT_XP_RULES.itemEvery),
+  itemRewards: z
+    .array(z.string().regex(/^[a-z0-9_-]{1,64}$/))
+    .max(20)
+    .default([...DEFAULT_XP_RULES.itemRewards]),
 });
 
 const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), credits: int(0, 5) });
@@ -282,13 +350,30 @@ const SupplyReward = z.strictObject({ coins: int(0, 2000), gems: int(0, 100), cr
 export const RewardsSchema = z
   .strictObject({
     classicV2: ClassicV2.optional(),
+    /** 汪鑽 for the first valid report of a question; default lets older releases keep loading */
+    questionReportGems: int(0, 100).default(15),
     dailyChests: int(1, 20),
     dailyChestCoins: int(0, 10_000),
     rankedWin: int(0, 1000),
     rankedDraw: int(0, 1000),
     rankedLoss: int(0, 1000),
     rankedDailyCap: int(0, 10_000),
+    rankedChests: z
+      .strictObject({
+        firstWinCoins: int(0, 1000),
+        bronze: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        silver: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        gold: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+        repeat: z.strictObject({ coins: int(1, 1000), gems: int(1, 50) }),
+      })
+      .optional(),
     friendMatch: int(0, 1000),
+    /** 經典十題 pays by correct answers instead of the first survival levels (0 = pay it like a survival level) */
+    tenCoinsPerCorrect: int(0, 100).default(2),
+    /** season-end reward by the highest tier of the season; paid once per player, in the better of the two modes */
+    season: SeasonRewardSchema.default(DEFAULT_SEASON_REWARDS),
+    /** first place in a friend room; everyone else gets friendMatch */
+    friendWin: int(0, 1000).default(20),
     friendDailyCap: int(0, 10_000),
     firstThreeStarCredit: z.strictObject({ enabled: z.boolean(), amount: int(1, 5), dailyCap: int(0, 10) }),
     /** 每週補給: day 1–7 of a cycle, one claim per reward day (Asia/Taipei); a missed day does not reset the cycle */
@@ -310,6 +395,7 @@ export const RewardsSchema = z
       deferToAnnouncements: z.boolean(),
     }),
   })
+  .refine((r) => r.friendWin >= r.friendMatch, { message: 'friend win ≥ friend match required' })
   .refine((r) => r.rankedWin >= r.rankedDraw && r.rankedDraw >= r.rankedLoss, { message: 'W ≥ D ≥ L required' })
   .refine((r) => r.dailyPlays.tiers.every((t, i, a) => i === 0 || t.plays > a[i - 1]!.plays), {
     message: 'daily play tiers must ascend',
@@ -434,6 +520,9 @@ export const IapSchema = z.strictObject({
   provider: z.enum(IAP_PROVIDERS),
 });
 
+export const STORE_PRODUCT_KINDS = ['STARTER', 'CLUB_PASS', 'GEM_PACK', 'BUNDLE'] as const;
+export type StoreProductKind = (typeof STORE_PRODUCT_KINDS)[number];
+
 export const ShopSchema = z.strictObject({
   quoteTtlMs: ms(15, 120),
   ads: AdsSchema,
@@ -441,6 +530,8 @@ export const ShopSchema = z.strictObject({
   /** QuizMan 俱樂部月卡: a non-renewing 30-day pass sold as a store product (grants on the SKU row) */
   clubPass: z.strictObject({
     dailyGems: int(0, 100),
+    /** 柯基幣 paid with each day's 汪鑽; the default lets older releases keep loading */
+    dailyCoins: int(0, 1000).default(0),
     sparksCapBonus: int(0, 20),
     adFreeTicketsPerDay: int(0, 10),
   }),
@@ -448,21 +539,30 @@ export const ShopSchema = z.strictObject({
    * Store products that grant more than 汪鑽. The 汪鑽 part of every store product comes from the SKU mapping
    * (ka_store_skus, append-only history); a product listed here also grants these extras, once per store transaction,
    * recorded in economy.store_grants. Product ids must match App Store Connect / Play Console (not set up yet).
+   * The CMS collection ka_store_products is the form for this list; approved rows there replace it in a release.
    */
   products: z
     .array(
       z.strictObject({
         productId: z.string().regex(/^[A-Za-z0-9._-]{3,100}$/),
-        kind: z.enum(['STARTER', 'CLUB_PASS']),
+        /** GEM_PACK: a plain pack whose extras are its first-purchase bonus; BUNDLE: a limited pack with cosmetics */
+        kind: z.enum(STORE_PRODUCT_KINDS),
         label: z.string().min(1).max(30),
+        /** one short line under the name */
+        note: z.string().max(40).default(''),
         credits: int(0, 50),
-        itemIds: z.array(z.string().regex(/^[a-z0-9_-]{3,60}$/)).max(5),
+        /** 汪鑽 on top of the SKU's own, within the purchase limit */
+        bonusGems: int(0, 10_000).default(0),
+        coins: int(0, 50_000).default(0),
+        /** reference price in NT$, shown until the store answers with its own price; 0 = not shown */
+        refTwd: int(0, 30_000).default(0),
+        itemIds: z.array(z.string().regex(/^[a-z0-9_-]{3,60}$/)).max(8),
         passDays: int(0, 90),
-        /** 0 = unlimited; past the limit a purchase still grants its 汪鑽 (the store charged) but no extras */
+        /** 0 = unlimited; past the limit a purchase still grants its SKU's 汪鑽 (the store charged) but no extras */
         purchaseLimit: int(0, 10),
       }),
     )
-    .max(10)
+    .max(30)
     .refine((ps) => new Set(ps.map((p) => p.productId)).size === ps.length, { message: 'duplicate productId' })
     .refine((ps) => ps.every((p) => (p.kind === 'CLUB_PASS') === p.passDays > 0), {
       message: 'CLUB_PASS products need passDays > 0, other kinds 0',
@@ -485,7 +585,6 @@ export const ShopSchema = z.strictObject({
           'frame',
           'nameplate',
           'title',
-          'home_theme',
           'bundle',
           'emote_pack',
           'profile_background',
@@ -493,6 +592,7 @@ export const ShopSchema = z.strictObject({
           'vs_banner',
           'answer_effect',
           'victory_animation',
+          'tug_pet',
         ]),
       )
       .min(1),
@@ -542,7 +642,6 @@ export const COSMETIC_SLOTS = [
   'frame',
   'nameplate',
   'title',
-  'home_theme',
   // operations-ready §5: drawn on the player's own screens (profile, match, answers, wins, emote picker)
   'emote_pack',
   'profile_background',
@@ -550,6 +649,7 @@ export const COSMETIC_SLOTS = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
 ] as const;
 export const SHARE_CARD_FIELDS = [
   'nickname',
@@ -607,7 +707,7 @@ export const FlagsSchema = z.strictObject({
   rewardedAds: z.boolean(),
   /** QuizMan 俱樂部月卡 (2026Q4). */
   clubPass: z.boolean(),
-  /** 破冰首儲包 and the other bundle SKUs (2026Q4). */
+  /** 首儲大禮包 and the other bundle SKUs (2026Q4). */
   starterPack: z.boolean(),
   /** 每週補給 (2026Q4). */
   weeklySupply: z.boolean(),
@@ -642,7 +742,6 @@ export const FlagsSchema = z.strictObject({
   /** V5 Anti-Repetition V2 long-term segmented bitmap exposure tracking (default off). */
   longTermExposure: z.boolean(),
   /** V5 Dynamic Home Screen Theme System (default off). */
-  dynamicHomeThemes: z.boolean(),
   /**
    * AI questions go live without human review (Owner decision 2026-12-19, ADR 0038; development and closed testing
    * only). On: a question imported with origin AI_DRAFT and a text prompt is approved by the CMS right after the import
@@ -652,10 +751,14 @@ export const FlagsSchema = z.strictObject({
    * publishing removes all AI questions from play. Image questions stay drafts either way (picture rights).
    */
   aiQuestionsLive: z.boolean(),
+  /**
+   * ADR 0039: AI_DRAFT questions may also be ranked-eligible, multiple choice only (default off). Needs
+   * aiQuestionsLive. Off: the CMS sends them as not ranked and the API refuses a release that says otherwise.
+   */
+  aiQuestionsRanked: z.boolean(),
   /** V5 Cosmetic Collections & bundles (default off). */
   cosmeticCollections: z.boolean(),
   /** V5 Dynamic Loading Screen Themes (default off). */
-  dynamicLoadingThemes: z.boolean(),
   /** V5 retention cleanup for new V5 tables (default off until backup/restore gates pass). */
   retentionV5: z.boolean(),
   /**
@@ -1053,6 +1156,140 @@ export const GameConfigSchema = z.strictObject({
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
 
+/**
+ * The 汪鑽 ladder: [汪鑽, NT$, first-purchase bonus]. One step per picture of the seven delivered ones, each step more
+ * 汪鑽 per NT$ than the one before (3.0 up to 4.6). The four small packs pay double the first time; the big ones pay a
+ * smaller first bonus, so one purchase never empties the shop. docs/MONETIZATION_PLAN.md has the reasoning.
+ */
+export const GEM_LADDER = [
+  [100, 33, 100],
+  [330, 100, 330],
+  [600, 170, 600],
+  [1250, 330, 1250],
+  [2700, 670, 1350],
+  [7200, 1690, 2200],
+  [15000, 3290, 3000],
+] as const;
+
+/**
+ * Launch store products (Owner 2026-12-22: a first-purchase pack and a monthly pass that are clearly worth it). `gems`
+ * is the SKU's own 汪鑽 (ka_store_skus), everything else is the extra. No random contents, no crossed-out prices.
+ */
+export const DEFAULT_STORE_PRODUCTS: readonly {
+  productId: string;
+  kind: StoreProductKind;
+  label: string;
+  note: string;
+  gems: number;
+  bonusGems: number;
+  coins: number;
+  credits: number;
+  itemIds: readonly string[];
+  passDays: number;
+  purchaseLimit: number;
+  refTwd: number;
+}[] = [
+  {
+    productId: 'quizman.starter.icebreaker',
+    kind: 'STARTER',
+    label: '首儲大禮包',
+    note: '黃金獵犬、頭像框和稱號只在這裡拿得到',
+    gems: 150,
+    bonusGems: 150,
+    coins: 3000,
+    credits: 15,
+    itemIds: ['tug-pet-golden', 'frame-geo-neon-corgi', 'title-quiz-buddy'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 33,
+  },
+  {
+    productId: 'quizman.club.30d',
+    kind: 'CLUB_PASS',
+    label: '俱樂部月卡',
+    note: '黑貓只送給俱樂部成員',
+    gems: 100,
+    bonusGems: 200,
+    coins: 0,
+    credits: 0,
+    itemIds: ['tug-pet-cat-black'],
+    passDays: 30,
+    purchaseLimit: 0,
+    refTwd: 150,
+  },
+  {
+    // the only product that can be bought again and again besides the plain packs: 柯基幣 for the rare shelf
+    productId: 'quizman.pack.cafe',
+    kind: 'BUNDLE',
+    label: '咖啡廳野餐籃',
+    note: '缺柯基幣就買這個，可以重複買',
+    gems: 200,
+    bonusGems: 0,
+    coins: 2500,
+    credits: 10,
+    itemIds: [],
+    passDays: 0,
+    purchaseLimit: 0,
+    refTwd: 100,
+  },
+  {
+    productId: 'quizman.pack.pals',
+    kind: 'BUNDLE',
+    label: '夥伴出場包',
+    note: '一狗一貓一起上場',
+    gems: 600,
+    bonusGems: 0,
+    coins: 2000,
+    credits: 5,
+    itemIds: ['tug-pet-samoyed', 'tug-pet-cat-calico'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 170,
+  },
+  {
+    productId: 'quizman.pack.collector',
+    kind: 'BUNDLE',
+    label: '夜市豐收籃',
+    note: '三隻夥伴加滿滿汪鑽',
+    gems: 1250,
+    bonusGems: 350,
+    coins: 6000,
+    credits: 20,
+    itemIds: ['tug-pet-dalmatian', 'tug-pet-husky', 'tug-pet-cat-tabby'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 330,
+  },
+  {
+    productId: 'quizman.pack.royal',
+    kind: 'BUNDLE',
+    label: '皇家典藏箱',
+    note: '兩件傳說造型只在這裡拿得到',
+    gems: 2700,
+    bonusGems: 900,
+    coins: 10_000,
+    credits: 30,
+    itemIds: ['frame-legendary-156', 'nameplate-legendary-190'],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd: 670,
+  },
+  ...GEM_LADDER.map(([gems, refTwd, bonusGems]) => ({
+    productId: `quizman.gems.${gems}`,
+    kind: 'GEM_PACK' as const,
+    label: `汪鑽 ${gems.toLocaleString('en-US')}`,
+    note: '',
+    gems,
+    bonusGems,
+    coins: 0,
+    credits: 0,
+    itemIds: [],
+    passDays: 0,
+    purchaseLimit: 1,
+    refTwd,
+  })),
+];
+
 export const DEFAULT_CONFIG: GameConfig = {
   schemaVersion: 1,
   global: {
@@ -1108,18 +1345,29 @@ export const DEFAULT_CONFIG: GameConfig = {
     difficultyWeights: { ...RANKED_DIFFICULTY_WEIGHTS },
     minUniquePerMode: 600,
   },
-  rating: { ...DEFAULT_RATING_RULES },
+  rating: { ...DEFAULT_RATING_RULES, performance: DEFAULT_PERFORMANCE_RULES },
   tiers: { ...DEFAULT_TIER_RULES },
   xp: { ...DEFAULT_XP_RULES },
   rewards: {
+    questionReportGems: 15,
     dailyChests: 3,
     dailyChestCoins: 300,
     rankedWin: 60,
-    rankedDraw: 40,
-    rankedLoss: 20,
-    rankedDailyCap: 600,
-    friendMatch: 10,
-    friendDailyCap: 50,
+    rankedDraw: 30,
+    rankedLoss: 10,
+    rankedDailyCap: 300,
+    rankedChests: {
+      firstWinCoins: 50,
+      bronze: { coins: 100, gems: 4 },
+      silver: { coins: 200, gems: 8 },
+      gold: { coins: 300, gems: 12 },
+      repeat: { coins: 60, gems: 1 },
+    },
+    friendMatch: 5,
+    tenCoinsPerCorrect: 2,
+    season: DEFAULT_SEASON_REWARDS,
+    friendWin: 20,
+    friendDailyCap: 60,
     firstThreeStarCredit: { enabled: true, amount: 1, dailyCap: 2 },
     weeklySupply: {
       days: [
@@ -1183,33 +1431,14 @@ export const DEFAULT_CONFIG: GameConfig = {
       placements: {
         reviveClassic: { perDay: 1 },
         sparksRecharge: { credits: 2, perDay: 5 },
-        resultCoinsDouble: { maxBonus: 150, perDay: 3 },
-        shopDailyGems: { gems: 5, perDay: 1 },
-        shopFreeCoins: { coins: 40, cooldownMs: 10_800_000, perDay: 2 },
+        resultCoinsDouble: { maxBonus: 100, perDay: 3 },
+        shopDailyGems: { gems: 3, perDay: 1 },
+        shopFreeCoins: { coins: 60, cooldownMs: 10_800_000, perDay: 3 },
       },
     },
     iap: { enabled: true, provider: 'revenuecat' },
-    clubPass: { dailyGems: 12, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
-    products: [
-      {
-        productId: 'quizman.starter.icebreaker',
-        kind: 'STARTER',
-        label: '破冰首儲包',
-        credits: 10,
-        itemIds: ['frame-geo-neon-corgi'],
-        passDays: 0,
-        purchaseLimit: 1,
-      },
-      {
-        productId: 'quizman.club.30d',
-        kind: 'CLUB_PASS',
-        label: 'QuizMan 俱樂部月卡',
-        credits: 0,
-        itemIds: [],
-        passDays: 30,
-        purchaseLimit: 0,
-      },
-    ],
+    clubPass: { dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+    products: DEFAULT_STORE_PRODUCTS.map(({ gems: _, ...p }) => ({ ...p, itemIds: [...p.itemIds] })),
     recommendedProductIds: ['quizman.gems.600'],
     rotation: {
       dailySlots: 6,
@@ -1228,6 +1457,7 @@ export const DEFAULT_CONFIG: GameConfig = {
         'vs_banner',
         'answer_effect',
         'victory_animation',
+        'tug_pet',
       ],
       seed: 1,
       dailyDiscountSlots: 0,
@@ -1271,10 +1501,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     csCoopMode: false,
     csWordChainMode: false,
     longTermExposure: false,
-    dynamicHomeThemes: false,
     aiQuestionsLive: false,
+    aiQuestionsRanked: true,
     cosmeticCollections: false,
-    dynamicLoadingThemes: false,
     retentionV5: false,
     customRedeem: false,
     customRedeemIos: true,
@@ -1292,7 +1521,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     friends: false,
     referrals: false,
     missions: false,
-    achievementRewards: false,
+    achievementRewards: true,
     opponentCosmetics: false,
     accountCenter: false,
   },
@@ -1358,13 +1587,13 @@ export const DEFAULT_CONFIG: GameConfig = {
         'frame',
         'nameplate',
         'title',
-        'home_theme',
         'emote_pack',
         'profile_background',
         'battle_background',
         'vs_banner',
         'answer_effect',
         'victory_animation',
+        'tug_pet',
       ],
       presetLimit: 3,
     },
@@ -1393,8 +1622,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   missions: {
     dailyCount: 3,
     weeklyCount: 3,
-    dailyChest: { coins: 100, gems: 3 },
-    weeklyChest: { gems: 20 },
+    dailyChest: { coins: 120, gems: 2 },
+    weeklyChest: { coins: 200, gems: 20 },
     weeklyDesignatedItems: [
       'avatar-corgi-commuter',
       'frame-city-night',

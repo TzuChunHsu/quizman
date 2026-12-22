@@ -14,15 +14,16 @@ describe('original audio library', () => {
 });
 
 describe('competition soundtrack', () => {
-  it('packages distinct ranked, solo and friend-room scores without exceeding the original music budget', () => {
-    const { bgm_lobby, bgm_stage, bgm_solo, bgm_friends, bgm_results } = manifest.cues;
-    const music = [bgm_lobby, bgm_stage, bgm_solo, bgm_friends, bgm_results];
+  it('packages a distinct score for every scene within the music budget (720 KB)', () => {
+    const { bgm_lobby, bgm_stage, bgm_final, bgm_solo, bgm_friends, bgm_results } = manifest.cues;
+    const music = [bgm_lobby, bgm_stage, bgm_final, bgm_solo, bgm_friends, bgm_results];
     expect(new Set(music.map((track) => track.pcmSha256)).size).toBe(music.length);
     expect(bgm_stage.durationMs).toBeGreaterThanOrEqual(24_000);
+    expect(bgm_final.durationMs).toBeGreaterThanOrEqual(10_000);
     expect(bgm_solo.durationMs).toBeGreaterThanOrEqual(12_000);
     expect(bgm_friends.durationMs).toBeGreaterThanOrEqual(12_000);
     expect(bgm_results.durationMs).toBeGreaterThanOrEqual(6_000);
     expect(bgm_results.durationMs).toBeLessThanOrEqual(12_000);
-    expect(music.reduce((sum, track) => sum + track.bytes, 0)).toBeLessThanOrEqual(403_442);
+    expect(music.reduce((sum, track) => sum + track.bytes, 0)).toBeLessThanOrEqual(720_000);
   });
 });

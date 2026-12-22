@@ -3,6 +3,7 @@
  * Mutations that change value are idempotent (Idempotency-Key header) and commit together with their stored response.
  * Consumers: config.global (maintenance / min client), config.flags, config.topic, config.user, config.credits.
  */
+import { matchReview } from '../services/match-review';
 import { Hono, type Context } from 'hono';
 import {
   AnswerSubmissionZ,
@@ -49,6 +50,7 @@ import { storeAppleAuthorizationCode } from '../services/apple-signin-tokens';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 
 import { loadActiveConfig } from '../services/config-provider';
+import { storeProductLive } from '../services/store-settlement';
 import { rulesetId } from '../services/content';
 import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
 import { history, rankedSummary } from '../services/history';
@@ -67,6 +69,12 @@ import { lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
+import { dayKey as rewardDay } from '@ka/shared';
+import { rankedView } from '../services/ranked-track';
+import { divisionFor, tierFor } from '@ka/game-engine';
+import { claimSeasonReward, seasonRewardView } from '../services/season-rewards';
+import { claimLevels, levelTrack } from '../services/level-track';
+import { publicPlayer } from '../services/players';
 import { activeSeason } from '../services/settlement';
 import {
   evaluateAwards,
@@ -172,7 +180,7 @@ const viewerOf = (c: C) =>
   );
 
 /** A malformed id in the path is the caller's mistake (VALIDATION_FAILED), not a server error. */
-const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId') => {
+const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId' | 'matchId' | 'seasonId') => {
   const r = uuid.safeParse(c.req.param(name));
   if (!r.success) throw new ApiError('VALIDATION_FAILED', `invalid ${name}`);
   return r.data;
@@ -411,6 +419,96 @@ export function playerRoutes() {
   });
 
   // Server-side statistics, achievements and milestones (NEW-PROF-01/03/04). Own data only; read-only.
+  r.get('/me/ranked-track', async (c) => {
+    const d = c.get('deps');
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    const policy = config.rewards.rankedChests;
+    return ok(c, {
+      track:
+        policy && !c.get('profile').is_guest
+          ? await rankedView(d.sql, policy, c.get('user').userId, rewardDay(d.now(), config.global.rewardTimezone))
+          : null,
+    });
+  });
+  r.get('/me/season-rewards', async (c) => {
+    const d = c.get('deps');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await seasonRewardView(d.sql, config, releaseId, c.get('user').userId));
+  });
+  r.post('/me/season-rewards/:seasonId/claim', async (c) => {
+    const d = c.get('deps');
+    const seasonId = idParam(c, 'seasonId');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return idem(c, 'season.claim', { seasonId }, async (tx) => ({
+      body: await claimSeasonReward(tx, config, releaseId, c.get('user').userId, seasonId, d.now()),
+    }));
+  });
+  r.get('/me/level-rewards', async (c) => {
+    const d = c.get('deps');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await levelTrack(d.sql, config, releaseId, c.get('profile')));
+  });
+  r.post('/me/level-rewards/claim', async (c) => {
+    const d = c.get('deps');
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
+    return idem(c, 'levels.claim', {}, async (tx) => ({
+      body: await claimLevels(tx, config, releaseId, c.get('profile'), d.now()),
+    }));
+  });
+  // Another player's public card, opened from a room, the VS screen or the friend list.
+  r.get('/players/:userId', async (c) => {
+    const d = c.get('deps');
+    const userId = idParam(c, 'userId');
+    await rateLimit(d.sql, c.get('user').userId, 'player.view', 240, 3_600_000, d.now());
+    const active = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await publicPlayer(d.sql, active, c.get('profile'), userId, d.now()));
+  });
+  // MATCH_END can arrive before the settlement transaction commits. Return only the caller's receipt.
+  r.get('/me/matches/:matchId/rewards', async (c) => {
+    const d = c.get('deps');
+    const matchId = idParam(c, 'matchId');
+    const [receipt] = await d.sql`
+ SELECT mp.coins_awarded::int + COALESCE((SELECT sum(l.delta) FROM economy.ledger l
+ WHERE l.user_id=mp.user_id AND l.source_type='STREAK_BREAKER' AND l.source_id=mp.match_id::text AND l.currency='coins'),0)::int AS coins,
+ mp.xp_awarded AS xp, x.p->'bonus' AS bonus, x.p->'ratingParts' AS "ratingParts", mp.rating_before AS "ratingBefore", mp.rating_after AS "ratingAfter",
+ (SELECT r.current_win_streak FROM game.matches m JOIN game.ratings r ON r.season_id=m.season_id AND r.answer_mode=m.answer_mode
+ AND r.user_id=mp.user_id WHERE m.match_id=mp.match_id) AS streak FROM game.match_players mp
+ LEFT JOIN LATERAL (SELECT p FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) x ON true
+ WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
+    if (!receipt) return ok(c, { receipt: null });
+    const { bonus, ratingParts, ratingBefore, ratingAfter, streak, ...paid } = receipt;
+    if (ratingAfter === null || ratingAfter === undefined)
+      return ok(c, { receipt: { ...paid, ...(bonus ? { bonus } : {}) } });
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    const place = (rating: number) => ({
+      rating,
+      tier: tierFor(config.tiers, rating),
+      division: divisionFor(config.tiers, rating),
+      progressPct: experience.rankedProgress(config, rating).progressPct,
+      pointsToNext: experience.rankedProgress(config, rating).pointsToNext,
+    });
+    return ok(c, {
+      receipt: {
+        ...paid,
+        ...(bonus ? { bonus } : {}),
+        rating: {
+          before: place(Number(ratingBefore)),
+          after: place(Number(ratingAfter)),
+          parts: ratingParts ?? [],
+          streak: Number(streak ?? 0),
+        },
+      },
+    });
+  });
+
+  // 復盤: the questions the caller really saw in a settled match, with the answer and the explanation of each. Never
+  // served while the match runs, and only as long as the match plan is kept (7 days).
+  r.get('/me/matches/:matchId/review', async (c) => {
+    const d = c.get('deps');
+    const matchId = idParam(c, 'matchId');
+    return ok(c, { questions: await matchReview(d.sql, d.media, c.get('user').userId, matchId, d.now()) });
+  });
+
   r.get('/me/stats', async (c) => {
     const d = c.get('deps');
     const { releaseId } = await loadActiveConfig(d.sql, d.now());
@@ -615,8 +713,7 @@ export function playerRoutes() {
   r.post('/me/equipment', async (c) => {
     const req = await body(c, EquipReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: req.slot === 'home_theme' });
-    if (req.slot === 'home_theme' && req.itemId !== null) assertFlag(config, 'dynamicHomeThemes');
+    const { releaseId } = await loadActiveConfig(d.sql, d.now());
     return ok(c, await d.sql.begin((tx) => equip(tx, releaseId, c.get('user').userId, req.slot, req.itemId)));
   });
 
@@ -655,8 +752,7 @@ export function playerRoutes() {
   r.post('/me/wardrobe/outfit', async (c) => {
     const req = await body(c, WardrobeOutfitReqZ);
     const d = c.get('deps');
-    const { releaseId, config } = await loadActiveConfig(d.sql, d.now(), { fresh: 'home_theme' in req.items });
-    if (req.items.home_theme) assertFlag(config, 'dynamicHomeThemes');
+    const { releaseId, config } = await loadActiveConfig(d.sql, d.now());
     const items = req.items as Record<string, string | null>;
     return ok(c, await d.sql.begin((tx) => experience.equipOutfit(tx, config, releaseId, c.get('user').userId, items)));
   });
@@ -732,7 +828,7 @@ export function playerRoutes() {
     const active = await loadActiveConfig(ctx.sql, ctx.now, { fresh: true });
     return idem(c, 'solo.create', req, async (tx) => ({
       status: 201,
-      body: await solo.createRun(tx, ctx, active, c.get('user').userId, req.quoteId),
+      body: await solo.createRun(tx, ctx, active, c.get('user').userId, req.quoteId, req.format),
     }));
   });
 
@@ -886,7 +982,6 @@ export function playerRoutes() {
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
     const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
-      allowThemes: active.config.flags.dynamicHomeThemes,
       limit: input.limit,
       ...(input.type ? { type: input.type } : {}),
       ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
@@ -984,15 +1079,16 @@ export function playerRoutes() {
       // a product whose extras are not in this release's catalogue is not offered: the store would take the money
       // and the player would get an item the app cannot show (TASKS LIVEOPS-13, frame-geo-neon-corgi)
       const extraIds = [...new Set(cfg.shop.products.flatMap((p) => p.itemIds))];
-      const catalogued = new Set(
-        extraIds.length
-          ? (
-              await d.sql<{ item_id: string }[]>`
-                SELECT item_id FROM content.release_shop_items
-                WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
-            ).map((r) => r.item_id)
-          : [],
+      const catalogued = new Map(
+        (extraIds.length
+          ? await d.sql<{ item_id: string; item_type: string; name: string; asset_id: string }[]>`
+              SELECT item_id, item_type, name, asset_id FROM content.release_shop_items
+              WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
+          : []
+        ).map((r) => [r.item_id, { itemId: r.item_id, type: r.item_type, name: r.name, assetId: r.asset_id }]),
       );
+      const scope = artScope(cfg, c.req.header('X-Client-Version'));
+      const art = await itemArt(d.sql, active.releaseId, [...catalogued.keys()], ['list'], { scope, now });
       for (const g of await d.sql<{ product_id: string; n: number }[]>`
           SELECT product_id, count(*)::int AS n FROM economy.store_grants
           WHERE user_id = ${c.get('user').userId} AND NOT over_limit GROUP BY product_id`)
@@ -1000,10 +1096,11 @@ export function playerRoutes() {
       return rows.flatMap((k) => {
         const productId = String(k.product_id);
         const product = cfg.shop.products.find((p) => p.productId === productId);
-        const live = product && (product.kind === 'STARTER' ? cfg.flags.starterPack : cfg.flags.clubPass);
+        const live = product && storeProductLive(cfg.flags, product.kind);
         if (product && (!live || !product.itemIds.every((i) => catalogued.has(i)))) return [];
-        if (product && live && product.purchaseLimit > 0 && (bought.get(productId) ?? 0) >= product.purchaseLimit)
-          return [];
+        // a plain pack stays on sale after its first-purchase bonus; a limited pack is gone
+        const spent = !!product?.purchaseLimit && (bought.get(productId) ?? 0) >= product.purchaseLimit;
+        if (spent && product.kind !== 'GEM_PACK') return [];
         return [
           {
             ...k,
@@ -1012,8 +1109,14 @@ export function playerRoutes() {
               ? {
                   kind: product.kind,
                   label: product.label,
-                  credits: product.credits,
-                  itemIds: product.itemIds,
+                  note: product.note,
+                  refTwd: product.refTwd,
+                  bonusGems: spent ? 0 : product.bonusGems,
+                  coins: spent ? 0 : product.coins,
+                  credits: spent ? 0 : product.credits,
+                  itemIds: spent ? [] : product.itemIds,
+                  ...(art.size ? { cdn: scope.cdn } : {}),
+                  items: spent ? [] : product.itemIds.map((id) => ({ ...catalogued.get(id)!, art: art.get(id) })),
                   passDays: product.passDays,
                 }
               : null,
@@ -1035,7 +1138,7 @@ export function playerRoutes() {
       items:
         c.req.query('includeItems') === 'false'
           ? []
-          : await listShop(d.sql, active.releaseId, c.get('user').userId, now, active.config.flags.dynamicHomeThemes),
+          : await listShop(d.sql, active.releaseId, c.get('user').userId, now),
       // top-ups and store offers need a linked account (guest policy rule 6); guests buy items with 柯基幣
       gemPacks: topUpsOpen(active.config) && !c.get('profile').is_guest ? await withProductExtras(skus) : [],
       officialOffers: c.get('profile').is_guest ? [] : offers,
@@ -1159,7 +1262,6 @@ export function playerRoutes() {
         req.itemId,
         now,
         c.get('profile').is_guest,
-        req.themeAssetId,
         await experience.dailyDiscountPct(d.sql, active.config, active.releaseId, req.itemId, now),
       ),
       201,
@@ -1185,7 +1287,6 @@ export function playerRoutes() {
         req.quoteId,
         now,
         active.config.flags.cosmeticCollections,
-        active.config.flags.dynamicHomeThemes,
         pct,
       );
       await evaluateAwards(tx, c.get('user').userId, now, 'purchase:' + req.quoteId);
@@ -1575,7 +1676,7 @@ export function playerRoutes() {
     const config = await socialConfig(c);
     const req = await body(c, FriendRequestReqZ);
     return idem(c, 'friends.request', req, async (tx) => ({
-      body: await social.sendRequest(tx, config, c.get('profile'), req.code, c.get('deps').now()),
+      body: await social.sendRequest(tx, config, c.get('profile'), req, c.get('deps').now()),
     }));
   });
   r.post('/friends/requests/:requestId/:action{accept|reject|cancel}', async (c) => {

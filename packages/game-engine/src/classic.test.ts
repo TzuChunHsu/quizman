@@ -7,7 +7,7 @@ import {
   canAdRevive,
   cappedCheckpointAward,
   isPureRun,
-  classicLevelScore,
+  classicAnswerPoints,
   initClassicState,
   stageForLevel,
   type ClassicState,
@@ -35,27 +35,43 @@ function play(s: ClassicState, answers: JudgedAnswer[], rules = R) {
 
 describe('classic golden fixtures (plan §02)', () => {
   it('level 1 all correct = 118 (multipliers 1,1,1.2,1.2,1.5)', () => {
-    expect(classicLevelScore(R, 'MULTIPLE_CHOICE', 1, [10, 10, 12, 12, 15])).toBe(118);
-    const { s, events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(5).fill(ok()));
+    const { s, events } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(5).fill(ok(20_000)));
     expect(s.score).toBe(118);
     expect(s.level).toBe(2);
     expect(events.find((e) => e.type === 'LEVEL_CLEARED')).toMatchObject({ levelScore: 118 });
   });
 
   it('combo continues across levels; level 2 all correct at 1.5 = 300', () => {
-    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(10).fill(ok()));
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), Array(10).fill(ok(20_000)));
     expect(s.score).toBe(118 + 300);
   });
 
-  it('wrong answers count as 1.0 and reset streak', () => {
-    // ✓ ✗ ✓ ✓ ✓ → 1, 1, 1, 1, 1.2 → avg 1.04 → 104
-    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [ok(), bad, ok(), ok(), ok()]);
-    expect(s.score).toBe(104);
+  it('scores every correct answer at once, wrong answers earn nothing and reset the streak', () => {
+    let s = initClassicState(R, 'MULTIPLE_CHOICE');
+    const totals = [ok(20_000), bad, ok(20_000), ok(20_000), ok(20_000)].map((a) => {
+      s = applyClassicAnswer(R, s, a).state;
+      return s.score;
+    });
+    // 20, 0, 20, 20, then 20 × 1.2
+    expect(totals).toEqual([20, 20, 40, 60, 84]);
     expect(s.lives).toBe(2);
   });
 
+  it('adds up to half the base points for speed', () => {
+    expect(classicAnswerPoints(R, 1, 10, 0, 20_000)).toEqual({ base: 20, multiplierTenths: 10, speed: 10, total: 30 });
+    expect(classicAnswerPoints(R, 5, 15, 5_000, 10_000)).toEqual({
+      base: 100,
+      multiplierTenths: 15,
+      speed: 25,
+      total: 175,
+    });
+    // no receive time, or the last moment: no bonus
+    expect(classicAnswerPoints(R, 1, 10, undefined, 20_000).speed).toBe(0);
+    expect(classicAnswerPoints(R, 1, 10, 25_000, 20_000).speed).toBe(0);
+  });
+
   it('TEXT_ENTRY classic = 100×L, combo presentation only', () => {
-    const { s } = play(initClassicState(R, 'TEXT_ENTRY'), Array(10).fill(ok()));
+    const { s } = play(initClassicState(R, 'TEXT_ENTRY'), Array(10).fill(ok(20_000)));
     expect(s.score).toBe(100 + 200);
   });
 
@@ -141,41 +157,37 @@ describe('lives, death and revive', () => {
   });
 
   it('dying on the 5th question then reviving completes the level', () => {
-    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, ok(), ok(), bad]);
+    const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, bad, ok(20_000), ok(20_000), bad]);
     expect(s.status).toBe('REVIVE_OFFER');
     expect(s.pendingLevelClear).toBe(true);
-    expect(s.score).toBe(0);
+    expect(s.score).toBe(40);
     const r = applyClassicRevive(R, s);
     expect(r.state.levelsCleared).toBe(1);
     expect(r.state.level).toBe(2);
-    // multipliers 1,1,1,1,1 → 100
-    expect(r.state.score).toBe(100);
+    // clearing the level adds no second score
+    expect(r.state.score).toBe(40);
     expect(r.events.some((e) => e.type === 'LEVEL_CLEARED')).toBe(true);
   });
 
-  it('unfinished level earns no score; lives do not refill between levels', () => {
+  it('lives do not refill between levels', () => {
     const { s } = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, ok(), ok(), ok(), ok(), ok(), ok()]);
     expect(s.lives).toBe(2);
     expect(s.levelsCleared).toBe(1);
   });
 
-  it('counts unfinished-level correct answers for display, including plain ×1.0 answers (never scored)', () => {
+  it('counts unfinished-level correct answers for display, including plain ×1.0 answers', () => {
     // level 1 = bad + 4 ok (cleared, counter resets); level 2 so far = ok, bad, ok
     const mc = play(initClassicState(R, 'MULTIPLE_CHOICE'), [bad, ok(), ok(), ok(), ok(), ok(), bad, ok()]);
     expect(mc.s.level).toBe(2);
     expect(mc.s.levelCorrect).toBe(2);
-    const scoreBefore = mc.s.score;
-    expect(applyClassicAnswer(R, mc.s, ok()).state.score).toBe(scoreBefore);
-    // TEXT_ENTRY without combo scoring records ×1.0 for every answer; the counter must still see correct ones
     const text = play(initClassicState(R, 'TEXT_ENTRY'), [ok(), bad, ok()]);
-    expect(text.s.levelMultTenths).toEqual([10, 10, 10]);
     expect(text.s.levelCorrect).toBe(2);
   });
 
   it('safety cap ends normally at max questions', () => {
     const rules = { ...R, maxQuestions: 10 };
     let s = initClassicState(rules, 'TEXT_ENTRY');
-    for (let i = 0; i < 10; i++) s = applyClassicAnswer(rules, s, ok()).state;
+    for (let i = 0; i < 10; i++) s = applyClassicAnswer(rules, s, ok(20_000)).state;
     expect(s.status).toBe('FINISHED');
     expect(s.finishReason).toBe('SAFETY_CAP');
     expect(s.score).toBe(300);
@@ -233,4 +245,27 @@ describe('deterministic checkpoint rating (plan §19.4)', () => {
     expect(cappedCheckpointAward(90, { chests: 2, coins: 250 }, caps)).toBe(50);
     expect(cappedCheckpointAward(60, { chests: 3, coins: 180 }, caps)).toBe(0);
   });
+});
+
+it('ends TEN after two levels, even with repeated misses, without a revive or checkpoint', () => {
+  let s = initClassicState(R, 'MULTIPLE_CHOICE', 'TEN');
+  for (let i = 1; i <= 10; i++) {
+    const r = applyClassicAnswer(R, s, { ...ok(), correct: i % 4 === 0 });
+    s = r.state;
+    expect(s.status).toBe(i === 10 ? 'FINISHED' : 'PLAYING');
+    expect(r.events.some((e) => e.type === 'REVIVE_OFFER' || e.type === 'CHECKPOINT')).toBe(false);
+  }
+  expect(s.levelsCleared).toBe(2);
+  expect(s.correctAnswers).toBe(2);
+});
+
+it('does not award points for ten misses in typed mode', () => {
+  let s = initClassicState(R, 'TEXT_ENTRY', 'TEN');
+  for (let i = 0; i < 10; i++) {
+    const r = applyClassicAnswer(R, s, { ...ok(), correct: false });
+    s = r.state;
+    for (const e of r.events) if (e.type === 'LEVEL_CLEARED') expect(e.tenCorrect).toBe(0);
+  }
+  expect(s.status).toBe('FINISHED');
+  expect(s.score).toBe(0);
 });

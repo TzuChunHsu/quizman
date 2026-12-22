@@ -40,6 +40,7 @@ export interface LiveOps {
         endsAt: string;
         daysLeft: number;
         dailyGems: number;
+        dailyCoins?: number;
         dailyClaimed: boolean;
         sparksCapBonus: number;
         adFreeTickets: { perDay: number; usedToday: number };

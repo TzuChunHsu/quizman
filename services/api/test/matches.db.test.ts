@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Rooms, ranked queue tickets, frozen match plans, idempotent settlement and leaderboards (T04-01..08, T05-01..06).
  */
@@ -155,7 +156,7 @@ describe('reconnect tickets', () => {
 });
 
 describe('ranked', () => {
-  it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and Elo-symmetric', async () => {
+  it('queue ticket carries the server-side rating; plan is shared; settlement is idempotent and moves both ratings', async () => {
     const a = uid();
     const b = uid();
     const locks = [];
@@ -236,15 +237,33 @@ describe('ranked', () => {
       status: 'COMPLETED',
       questionCount: 10,
       endedAt: new Date(h.clock.now()).toISOString(),
-      exposedQuestions: { [a]: 10, [b]: 10 },
+      exposedQuestions: { [a]: 10, [b]: 7 },
       players: [
         { userId: a, total: 9000, correct: 8, answered: 10, validSubmissions: 10, abandoned: false },
         { userId: b, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
       ],
     };
+    const review = async (id: string) =>
+      (await call(h, 'GET', `/v1/me/matches/${matchId}/review`, { token: await token(h, id) })).body.data.questions;
+    // nothing is explained while the match can still be played
+    expect(await review(a)).toEqual([]);
     const summaryHash = await sha256(canonicalJson(req));
     const s1 = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
     expect(s1.status, JSON.stringify(s1.body.error)).toBe(200);
+    // 復盤: each player reads back only the questions the room opened for them, in the order and wording they saw
+    const recap = await review(a);
+    expect(recap).toHaveLength(10);
+    const first = plan.body.data.questions[0];
+    expect(recap[0]).toMatchObject({
+      questionIndex: 0,
+      promptText: first.public.promptText,
+      options: first.public.options,
+      correctOptionId: first.key.correctOptionId,
+    });
+    expect(recap[0].explanation).toMatch(/測試題/);
+    expect(recap[0].answer).toBe(recap[0].options.find((o: any) => o.id === recap[0].correctOptionId).text);
+    expect(await review(b)).toHaveLength(7);
+    expect(await review(randomUUID())).toEqual([]);
     const released = await h.admin`SELECT state FROM game.activity_reservations WHERE match_id = ${matchId}`;
     expect(released).toEqual([{ state: 'COMPLETED' }, { state: 'COMPLETED' }]);
     const newQueue = await call(h, 'POST', '/v1/matchmaking/tickets', {
@@ -270,14 +289,15 @@ describe('ranked', () => {
     const ratings = await h.admin<
       { user_id: string; rating: number }[]
     >`SELECT user_id, rating FROM game.ratings WHERE season_id = ${season} ORDER BY rating DESC`;
-    expect(ratings.map((r) => r.rating)).toEqual([1016, 984]);
+    // Elo ±16, half as much again in placement, and +2 for a win by half as many points again
+    expect(ratings.map((r) => r.rating)).toEqual([1026, 976]);
     const board = await call(h, 'GET', '/v1/leaderboards/ranked?answerMode=MULTIPLE_CHOICE');
-    expect(board.body.data.entries.map((e: any) => e.rating)).toEqual([1016, 984]);
+    expect(board.body.data.entries.map((e: any) => e.rating)).toEqual([1026, 976]);
     expect(JSON.stringify(board.body.data)).not.toContain(a); // no user ids on public boards
     const [{ n } = { n: -1 }] = await h.admin<
       { n: number }[]
     >`SELECT count(*)::int AS n FROM game.question_exposures WHERE context_id = ${matchId}`;
-    expect(n).toBe(20);
+    expect(n).toBe(17);
 
     // NEW-PROF-02: own history and ranked summary, server-derived
     const mine = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, a) });
@@ -286,8 +306,8 @@ describe('ranked', () => {
         seasonId: season,
         current: true,
         answerMode: 'MULTIPLE_CHOICE',
-        rating: 1016,
-        peakRating: 1016,
+        rating: 1026,
+        peakRating: 1026,
         wins: 1,
         losses: 0,
         winRatePct: 100,
@@ -297,7 +317,7 @@ describe('ranked', () => {
     ]);
     const theirs = await call(h, 'GET', '/v1/me/ranked', { token: await token(h, b) });
     expect(theirs.body.data.seasons[0]).toMatchObject({
-      rating: 984,
+      rating: 976,
       peakRating: 1000,
       winRatePct: 0,
       currentWinStreak: 0,
@@ -305,7 +325,7 @@ describe('ranked', () => {
     const hist = await call(h, 'GET', '/v1/me/history?type=MATCH&mode=RANKED', { token: await token(h, a) });
     expect(hist.body.data.runs).toEqual([]);
     expect(hist.body.data.matches).toEqual([
-      expect.objectContaining({ match_id: matchId, rating_delta: 16, rating_after: 1016, outcome: 'WIN', players: 2 }),
+      expect.objectContaining({ match_id: matchId, rating_delta: 26, rating_after: 1026, outcome: 'WIN', players: 2 }),
     ]);
     expect(JSON.stringify(hist.body.data)).not.toContain(b);
     const stats = await call(h, 'GET', '/v1/me/stats', { token: await token(h, b) });
@@ -446,6 +466,61 @@ describe('ranked', () => {
       body: { answerMode: 'TEXT_ENTRY' },
     });
     expect(open.status, JSON.stringify(open.body.error)).toBe(201);
+  });
+
+  it('a rival who walks out costs the player who stayed nothing: win, medals and first win still count', async () => {
+    const [stayed, left, watched] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const id of [stayed, left, watched]) await call(h, 'GET', '/v1/me', { token: await token(h, id) });
+    await h.admin`UPDATE game.profiles SET is_guest = false WHERE user_id = ANY(${[stayed, left, watched]}::uuid[])`;
+    const [season] = await h.admin<{ season_id: string }[]>`SELECT season_id FROM game.seasons WHERE status = 'ACTIVE'`;
+    const settle = async (me: string, submissions: number) => {
+      const req = {
+        matchId: randomUUID(),
+        kind: 'RANKED',
+        answerMode: 'MULTIPLE_CHOICE',
+        seasonId: season!.season_id,
+        rulesetHash: 'a'.repeat(64),
+        status: 'COMPLETED',
+        questionCount: 10,
+        endedAt: new Date(h.clock.now()).toISOString(),
+        exposedQuestions: { [me]: 6, [left]: 5 },
+        players: [
+          // behind on points when the other player quit
+          {
+            userId: me,
+            total: 1200,
+            correct: 1,
+            answered: submissions,
+            validSubmissions: submissions,
+            abandoned: false,
+          },
+          { userId: left, total: 4000, correct: 4, answered: 5, validSubmissions: 5, abandoned: true },
+        ],
+      };
+      await h.admin`INSERT INTO game.match_plans (match_id, kind, answer_mode, release_id, plan)
+        VALUES (${req.matchId}, 'RANKED', 'MULTIPLE_CHOICE', 'r-mp-1', '{}'::jsonb)`;
+      const summaryHash = await sha256(canonicalJson(req));
+      const r = await signedCall(h, 'POST', '/internal/settlements', { ...req, summaryHash }, SECRETS.serviceSigning);
+      expect(r.status, JSON.stringify(r.body.error)).toBe(200);
+      const rows = await h.admin<{ user_id: string; outcome: string; rank: number }[]>`
+        SELECT user_id, outcome, rank FROM game.match_players WHERE match_id = ${req.matchId}`;
+      const receipt = async (id: string) =>
+        (await call(h, 'GET', `/v1/me/matches/${req.matchId}/rewards`, { token: await token(h, id) })).body.data
+          .receipt;
+      return { rows, mine: await receipt(me), theirs: await receipt(left) };
+    };
+    const won = await settle(stayed, 4);
+    expect(won.rows).toEqual(
+      expect.arrayContaining([
+        { user_id: stayed, outcome: 'WIN', rank: 1 },
+        { user_id: left, outcome: 'LOSS', rank: 2 },
+      ]),
+    );
+    expect(won.mine.bonus).toMatchObject({ medals: 3, first: true });
+    expect(won.theirs.bonus ?? null).toBeNull();
+    expect(won.theirs.coins).toBe(0);
+    // staying without playing is not enough
+    expect((await settle(watched, 2)).mine.bonus ?? null).toBeNull();
   });
 });
 

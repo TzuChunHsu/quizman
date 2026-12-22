@@ -1,3 +1,4 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * Official mailbox (NEW-MAIL-05): official notices, event rewards and maintenance compensation. Each letter carries a
  * round postmark with its Taipei date (the one local touch on this screen); rewards waiting to be claimed sort first.
@@ -94,7 +95,8 @@ export default function MailScreen() {
       const got = attachmentParts(m.attachments, names)
         .map((p) => p.text)
         .join('、');
-      setMsg({ kind: 'success', text: `領到 ${got}。` });
+      if (!r.alreadyClaimed) showPrize(got, m.attachments);
+      else setMsg({ kind: 'success', text: '已領取。' });
       await refresh();
     } catch (e) {
       setMsg({ kind: 'error', text: claimErrorText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
@@ -111,7 +113,8 @@ export default function MailScreen() {
     try {
       const r = await api<ClaimAllResult>('/v1/me/mail/claim-all', { method: 'POST', idempotencyKey: key });
       keys.current.delete('*'); // the next "全部領取" is a new request
-      setMsg({ kind: r.failed.length ? 'error' : 'success', text: claimAllText(r, names) });
+      if (r.claimed.length) showPrize(claimAllText(r, names), r.totals);
+      else setMsg({ kind: r.failed.length ? 'error' : 'success', text: claimAllText(r, names) });
       await refresh();
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
@@ -162,7 +165,6 @@ export default function MailScreen() {
         claimable > 1 ? (
           <Button
             label={`全部領取（${claimable} 封）`}
-            icon="gift"
             busy={busy === '*'}
             disabled={busy !== null && busy !== '*'}
             onPress={() => void claimAll()}
@@ -178,9 +180,13 @@ export default function MailScreen() {
           action={{ label: '綁定', onPress: () => router.push('/settings') }}
         />
       )}
-      <Text accessibilityRole="link" onPress={() => router.push('/mail-history')} style={styles.link}>
-        領取紀錄
-      </Text>
+      <Button
+        label="領取紀錄"
+        kind="quiet"
+        compact
+        onPress={() => router.push('/mail-history')}
+        style={{ alignSelf: 'flex-start' }}
+      />
       {items.length === 0 ? (
         <EmptyView text="信箱是空的。官方通知、活動獎勵和維護補償會寄到這裡。" />
       ) : (
@@ -188,9 +194,7 @@ export default function MailScreen() {
           <View style={styles.head}>
             <Text style={styles.count}>{mail.data.unread > 0 ? `${mail.data.unread} 封未讀` : '都看過了'}</Text>
             {mail.data.unread > 0 ? (
-              <Text accessibilityRole="button" onPress={() => void readAll()} style={styles.link}>
-                全部標為已讀
-              </Text>
+              <Button label="全部標為已讀" kind="quiet" compact onPress={() => void readAll()} />
             ) : null}
           </View>
           <View style={{ gap: space.sm }}>
@@ -298,13 +302,7 @@ function Letter({
             {m.body}
           </Text>
           <View style={styles.actions}>
-            {archivable ? (
-              <Text accessibilityRole="button" onPress={onArchive} style={styles.link}>
-                移出信箱
-              </Text>
-            ) : (
-              <View />
-            )}
+            {archivable ? <Button label="移出信箱" kind="quiet" compact onPress={onArchive} /> : <View />}
           </View>
         </View>
       ) : null}
@@ -312,7 +310,6 @@ function Letter({
         <Button
           compact
           kind="secondary"
-          icon="gift"
           label="領取附件"
           busy={busy}
           disabled={locked}
@@ -328,7 +325,6 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    link: { color: palette.navy, fontSize: font.small, fontWeight: '800', textDecorationLine: 'underline' },
     letter: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

@@ -64,6 +64,7 @@ export interface AwardsView {
   showcaseSlots?: number;
   unlockedCount: number;
   /** operations-ready §1; absent from older servers */
+  achievementRewardsEnabled?: boolean;
   claimableCount?: number;
   rewardItems?: Record<string, { name: string; type: string }>;
   total: number;
@@ -136,6 +137,7 @@ const ITEM_TYPE_LABELS: Record<string, string> = {
   vs_banner: '對戰橫幅',
   answer_effect: '答題特效',
   victory_animation: '勝利動畫',
+  tug_pet: '拔河動物',
   emote_pack: '表情',
   title: '稱號',
 };

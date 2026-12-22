@@ -1,0 +1,342 @@
+[
+  {
+    "ref": "MC01",
+    "slug": "food-science",
+    "name": "舌尖科學",
+    "category": "life",
+    "description": "料理背後的科學：火候、發酵、口感與香氣。",
+    "sort": 10,
+    "featured_rank": 1
+  },
+  {
+    "ref": "MC02",
+    "slug": "world-table",
+    "name": "環球餐桌",
+    "category": "life",
+    "description": "各國名菜、食材和餐桌上的規矩。",
+    "sort": 20,
+    "featured_rank": 2
+  },
+  {
+    "ref": "MC03",
+    "slug": "counter-intuition",
+    "name": "反直覺常識",
+    "category": "life",
+    "description": "你以為對的，其實不一定。",
+    "sort": 30,
+    "featured_rank": 3
+  },
+  {
+    "ref": "MC04",
+    "slug": "tea-coffee",
+    "name": "茶咖鑑賞",
+    "category": "life",
+    "description": "產地、沖煮、風味，喝懂一杯茶和咖啡。",
+    "sort": 40
+  },
+  {
+    "ref": "MC05",
+    "slug": "smart-shopping",
+    "name": "消費心機",
+    "category": "life",
+    "description": "價格、行銷和購物背後的心理戰。",
+    "sort": 50
+  },
+  {
+    "ref": "MC06",
+    "slug": "travel-skills",
+    "name": "旅人實戰",
+    "category": "life",
+    "description": "簽證、航班、時差，出門前該知道的事。",
+    "sort": 60
+  },
+  {
+    "ref": "MC07",
+    "slug": "everyday-design",
+    "name": "造物設計",
+    "category": "life",
+    "description": "日用品為什麼長成這個樣子。",
+    "sort": 70
+  },
+  {
+    "ref": "MC08",
+    "slug": "taiwan-landscape",
+    "name": "台灣地景",
+    "category": "geography",
+    "description": "從海岸到高山，你認得多少台灣。",
+    "sort": 80,
+    "featured_rank": 4
+  },
+  {
+    "ref": "MC09",
+    "slug": "world-map",
+    "name": "世界版圖",
+    "category": "geography",
+    "description": "國家、首都、邊界和國旗。",
+    "sort": 90,
+    "featured_rank": 5
+  },
+  {
+    "ref": "MC10",
+    "slug": "world-cities",
+    "name": "全球名城",
+    "category": "geography",
+    "description": "城市地標、歷史和它們的別名。",
+    "sort": 100,
+    "featured_rank": 6
+  },
+  {
+    "ref": "MC11",
+    "slug": "earth-records",
+    "name": "地球之最",
+    "category": "geography",
+    "description": "最高、最深、最長、最冷的地方。",
+    "sort": 110
+  },
+  {
+    "ref": "MC12",
+    "slug": "rivers-mountains",
+    "name": "山川萬象",
+    "category": "geography",
+    "description": "河流、山脈、火山和海洋。",
+    "sort": 120
+  },
+  {
+    "ref": "MC13",
+    "slug": "border-stories",
+    "name": "疆界奇聞",
+    "category": "geography",
+    "description": "飛地、爭議島嶼和奇怪的國界。",
+    "sort": 130
+  },
+  {
+    "ref": "MC14",
+    "slug": "taiwan-history",
+    "name": "台灣史話",
+    "category": "history_culture",
+    "description": "從原住民族到民主化的台灣故事。",
+    "sort": 140,
+    "featured_rank": 7
+  },
+  {
+    "ref": "MC15",
+    "slug": "turning-points",
+    "name": "歷史轉捩點",
+    "category": "history_culture",
+    "description": "改變世界走向的那些時刻。",
+    "sort": 150,
+    "featured_rank": 8
+  },
+  {
+    "ref": "MC16",
+    "slug": "lost-civilizations",
+    "name": "失落古文明",
+    "category": "history_culture",
+    "description": "埃及、瑪雅、兩河與消失的王國。",
+    "sort": 160,
+    "featured_rank": 9
+  },
+  {
+    "ref": "MC17",
+    "slug": "eras-and-leaders",
+    "name": "時代風雲錄",
+    "category": "history_culture",
+    "description": "帝王、將軍、改革者和他們的時代。",
+    "sort": 170
+  },
+  {
+    "ref": "MC18",
+    "slug": "classics-allusions",
+    "name": "經典與典故",
+    "category": "history_culture",
+    "description": "成語、詩詞、神話和文學名著。",
+    "sort": 180
+  },
+  {
+    "ref": "MC19",
+    "slug": "museum-treasures",
+    "name": "鎮館之寶",
+    "category": "history_culture",
+    "description": "博物館裡最有名的收藏。",
+    "sort": 190
+  },
+  {
+    "ref": "MC20",
+    "slug": "human-body",
+    "name": "人體解密",
+    "category": "science",
+    "description": "器官、感官和身體怎麼運作。",
+    "sort": 200,
+    "featured_rank": 10
+  },
+  {
+    "ref": "MC21",
+    "slug": "wild-evolution",
+    "name": "野性演化",
+    "category": "science",
+    "description": "動物、植物和演化的把戲。",
+    "sort": 210,
+    "featured_rank": 11
+  },
+  {
+    "ref": "MC22",
+    "slug": "deep-space",
+    "name": "深空宇宙",
+    "category": "science",
+    "description": "行星、恆星、黑洞和太空任務。",
+    "sort": 220,
+    "featured_rank": 12
+  },
+  {
+    "ref": "MC23",
+    "slug": "physics-laws",
+    "name": "物理法則",
+    "category": "science",
+    "description": "力、光、電和生活裡的物理。",
+    "sort": 230
+  },
+  {
+    "ref": "MC24",
+    "slug": "elements-molecules",
+    "name": "元素與分子",
+    "category": "science",
+    "description": "元素週期表和身邊的化學。",
+    "sort": 240
+  },
+  {
+    "ref": "MC25",
+    "slug": "living-planet",
+    "name": "行星脈動",
+    "category": "science",
+    "description": "氣候、地震和地球系統。",
+    "sort": 250
+  },
+  {
+    "ref": "MC26",
+    "slug": "movie-classics",
+    "name": "銀幕經典",
+    "category": "entertainment",
+    "description": "經典電影、導演和名場面。",
+    "sort": 260,
+    "featured_rank": 13
+  },
+  {
+    "ref": "MC27",
+    "slug": "mandopop",
+    "name": "華語金曲",
+    "category": "entertainment",
+    "description": "歌手、專輯、詞曲和金曲獎。",
+    "sort": 270,
+    "featured_rank": 14
+  },
+  {
+    "ref": "MC28",
+    "slug": "anime-hall",
+    "name": "動漫殿堂",
+    "category": "entertainment",
+    "description": "日本動畫、漫畫和經典角色。",
+    "sort": 280,
+    "featured_rank": 15
+  },
+  {
+    "ref": "MC29",
+    "slug": "game-epics",
+    "name": "電玩史詩",
+    "category": "entertainment",
+    "description": "主機、名作和遊戲史。",
+    "sort": 290
+  },
+  {
+    "ref": "MC30",
+    "slug": "world-trends",
+    "name": "世界潮流",
+    "category": "entertainment",
+    "description": "流行文化、時尚和全球話題。",
+    "sort": 300
+  },
+  {
+    "ref": "MC31",
+    "slug": "phone-tech",
+    "name": "手機硬科技",
+    "category": "technology",
+    "description": "晶片、螢幕、鏡頭和電池。",
+    "sort": 310,
+    "featured_rank": 16
+  },
+  {
+    "ref": "MC32",
+    "slug": "internet-evolution",
+    "name": "網際演進",
+    "category": "technology",
+    "description": "網路、協定和網站的故事。",
+    "sort": 320,
+    "featured_rank": 17
+  },
+  {
+    "ref": "MC33",
+    "slug": "ai-frontier",
+    "name": "AI 前線",
+    "category": "technology",
+    "description": "模型、訓練和人工智慧的里程碑。",
+    "sort": 330,
+    "featured_rank": 18
+  },
+  {
+    "ref": "MC34",
+    "slug": "inventions",
+    "name": "發明里程碑",
+    "category": "technology",
+    "description": "改變生活的發明和發明人。",
+    "sort": 340
+  },
+  {
+    "ref": "MC35",
+    "slug": "digital-tips",
+    "name": "數位攻略",
+    "category": "technology",
+    "description": "密碼、備份、快捷鍵和數位安全。",
+    "sort": 350
+  },
+  {
+    "ref": "MC36",
+    "slug": "baseball",
+    "name": "棒球戰情室",
+    "category": "sports",
+    "description": "規則、紀錄、中職和大聯盟。",
+    "sort": 360,
+    "featured_rank": 19
+  },
+  {
+    "ref": "MC37",
+    "slug": "basketball",
+    "name": "籃壇風雲",
+    "category": "sports",
+    "description": "NBA、國際賽和籃球戰術。",
+    "sort": 370,
+    "featured_rank": 20
+  },
+  {
+    "ref": "MC38",
+    "slug": "football",
+    "name": "綠茵足壇",
+    "category": "sports",
+    "description": "世界盃、歐冠和足球規則。",
+    "sort": 380
+  },
+  {
+    "ref": "MC39",
+    "slug": "olympics",
+    "name": "五環戰史",
+    "category": "sports",
+    "description": "奧運的項目、紀錄和故事。",
+    "sort": 390
+  },
+  {
+    "ref": "MC40",
+    "slug": "sports-records",
+    "name": "體壇全紀錄",
+    "category": "sports",
+    "description": "網球、羽球、田徑和更多運動。",
+    "sort": 400
+  }
+]

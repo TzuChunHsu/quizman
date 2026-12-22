@@ -4,9 +4,12 @@
  * (infra/directus/schema/seed-items.json); a unit test keeps the two in step. Everything here only fills CMS drafts:
  * nothing reaches players until the Owner approves the rows and publishes a release.
  */
+import { DEFAULT_XP_RULES } from '@ka/game-engine';
+import { TUG_PETS } from './cosmetics/tug-pets';
+import { PLANNED_ITEMS } from './planned-items';
+import { DEFAULT_STORE_PRODUCTS } from './config/schema';
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
-import { LAUNCH_HOME_THEMES, type LaunchHomeThemeCatalogItem } from './theme-manifest';
 
 export type SeedCurrency = 'coins' | 'gems';
 export type SeedRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'limited';
@@ -23,19 +26,19 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
   avatar: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1200 },
-    epic: { currency: 'gems', price: 180 },
+    epic: { currency: 'gems', price: 200 },
     legendary: null,
   },
   frame: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1500 },
-    epic: { currency: 'gems', price: 220 },
+    epic: { currency: 'gems', price: 260 },
     legendary: null,
   },
   nameplate: {
     common: { currency: 'coins', price: 300 },
     rare: { currency: 'coins', price: 1500 },
-    epic: { currency: 'gems', price: 220 },
+    epic: { currency: 'gems', price: 260 },
     legendary: null,
   },
   title: { common: { currency: 'coins', price: 200 }, rare: { currency: 'coins', price: 800 } },
@@ -60,13 +63,12 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
     rare: { currency: 'coins', price: 2400 },
     epic: { currency: 'gems', price: 350 },
   },
-  victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
-  home_theme: {
-    rare: { currency: 'coins', price: 2500 },
-    epic: { currency: 'gems', price: 380 },
-    legendary: { currency: 'gems', price: 680 },
-    limited: null,
+  tug_pet: {
+    common: { currency: 'coins', price: 600 },
+    rare: { currency: 'coins', price: 1800 },
+    epic: { currency: 'gems', price: 320 },
   },
+  victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
 };
 
 /** The free starter item of each always-on slot (經典柯基, 經典銀環, 經典編輯, 我來考考你). */
@@ -100,7 +102,8 @@ export type TitleChannel =
   | 'REDEEM'
   | 'MAIL'
   | 'STARTER_PACK'
-  | 'REFERRAL';
+  | 'REFERRAL'
+  | 'SEASON';
 export interface SeedTitle {
   id: string;
   name: string;
@@ -115,6 +118,23 @@ export interface SeedTitle {
  * events, codes, mail, the starter pack and referrals. Each has a rarity and a badge icon (asset id = its id).
  */
 export const TITLE_CATALOG: readonly SeedTitle[] = [
+  // level rewards (config xp.itemRewards)
+  { id: 'title-rookie-star', name: '出道新星', rarity: 'common', acquisition: ['LEVEL'], description: '等級 6 的獎勵' },
+  {
+    id: 'title-stage-regular',
+    name: '舞台常客',
+    rarity: 'rare',
+    acquisition: ['LEVEL'],
+    description: '等級 18 的獎勵',
+  },
+  {
+    id: 'title-quiz-veteran',
+    name: '答題老江湖',
+    rarity: 'epic',
+    acquisition: ['LEVEL'],
+    description: '等級 24 的獎勵',
+  },
+  { id: 'title-living-legend', name: '活傳說', rarity: 'epic', acquisition: ['LEVEL'], description: '等級 30 的獎勵' },
   {
     id: 'title-chest-hunter',
     name: '寶藏獵人',
@@ -353,6 +373,76 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
   },
 ];
 
+/** Level rewards (config xp.itemRewards): never sold, granted when the player opens that level. */
+export const LEVEL_ITEMS: readonly string[] = DEFAULT_XP_RULES.itemRewards;
+
+/** Items that only come with a store product (config shop.products): 首儲大禮包, 俱樂部月卡 and 皇家典藏箱. */
+export const PACK_ONLY_ITEMS: readonly string[] = [
+  'tug-pet-golden',
+  'tug-pet-cat-black',
+  'frame-legendary-156',
+  'nameplate-legendary-190',
+];
+
+/**
+ * Legendary frames and nameplates for sale (Owner 2026-12-22). 93 were drawn and none could be obtained; these are the
+ * first wave, looked at one by one. The rest wait: a few new ones a month keep the shelf worth visiting, and some
+ * frames have a black edge from a bad cut-out and need a new one first (docs/ART_REQUESTS.md).
+ */
+export const LEGENDARY_PRICE: SeedPrice = { currency: 'gems', price: 680 };
+export const LEGENDARY_WAVE: readonly (readonly [id: string, name: string, description: string])[] = [
+  ['frame-legendary-153', '櫻珠花圈', '粉櫻纏著枝條，四顆珍珠。'],
+  ['frame-legendary-155', '金橡典藏', '橡葉與橡實的金色雕花。'],
+  ['frame-legendary-156', '赤金海潮', '兩道金浪拍上朱紅。'],
+  ['frame-legendary-159', '翠藤祕境', '藤蔓爬過綠寶石。'],
+  ['nameplate-legendary-156', '翡翠祥雲', '金線勾邊的翡翠雲。'],
+  ['nameplate-legendary-157', '日蝕金環', '黑日外圍一圈火光。'],
+  ['nameplate-legendary-158', '紫霞星雲', '一整片紫色星雲。'],
+  ['nameplate-legendary-159', '沙海銀河', '沙丘上空的銀河。'],
+  ['nameplate-legendary-160', '稜光水晶', '水晶折出七色光。'],
+  ['nameplate-legendary-161', '銀河之心', '旋臂繞著金色核心。'],
+  ['nameplate-legendary-162', '星鯨', '星座連成的鯨魚尾鰭。'],
+  ['nameplate-legendary-163', '晨曦聖光', '雲層後面的金色日輪。'],
+  ['nameplate-legendary-166', '獅子座', '金線描出的獅子星座。'],
+  ['nameplate-legendary-190', '銀河沙漏', '沙漏裡裝著一條銀河。'],
+];
+
+/** Ranked season rewards (config rewards.season): never sold, granted when a season reward is opened. */
+export const SEASON_ITEMS = [
+  {
+    id: 'frame-ranked-season',
+    type: 'frame',
+    name: '賽季榮耀',
+    description: '賽季結束時達到金牌以上的頭像框。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 219,
+  },
+  {
+    id: 'nameplate-ranked-season',
+    type: 'nameplate',
+    name: '賽季榮耀名牌',
+    description: '賽季結束時達到鑽石以上的名牌。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 319,
+  },
+  {
+    id: 'frame-ranked-season-2',
+    type: 'frame',
+    name: '翡翠賽季',
+    description: '第二季的賽季頭像框。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 220,
+  },
+  {
+    id: 'nameplate-ranked-season-2',
+    type: 'nameplate',
+    name: '翡翠賽季名牌',
+    description: '第二季的賽季名牌。美術已隨 App 內建。',
+    rarity: 'legendary' as SeedRarity,
+    sort: 320,
+  },
+];
+
 /** Where each existing non-title cosmetic can also be obtained besides the shop (operations-ready §5). */
 export const EXTRA_CHANNELS: Record<string, TitleChannel[]> = {
   // the weekly chest's fixed rotation (config missions.weeklyDesignatedItems)
@@ -508,14 +598,7 @@ export const SHOP_FILL_FIELDS = [
   'bundle_items',
 ] as const;
 
-const ROTATION_WEIGHT: Partial<Record<SeedRarity, number>> = { rare: 10, epic: 6 };
-const THEME_RARITY: Record<string, SeedRarity> = {
-  COMMON: 'common',
-  RARE: 'rare',
-  EPIC: 'epic',
-  LEGENDARY: 'legendary',
-  COLLECTOR: 'limited',
-};
+const ROTATION_WEIGHT: Partial<Record<SeedRarity, number>> = { rare: 10, epic: 6, legendary: 3 };
 
 /** The price a type and rarity sells for; null = not sold; throws when the table has no entry. */
 export function seedPrice(type: string, rarity: SeedRarity): SeedPrice | null {
@@ -529,6 +612,9 @@ export function shopTerms(
   item: { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] },
   priceOf: (id: string) => SeedPrice | null,
 ): Record<string, unknown> {
+  if (LEVEL_ITEMS.includes(item.id)) return { unlock_only: true, acquisition: ['LEVEL'] };
+  if (PACK_ONLY_ITEMS.includes(item.id)) return { unlock_only: true, acquisition: ['STARTER_PACK'] };
+  if (SEASON_ITEMS.some((x) => x.id === item.id)) return { unlock_only: true, acquisition: ['SEASON'] };
   if (FREE_DEFAULT_ITEMS.includes(item.id)) return { is_default: true, price: null, currency: null };
   const extra = EXTRA_CHANNELS[item.id] ?? [];
   if (item.type === 'bundle') {
@@ -544,36 +630,19 @@ export function shopTerms(
     if (!t) throw new Error(`title ${item.id} is not in TITLE_CATALOG`);
     if (t.acquisition[0] !== 'SHOP') return { unlock_only: true, acquisition: t.acquisition };
   }
-  const price = seedPrice(item.type, item.rarity);
+  const price = LEGENDARY_WAVE.some(([id]) => id === item.id) ? LEGENDARY_PRICE : seedPrice(item.type, item.rarity);
   if (!price)
     return {
       unlock_only: true,
-      acquisition: item.id.startsWith('home-theme-founders') ? ['EVENT'] : ['ACHIEVEMENT', ...extra],
+      acquisition: ['ACHIEVEMENT', ...extra],
     };
-  const rotating = ROTATION_WEIGHT[item.rarity] !== undefined && item.type !== 'title' && item.type !== 'home_theme';
+  const rotating = ROTATION_WEIGHT[item.rarity] !== undefined && item.type !== 'title';
   return {
     ...price,
     acquisition: ['SHOP', ...extra],
     shop_section: rotating ? 'ROTATION' : 'PERMANENT',
     ...(rotating ? { rotation_weight: ROTATION_WEIGHT[item.rarity] } : {}),
   };
-}
-
-/** Home theme rows for every launch theme that is not a built-in free default. */
-export function homeThemeRows(themes: readonly LaunchHomeThemeCatalogItem[]): Record<string, unknown>[] {
-  return themes
-    .filter((t) => t.channel !== 'FREE_DEFAULT')
-    .map((t, i) => ({
-      id: `home-theme-${t.themeId}`,
-      type: 'home_theme',
-      name: t.nameZhTW,
-      description: `首頁主題「${t.nameZhTW}」。`,
-      rarity: THEME_RARITY[t.rarity] ?? 'rare',
-      asset_id: `${t.themeId}-v${t.manifest.version}`,
-      theme_manifest: t.manifest,
-      sort: 801 + i,
-      status: 'draft',
-    }));
 }
 
 const reward = (r: { coins?: number; credits?: number; gems?: number; items?: string[] } | null) => ({
@@ -585,7 +654,7 @@ const reward = (r: { coins?: number; credits?: number; gems?: number; items?: st
 
 /**
  * The seed file with the operations-ready catalog applied: prices and channels on existing shop rows (as fill-seeds,
- * so a value the Owner already entered is never overwritten), new title and home theme rows, and the achievement and
+ * so a value the Owner already entered is never overwritten), new title rows, and the achievement and
  * mission drafts. Deterministic: running it twice gives the same file.
  */
 /**
@@ -649,7 +718,7 @@ export const LAUNCH_ANNOUNCEMENTS: readonly Record<string, unknown>[] = [
 
 export function buildCatalogSeed(current: SeedFile, achievements: readonly AchievementDef[]): SeedFile {
   const kept = current.items.filter(
-    (r) => r.collection !== 'ka_achievements' && r.collection !== 'ka_missions' && r.collection !== 'ka_announcements',
+    (r) => !['ka_achievements', 'ka_missions', 'ka_announcements', 'ka_store_products'].includes(r.collection),
   );
   const shopIds = new Set(kept.filter((r) => r.collection === 'ka_shop_items').map((r) => String(r.item.id)));
   const titleRows = TITLE_CATALOG.filter((t) => !shopIds.has(t.id)).map((t, i) => ({
@@ -666,10 +735,56 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       status: 'draft',
     } as Record<string, unknown>,
   }));
-  const themeRows = homeThemeRows(LAUNCH_HOME_THEMES)
-    .filter((t) => !shopIds.has(String(t.id)))
-    .map((item) => ({ collection: 'ka_shop_items', source: 'catalog-seed', item }));
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...themeRows];
+  const seasonRows = SEASON_ITEMS.filter((x) => !shopIds.has(x.id)).map((x) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: { ...x, asset_id: x.id, status: 'draft' } as Record<string, unknown>,
+  }));
+  const legendaryRows = LEGENDARY_WAVE.filter(([id]) => !shopIds.has(id)).map(([id, name, description], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id,
+      type: id.startsWith('frame-') ? 'frame' : 'nameplate',
+      name,
+      description,
+      rarity: 'legendary',
+      asset_id: id,
+      sort: 500 + n,
+      status: 'draft',
+    } as Record<string, unknown>,
+  }));
+  const petRows = TUG_PETS.map(([key, name, description, rarity], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id: `tug-pet-${key}`,
+      type: 'tug_pet',
+      name,
+      description,
+      rarity,
+      asset_id: `tug_pet-${key}`,
+      sort: 1300 + n,
+      status: 'draft',
+    } as Record<string, unknown>,
+  })).filter((r) => !shopIds.has(String(r.item.id)));
+  const plannedRows = PLANNED_ITEMS.filter(([id]) => !shopIds.has(id)).map(
+    ([id, type, name, description, rarity], n) => ({
+      collection: 'ka_shop_items',
+      source: 'catalog-seed',
+      item: {
+        id,
+        type,
+        name,
+        description,
+        rarity,
+        asset_id: type === 'tug_pet' ? id.replace('tug-pet-', 'tug_pet-') : id,
+        sort: 1400 + n,
+        status: 'draft',
+      } as Record<string, unknown>,
+    }),
+  );
+  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...legendaryRows, ...petRows, ...plannedRows];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);
@@ -696,6 +811,8 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
     items.push({
       collection: 'ka_achievements',
       source: 'catalog-seed',
+      // drafts created before every achievement paid something get their reward
+      fill: Object.keys(reward(a.reward)),
       item: {
         id: a.id,
         version: a.version,
@@ -732,6 +849,29 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
         status: 'draft',
       },
     });
+  DEFAULT_STORE_PRODUCTS.forEach((p, i) =>
+    items.push({
+      collection: 'ka_store_products',
+      source: 'catalog-seed',
+      item: {
+        id: p.productId,
+        kind: p.kind,
+        label: p.label,
+        note: p.note,
+        gems: p.gems,
+        bonus_gems: p.bonusGems,
+        coins: p.coins,
+        credits: p.credits,
+        items: [...p.itemIds],
+        pass_days: p.passDays,
+        purchase_limit: p.purchaseLimit,
+        ref_twd: p.refTwd,
+        recommended: p.productId === 'quizman.gems.600',
+        sort: (i + 1) * 10,
+        status: 'draft',
+      },
+    }),
+  );
   for (const a of LAUNCH_ANNOUNCEMENTS)
     items.push({ collection: 'ka_announcements', source: 'catalog-seed', item: { ...a } });
   return { note: current.note, items };

@@ -134,10 +134,15 @@ export const LEGENDARY_ACHIEVEMENT_ITEMS = {
   classic_level_20: 'avatar-corgi-champion', // 冠軍柯基
   streak_breaker_10: 'nameplate-streak-breaker', // 連勝終結
   ranked_wins_100: 'frame-glory-crown', // 榮耀冠冕
-  right_10000: 'home-theme-knowledge-champion', // 知識王者
 } as const;
 
-// Recognition-only tiers. Rewards can be budgeted separately in a future CMS release.
+/** What the three steps of a track pay (Owner 2026-12-22: every achievement gives a reward). */
+export const TRACK_REWARDS: readonly [RewardSpec, RewardSpec, RewardSpec] = [
+  { coins: 50 },
+  { coins: 180, gems: 5 },
+  { coins: 400, gems: 20 },
+];
+
 function track(
   prefix: string,
   category: AchievementCategory,
@@ -154,7 +159,7 @@ function track(
       title,
       label.replace('#', String(target)),
       c(metric, scope, target),
-      null,
+      TRACK_REWARDS[Math.min(index, 2) as 0 | 1 | 2],
     ),
   );
 }
@@ -195,7 +200,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     items: ['title-human-encyclopedia'],
   }),
   a('right_10000', 'KNOWLEDGE', 'legendary', '知識王者', '累計答對 10,000 題。', c('correct', 'ALL', 10000), {
-    items: [LEGENDARY_ACHIEVEMENT_ITEMS.right_10000, 'title-knowledge-king'],
+    items: ['title-knowledge-king'],
   }),
   a('typist_100', 'KNOWLEDGE', 'rare', '一字不差', '打字玩法累計答對 100 題。', c('typedCorrect', 'ALL', 100), {
     coins: 200,

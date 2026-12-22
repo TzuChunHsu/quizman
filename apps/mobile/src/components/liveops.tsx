@@ -1,9 +1,11 @@
+import { showPrize } from './RewardChest';
 import { rewardUnit } from '../lib/rewarded';
 /**
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
  * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
  */
-import { usePathname } from 'expo-router';
+import { useSession } from '../state/session';
+import { useRouter, usePathname } from 'expo-router';
 import { Image } from 'expo-image';
 import { loginSupply } from '../lib/lobby.logic';
 import { useEffect, useRef, useState } from 'react';
@@ -72,17 +74,21 @@ export function AdRewardButton({
   const go = async () => {
     setBusy(true);
     try {
-      await watchAndClaim(which, {
+      const receipt = await watchAndClaim(which, {
         useTicket: !pending.data && b.kind === 'ticket',
         recoverOnly: !!pending.data,
         context,
       });
-      onMessage?.({
-        kind: 'success',
-        text: pending.data ? '廣告獎勵已入帳。' : `領到了 ${b.label.replace(/^(看廣告|用免廣告券) /, '')}`,
-      });
-      await refresh();
+      const amount = (n: unknown) => (typeof n === 'number' && n > 0 ? n : 0);
+      const paid = {
+        coins: amount(receipt.reward.coins),
+        credits: amount(receipt.reward.credits),
+        gems: amount(receipt.reward.gems),
+      };
+      // close the sheet this button sits in before the reward opens over it
       onDone?.();
+      showPrize(supplyDayText(paid, names) || '廣告獎勵已入帳。', paid);
+      await refresh();
     } catch (e) {
       onMessage?.({ kind: 'error', text: errorText(e) });
       await refresh();
@@ -96,7 +102,6 @@ export function AdRewardButton({
       <Button
         label={pending.data ? '確認上次獎勵' : b.label}
         kind="secondary"
-        icon={b.kind === 'ticket' ? 'star' : 'play'}
         disabled={!pending.data && b.kind === 'off'}
         busy={busy}
         onPress={() => void go()}
@@ -119,23 +124,29 @@ export function SupplyCard({
   const s = useStyles();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
+  const names = useNames();
+  const router = useRouter();
+  const guest = useSession((s) => s.me?.isGuest);
   const w = liveops?.weeklySupply;
+  if (guest && w?.nextDay && !w.claimedToday)
+    return (
+      <Button kind="quiet" label="綁定帳號後領取每日補給" onPress={() => router.push('/settings?section=account')} />
+    );
   if (!w) return null;
   if (w.claimedToday || !w.nextDay) return null;
   return (
-    <View style={s.bento}>
+    <View style={{ width: '100%' }}>
       <Button
         label="領取今日補給"
-        compact
         kind="secondary"
         busy={busy}
         onPress={() => {
           if (busy) return;
           setBusy(true);
           void claimSupply()
-            .then(() => {
+            .then((paid) => {
               cue('gift_open');
-              onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
+              showPrize(supplyDayText(paid.reward, names), paid.reward);
             })
             .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
             .finally(() => {
@@ -253,10 +264,10 @@ export function SupplyPopup({
           onPress={() => {
             setBusy(true);
             claimSupply()
-              .then(() => {
+              .then((paid) => {
                 cue('gift_open');
-                onMessage?.({ kind: 'success', text: '今天的補給領好了。' });
                 close();
+                showPrize(supplyDayText(paid.reward, names), paid.reward);
               })
               .catch((e: unknown) => setFailure(errorText(e)))
               .finally(() => {
@@ -338,10 +349,10 @@ export function DailyPlaysCard({
             onPress={() => {
               setBusy(true);
               claimDailyPlays(next.plays)
-                .then(() => {
+                .then((paid) => {
                   markClaim((n) => n + 1);
                   cue(next.coins ? 'coin_claim' : 'spark_gain');
-                  onMessage?.({ kind: 'success', text: `領到了 ${reward}` });
+                  showPrize(supplyDayText(paid, names), paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
@@ -383,7 +394,7 @@ export function ClubCard({
   if (!c) return null;
   if (!c.active)
     return (
-      <Card style={[s.bento, s.clubStage, s.clubWide]} onPress={onOpenStore} label="看看俱樂部月卡">
+      <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
         <LiveOpArt mode="club" />
         <View style={s.stageLabel}>
           <ResourceIcon kind="gems" size={25} />
@@ -395,7 +406,7 @@ export function ClubCard({
       </Card>
     );
   return (
-    <Card style={[s.bento, s.clubStage, s.clubWide]}>
+    <Card style={[s.bento, s.clubStage]}>
       <LiveOpArt mode="club" />
       <View style={s.stageLabel}>
         <ResourceIcon kind="gems" size={25} />
@@ -409,17 +420,17 @@ export function ClubCard({
           </Body>
         ) : (
           <Button
-            label={`領今天的 ${c.dailyGems} ${names.gems}`}
+            label={`領今天的 ${c.dailyGems} ${names.gems}${c.dailyCoins ? `和 ${c.dailyCoins} ${names.coins}` : ''}`}
             kind="secondary"
             compact
             busy={busy}
             onPress={() => {
               setBusy(true);
               claimClubDaily()
-                .then(() => {
+                .then((paid) => {
                   markClaim((n) => n + 1);
                   cue('gem_claim');
-                  onMessage?.({ kind: 'success', text: `領到了 ${c.dailyGems} ${names.gems}` });
+                  showPrize(`${paid.gems} ${names.gems}`, paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
@@ -440,7 +451,7 @@ export function ClubCard({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
-    bento: { flexGrow: 1, flexBasis: 150, gap: space.sm, borderRadius: radius.lg },
+    bento: { flexBasis: '100%', minWidth: 0, gap: space.sm, borderRadius: radius.lg },
     stageLabel: {
       flexDirection: 'row',
       gap: 6,
@@ -456,7 +467,6 @@ const useStyles = makeThemedStyles((palette) =>
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
     dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
-    clubWide: { flexBasis: '100%', minWidth: 0 },
     clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
     clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
@@ -524,17 +534,10 @@ export function LowSparksSheet({
       ) : null}
       <AdRewardButton liveops={liveops} which="sparksRecharge" onMessage={setMsg} onDone={onClose} />
       {freeModes.ranked ? (
-        <Button label="打一場排位（不用靈感）" kind="secondary" icon="trophy" onPress={() => go('/ranked')} />
+        <Button label="打一場排位（不用靈感）" kind="secondary" onPress={() => go('/ranked')} />
       ) : null}
-      {freeModes.room ? (
-        <Button label="開好友房（不用靈感）" kind="secondary" icon="door" onPress={() => go('/room')} />
-      ) : null}
-      <Button
-        label={`用${names.coins}或${names.gems}兌換`}
-        kind="secondary"
-        icon="refresh"
-        onPress={() => go('/credits')}
-      />
+      {freeModes.room ? <Button label="開好友房（不用靈感）" kind="secondary" onPress={() => go('/room')} /> : null}
+      <Button label={`用${names.coins}或${names.gems}兌換`} kind="secondary" onPress={() => go('/credits')} />
       <Button label="看看月卡與禮包" kind="quiet" onPress={() => go('/store')} />
     </Sheet>
   );

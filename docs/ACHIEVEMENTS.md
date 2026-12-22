@@ -19,7 +19,7 @@ claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/serv
   achievements, which can never be removed either.
 - Evaluation runs after each counted settlement, in the same transaction. The primary key `(user_id, award_id)` is
   the unlock key, so an achievement unlocks exactly once.
-- Rewards are claimed, not pushed (flag `achievementRewards`, default off): `POST /v1/me/achievements/:awardId/claim`
+- Rewards are claimed, not pushed (flag `achievementRewards`, default on since 2026-12-22): `POST /v1/me/achievements/:awardId/claim`
   and `POST /v1/me/achievements/claim-all`, both with `Idempotency-Key`. A claim pays through the ledgers with
   `source_type = 'ACHIEVEMENT'` and a per-player `source_id`, so a replay pays nothing. The definition, version and release are frozen at unlock. A retired custom ID remains claimable and displayable. New releases must bump the definition version for edits other than sorting. Changing the condition requires a new ID. A guest claim that contains 汪鑽 is refused with `GUEST_NOT_ALLOWED` (link an
   account first); everything else pays guests normally.
@@ -35,6 +35,9 @@ claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/serv
 | epic      | 30 汪鑽 or an exclusive cosmetic (some add a title)                   |
 | legendary | an achievement-only cosmetic (冠軍柯基, 連勝終結, 榮耀冠冕, 知識王者) |
 
+The 69 goals added later come in tracks of three steps and pay by step (`TRACK_REWARDS`): 50 柯基幣; 180 柯基幣 and 5
+汪鑽; 400 柯基幣 and 20 汪鑽. No achievement is without a reward (unit test).
+
 ## Showcase (NEW-PROF-06)
 
 - The player picks up to `SHOWCASE_SLOTS` (3) unlocked achievements; `PUT /v1/me/showcase` checks every id against the
@@ -42,14 +45,13 @@ claiming: `services/api/src/services/stats.ts`; counters: `services/api/src/serv
 
 ## Badge art
 
-Every definition names `badge-<id>`. The art is original and drawn from code (licence `QuizMan 原創`):
-`python3 tools/art/ops_art.py` writes the 51 badges and the 36 new title emblems to the git-ignored `art/ops/` with a
-manifest; art reaches the game only through the CMS, never through git. Rights approval stays with the Owner
-(`docs/ASSET_RIGHTS.md`). Until a badge is approved the app shows the rarity icon.
+A badge is one of 28 emblems in the frame of its difficulty (bronze, silver and blue, gold and violet, legendary), with
+the number printed by the app: `docs/ART_REQUESTS.md`, part B. Until that art arrives the achievements page shows the
+category badge on a plaque whose colour, size and light grow with the difficulty.
 
 ## Version 3 rollout
 
-Apply migration 0062 before deploying the API. In Directus run setup, review all 120 draft definitions and publish them together. Setup creates missing drafts and preserves existing values. For an existing collection, reconcile versions, metrics and scopes against the seed before approval. Use a clean prelaunch catalog for the corrected conditions. The 69 additional goals use category art and have no economic payout. Adding a reward later affects future unlocks only.
+Apply migration 0062 before deploying the API. In Directus run setup, review all 120 draft definitions and publish them together. Setup creates missing drafts and preserves existing values. For an existing collection, reconcile versions, metrics and scopes against the seed before approval. Use a clean prelaunch catalog for the corrected conditions. The 69 additional goals use category art. A draft made before they paid anything gets its reward at the next CMS setup.
 
 ## 51 goals with rewards
 
@@ -107,7 +109,7 @@ Apply migration 0062 before deploying the API. In Directus run setup, review all
 | collect_20         | COLLECTION | rare      | 衣櫃滿滿     | ownedCosmetics ≥ 20 (ALL)          | 250 柯基幣                                                                    |
 | collect_50         | COLLECTION | epic      | 收藏家       | ownedCosmetics ≥ 50 (ALL)          | 30 汪鑽、收藏家 (`title-collector`)                                           |
 
-## 69 recognition goals
+## 69 goals in tracks
 
 | ID                 | Name       | Requirement                            |
 | ------------------ | ---------- | -------------------------------------- |

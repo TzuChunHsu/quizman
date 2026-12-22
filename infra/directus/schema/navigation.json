@@ -163,9 +163,16 @@
       "zh": "造型館物品",
       "en": "Shop items"
     },
-    "ka_store_skus": {
+    "ka_store_products": {
       "group": "folder_shop",
       "sort": 3,
+      "hidden": false,
+      "zh": "儲值商品",
+      "en": "Store products"
+    },
+    "ka_store_skus": {
+      "group": "folder_shop",
+      "sort": 6,
       "hidden": false,
       "zh": "平台商品",
       "en": "Store SKUs"
@@ -253,6 +260,13 @@
       "hidden": false,
       "zh": "購買紀錄",
       "en": "Purchases"
+    },
+    "ops_question_reports": {
+      "group": "folder_ops",
+      "sort": 0,
+      "hidden": false,
+      "zh": "錯題回報",
+      "en": "Question reports"
     },
     "ops_reports": {
       "group": "folder_ops",

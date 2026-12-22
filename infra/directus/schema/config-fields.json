@@ -1386,6 +1386,206 @@
       "default": 60
     },
     {
+      "key": "rating.performance.placementGames",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20,
+      "default": 5
+    },
+    {
+      "key": "rating.performance.placementKPct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 100,
+      "max": 300,
+      "default": 150
+    },
+    {
+      "key": "rating.performance.streak3",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 2
+    },
+    {
+      "key": "rating.performance.streak5",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 4
+    },
+    {
+      "key": "rating.performance.streak8",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 6
+    },
+    {
+      "key": "rating.performance.fastSharePct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 60
+    },
+    {
+      "key": "rating.performance.fastPoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 3
+    },
+    {
+      "key": "rating.performance.accuratePct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 90
+    },
+    {
+      "key": "rating.performance.accuratePoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 3
+    },
+    {
+      "key": "rating.performance.poorPct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 40
+    },
+    {
+      "key": "rating.performance.poorPoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 2
+    },
+    {
+      "key": "rating.performance.closePct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 10
+    },
+    {
+      "key": "rating.performance.closePoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 3
+    },
+    {
+      "key": "rating.performance.dominantPct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 50
+    },
+    {
+      "key": "rating.performance.dominantPoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 2
+    },
+    {
+      "key": "rating.performance.breakerPoints",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 3
+    },
+    {
+      "key": "rating.performance.leavePenalty",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 8
+    },
+    {
+      "key": "rating.performance.maxBonus",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 10
+    },
+    {
+      "key": "rating.performance.maxMalus",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 10
+    },
+    {
+      "key": "rating.performance.highTierPct",
+      "group": "rating",
+      "groupLabel": "Elo／賽季",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 200,
+      "default": 50
+    },
+    {
       "key": "tiers.thresholds",
       "group": "tiers",
       "groupLabel": "階級門檻",
@@ -1548,7 +1748,56 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 100
+      "default": 200
+    },
+    {
+      "key": "xp.milestoneGems",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 10
+    },
+    {
+      "key": "xp.levelCoins",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 40
+    },
+    {
+      "key": "xp.itemEvery",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 100,
+      "default": 3
+    },
+    {
+      "key": "xp.itemRewards",
+      "group": "xp",
+      "groupLabel": "帳號經驗／等級",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        "tug-pet-shiba",
+        "title-rookie-star",
+        "tug-pet-leopard-cat",
+        "title-chest-hunter",
+        "tug-pet-black-bear",
+        "title-stage-regular",
+        "tug-pet-otter",
+        "title-quiz-veteran",
+        "tug-pet-red-panda",
+        "title-living-legend"
+      ]
     },
     {
       "key": "rewards.classicV2",
@@ -1558,6 +1807,16 @@
       "kind": "json",
       "default": null,
       "help": "經典大眾題庫、寶箱與重玩獎勵。機率單位為萬分之一，普通、稀有、史詩依序排列。移除覆寫即停用。"
+    },
+    {
+      "key": "rewards.questionReportGems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 15
     },
     {
       "key": "rewards.dailyChests",
@@ -1597,7 +1856,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 40
+      "default": 30
     },
     {
       "key": "rewards.rankedLoss",
@@ -1607,7 +1866,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 20
+      "default": 10
     },
     {
       "key": "rewards.rankedDailyCap",
@@ -1617,7 +1876,97 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 600
+      "default": 300
+    },
+    {
+      "key": "rewards.rankedChests.firstWinCoins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 50
+    },
+    {
+      "key": "rewards.rankedChests.bronze.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 100
+    },
+    {
+      "key": "rewards.rankedChests.bronze.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 4
+    },
+    {
+      "key": "rewards.rankedChests.silver.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 200
+    },
+    {
+      "key": "rewards.rankedChests.silver.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 8
+    },
+    {
+      "key": "rewards.rankedChests.gold.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 300
+    },
+    {
+      "key": "rewards.rankedChests.gold.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 12
+    },
+    {
+      "key": "rewards.rankedChests.repeat.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 1000,
+      "default": 60
+    },
+    {
+      "key": "rewards.rankedChests.repeat.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 50,
+      "default": 1
     },
     {
       "key": "rewards.friendMatch",
@@ -1627,7 +1976,277 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
+      "default": 5
+    },
+    {
+      "key": "rewards.tenCoinsPerCorrect",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 2
+    },
+    {
+      "key": "rewards.season.minGames",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 1,
+      "max": 100,
       "default": 10
+    },
+    {
+      "key": "rewards.season.BRONZE.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 100
+    },
+    {
+      "key": "rewards.season.BRONZE.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 0
+    },
+    {
+      "key": "rewards.season.BRONZE.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": []
+    },
+    {
+      "key": "rewards.season.SILVER.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 300
+    },
+    {
+      "key": "rewards.season.SILVER.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 10
+    },
+    {
+      "key": "rewards.season.SILVER.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": []
+    },
+    {
+      "key": "rewards.season.GOLD.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 600
+    },
+    {
+      "key": "rewards.season.GOLD.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 20
+    },
+    {
+      "key": "rewards.season.GOLD.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.season.PLATINUM.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 1000
+    },
+    {
+      "key": "rewards.season.PLATINUM.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 40
+    },
+    {
+      "key": "rewards.season.PLATINUM.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.season.DIAMOND.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 1500
+    },
+    {
+      "key": "rewards.season.DIAMOND.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 70
+    },
+    {
+      "key": "rewards.season.DIAMOND.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season",
+        "nameplate-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.season.MASTER.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 2200
+    },
+    {
+      "key": "rewards.season.MASTER.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 110
+    },
+    {
+      "key": "rewards.season.MASTER.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season",
+        "nameplate-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.season.GRANDMASTER.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 3000
+    },
+    {
+      "key": "rewards.season.GRANDMASTER.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 160
+    },
+    {
+      "key": "rewards.season.GRANDMASTER.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season",
+        "nameplate-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.season.LEGEND.coins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 20000,
+      "default": 4000
+    },
+    {
+      "key": "rewards.season.LEGEND.gems",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 2000,
+      "default": 240
+    },
+    {
+      "key": "rewards.season.LEGEND.items",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        "frame-ranked-season",
+        "nameplate-ranked-season"
+      ]
+    },
+    {
+      "key": "rewards.friendWin",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 20
     },
     {
       "key": "rewards.friendDailyCap",
@@ -1637,7 +2256,7 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 50
+      "default": 60
     },
     {
       "key": "rewards.firstThreeStarCredit.enabled",
@@ -2267,7 +2886,7 @@
       "kind": "integer",
       "min": 0,
       "max": 1000,
-      "default": 150
+      "default": 100
     },
     {
       "key": "shop.ads.placements.resultCoinsDouble.perDay",
@@ -2287,7 +2906,7 @@
       "kind": "integer",
       "min": 0,
       "max": 50,
-      "default": 5
+      "default": 3
     },
     {
       "key": "shop.ads.placements.shopDailyGems.perDay",
@@ -2307,7 +2926,7 @@
       "kind": "integer",
       "min": 0,
       "max": 500,
-      "default": 40
+      "default": 60
     },
     {
       "key": "shop.ads.placements.shopFreeCoins.cooldownMs",
@@ -2327,7 +2946,7 @@
       "kind": "integer",
       "min": 0,
       "max": 10,
-      "default": 2
+      "default": 3
     },
     {
       "key": "shop.iap.enabled",
@@ -2359,7 +2978,17 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 12
+      "default": 30
+    },
+    {
+      "key": "shop.clubPass.dailyCoins",
+      "group": "shop",
+      "groupLabel": "商城報價",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 1000,
+      "default": 100
     },
     {
       "key": "shop.clubPass.sparksCapBonus",
@@ -2391,22 +3020,187 @@
         {
           "productId": "quizman.starter.icebreaker",
           "kind": "STARTER",
-          "label": "破冰首儲包",
-          "credits": 10,
+          "label": "首儲大禮包",
+          "note": "黃金獵犬、頭像框和稱號只在這裡拿得到",
+          "bonusGems": 150,
+          "coins": 3000,
+          "credits": 15,
           "itemIds": [
-            "frame-geo-neon-corgi"
+            "tug-pet-golden",
+            "frame-geo-neon-corgi",
+            "title-quiz-buddy"
           ],
           "passDays": 0,
-          "purchaseLimit": 1
+          "purchaseLimit": 1,
+          "refTwd": 33
         },
         {
           "productId": "quizman.club.30d",
           "kind": "CLUB_PASS",
-          "label": "QuizMan 俱樂部月卡",
+          "label": "俱樂部月卡",
+          "note": "黑貓只送給俱樂部成員",
+          "bonusGems": 200,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [
+            "tug-pet-cat-black"
+          ],
+          "passDays": 30,
+          "purchaseLimit": 0,
+          "refTwd": 150
+        },
+        {
+          "productId": "quizman.pack.cafe",
+          "kind": "BUNDLE",
+          "label": "咖啡廳野餐籃",
+          "note": "缺柯基幣就買這個，可以重複買",
+          "bonusGems": 0,
+          "coins": 2500,
+          "credits": 10,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 0,
+          "refTwd": 100
+        },
+        {
+          "productId": "quizman.pack.pals",
+          "kind": "BUNDLE",
+          "label": "夥伴出場包",
+          "note": "一狗一貓一起上場",
+          "bonusGems": 0,
+          "coins": 2000,
+          "credits": 5,
+          "itemIds": [
+            "tug-pet-samoyed",
+            "tug-pet-cat-calico"
+          ],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 170
+        },
+        {
+          "productId": "quizman.pack.collector",
+          "kind": "BUNDLE",
+          "label": "夜市豐收籃",
+          "note": "三隻夥伴加滿滿汪鑽",
+          "bonusGems": 350,
+          "coins": 6000,
+          "credits": 20,
+          "itemIds": [
+            "tug-pet-dalmatian",
+            "tug-pet-husky",
+            "tug-pet-cat-tabby"
+          ],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 330
+        },
+        {
+          "productId": "quizman.pack.royal",
+          "kind": "BUNDLE",
+          "label": "皇家典藏箱",
+          "note": "兩件傳說造型只在這裡拿得到",
+          "bonusGems": 900,
+          "coins": 10000,
+          "credits": 30,
+          "itemIds": [
+            "frame-legendary-156",
+            "nameplate-legendary-190"
+          ],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 670
+        },
+        {
+          "productId": "quizman.gems.100",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 100",
+          "note": "",
+          "bonusGems": 100,
+          "coins": 0,
           "credits": 0,
           "itemIds": [],
-          "passDays": 30,
-          "purchaseLimit": 0
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 33
+        },
+        {
+          "productId": "quizman.gems.330",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 330",
+          "note": "",
+          "bonusGems": 330,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 100
+        },
+        {
+          "productId": "quizman.gems.600",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 600",
+          "note": "",
+          "bonusGems": 600,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 170
+        },
+        {
+          "productId": "quizman.gems.1250",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 1,250",
+          "note": "",
+          "bonusGems": 1250,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 330
+        },
+        {
+          "productId": "quizman.gems.2700",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 2,700",
+          "note": "",
+          "bonusGems": 1350,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 670
+        },
+        {
+          "productId": "quizman.gems.7200",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 7,200",
+          "note": "",
+          "bonusGems": 2200,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 1690
+        },
+        {
+          "productId": "quizman.gems.15000",
+          "kind": "GEM_PACK",
+          "label": "汪鑽 15,000",
+          "note": "",
+          "bonusGems": 3000,
+          "coins": 0,
+          "credits": 0,
+          "itemIds": [],
+          "passDays": 0,
+          "purchaseLimit": 1,
+          "refTwd": 3290
         }
       ]
     },
@@ -2499,7 +3293,8 @@
         "battle_background",
         "vs_banner",
         "answer_effect",
-        "victory_animation"
+        "victory_animation",
+        "tug_pet"
       ]
     },
     {
@@ -2872,14 +3667,6 @@
       "default": false
     },
     {
-      "key": "flags.dynamicHomeThemes",
-      "group": "flags",
-      "groupLabel": "功能開關 / Kill switch",
-      "highRisk": true,
-      "kind": "boolean",
-      "default": false
-    },
-    {
       "key": "flags.aiQuestionsLive",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
@@ -2888,15 +3675,15 @@
       "default": false
     },
     {
-      "key": "flags.cosmeticCollections",
+      "key": "flags.aiQuestionsRanked",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
-      "key": "flags.dynamicLoadingThemes",
+      "key": "flags.cosmeticCollections",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
@@ -3045,7 +3832,7 @@
       "groupLabel": "功能開關 / Kill switch",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
       "key": "flags.opponentCosmetics",
@@ -3591,13 +4378,13 @@
         "frame",
         "nameplate",
         "title",
-        "home_theme",
         "emote_pack",
         "profile_background",
         "battle_background",
         "vs_banner",
         "answer_effect",
-        "victory_animation"
+        "victory_animation",
+        "tug_pet"
       ]
     },
     {
@@ -3846,6 +4633,16 @@
             "warnBytes": 500000
           }
         },
+        "tug_pet": {
+          "static": {
+            "targetBytes": 10000,
+            "warnBytes": 20000
+          },
+          "sprite": {
+            "targetBytes": 80000,
+            "warnBytes": 150000
+          }
+        },
         "bundle": {
           "thumb": {
             "targetBytes": 20000,
@@ -4006,7 +4803,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5000,
-      "default": 100
+      "default": 120
     },
     {
       "key": "missions.dailyChest.credits",
@@ -4026,7 +4823,7 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 3
+      "default": 2
     },
     {
       "key": "missions.dailyChest.items",
@@ -4044,7 +4841,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5000,
-      "default": null
+      "default": 200
     },
     {
       "key": "missions.weeklyChest.credits",

@@ -23,6 +23,27 @@ export function clearConfigCache() {
   parsedConfigs.clear();
 }
 
+/**
+ * Home themes were removed on 2026-12-21. The release that is active while this version deploys still carries their
+ * flag and slot, and strict validation would refuse it. Delete this once a release published without them is active.
+ */
+function withoutRetiredThemes(raw: unknown): unknown {
+  const c = structuredClone(raw) as {
+    flags?: Record<string, unknown>;
+    shop?: { rotation?: { eligibleTypes?: string[] } };
+    experience?: { wardrobe?: { slots?: string[] } };
+  };
+  if (c.flags) {
+    delete c.flags.dynamicHomeThemes;
+    delete c.flags.dynamicLoadingThemes;
+  }
+  const rotation = c.shop?.rotation;
+  if (rotation?.eligibleTypes) rotation.eligibleTypes = rotation.eligibleTypes.filter((t) => t !== 'home_theme');
+  const wardrobe = c.experience?.wardrobe;
+  if (wardrobe?.slots) wardrobe.slots = wardrobe.slots.filter((s) => s !== 'home_theme');
+  return c;
+}
+
 /** Parsed release configs by release id + hash. A release's config never changes once published. */
 const parsedConfigs = new Map<string, GameConfig>();
 
@@ -83,7 +104,7 @@ export async function applyActivePointer(sql: AnySql, now: number, row: ActivePo
     const [c] = await sql<{ config: unknown }[]>`
       SELECT config FROM content.releases WHERE release_id = ${row.release_id} AND config_hash = ${row.config_hash}`;
     if (!c) throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active content release');
-    base = validateConfig(c.config);
+    base = validateConfig(withoutRetiredThemes(c.config));
     parsedConfigs.clear();
     parsedConfigs.set(key, base);
   }

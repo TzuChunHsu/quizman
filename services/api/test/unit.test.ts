@@ -194,6 +194,24 @@ describe('question origin gate (KI-QB-01)', () => {
     expect(mine((await validateManifest(m, 'enforce')).errors, id)).toHaveLength(1);
   });
 
+  it('ADR 0039: AI choice questions may be ranked unless flags.aiQuestionsRanked is off; typed ones never', async () => {
+    const run = async (mode: string, ranked: boolean) => {
+      const { m, id } = withOrigin('AI_DRAFT', false);
+      const q = m.questions.find((x) => x.questionId === id)!;
+      const v = q.variants.find((x) => x.answerMode === mode);
+      if (!v) return null;
+      v.rankedEligible = true;
+      const patch = m.config as { flags?: Record<string, unknown> };
+      patch.flags = { ...patch.flags, aiQuestionsLive: true, aiQuestionsRanked: ranked };
+      return mine((await validateManifest(m, 'enforce')).errors, id).length;
+    };
+    const modes = [await run('MULTIPLE_CHOICE', true), await run('MULTIPLE_CHOICE', false)];
+    if (modes[0] !== null) expect(modes).toEqual([0, 1]);
+    const typed = await run('TEXT_ENTRY', true);
+    if (typed !== null) expect(typed).toBe(1);
+    expect(modes[0] !== null || typed !== null).toBe(true);
+  });
+
   it('an explicit HUMAN origin is the same content as no origin (same version hash)', async () => {
     const m = syntheticManifest({ releaseId: 'r-origin-h', seq: 1 }) as M;
     const q = m.questions[0]!;

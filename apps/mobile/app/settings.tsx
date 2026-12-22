@@ -1,4 +1,5 @@
-import { useHomeThemes } from '../src/lib/cosmetics';
+import { GameSwitch } from '../src/components/game-switch';
+import { useLocalSearchParams } from 'expo-router';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
 /**
  * Settings (NEW-UI-04), opened from the player settings card. Every switch says what it changes (settings.logic.ts) and
@@ -11,7 +12,7 @@ import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StageMark } from '../src/components/StageMark';
 import { Icon, type IconName } from '../src/components/icons';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
@@ -50,8 +51,8 @@ const CHANNELS = [
 type Channel = (typeof CHANNELS)[number]['id'];
 
 export default function SettingsScreen() {
-  const [channel, setChannel] = useState<Channel>('sound');
-  const themes = useHomeThemes(channel === 'display');
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const [channel, setChannel] = useState<Channel>(section === 'account' ? 'account' : 'sound');
   const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);
@@ -110,29 +111,16 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <View style={mixerStyles.selector} accessibilityLabel="設定分類">
-        {CHANNELS.map((tab) => (
-          <Pressable
-            key={tab.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab.id === channel }}
-            onPress={() => {
-              setMsg(null);
-              setChannel(tab.id);
-            }}
-            style={({ pressed }) => [
-              mixerStyles.selectorKey,
-              tab.id === channel && mixerStyles.selectorActive,
-              pressed && mixerStyles.pressedStep,
-            ]}
-          >
-            <Icon name={tab.icon} size={19} color={tab.id === channel ? ink.gold : ink.soft} />
-            <Text style={[mixerStyles.selectorText, tab.id === channel && mixerStyles.selectorTextActive]}>
-              {tab.title}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        label="設定分類"
+        hideLabel
+        options={CHANNELS.map((tab) => ({ value: tab.id, label: tab.title }))}
+        value={channel}
+        onChange={(next) => {
+          setMsg(null);
+          setChannel(next);
+        }}
+      />
       {channel === 'privacy' && hasAdConfig && (
         <Button
           kind="quiet"
@@ -169,7 +157,6 @@ export default function SettingsScreen() {
               ))}
             </View>
             <View style={mixerStyles.deckTitle}>
-              <Text style={mixerStyles.kicker}>舞台控制台</Text>
               <Text accessibilityRole="header" style={mixerStyles.heading}>
                 聲音設定
               </Text>
@@ -187,12 +174,10 @@ export default function SettingsScreen() {
                     <Text style={mixerStyles.channelTitle}>{label}</Text>
                     <Text style={mixerStyles.levelText}>{`${level}%${on ? '' : ' · 已關閉'}`}</Text>
                   </View>
-                  <Switch
+                  <GameSwitch
                     accessibilityLabel={label}
                     disabled={saving === channel}
                     value={on}
-                    trackColor={{ false: '#61718A', true: ink.gold }}
-                    thumbColor={ink.ink}
                     onValueChange={(value) => void patch(channel, value)}
                   />
                 </View>
@@ -261,23 +246,6 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {channel === 'display' && themes.data?.enabled && (
-        <>
-          <SectionTitle>外觀與主題</SectionTitle>
-          <MenuGroup>
-            <MenuRow
-              icon="grid"
-              label="選購首頁主題"
-              onPress={() => router.push({ pathname: '/shop', params: { category: 'home_theme' } })}
-            />
-            <MenuRow
-              icon="idcard"
-              label="管理已擁有的主題"
-              onPress={() => router.push({ pathname: '/wardrobe', params: { category: 'home_theme' } })}
-            />
-          </MenuGroup>
-        </>
-      )}
       {GROUPS.filter((g) =>
         g.volume ? channel === 'sound' : g.title === '畫面' ? channel === 'display' : channel === 'privacy',
       ).map((g) => (
@@ -322,7 +290,7 @@ export default function SettingsScreen() {
             <Text style={styles.contact} selectable accessibilityLabel={`客服信箱 ${STUDIO_CONTACT.email}`}>
               {STUDIO_CONTACT.email}
             </Text>
-            <Button label="寫信給客服" kind="secondary" icon="chat" onPress={() => void writeToStudio()} />
+            <Button label="寫信給客服" kind="secondary" onPress={() => void writeToStudio()} />
           </View>
         </>
       )}
@@ -331,13 +299,7 @@ export default function SettingsScreen() {
           <SectionTitle>條款與隱私</SectionTitle>
           <MenuGroup>
             {legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).map((l, i) => (
-              <MenuRow
-                key={l.url}
-                first={i === 0}
-                icon="book"
-                label={l.label}
-                onPress={() => void Linking.openURL(l.url)}
-              />
+              <MenuRow key={l.url} first={i === 0} label={l.label} onPress={() => void Linking.openURL(l.url)} />
             ))}
           </MenuGroup>
         </>
@@ -353,17 +315,26 @@ export default function SettingsScreen() {
           <>
             <SectionTitle>兌換碼</SectionTitle>
             <MenuGroup>
-              <MenuRow first icon="gift" label="輸入兌換碼" onPress={() => router.push('/redeem')} />
+              <MenuRow first label="輸入兌換碼" onPress={() => router.push('/redeem')} />
             </MenuGroup>
           </>
         )}
+
+      {channel === 'account' && display.referralsEnabled && (
+        <>
+          <SectionTitle>推薦邀請碼</SectionTitle>
+          <MenuGroup>
+            <MenuRow first label="填寫朋友的推薦碼" onPress={() => router.push('/referral')} />
+          </MenuGroup>
+        </>
+      )}
 
       {channel === 'account' && (
         <>
           <SectionTitle>帳號操作</SectionTitle>
           <MenuGroup>
-            <MenuRow first icon="logout" label="登出" onPress={() => void supabase.auth.signOut()} />
-            <MenuRow icon="trash" label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
+            <MenuRow first label="登出" onPress={() => void supabase.auth.signOut()} />
+            <MenuRow label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
           </MenuGroup>
         </>
       )}
@@ -372,7 +343,7 @@ export default function SettingsScreen() {
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
         <Body>帳號、暱稱、收藏與紀錄會被刪除，無法復原。交易紀錄依法保留去識別化資料。</Body>
-        <Button label="確認刪除" kind="danger" icon="trash" busy={deleting} onPress={() => void deleteAccount()} />
+        <Button label="確認刪除" kind="danger" busy={deleting} onPress={() => void deleteAccount()} />
         <Button label="先不要" kind="quiet" onPress={() => setConfirmDelete(false)} />
       </Dialog>
     </Screen>
@@ -388,8 +359,8 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: palette.line,
       borderBottomWidth: 1 + lip.sm,
       paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      gap: space.sm,
+      paddingVertical: space.md,
+      gap: space.md,
     },
     ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
     contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
@@ -399,6 +370,7 @@ const useStyles = makeThemedStyles((palette) =>
 
 const mixerStyles = StyleSheet.create({
   selector: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 4,
     padding: 4,
@@ -408,11 +380,12 @@ const mixerStyles = StyleSheet.create({
     borderColor: ink.seam,
   },
   selectorKey: {
-    minHeight: 52,
-    flex: 1,
+    minHeight: 48,
+    flexGrow: 1,
+    flexBasis: '22%',
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 3,
+    borderBottomWidth: 1,
     borderBottomColor: 'transparent',
     borderRadius: 8,
     gap: 2,
@@ -424,7 +397,6 @@ const mixerStyles = StyleSheet.create({
     backgroundColor: ink.panelInset,
     borderColor: ink.seam,
     borderWidth: 1,
-    borderBottomWidth: 4,
     borderRadius: 18,
     padding: 14,
     gap: 12,
@@ -464,7 +436,7 @@ const mixerStyles = StyleSheet.create({
   channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   channelTitle: { color: ink.ink, fontSize: 16, fontWeight: '800' },
   levelText: { color: ink.gold, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  steps: { flexDirection: 'row', gap: 5 },
+  steps: { flexWrap: 'wrap', flexDirection: 'row', gap: 5 },
   step: {
     flex: 1,
     minHeight: 44,
@@ -472,7 +444,7 @@ const mixerStyles = StyleSheet.create({
     borderColor: ink.seam,
     borderRadius: 7,
     borderWidth: 1,
-    borderBottomWidth: 3,
+    borderBottomWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

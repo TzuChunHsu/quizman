@@ -62,7 +62,23 @@ const ROOM_ERROR_BY_MESSAGE: [RegExp, string][] = [
   [/^no turn is open/, '現在不能作答。'],
   [/^category survival is disabled/, '逛三園暫時關閉。'],
 ];
+export function roomStartBlock(
+  phase: string,
+  players: readonly { userId: string; connected: boolean; ready: boolean }[],
+  host: string | null,
+  entry?: string,
+) {
+  if (phase !== 'LOBBY') return '正在準備對局…';
+  const present = players.filter((p) => p.connected);
+  if (present.length < 2) return '等待好友加入（至少 2 人）';
+  const pending = present.filter((p) => p.userId !== host && !p.ready);
+  if (pending.length) return `等待 ${pending.length} 人準備`;
+  if (entry && entry !== 'HELD') return entry === 'CLAIMING' ? '確認付款中…' : '請先支付全房入場費';
+  return null;
+}
 const ROOM_ERROR_BY_CODE: Record<string, string> = {
+  ENTRY_REQUIRED: '請先由一人支付全房入場費。',
+  MODE_DISABLED: '這個玩法目前未開放，請改選其他模式。',
   QUOTE_EXPIRED: '報價已過期，請重新取得。',
   INSUFFICIENT_PLAY_CREDIT: '靈感不足，可以請其他玩家支付。',
   POOL_UNAVAILABLE: '題庫暫時不足，這一局無法開始。',

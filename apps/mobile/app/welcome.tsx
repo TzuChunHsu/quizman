@@ -1,9 +1,7 @@
 /**
  * Welcome (first launch): the brand lockup and three ways in. Guests play right away (Owner decision 2026-12-11);
  * linking Google, Facebook or Apple keeps progress across phones and is required before buying.
- *
- * While flags.referrals is on, an optional 推薦邀請碼 field is shown (ADR 0033). Nothing is bound here: the code is kept
- * in memory and, after sign-in, the friend code screen asks the server who the inviter is and waits for a confirmation.
+ * No code is asked for here; 推薦邀請碼 is offered once in the lobby after a new player has signed in.
  */
 import { TrialEntry } from '../src/components/TrialEntry';
 import { useEffect, useRef, useState } from 'react';
@@ -13,15 +11,12 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { StageMark } from '../src/components/StageMark';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { errorText } from '../src/lib/api';
-import { friendCodeInput, normalizeFriendCode } from '../src/lib/social.logic';
 import { useDisplay } from '../src/state/display';
-import { usePendingFriendCode } from '../src/state/match';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
 import { DISPLAY_FONT, font, radius, space } from '../src/theme';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
-import { Icon } from '../src/components/icons';
 
 const doors = require('../assets/stage/arena-main.webp');
 const loginEntry = require('../assets/round2/studio-login-entry.webp');
@@ -41,17 +36,9 @@ function WelcomeBackdrop() {
 
 function EntryHeading({ local }: { local?: boolean }) {
   return (
-    <View style={styles.entryHeading}>
-      <View style={styles.ticketMark}>
-        <Icon name="play" size={20} color={ink.gold} />
-      </View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text accessibilityRole="header" style={styles.entryTitle}>
-          {local ? '測試場入口' : '上場方式'}
-        </Text>
-        <Text style={styles.fine}>{local ? '輸入測試帳號即可進入。' : '直接開玩，或登入保留跨裝置進度。'}</Text>
-      </View>
-    </View>
+    <Text accessibilityRole="header" style={styles.entryTitle}>
+      {local ? '測試場入口' : '登入，換手機也能接著玩'}
+    </Text>
   );
 }
 
@@ -66,41 +53,9 @@ function Lockup() {
         accessible={false}
       />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.heroScrim]} />
-      <View style={styles.liveLine}>
-        <View style={styles.liveDot} />
-        <Text style={styles.liveText}>今晚，主場等你</Text>
-      </View>
       <StageMark />
       <View style={styles.heroGap} />
       <Text style={styles.tagline}>燈亮了，換你上場。</Text>
-    </View>
-  );
-}
-
-function ReferralField() {
-  const pending = usePendingFriendCode((x) => x.p);
-  const [text, setText] = useState(friendCodeInput(pending?.code ?? ''));
-  return (
-    <View style={styles.referral}>
-      <Text style={styles.referralLabel}>推薦邀請碼（選填）</Text>
-      <TextInput
-        value={text}
-        onChangeText={(t) => {
-          const v = friendCodeInput(t);
-          setText(v);
-          const code = normalizeFriendCode(v);
-          usePendingFriendCode.getState().set(code ? { code, referral: true, at: Date.now() } : null);
-        }}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        maxLength={9}
-        placeholder="朋友的好友碼，例如 ABCD-2345"
-        placeholderTextColor={ink.soft}
-        accessibilityLabel="推薦邀請碼，選填"
-        accessibilityHint="登入後會先顯示邀請人，確認後才會綁定"
-        style={styles.input}
-      />
     </View>
   );
 }
@@ -111,7 +66,6 @@ export default function Welcome() {
   const [err, setErr] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const referrals = useDisplay((x) => x.display.referralsEnabled);
   // config `auth.providers`: which buttons show; display only, Supabase Auth decides which providers work
   const buttons = useDisplay((x) => x.display.auth.providers);
   const [nativeApple, setNativeApple] = useState(false);
@@ -171,7 +125,6 @@ export default function Welcome() {
           />
           <Button
             label="進入測試場"
-            icon="play"
             disabled={!email.trim() || !password || busy !== null}
             busy={busy === 'local'}
             onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
@@ -184,19 +137,18 @@ export default function Welcome() {
     <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop />}>
       <Lockup />
       <View style={styles.devBox}>
-        <EntryHeading />
         {err && <Banner kind="error" text={err} />}
         <TrialEntry />
-        {referrals ? <ReferralField /> : null}
         {buttons.guest && (
           <Button
             label="馬上開玩"
-            icon="play"
+            hero
             onPress={run('guest', signInAsGuest)}
             disabled={busy !== null}
             busy={busy === 'guest'}
           />
         )}
+        <EntryHeading />
         {Platform.OS === 'ios' && buttons.apple && nativeApple && (
           // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
           <AppleAuthentication.AppleAuthenticationButton
@@ -212,39 +164,36 @@ export default function Welcome() {
             <Button
               kind="secondary"
               compact
-              label="Apple"
+              label="使用 Apple 登入"
               onPress={run('apple', () => signInWithProvider('apple'))}
               disabled={busy !== null}
               busy={busy === 'apple'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
           {buttons.google && (
             <Button
               kind="secondary"
               compact
-              label="Google"
+              label="使用 Google 登入"
               onPress={run('google', () => signInWithProvider('google'))}
               disabled={busy !== null}
               busy={busy === 'google'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
           {buttons.facebook && (
             <Button
               kind="secondary"
               compact
-              label="Facebook"
+              label="使用 Facebook 登入"
               onPress={run('facebook', () => signInWithProvider('facebook'))}
               disabled={busy !== null}
               busy={busy === 'facebook'}
-              style={{ flex: 1 }}
+              style={styles.appleButton}
             />
           )}
         </View>
-        <Text style={styles.fine}>
-          用帳號登入，換手機也能接著玩，也才能儲值。先開玩的話，之後在「設定」綁定，進度會保留。
-        </Text>
       </View>
     </Screen>
   );
@@ -260,26 +209,16 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     maxWidth: 440,
-    aspectRatio: 4 / 5,
+    flexGrow: 1,
+    minHeight: 260,
     padding: 16,
     alignItems: 'center',
     paddingTop: space.lg,
     gap: space.xs,
   },
-  appleButton: { height: 48, width: '100%' },
+  appleButton: { minHeight: 46, width: '100%' },
   heroGap: { flex: 1 },
   heroScrim: { backgroundColor: 'rgba(12, 20, 34, 0.2)' },
-  liveLine: {
-    flexDirection: 'row',
-    gap: 7,
-    alignItems: 'center',
-    backgroundColor: ink.panelInset,
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ink.flame },
-  liveText: { color: ink.gold, fontWeight: '800', fontSize: font.caption },
   tagline: {
     color: ink.gold,
     fontFamily: DISPLAY_FONT,
@@ -290,18 +229,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
-  entryHeading: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  ticketMark: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ink.panelInset,
-    borderRadius: 10,
-  },
-  entryTitle: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT },
-  providers: { flexDirection: 'row', gap: space.sm },
-  fine: { color: ink.soft, fontSize: font.small, lineHeight: 19 },
+  entryTitle: { fontSize: font.body, color: ink.soft, fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  providers: { gap: space.sm },
   devBox: {
     gap: space.md,
     backgroundColor: ink.panel,
@@ -309,11 +238,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     borderWidth: 1,
     borderTopColor: 'rgba(229, 196, 131, 0.5)',
-    borderBottomWidth: 4,
     borderColor: ink.seam,
   },
-  referral: { gap: space.xs },
-  referralLabel: { color: ink.soft, fontSize: font.small, fontWeight: '700' },
   input: {
     borderColor: ink.seam,
     backgroundColor: ink.panelInset,

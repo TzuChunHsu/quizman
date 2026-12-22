@@ -9,7 +9,6 @@ import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
 import { isEtagMatch } from '../lib/cache-headers';
-import { loadPublishedHomeThemes } from '../services/cosmetic-collections';
 import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { classicPage, rankedPage } from '../services/leaderboards';
@@ -55,20 +54,6 @@ export function publicRoutes() {
       return new Response(null, { status: 304, headers });
     }
     return ok(c, data, 200, headers);
-  });
-
-  // Public published Home Theme catalog (B1/B2/H3): never leaks unapproved DRAFT themes
-  r.get('/v1/catalog/themes', async (c) => {
-    const d = c.get('deps');
-    const a = await loadActiveConfig(d.sql, d.now());
-    const appVersion = c.req.header('X-Client-Version');
-    const catalog = await loadPublishedHomeThemes(d.sql, a.releaseId, a.config, appVersion);
-    const etag = await sha256(canonicalJson(catalog));
-    const headers = revalidatedHeaders(etag, 'X-Client-Version');
-    if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
-      return new Response(null, { status: 304, headers });
-    }
-    return ok(c, catalog, 200, headers);
   });
 
   r.get('/v1/media/:key', async (c) => {

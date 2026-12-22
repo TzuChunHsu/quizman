@@ -1,20 +1,19 @@
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ARENA_MAIN, VS_STAGE } from '../lib/battle-art';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
-import { useHomeThemes } from '../lib/cosmetics';
 import { packStickers, previewUri, spriteOf } from '../lib/cosmetic-scenes.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { homeThemePalette } from '../lib/theme.logic';
 import { fittingScene, type FittingState } from '../lib/fitting-room';
-import { DISPLAY_FONT, HomePaletteContext, useScheme } from '../theme';
+import { DISPLAY_FONT } from '../theme';
 import { BannerPreview } from './BannerPreview';
 import { SceneBackdrop } from './cosmetic-scenes';
 import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
 import { Icon } from './icons';
-import { Hero } from './lobby';
+import { PlayerBanner } from './player-card';
+import { PetPreview, TugOfWar } from './tug-of-war';
 import { PlaySprite, useGameplayReduceMotion } from './play-feedback';
 
 export const fittingColors = {
@@ -30,42 +29,36 @@ export const fittingColors = {
 };
 
 const f = fittingColors;
+/** every scene has the same height, so switching category never moves the shelf below */
+const SHORT = Dimensions.get('window').height < 720;
+const STAGE = SHORT ? 172 : 244;
 const fittingStage = require('../../assets/round2/wardrobe-fit-stage.webp');
 const stickerDesk = require('../../assets/round2/wardrobe-sticker-stage.webp');
 const fittingRival = require('../../assets/round2/wardrobe-match-rival.webp');
 
 export function FittingRoomPreview({
   slot,
-  label,
   itemName,
   name,
   outfit,
   state,
   loading,
-  onReset,
+  children,
 }: {
   slot: string;
-  label: string;
   itemName?: string;
   name: string;
   outfit: EquipmentArt;
   state: FittingState;
   loading: boolean;
-  onReset?: () => void;
+  /** controls laid over the stage */
+  children?: ReactNode;
 }) {
   const scene = fittingScene(slot);
   const [replay, setReplay] = useState(0);
   const [emote, setEmote] = useState<string | null>(null);
   const [brokenArt, setBrokenArt] = useState<string | null>(null);
-  const themes = useHomeThemes();
   const reduce = useGameplayReduceMotion();
-  const scheme = useScheme();
-  const selection = themes.data?.enabled
-    ? themes.data.themes.find((t) => !!t.assetId && t.assetId === outfit.home_theme?.assetId)
-    : undefined;
-  const colors = selection
-    ? homeThemePalette(selection.manifest.fallback_theme_id, selection.manifest.color_tokens)
-    : null;
   const effect = useMemo(() => {
     if (scene === 'answer') return spriteOf('answer_effect', outfit.answer_effect, outfit.cdn);
     return scene === 'victory' ? spriteOf('victory_animation', outfit.victory_animation, outfit.cdn) : null;
@@ -85,32 +78,25 @@ export function FittingRoomPreview({
 
   return (
     <View style={styles.studio}>
-      <View style={styles.marquee}>
-        <View style={styles.marqueeTitle}>
-          <View style={styles.liveDot} />
-          <Text style={styles.marqueeText}>後台試裝</Text>
+      {scene === 'tug' ? (
+        <View style={styles.tug}>
+          <SceneBackdrop uri={fittingStage} scrim={0.3} />
+          <TugOfWar
+            mine={300}
+            theirs={260}
+            label={`${itemName ?? '柯基'}的拔河預覽`}
+            heave
+            height={SHORT ? 112 : 148}
+            outfit={outfit}
+          />
         </View>
-        <Text style={[styles.status, state === 'locked' && styles.lockedStatus]}>{status}</Text>
-      </View>
-      {scene === 'versus' ? (
+      ) : scene === 'versus' ? (
         <BannerPreview
           outfit={outfit}
           uri={previewUri('vs_banner', outfit.vs_banner?.art, outfit.cdn)}
           name={name}
           opponentSource={fittingRival}
         />
-      ) : scene === 'home' ? (
-        <HomePaletteContext.Provider value={colors}>
-          <View style={[styles.home, { backgroundColor: colors?.floor ?? f.floor }]}>
-            <Hero
-              night={selection ? selection.manifest.fallback_theme_id === 'minimal-dark' : scheme === 'dark'}
-              preview
-            />
-            {outfit.home_theme && !selection && (
-              <Text style={styles.fallbackNote}>這個主題的素材尚未載入，先顯示預設首頁。</Text>
-            )}
-          </View>
-        </HomePaletteContext.Provider>
       ) : scene === 'answer' || scene === 'victory' ? (
         <View style={styles.motion}>
           <SceneBackdrop uri={ARENA_MAIN} scrim={0.55} />
@@ -180,7 +166,7 @@ export function FittingRoomPreview({
           )}
         </View>
       ) : (
-        <View style={[styles.scene, usesFittingStage && styles.fittingStage]}>
+        <View style={[styles.scene]}>
           <SceneBackdrop uri={background ?? (scene === 'battle' ? VS_STAGE : fittingStage)} scrim={0.22} />
           {!usesFittingStage && <View style={styles.footlight} pointerEvents="none" />}
           {scene === 'battle' ? (
@@ -196,29 +182,19 @@ export function FittingRoomPreview({
               </View>
             </View>
           ) : (
-            <Identity outfit={outfit} name={name} size={scene === 'profile' ? 66 : 80} />
+            <>
+              <PlayerBanner nickname={name} outfit={outfit} faceSize={80} style={styles.tag} />
+              {scene === 'identity' && !SHORT ? (
+                <View style={styles.pet} pointerEvents="none">
+                  <PetPreview outfit={outfit} size={92} />
+                </View>
+              ) : null}
+            </>
           )}
         </View>
       )}
-      <View style={styles.info}>
-        <View style={styles.detail}>
-          <Text style={styles.caption}>{label}</Text>
-          <Text style={styles.itemName} numberOfLines={2}>
-            {itemName ?? '預設造型'}
-          </Text>
-          {loading && (
-            <Text accessibilityLiveRegion="polite" style={styles.caption}>
-              讀取完整素材…
-            </Text>
-          )}
-        </View>
-        {onReset && (
-          <Pressable accessibilityRole="button" style={styles.replay} onPress={onReset}>
-            <Icon name="refresh" size={17} color={f.brass} />
-            <Text style={styles.replayText}>還原</Text>
-          </Pressable>
-        )}
-      </View>
+      <Text style={[styles.status, state === 'locked' && styles.lockedStatus]}>{loading ? '讀取中' : status}</Text>
+      {children}
     </View>
   );
 }
@@ -250,8 +226,9 @@ function Identity({
           />
         }
       />
-      {hasNameplate(plate?.art, outfit?.cdn) ? (
+      {hasNameplate(plate?.art, outfit?.cdn, plate?.assetId) ? (
         <CosmeticNameplate
+          assetId={plate?.assetId}
           art={plate?.art}
           cdn={outfit?.cdn}
           name={name}
@@ -278,23 +255,32 @@ function Identity({
 }
 
 const styles = StyleSheet.create({
-  studio: { borderWidth: 1, borderColor: f.darkBrass, backgroundColor: f.panel, borderRadius: 18, overflow: 'hidden' },
-  marquee: {
-    minHeight: 47,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#0D182B',
+  studio: { height: STAGE, backgroundColor: f.panel, borderRadius: 18, overflow: 'hidden' },
+  status: {
+    position: 'absolute',
+    left: 10,
+    top: 10,
+    color: '#0B2130',
+    backgroundColor: f.aqua,
+    fontFamily: DISPLAY_FONT,
+    fontSize: 13,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: 9,
+    overflow: 'hidden',
   },
-  marqueeTitle: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  liveDot: { width: 7, height: 7, borderRadius: 7, backgroundColor: f.brass },
-  marqueeText: { color: f.brass, fontSize: 15, fontWeight: '800', letterSpacing: 1 },
-  status: { color: f.aqua, fontSize: 14, fontWeight: '700' },
-  lockedStatus: { color: f.brass },
-  scene: { minHeight: 153, overflow: 'hidden', justifyContent: 'center', alignItems: 'center', padding: 12 },
-  fittingStage: { minHeight: 168 },
+  lockedStatus: { backgroundColor: f.brass },
+  tug: { height: STAGE, justifyContent: 'center', paddingHorizontal: 10, paddingTop: 36 },
+  tag: { width: '100%', minHeight: 104 },
+  pet: { height: 78, justifyContent: 'flex-end' },
+  scene: {
+    minHeight: STAGE,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 10,
+    paddingTop: 46,
+  },
   footlight: {
     position: 'absolute',
     bottom: 11,
@@ -305,18 +291,7 @@ const styles = StyleSheet.create({
     borderColor: '#E7AA6457',
     backgroundColor: '#AD7B271F',
   },
-  info: {
-    borderTopWidth: 1,
-    borderTopColor: f.darkBrass,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  detail: { flex: 1, gap: 2 },
   caption: { fontSize: 14, color: f.sub },
-  itemName: { color: f.text, fontSize: 18, fontFamily: DISPLAY_FONT },
   identity: { alignItems: 'center', gap: 6, maxWidth: '100%', flexShrink: 1 },
   namePlate: {
     alignItems: 'center',
@@ -350,7 +325,7 @@ const styles = StyleSheet.create({
     borderColor: f.rim,
   },
   questionText: { color: f.text, fontSize: 15, fontWeight: '700' },
-  motion: { alignItems: 'center', overflow: 'hidden', paddingVertical: 6, minHeight: 154 },
+  motion: { alignItems: 'center', overflow: 'hidden', paddingVertical: 6, minHeight: STAGE, justifyContent: 'center' },
   sceneLabel: {
     color: f.brass,
     fontFamily: DISPLAY_FONT,
@@ -381,10 +356,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   stickerStage: {
-    minHeight: 142,
+    minHeight: STAGE,
     alignItems: 'center',
+    alignContent: 'center',
     justifyContent: 'center',
     padding: 8,
+    paddingTop: 44,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from './room.logic';
+import { isRoomCode, normalizeRoomCode, playerSteps, secondsText, searchRoomTopics } from './room.logic';
 
 describe('friend-room form', () => {
   it('upper-cases room codes and drops characters the server never issues', () => {
@@ -19,5 +19,21 @@ describe('friend-room form', () => {
 
   it('prints times in whole seconds', () => {
     expect(secondsText(15_000)).toBe('15 秒');
+  });
+});
+
+describe('searchRoomTopics', () => {
+  const topics = [
+    { name: '台灣小吃', category: 'FOOD' },
+    { name: 'NBA 籃球', category: 'SPORTS' },
+    { name: '世界地理', category: null },
+  ];
+  it('matches part of a name without caring about case or full-width letters', () => {
+    expect(searchRoomTopics(topics, 'ｎｂａ').map((t) => t.name)).toEqual(['NBA 籃球']);
+    expect(searchRoomTopics(topics, '小吃').map((t) => t.name)).toEqual(['台灣小吃']);
+  });
+  it('needs every word, and an empty search lists everything', () => {
+    expect(searchRoomTopics(topics, '台灣 地理')).toEqual([]);
+    expect(searchRoomTopics(topics, '  ')).toHaveLength(3);
   });
 });

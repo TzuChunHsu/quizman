@@ -133,8 +133,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.tile,
     borderWidth: 1,
     borderColor: ink.seam,
-    borderBottomWidth: 4,
-    borderBottomColor: '#080F1F',
     padding: space.lg,
     gap: space.md,
   },

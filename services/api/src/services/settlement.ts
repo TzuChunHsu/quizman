@@ -5,9 +5,10 @@
  * Consumer of config.rating (Elo K/floor) and rewards caps.
  */
 import type { Sql, TxSql } from '@ka/db';
-import { eloUpdate, outcomeFor, rankScores, type MatchOutcome } from '@ka/game-engine';
+import { outcomeFor, rankScores, ratingChange, type MatchOutcome, type RankedSide } from '@ka/game-engine';
 import { ApiError, canonicalJson, dayKey, sha256, type GameConfig, type SettlementReq } from '@ka/shared';
 import { completeMatchLocks } from './activity-lock';
+import { rankedGrant } from './ranked-track';
 import { countPlay } from './club';
 import { releaseConfig } from './content';
 import { addCounter, readCounter } from './counters';
@@ -129,6 +130,17 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
       ];
       const completed = req.status === 'COMPLETED';
       if (completed && req.seasonId) {
+        const track = cfg.rewards.rankedChests;
+        // 勳章 need real play: half of the questions a player saw. A player who stays when the rival walks out has
+        // done their part, so they keep their medals and first win (Owner 2026-12-21); the leaver gets nothing.
+        const played = (x: SettlementReq['players'][0]) =>
+          x.validSubmissions >= Math.max(1, Math.ceil((req.exposedQuestions?.[x.userId] ?? req.questionCount) / 2));
+        const earnsMedals = (p: SettlementReq['players'][0], other: SettlementReq['players'][0]) =>
+          !p.abandoned && played(p) && (other.abandoned || played(other));
+        const registered =
+          !!track &&
+          (await tx`SELECT user_id FROM game.profiles WHERE user_id IN (${a.userId},${b.userId}) AND NOT is_guest`)
+            .length === 2;
         const ra = await ensureRating(tx, cfg, req.seasonId, req.answerMode, a.userId);
         const rb = await ensureRating(tx, cfg, req.seasonId, req.answerMode, b.userId);
         // abandonment: the leaver loses; otherwise totals decide; equal totals = draw (never ms)
@@ -137,16 +149,39 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         else if (b.abandoned && !a.abandoned) outA = 'WIN';
         else outA = outcomeFor(a.total, b.total);
         const outB: MatchOutcome = outA === 'WIN' ? 'LOSS' : outA === 'LOSS' ? 'WIN' : 'DRAW';
-        const elo = eloUpdate(cfg.rating, ra, rb, outA);
         // 終結連勝: the opponents' win streaks before this match (kept on the rating row from migration 0031)
         const streakBefore = new Map<string, number>();
-        for (const r of await tx<{ user_id: string; current_win_streak: number }[]>`
-            SELECT user_id, current_win_streak FROM game.ratings
-            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`)
+        const gamesBefore = new Map<string, number>();
+        for (const r of await tx<{ user_id: string; current_win_streak: number; games: number }[]>`
+            SELECT user_id, current_win_streak, games FROM game.ratings
+            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ANY(${[a.userId, b.userId]}::uuid[])`) {
           streakBefore.set(r.user_id, Number(r.current_win_streak));
-        for (const [p, out, before, after, delta] of [
-          [a, outA, ra, elo.newA, elo.deltaA],
-          [b, outB, rb, elo.newB, elo.deltaB],
+          gamesBefore.set(r.user_id, Number(r.games));
+        }
+        const side = (p: SettlementReq['players'][0], rating: number): RankedSide => ({
+          rating,
+          games: gamesBefore.get(p.userId) ?? 0,
+          streak: streakBefore.get(p.userId) ?? 0,
+          total: p.total,
+          abandoned: p.abandoned,
+          accuracyPct: p.accuracyPct,
+          fastPct: p.fastPct,
+        });
+        const change = (me: RankedSide, rival: RankedSide, out: MatchOutcome) =>
+          ratingChange(
+            cfg.rating,
+            cfg.rating.performance,
+            cfg.tiers,
+            me,
+            rival,
+            out,
+            cfg.rewards.streakBreaker.minOpponentStreak,
+          );
+        const changeA = change(side(a, ra), side(b, rb), outA);
+        const changeB = change(side(b, rb), side(a, ra), outB);
+        for (const [p, out, before, { after, delta, parts }] of [
+          [a, outA, ra, changeA],
+          [b, outB, rb, changeB],
         ] as const) {
           // The summary (peak, current and best win streak) is kept on the rating row itself (P0-03): a win extends
           // the current streak, a loss or a draw ends it. Elo, the outcome and the counters are unchanged.
@@ -202,7 +237,19 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             streakBreaker = sb.coins;
           }
           if (!p.abandoned) await countPlay(tx, cfg, p.userId, endedAt);
-          const rank = ranked.find((x) => x.userId === p.userId)!.rank;
+          const bonus =
+            registered && track && earnsMedals(p, other)
+              ? await rankedGrant(
+                  tx,
+                  track,
+                  p.userId,
+                  other.userId,
+                  dayKey(endedAt, cfg.global.rewardTimezone),
+                  req.matchId,
+                  out,
+                )
+              : null;
+          const rank = out === 'LOSS' ? 2 : 1; // a leaver ranks second even when ahead on points
           await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded
                      , rating_before, rating_after, rating_delta)
                    VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, ${out}, ${p.abandoned}, ${rewardable}, ${granted}, ${xp.granted}
@@ -228,7 +275,9 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             ratingBefore: before,
             ratingAfter: after,
             delta,
+            ratingParts: parts,
             coins: granted,
+            ...(bonus ? { bonus } : {}),
             xp: xp.granted,
             ...(streakBreaker ? { streakBreaker, opponentStreak: streakBefore.get(other.userId) ?? 0 } : {}),
             ...(awardsUnlocked.length ? { awardsUnlocked } : {}),
@@ -258,6 +307,8 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         (p) => completed && !p.abandoned && registered.has(p.userId) && p.validSubmissions >= minValid,
       );
       const dk = dayKey(endedAt, cfg.global.rewardTimezone);
+      // a shared first place is a draw: nobody takes the win bonus
+      const tiedFirst = ranked.filter((x) => x.rank === 1).length > 1;
       for (const p of req.players) {
         const rank = ranked.find((x) => x.userId === p.userId)!.rank;
         let coins = 0;
@@ -274,7 +325,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
             coins = await awardMatchCoins(tx, cfg, {
               userId: p.userId,
               matchId: req.matchId,
-              amount: cfg.rewards.friendMatch,
+              amount: rank === 1 && !tiedFirst ? cfg.rewards.friendWin : cfg.rewards.friendMatch,
               counter: 'friend_coins',
               cap: cfg.rewards.friendDailyCap,
               endedAt,

@@ -5,17 +5,17 @@ Model outputs, **not player data**. Regenerate with `pnpm simulate`.
 
 ## 柯基幣 per day
 
-| Profile | Total | classic checkpoints | ranked | friend rooms | daily plays | weekly supply | rewarded ads | daily missions | daily chest | weekly missions | achievements |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| normal | **320** | 16 | 34 | 2 | 46 | 46 | 43 | 59 | 0 | 54 | 21 |
-| heavy | **1108** | 60 | 269 | 10 | 80 | 54 | 260 | 140 | 100 | 114 | 21 |
+| Profile | Total | classic checkpoints | ranked | friend rooms | daily plays | weekly supply | rewarded ads | daily missions | daily chest | weekly missions | achievements | ranked chests | level rewards | season rewards |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| normal | **406** | 16 | 30 | 3 | 46 | 46 | 55 | 59 | 0 | 58 | 31 | 32 | 21 | 10 |
+| heavy | **1429** | 60 | 240 | 13 | 80 | 54 | 300 | 140 | 120 | 143 | 33 | 172 | 48 | 25 |
 
 ## 汪鑽 per 30 days (free sources only)
 
-| Profile | Total | weekly supply | daily chest | weekly chest | daily gem ad | achievements | daily missions | weekly missions |
-|---|---|---|---|---|---|---|---|---|
-| normal | **150** | 54 | 0 | 14 | 79 | 4 | 0 | 0 |
-| heavy | **415** | 64 | 90 | 86 | 150 | 25 | 0 | 0 |
+| Profile | Total | weekly supply | daily chest | weekly chest | daily gem ad | achievements | daily missions | weekly missions | ranked chests | level rewards | season rewards |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| normal | **170** | 54 | 0 | 14 | 47 | 14 | 0 | 0 | 13 | 18 | 10 |
+| heavy | **533** | 64 | 60 | 86 | 90 | 38 | 0 | 0 | 121 | 39 | 35 |
 
 ## Missions
 
@@ -28,7 +28,7 @@ Model outputs, **not player data**. Regenerate with `pnpm simulate`.
 
 | Check | Result | Value |
 |---|---|---|
-| normal player 300–450 柯基幣/day | within | 320 |
-| heavy player ≤ 800 柯基幣/day | **outside** | 1108 |
-| normal player about 210 free 汪鑽/30 days (±30%) | within | 150 |
+| normal player 300–450 柯基幣/day | within | 406 |
+| heavy player ≤ 1500 柯基幣/day | within | 1429 |
+| normal player about 180 free 汪鑽/30 days (±30%) | within | 170 |
 

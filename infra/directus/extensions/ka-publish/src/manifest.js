@@ -64,7 +64,6 @@ function shopEntries(cms, now) {
         availableTo,
         isDefault: !!s.is_default,
         bundleItems: s.bundle_items ?? [],
-        themeManifest: s.theme_manifest ?? undefined,
         // operations-ready (API migration 0060): sent only when set, so older manifests keep their hash
         unlockOnly: s.unlock_only === true ? true : undefined,
         acquisition: Array.isArray(s.acquisition) && s.acquisition.length ? s.acquisition : undefined,
@@ -87,6 +86,15 @@ function shopEntries(cms, now) {
   return { items, cosmeticAssets };
 }
 const clean = (o) => JSON.parse(JSON.stringify(o)); // drops undefined
+function groupBy(rows, field) {
+  const out = new Map();
+  for (const r of rows) {
+    const list = out.get(r[field]);
+    if (list) list.push(r);
+    else out.set(r[field], [r]);
+  }
+  return out;
+}
 
 export const QUESTION_ORIGINS = ['HUMAN', 'AI_DRAFT', 'PLACEHOLDER'];
 
@@ -109,6 +117,9 @@ export const AI_AUTO_REVIEWER = 'AI 自動上架';
 
 /** ADR 0038: the AI-questions switch as the CMS config overrides hold it (cfg = {group: overrides}); default off. */
 export const aiQuestionsLive = (cfg) => cfg?.flags?.aiQuestionsLive === true;
+
+/** ADR 0039: whether approved AI multiple-choice questions may be ranked; never without aiQuestionsLive. On unless switched off. */
+export const aiQuestionsRanked = (cfg) => aiQuestionsLive(cfg) && cfg?.flags?.aiQuestionsRanked !== false;
 
 /**
  * Questions a release may carry: approved HUMAN ones, plus approved AI_DRAFT ones while the switch is on, so turning
@@ -223,9 +234,14 @@ export function buildManifest(cms, release) {
   const usedMedia = new Map();
   const variantIdMap = new Map(); // cms variant id → derived immutable variant id
   const questions = [];
+  const aiRanked = aiQuestionsRanked(cms.cfg);
+  // indexed once: a bank of 10,000 questions has 40,000 options, and scanning them per question takes minutes
+  const promptsOf = groupBy(cms.prompts, 'question');
+  const variantsOf = groupBy(cms.variants, 'question');
+  const optionsOf = groupBy(cms.options, 'variant');
   for (const q of approvedQ) {
-    const prompts = cms.prompts.filter((p) => p.question === q.id);
-    const variants = cms.variants.filter((v) => v.question === q.id);
+    const prompts = promptsOf.get(q.id) ?? [];
+    const variants = variantsOf.get(q.id) ?? [];
     if (!prompts.length || !variants.length) continue;
     // Version identity (KI-REV-01, ADR 0017): the question version id is derived from the WHOLE playable content
     // (prompts, answer keys, aliases, explanation, source…), and every child id is scoped to that version id. Any
@@ -245,9 +261,7 @@ export function buildManifest(cms, release) {
       };
     });
     const rawVariants = variants.map((v) => {
-      const opts = cms.options
-        .filter((o) => o.variant === v.id)
-        .sort((a, b) => a.option_key.localeCompare(b.option_key));
+      const opts = (optionsOf.get(v.id) ?? []).sort((a, b) => a.option_key.localeCompare(b.option_key));
       const key =
         v.answer_mode === 'MULTIPLE_CHOICE'
           ? { options: opts.map((o) => ({ id: o.option_key, text: o.text, correct: !!o.correct })) }
@@ -265,7 +279,14 @@ export function buildManifest(cms, release) {
       return {
         cmsId: v.id,
         prompt: v.prompt,
-        body: { answerMode: v.answer_mode, difficulty: v.difficulty, rankedEligible: !!v.ranked_eligible, ...key },
+        body: {
+          answerMode: v.answer_mode,
+          difficulty: v.difficulty,
+          rankedEligible:
+            !!v.ranked_eligible &&
+            ((q.origin ?? 'HUMAN') === 'HUMAN' || (aiRanked && v.answer_mode === 'MULTIPLE_CHOICE')),
+          ...key,
+        },
       };
     });
     const content = clean({

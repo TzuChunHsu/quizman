@@ -29,7 +29,6 @@ describe('fitting room', () => {
     ['nameplate', 'identity'],
     ['title', 'identity'],
     ['profile_background', 'profile'],
-    ['home_theme', 'home'],
     ['battle_background', 'battle'],
     ['vs_banner', 'versus'],
     ['answer_effect', 'answer'],

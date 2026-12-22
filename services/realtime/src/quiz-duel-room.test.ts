@@ -2,6 +2,7 @@ import { DEFAULT_CONFIG, type ClientMessage, type GameConfig } from '@ka/shared'
 import { seededRng } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
+  RANKED_INTRO_MS,
   createRoomState,
   duelAnswer,
   duelTopicsLoaded,
@@ -100,7 +101,7 @@ const skipMsg = (rev: number): Extract<ClientMessage, { type: 'DUEL_SKIP' }> => 
 
 /** Runs the countdown and the opening hand-over; returns the room with the first turn running. */
 function firstTurn(s: RoomState): { s: RoomState; now: number } {
-  let now = cfg.room.countdownMs;
+  let now = RANKED_INTRO_MS;
   s = tick(cfg, s, now).state;
   expect(s.phase).toBe('DUEL');
   now += cfg.quizDuel.handoffMs;

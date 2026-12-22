@@ -267,6 +267,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
     finishReason: run.finish_reason,
     startedAt: run.started_at.toISOString(),
     classic: classic && {
+      format: classic.format ?? 'SURVIVAL',
       level: classic.level,
       indexInLevel: classic.indexInLevel,
       questionsPerLevel: cfg.classic.questionsPerLevel,
@@ -276,8 +277,8 @@ export function runDto(cfg: GameConfig, run: RunRow) {
       streak: classic.streak,
       levelsCleared: classic.levelsCleared,
       revivesUsed: classic.revivesUsed + (classic.adRevivesUsed ?? 0),
-      /** in-level progress is shown separately and never added to the formal score (plan §19.4) */
       levelProgressCorrect: classic.levelCorrect ?? 0,
+      lastPoints: classic.lastPoints ?? null,
     },
     topic: topic && {
       answered: topic.answered,
@@ -347,7 +348,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     // PURE = no revive of any kind (paid or ad): only PURE runs reach the public classic board
     const pure = isPureRun(s);
     const revives = s.revivesUsed + (s.adRevivesUsed ?? 0);
-    for (const kind of pure ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
+    for (const kind of s.format === 'TEN' ? [] : pure ? (['ANY', 'PURE'] as const) : (['ANY'] as const)) {
       const write = await tx`
         INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
         VALUES (${run.user_id}, 'CLASSIC', ${run.answer_mode}, ${run.ruleset}, ${kind}, ${s.score}, ${s.levelsCleared}, ${revives}, ${run.run_id}, ${new Date(now)})
@@ -367,6 +368,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     }
     out.score = s.score;
     out.pure = pure;
+    if (s.earnedXp) out.xp = s.earnedXp;
+    if (s.earnedItems?.length) out.items = s.earnedItems;
   } else {
     const t = run.engine_state as TopicEngineState;
     const completed = t.answered === t.questionCount;
@@ -485,8 +488,9 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       mode: run.mode,
       answerMode: run.answer_mode,
       ...answered,
-      score: isClassic(run) ? run.engine_state.score : null,
-      levels: isClassic(run) ? run.engine_state.levelsCleared : null,
+      // the ten-question game keeps its own results: survival records come from survival runs only
+      score: isClassic(run) && run.engine_state.format !== 'TEN' ? run.score : null,
+      levels: isClassic(run) && run.engine_state.format !== 'TEN' ? run.levels_cleared : null,
       bestStreak: streakRow?.best ?? 0,
       playMs: (run.finished_at?.getTime() ?? now) - run.started_at.getTime(),
       missionExtras: {
@@ -526,11 +530,25 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
 }
 
 /** Apply engine events side effects (XP per cleared level, checkpoint chests). */
+function recordClassicReceipt(state: ClassicState, events: Record<string, unknown>[]) {
+  for (const e of events) {
+    if (e.type === 'LEVEL_CLEARED' && typeof e.xp === 'number') state.earnedXp = (state.earnedXp ?? 0) + e.xp;
+    const item = (e.chest as { drop?: { name?: string } } | undefined)?.drop?.name;
+    if (item) state.earnedItems = [...(state.earnedItems ?? []), item];
+  }
+}
 async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, events: ClassicEvent[], now: number) {
   const rewards: Record<string, unknown>[] = [];
   for (const e of events) {
     if (e.type === 'LEVEL_CLEARED') {
-      const income = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
+      if (e.tenCorrect !== undefined && e.tenCorrect < 3) {
+        rewards.push({ ...e, awarded: 0, xp: 0 });
+        continue;
+      }
+      const stage = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
+      const perCorrect = cfg.rewards.tenCoinsPerCorrect;
+      const income =
+        stage && e.tenCorrect !== undefined && perCorrect > 0 ? { ...stage, coins: e.tenCorrect * perCorrect } : stage;
       if (income)
         await credit(tx, run.user_id, 'coins', income.coins, {
           sourceType: 'CLASSIC_LEVEL',
@@ -591,6 +609,7 @@ async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, n
     const r = applyClassicAnswer(cfg.classic, run.engine_state, j);
     events = await applyClassicEvents(tx, cfg, run, r.events, now);
     const s = r.state;
+    recordClassicReceipt(s, events);
     const state: RunState =
       s.status === 'FINISHED' ? 'FINISHED' : s.status === 'REVIVE_OFFER' ? 'REVIVE_OFFER' : 'REVEAL';
     run = await saveRun(
@@ -602,7 +621,7 @@ async function applyJudged(tx: TxSql, cfg: GameConfig, run: RunRow, j: Judged, n
         question_index: run.question_index + 1,
         score: s.score,
         correct: s.correctAnswers,
-        levels_cleared: s.levelsCleared,
+        levels_cleared: s.format === 'TEN' ? 0 : s.levelsCleared,
         revive_deadline_at: state === 'REVIVE_OFFER' ? new Date(now + cfg.classic.revive.windowMs) : null,
         finished_at: state === 'FINISHED' ? new Date(now) : null,
         finish_reason: state === 'FINISHED' ? (s.finishReason ?? null) : null,
@@ -833,7 +852,14 @@ function soloSelectionMetric(
   };
 }
 
-export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, userId: string, quoteId: string) {
+export async function createRun(
+  tx: TxSql,
+  ctx: SoloCtx,
+  active: ActiveConfig,
+  userId: string,
+  quoteId: string,
+  format?: 'TEN' | 'SURVIVAL',
+) {
   const { now, rng } = ctx;
   const [q] = await tx<
     {
@@ -865,9 +891,15 @@ export async function createRun(tx: TxSql, ctx: SoloCtx, active: ActiveConfig, u
 
   const runId = newId();
   const ruleset = await rulesetId(q.mode === 'CLASSIC' ? 'classic' : 'topic', q.answer_mode, cfg);
+  if (format && q.mode !== 'CLASSIC') throw new ApiError('VALIDATION_FAILED', 'format requires classic');
+  if (
+    format === 'TEN' &&
+    (cfg.classic.questionsPerLevel !== 5 || cfg.classic.maxQuestions < 10 || cfg.classic.maxLevel < 2)
+  )
+    throw new ApiError('MODE_DISABLED', 'ten questions unavailable');
   const engine: ClassicState | TopicEngineState =
     q.mode === 'CLASSIC'
-      ? initClassicState(cfg.classic, q.answer_mode)
+      ? initClassicState(cfg.classic, q.answer_mode, format)
       : { answered: 0, correct: 0, questionCount: cfg.topic.questionCount, streak: 0 };
   try {
     await tx`
@@ -1152,6 +1184,7 @@ export async function revive(
     events = await applyClassicEvents(tx, cfg, run, r.events, ctx.now);
     charged = { currency: 'gems', amount: r.price };
   }
+  recordClassicReceipt(next, events);
   const finished = next.status === 'FINISHED';
   run = await saveRun(
     tx,

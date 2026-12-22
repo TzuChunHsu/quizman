@@ -17,7 +17,7 @@
  *   granted, and a refunded purchase still counts toward the limit (Owner D2).
  */
 import type { TxSql } from '@ka/db';
-import type { GameConfig } from '@ka/shared';
+import type { GameConfig, StoreProductKind } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { grantClubPass, refundClubPass } from './club';
 import { clawbackCredits, grantCredits, policyFrom } from './credits';
@@ -51,6 +51,12 @@ export interface SettlementOutcome {
 export interface SettlementOptions {
   now: number;
   config?: GameConfig;
+}
+
+/** Whether a store product's extras are on: the starter pack and the club pass have their own switches. */
+export function storeProductLive(flags: { starterPack: boolean; clubPass: boolean }, kind: StoreProductKind): boolean {
+  if (kind === 'STARTER') return flags.starterPack;
+  return kind === 'CLUB_PASS' ? flags.clubPass : true;
 }
 
 /** One lock per store transaction, so a purchase and its refund settled at the same time cannot miss each other. */
@@ -174,8 +180,8 @@ async function grantProductExtras(
 ): Promise<string | undefined> {
   const product = cfg?.shop.products.find((p) => p.productId === k.productId);
   if (!product || !cfg) return undefined;
-  if (product.kind === 'STARTER' && !cfg.flags.starterPack) return 'starter pack off: gems only';
-  if (product.kind === 'CLUB_PASS' && !cfg.flags.clubPass) return 'club pass off: gems only';
+  if (!storeProductLive(cfg.flags, product.kind))
+    return product.kind === 'STARTER' ? 'starter pack off: gems only' : 'club pass off: gems only';
 
   const [prior] = await tx`
     SELECT 1 FROM economy.store_grants WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment}`;
@@ -192,6 +198,9 @@ async function grantProductExtras(
   const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
   let passId: string | null = null;
   if (!overLimit) {
+    const bonus = { sourceType: 'IAP_BUNDLE', sourceId, transactionGroup: newId() };
+    if (product.bonusGems > 0) await credit(tx, k.userId, 'gems', product.bonusGems, bonus);
+    if (product.coins > 0) await credit(tx, k.userId, 'coins', product.coins, bonus);
     if (product.credits > 0)
       await grantCredits(
         tx,
@@ -207,29 +216,41 @@ async function grantProductExtras(
       passId = (await grantClubPass(tx, k.userId, sourceId, product.passDays, k.now)).passId;
   }
   await tx`
-    INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, credits, item_ids, pass_id, over_limit)
+    INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, gems, coins, credits, item_ids, pass_id, over_limit)
     VALUES (${k.platform}, ${k.txId}, ${k.environment}, ${k.userId}, ${k.productId}, ${product.kind},
-            ${overLimit ? 0 : product.credits}, ${overLimit ? [] : product.itemIds}, ${passId}, ${overLimit})`;
+            ${overLimit ? 0 : product.bonusGems}, ${overLimit ? 0 : product.coins}, ${overLimit ? 0 : product.credits}, ${overLimit ? [] : product.itemIds}, ${passId}, ${overLimit})`;
   return overLimit ? 'over purchase limit: gems only' : undefined;
 }
 
-/** Undo what grantProductExtras gave: 靈感 back (never below zero), the pass ends, gems claimed from it reversed. */
+/** Undo what grantProductExtras gave: bonus 汪鑽 and 柯基幣 back (a shortfall becomes debt), 靈感 back (never below zero), the pass ends, gems claimed from it reversed. */
 async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: GrantKey): Promise<void> {
-  const [g] = await tx<{ credits: number; pass_id: string | null; reversed_at: Date | null }[]>`
-    SELECT credits, pass_id, reversed_at FROM economy.store_grants
+  const [g] = await tx<
+    { gems: number; coins: number; credits: number; pass_id: string | null; reversed_at: Date | null }[]
+  >`
+    SELECT gems, coins, credits, pass_id, reversed_at FROM economy.store_grants
     WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment} FOR UPDATE`;
   if (!g || g.reversed_at) return;
   const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
+  for (const [currency, amount] of [
+    ['gems', Number(g.gems)],
+    ['coins', Number(g.coins)],
+  ] as const)
+    if (amount > 0)
+      await reverseWithDebt(tx, k.userId, currency, amount, {
+        sourceType: 'IAP_BUNDLE_REFUND',
+        sourceId,
+        transactionGroup: newId(),
+      });
   if (g.credits > 0 && cfg)
     await clawbackCredits(tx, k.userId, policyFrom(cfg), { sourceType: 'IAP_BUNDLE', sourceId }, k.now);
   if (g.pass_id) {
     await refundClubPass(tx, g.pass_id, k.now);
-    const [daily] = await tx<{ total: string | null }[]>`
-      SELECT sum(delta)::text AS total FROM economy.ledger
-      WHERE user_id = ${k.userId} AND currency = 'gems' AND source_type = 'PASS_DAILY' AND source_id LIKE ${`${g.pass_id}:%`}`;
-    const claimed = Number(daily?.total ?? 0);
-    if (claimed > 0)
-      await reverseWithDebt(tx, k.userId, 'gems', claimed, {
+    const daily = await tx<{ currency: 'gems' | 'coins'; total: string }[]>`
+      SELECT currency, sum(delta)::text AS total FROM economy.ledger
+      WHERE user_id = ${k.userId} AND source_type = 'PASS_DAILY' AND source_id LIKE ${`${g.pass_id}:%`}
+      GROUP BY currency`;
+    for (const d of daily)
+      await reverseWithDebt(tx, k.userId, d.currency, Number(d.total), {
         sourceType: 'PASS_REFUND',
         sourceId,
         transactionGroup: newId(),

@@ -9,8 +9,9 @@ import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
-import { isRoomCode, normalizeRoomCode, playerSteps, secondsText } from '../src/lib/room.logic';
+import { activeRunOf, api, errorText } from '../src/lib/api';
+import { playableModes, type TopicCatalog } from '../src/lib/topics.logic';
+import { isRoomCode, normalizeRoomCode, playerSteps, searchRoomTopics, secondsText } from '../src/lib/room.logic';
 import {
   outcomeHint,
   outcomeLabel,
@@ -42,7 +43,7 @@ export default function Room() {
   const topics = useQuery({
     enabled,
     queryKey: ['topics'],
-    queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
+    queryFn: () => api<TopicCatalog>('/v1/topics'),
   });
   // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
   // disabled catalog leaves the quiz room form exactly as it was.
@@ -82,7 +83,13 @@ export default function Room() {
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
-  const [topicIds, setTopicIds] = useState<string[]>([]);
+  const [topicQuery, setTopicQuery] = useState('');
+  const [pickedIds, setTopicIds] = useState<string[]>([]);
+  const eligible = (topics.data?.topics ?? []).filter((t) =>
+    (t.supportedAnswerModes ?? playableModes(t)).includes(duelRoom ? 'TEXT_ENTRY' : mode),
+  );
+  const found = searchRoomTopics(eligible, topicQuery).filter((t) => !pickedIds.includes(t.topicId));
+  const topicIds = pickedIds.filter((id) => eligible.some((t) => t.topicId === id));
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
     opts.allowedQuestionCounts.includes(10) ? 10 : (opts.allowedQuestionCounts[0] ?? 10),
   );
@@ -90,6 +97,7 @@ export default function Room() {
   const seats = playerSteps(opts.maxPlayers);
   const [maxPlayers, setMaxPlayers] = useState<number>(seats.includes(8) ? 8 : (seats[seats.length - 1] ?? 2));
   const [code, setCode] = useState('');
+  const [resume, setResume] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const pending = useRef(false);
   const [busy, setBusy] = useState<'join' | 'create' | null>(null);
@@ -140,6 +148,7 @@ export default function Room() {
       });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
+      setResume(activeRunOf(e));
       setErr(errorText(e));
     } finally {
       pending.current = false;
@@ -159,6 +168,7 @@ export default function Room() {
       setTicket({ kind: 'ROOM', roomId: r.roomId, url: r.ws.url, ticket: r.ws.ticket });
       router.push(`/match/${r.roomId}`);
     } catch (e) {
+      setResume(activeRunOf(e));
       setErr(errorText(e));
     } finally {
       pending.current = false;
@@ -168,18 +178,18 @@ export default function Room() {
 
   if (!enabled)
     return (
-      <Screen>
+      <Screen onClose={() => router.dismissTo('/battle')}>
         <Banner kind="info" text="好友房暫停開放，請稍後再試。" />
       </Screen>
     );
   return (
     <Screen
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
         <Button
           label={
             survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : duelRoom ? '開極限攻防房' : '開房'
           }
-          icon="door"
           busy={busy === 'create'}
           disabled={
             busy !== null ||
@@ -189,7 +199,13 @@ export default function Room() {
         />
       }
     >
-      {err && <Banner kind="error" text={err} />}
+      {err && (
+        <Banner
+          kind="error"
+          text={err}
+          action={resume ? { label: '回到未完成的挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
+        />
+      )}
 
       <SectionTitle>有房號？直接進去</SectionTitle>
       <View style={styles.join}>
@@ -199,7 +215,7 @@ export default function Room() {
           autoCapitalize="characters"
           autoCorrect={false}
           autoComplete="off"
-          maxLength={6}
+          maxLength={32}
           placeholder="6 碼房號"
           placeholderTextColor={palette.inkSoft}
           accessibilityLabel="房號，6 碼英文和數字"
@@ -352,22 +368,50 @@ export default function Room() {
           <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
             出題範圍
           </SectionTitle>
+          <View style={styles.search}>
+            <TextInput
+              value={topicQuery}
+              onChangeText={setTopicQuery}
+              placeholder="搜尋主題"
+              placeholderTextColor={palette.inkSoft}
+              accessibilityLabel="搜尋主題"
+              autoCorrect={false}
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+            {topicQuery ? (
+              <Button label="清除" kind="quiet" onPress={() => setTopicQuery('')} style={{ alignSelf: 'center' }} />
+            ) : null}
+          </View>
+          {topicIds.length ? (
+            <View style={styles.chips} accessibilityLabel="已選主題">
+              {topicIds.map((id) => (
+                <Chip
+                  key={id}
+                  label={`${eligible.find((t) => t.topicId === id)?.name ?? id}　✕`}
+                  selected
+                  onPress={() => setTopicIds(topicIds.filter((x) => x !== id))}
+                />
+              ))}
+            </View>
+          ) : null}
           <Body muted small>
-            可以選好幾科，題目會從這些主題混合出。
+            {topics.isLoading
+              ? '正在載入主題…'
+              : eligible.length
+                ? found.length
+                  ? '點一下加入，可以混合多個主題。'
+                  : `找不到「${topicQuery.trim()}」，換個字試試。`
+                : '目前沒有支援這種作答方式的主題，請切換模式。'}
           </Body>
           <View style={styles.chips}>
-            {topics.data?.topics.map((t) => {
-              const on = topicIds.includes(t.topicId);
+            {found.map((t) => {
               return (
                 <Chip
                   key={t.topicId}
                   label={t.name}
-                  selected={on}
-                  onPress={() =>
-                    setTopicIds((ids) =>
-                      on ? ids.filter((x) => x !== t.topicId) : ids.length >= MAX_TOPICS ? ids : [...ids, t.topicId],
-                    )
-                  }
+                  selected={false}
+                  onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
                 />
               );
             })}
@@ -388,6 +432,7 @@ const useStyles = makeThemedStyles((palette) =>
     join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
     code: {
       flex: 1,
+      minWidth: 0,
       minHeight: 56,
       borderWidth: 2,
       borderColor: palette.navy,
@@ -398,7 +443,7 @@ const useStyles = makeThemedStyles((palette) =>
       color: palette.navy,
       fontSize: font.lead,
     },
-    codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 8 },
+    codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 5 },
     panel: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,
@@ -409,6 +454,18 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.md,
     },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    search: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    searchInput: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: '#506A92',
+      backgroundColor: '#0A1322',
+      paddingHorizontal: space.md,
+      color: palette.ink,
+      fontSize: font.body,
+    },
     count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
   }),
 );

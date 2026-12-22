@@ -5,7 +5,6 @@ describe('mobile navigation shell', () => {
   it('keeps the tab bar in achievements and ordinary menus', () => {
     expect(showAppTabs(['achievements'], false)).toBe(true);
     expect(showAppTabs(['settings'], false)).toBe(true);
-    expect(showAppTabs(['topic', '[topicId]'], false)).toBe(true);
     expect(showAppTabs(['(tabs)', 'profile'], false)).toBe(true);
   });
 
@@ -13,7 +12,8 @@ describe('mobile navigation shell', () => {
     expect(showAppTabs(['run', '[runId]'], false)).toBe(false);
     expect(showAppTabs(['match', '[roomId]'], false)).toBe(false);
     expect(showAppTabs(['(tabs)', 'index'], true)).toBe(false);
-    expect(showAppTabs(['ranked'], true)).toBe(false);
+    for (const route of ['classic', 'ranked', 'room', 'topic', 'tutorial'])
+      expect(showAppTabs([route], false)).toBe(false);
     expect(showAppTabs(['welcome'], false)).toBe(false);
   });
 

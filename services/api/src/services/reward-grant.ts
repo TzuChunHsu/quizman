@@ -20,13 +20,13 @@ export const REWARD_ITEM_TYPES = [
   'frame',
   'nameplate',
   'title',
-  'home_theme',
   'emote_pack',
   'profile_background',
   'battle_background',
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
   'bundle',
 ];
 

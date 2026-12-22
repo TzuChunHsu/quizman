@@ -42,7 +42,8 @@ export interface DevShopItem {
   sort: number;
   isDefault: boolean;
   bundleItems: string[];
-  assetVersionId: string;
+  /** absent for art bundled with the app */
+  assetVersionId?: string;
 }
 
 export interface DevTopicCover {

@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+
 import { useFocusEffect, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import {
   createContext,
@@ -18,6 +20,7 @@ import { useTextScale } from '../state/text-scale';
 import { useUpdateGate } from '../state/update-gate';
 import { DISPLAY_FONT } from '../theme';
 import { stageChrome as ink } from '../lib/stage-chrome';
+import { tapFeedback } from '../lib/tap';
 
 const TabBlockers = createContext<Dispatch<SetStateAction<ReadonlySet<symbol>>> | null>(null);
 const TabSafeArea = createContext(false);
@@ -85,7 +88,14 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
           {visible && (
             <View
               accessibilityRole="tablist"
-              style={[styles.bar, { backgroundColor: ink.panel, borderColor: ink.seam, paddingBottom: insets.bottom }]}
+              style={[
+                styles.bar,
+                {
+                  backgroundColor: ink.panel,
+                  borderColor: ink.seam,
+                  paddingBottom: insets.bottom,
+                },
+              ]}
             >
               {APP_TABS.map((tab) => {
                 const active = tab.name === selected;
@@ -96,6 +106,7 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     accessibilityLabel={tab.label}
                     accessibilityState={{ selected: active }}
                     aria-selected={active}
+                    onPressIn={tapFeedback}
                     onPress={() => {
                       if (onTabRoot) {
                         if (!active) router.navigate(tab.href);
@@ -108,6 +119,20 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
                   >
                     <View pointerEvents="none" style={[styles.pill, active && styles.pillActive]}>
+                      <Image
+                        source={
+                          {
+                            index: require('../../assets/r4/nav-home.webp'),
+                            topics: require('../../assets/r4/nav-topics.webp'),
+                            battle: require('../../assets/r4/nav-battle.webp'),
+                            shop: require('../../assets/r4/nav-shop.webp'),
+                            profile: require('../../assets/r4/nav-profile.webp'),
+                          }[tab.name]
+                        }
+                        accessible={false}
+                        contentFit="contain"
+                        style={{ width: active ? 38 : 30, height: active ? 38 : 30, opacity: active ? 1 : 0.7 }}
+                      />
                       <Text
                         allowFontScaling={false}
                         numberOfLines={1}
@@ -132,18 +157,19 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
-  tab: { flex: 1, minWidth: 0, minHeight: 49, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
-  tabPressed: { opacity: 0.82 },
-  pill: {
-    maxWidth: '100%',
-    minHeight: 32,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'transparent',
+  bar: { flexDirection: 'row', borderTopWidth: 2, paddingHorizontal: 4 },
+  tab: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 1 },
+  tabPressed: { transform: [{ translateY: 2 }] },
+  pill: { maxWidth: '100%', minHeight: 54, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center' },
+  // the selected place lifts out of the bar
+  pillActive: {
+    marginTop: -14,
+    marginBottom: 2,
+    minHeight: 64,
+    minWidth: 66,
+    backgroundColor: '#2B4470',
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: '#FFC93C',
   },
-  pillActive: { backgroundColor: 'rgba(229, 196, 131, 0.16)', borderColor: ink.seam },
 });

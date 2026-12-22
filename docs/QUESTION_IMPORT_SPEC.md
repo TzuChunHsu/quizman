@@ -26,6 +26,12 @@ question becomes publishable only after a named reviewer approves it in Directus
    `verified_at` and `reviewer`. A fact family name maps to the same id on every import. A reviewer fact-checks each
    row, fills in `verified_at` and `reviewer` (the CMS refuses approval without both), and approves it. High-risk
    changes need a second person.
+   A whole bank (ADR 0039): only the Owner may choose a CSV file in `csv_file`. It is checked in parts of 400 rows and
+   approved as it goes in; `ranked_mc` opens the readable choice questions (question up to 70 characters, options up to 16) to ranked play, `retire_existing` takes the questions that were live off sale without deleting them, and
+   `launch_catalog` approves every finished shop item, store product, achievement and mission and turns on their
+   features. Importing the same file again adds nothing.
+   Length advice: options up to 16 characters fit one line and up to 32 fit two; the match screen keeps four full-width
+   rows for every question, so longer ones only get smaller type.
 5. The CMS hook builds a signed manifest from **approved** rows only; the API validates it again before it can
    become the active release.
 

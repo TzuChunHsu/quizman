@@ -38,9 +38,9 @@ describe('honour card summary', () => {
 
 describe('report card stamp', () => {
   it('uses real stars for topic runs', () => {
-    expect(resultStamp({ isTopic: true, stars: 3 })).toBe('三星');
-    expect(resultStamp({ isTopic: true, stars: 2 })).toBe('二星');
-    expect(resultStamp({ isTopic: true, stars: 1 })).toBe('一星');
+    expect(resultStamp({ isTopic: true, stars: 3 })).toBe('無懈可擊');
+    expect(resultStamp({ isTopic: true, stars: 2 })).toBe('表現亮眼');
+    expect(resultStamp({ isTopic: true, stars: 1 })).toBe('穩穩過關');
     expect(resultStamp({ isTopic: true, stars: 0 })).toBe('再挑戰');
     expect(resultStamp({ isTopic: true, stars: null })).toBe('再挑戰');
   });

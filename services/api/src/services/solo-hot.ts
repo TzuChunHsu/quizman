@@ -622,13 +622,14 @@ async function writeAnswer(
     for (const e of r.events) {
       if (e.type === 'LIFE_LOST') events.push(e);
       else if (e.type === 'LEVEL_CLEARED') {
-        if (cfg.rewards.classicV2) return null;
+        if (cfg.rewards.classicV2 || r.state.format === 'TEN') return null;
         // grantXp() for this level, when it needs no level-up grant, milestone or checkpoint
         if (dayKey(now, cfg.global.rewardTimezone) !== xpDay || !hotXp || e.level !== run.engine_state.level)
           return null;
         const x = planXp(cfg, hotXp, run.run_id, e.level, xpDay);
         if (!x) return null;
         xpWrite = x.write;
+        r.state.earnedXp = (r.state.earnedXp ?? 0) + x.granted;
         events.push({ type: 'LEVEL_CLEARED', level: e.level, levelScore: e.levelScore, xp: x.granted });
       } else return null; // checkpoint chest, revive offer or finish: locked path
     }
@@ -638,7 +639,7 @@ async function writeAnswer(
       question_index: run.question_index + 1,
       score: r.state.score,
       correct: r.state.correctAnswers,
-      levels_cleared: r.state.levelsCleared,
+      levels_cleared: r.state.format === 'TEN' ? 0 : r.state.levelsCleared,
       revive_deadline_at: null,
       finished_at: null,
       finish_reason: null,

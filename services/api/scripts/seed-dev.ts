@@ -57,9 +57,7 @@ const LOCAL_FLAGS = {
   opponentCosmetics: true,
   accountCenter: true,
   categorySurvival: true,
-  dynamicHomeThemes: true,
   cosmeticCollections: true,
-  dynamicLoadingThemes: true,
   ...(cosmeticDir ? { cosmeticAssets: true } : {}),
 };
 const config = {

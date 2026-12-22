@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   canSendDuelAnswer,
-  clockText,
-  DUEL_MIN_IMAGE,
   duelEventLine,
-  duelImageHeight,
   duelResultText,
-  keyboardOverlap,
   legTopicText,
   parseDuelLegs,
   parseDuelTopics,
   parseDuelUpdate,
   runningDeadline,
+  isSpokenSkip,
   spokenAnswer,
 } from './duel.logic';
 
@@ -54,13 +51,6 @@ describe('duel view', () => {
     const v = parseDuelUpdate(payload)!.view;
     expect(runningDeadline(v, A)).toBe(65_000);
     expect(runningDeadline(v, B)).toBeNull();
-  });
-
-  it('formats clocks with tenths under ten seconds', () => {
-    expect(clockText(60_000)).toBe('1:00');
-    expect(clockText(58_200)).toBe('0:59');
-    expect(clockText(5_430)).toBe('0:05.4');
-    expect(clockText(-5)).toBe('0:00.0');
   });
 
   it('writes ticker lines from my point of view, with answers only once revealed', () => {
@@ -111,7 +101,27 @@ it('restores the server coin and animation window after reconnect', () => {
   });
 });
 
-describe('ranked topic pick and image-first layout (ADR 0037)', () => {
+describe('skipping by voice', () => {
+  it('takes 「pass」 and 「跳過」 on their own, never an answer that contains them', () => {
+    for (const t of [
+      'pass',
+      'Pass!',
+      'ＰＡＳＳ',
+      '跳過',
+      '跳過。',
+      '我要跳過',
+      '跳過這題',
+      'pass 掉',
+      '下一題',
+      '跳过',
+    ])
+      expect(isSpokenSkip(t), t).toBe(true);
+    for (const t of ['', '跳過柵欄', 'passport', 'compass', '過', '跳', '我不想跳過'])
+      expect(isSpokenSkip(t), t).toBe(false);
+  });
+});
+
+describe('ranked topic pick and voice (ADR 0037)', () => {
   it('parses the topic pick and counts down from the time the server sent', () => {
     const p = parseDuelTopics(
       {
@@ -141,19 +151,6 @@ describe('ranked topic pick and image-first layout (ADR 0037)', () => {
     expect(legTopicText(legs, 1, 'me', name)).toBe('國旗（小明選的）');
     expect(legTopicText(legs, 2, 'me', name)).toBe('地標（隨機抽出）');
     expect(legTopicText([], 0, 'me', name)).toBeNull();
-  });
-
-  it('gives the picture what is left above the keyboard, never less than the minimum', () => {
-    const base = { stageHeight: 760, boardHeight: 120, promptHeight: 24, answerHeight: 110, gaps: 36 };
-    expect(duelImageHeight({ ...base, keyboardOverlap: 0 })).toBe(470);
-    expect(duelImageHeight({ ...base, keyboardOverlap: 300 })).toBe(170);
-    expect(duelImageHeight({ ...base, keyboardOverlap: 600 })).toBe(DUEL_MIN_IMAGE);
-  });
-
-  it('measures how much of the stage the keyboard covers', () => {
-    expect(keyboardOverlap(100, 700, null)).toBe(0);
-    expect(keyboardOverlap(100, 700, 500)).toBe(300);
-    expect(keyboardOverlap(100, 700, 900)).toBe(0); // the window already shrank above the keyboard
   });
 
   it('turns a spoken transcript into a typed answer', () => {

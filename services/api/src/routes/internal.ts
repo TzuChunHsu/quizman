@@ -26,6 +26,7 @@ import {
   uuid,
   verifySignedRequest,
 } from '@ka/shared';
+import { decideReport, reportDetails } from '../services/question-reports';
 import { checkDraftCsv } from '@ka/question-bank';
 import { z } from 'zod';
 import { appleSelfTest } from '../services/apple/verifier';
@@ -166,6 +167,11 @@ async function revocationStorage(d: Deps, versionId: string, actor: string) {
   }
 }
 
+/** A release manifest is up to 26 MB of text; once it is parsed the request must not keep it (128 MB per Worker). */
+function dropBodyText(c: Context<AppEnv>) {
+  c.req.bodyCache = {};
+}
+
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -178,9 +184,17 @@ export function internalRoutes() {
       : d.secrets.serviceSigning;
     const ts = Number(c.req.header('X-KA-Timestamp'));
     const sig = c.req.header('X-KA-Signature') ?? '';
-    const text = c.req.method === 'GET' ? '' : await c.req.text();
-    if (!secret || !(await verifySignedRequest(secret, c.req.method, path, text, ts, sig, d.now())))
-      throw new ApiError('SIGNATURE_INVALID', 'invalid service signature');
+    const signed = async () =>
+      verifySignedRequest(
+        secret!,
+        c.req.method,
+        path,
+        c.req.method === 'GET' ? '' : await c.req.text(),
+        ts,
+        sig,
+        d.now(),
+      );
+    if (!secret || !(await signed())) throw new ApiError('SIGNATURE_INVALID', 'invalid service signature');
     await next();
   });
 
@@ -192,6 +206,7 @@ export function internalRoutes() {
   r.post('/releases/validate', async (c) => {
     const d = c.get('deps');
     const raw = await body(c, z.object({ manifest: z.unknown() }));
+    dropBodyText(c);
     const m = PreviewManifestZ.safeParse(raw.manifest);
     if (!m.success)
       return ok(c, {
@@ -231,6 +246,7 @@ export function internalRoutes() {
         actor: z.string().min(1).max(64),
       }),
     );
+    dropBodyText(c);
     const res = await publish(d.sql, raw, {
       poolGate: gate(d.environment, undefined, d.poolGate),
       reuseContentBanks: d.reuseContentBanks,
@@ -629,6 +645,28 @@ export function internalRoutes() {
   });
 
   // the CMS reports the cursor its pull stored up to; acknowledged rows are deleted 14 days later (DBL-06)
+  // ------------------------------------------------------------ question reports (CMS 錯題回報)
+  r.post('/ops/question-reports', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ ids: z.array(uuid).max(500) }));
+    return ok(c, { rows: await reportDetails(d.sql, req.ids) });
+  });
+  r.post('/ops/question-reports/:reportId/decide', async (c) => {
+    const d = c.get('deps');
+    const id = uuid.safeParse(c.req.param('reportId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid report id');
+    const req = await body(
+      c,
+      z.strictObject({
+        decision: z.enum(['VALID', 'INVALID']),
+        staffId: uuid,
+        reply: z.string().trim().max(500).optional(),
+      }),
+    );
+    const { config } = await loadActiveConfig(d.sql, d.now());
+    return ok(c, await decideReport(d.sql, config, id.data, req, d.now()));
+  });
+
   r.post('/ops/projection/ack', async (c) => {
     const d = c.get('deps');
     const req = await body(

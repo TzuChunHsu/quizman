@@ -1,4 +1,11 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
+import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
+import { bankReport, importBank } from './bulk-import.js';
+import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, relabelShop } from './launch.js';
+import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
+import { BUNDLED_ART } from './bundled-art.js';
+import { answerPreview, promptPreview } from './question-editor.js';
+import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
 import { checkSurvivalDraft } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
@@ -456,6 +463,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const imports = await svc('ka_question_imports');
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
+    if (payload?.csv_file || payload?.launch_catalog) return importBankFile(key, payload, accountability, finish);
     try {
       const schema = await getSchema();
       // image questions: the pictures of the chosen folder, by file name, with the sha256 of their bytes
@@ -517,6 +525,93 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       await finish('failed', `匯入失敗，沒有建立任何題目：${e?.message ?? e}`);
     }
   });
+
+  /**
+   * ADR 0039: a whole bank from one uploaded CSV, approved on the Owner's own order. Only an administrator or the Owner
+   * can fill csv_file (no other policy lists the field). Runs after the request; the row's report shows the progress.
+   */
+  async function importBankFile(key, payload, accountability, finish) {
+    try {
+      if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
+        return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
+      if (!payload.csv_file) return await finish('imported', await launchCatalog());
+      if (!(await aiLiveNow()))
+        return await finish('failed', '請先在「設定」打開 flags.aiQuestionsLive（AI 題目可以上架），再匯入。');
+      const { stream } = await new services.AssetsService({ schema: await getSchema() }).getAsset(payload.csv_file);
+      const chunks = [];
+      for await (const c of stream) chunks.push(c);
+      const result = await importBank(
+        Buffer.concat(chunks).toString('utf8'),
+        { ranked: payload.ranked_mc === true, retireExisting: payload.retire_existing === true },
+        {
+          database,
+          topics: officialTopics,
+          check: (csv) => signedFetch(env, 'POST', '/internal/question-drafts/check', { csv }),
+          previews: { prompt: promptPreview, answer: answerPreview },
+          progress: (text) => finish('running', text),
+        },
+      );
+      const failed = result.problems.length > 0;
+      const launched = !failed && payload.launch_catalog ? `\n\n${await launchCatalog()}` : '';
+      await finish(failed ? 'failed' : 'imported', bankReport(result) + launched);
+    } catch (e) {
+      logger.error(`ka-publish bank import: ${e?.stack ?? e}`);
+      await finish(
+        'failed',
+        `匯入中斷：${String(e?.message ?? e)
+          .split(' - ')
+          .at(-1)
+          .slice(0, 300)}\n再匯入同一個檔案就會接著做，已經有的題目會自動略過。`,
+      );
+    }
+  }
+
+  /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */
+  async function launchCatalog() {
+    const schema = await getSchema();
+    const items = (c) => new ItemsService(c, { schema });
+    const all = async (c) => (schema.collections[c] ? await items(c).readByQuery({ limit: -1 }) : []);
+    const approve = async (c, ids) => {
+      for (const id of ids) await items(c).updateOne(id, { status: 'approved' });
+      return ids.length;
+    };
+    // without the schema files next to the hook the names and prices stay as they are; everything else still launches
+    const seeds = await readFile(new URL('../schema/seed-items.json', import.meta.url), 'utf8').then(
+      (t) => JSON.parse(t).items,
+      () => [],
+    );
+    const relabelled = relabelShop(
+      await all('ka_shop_items'),
+      seeds.filter((s) => s.collection === 'ka_shop_items').map((s) => s.item),
+    );
+    for (const { id, patch } of relabelled) await items('ka_shop_items').updateOne(id, patch);
+    const shopRows = await all('ka_shop_items');
+    const shop = launchShop(shopRows, new Set(BUNDLED_ART));
+    for (const id of shop.retire) await items('ka_shop_items').updateOne(id, { status: 'retired' });
+    const ready = new Set([...shopRows.filter((r) => r.status === 'approved').map((r) => r.id), ...shop.approve]);
+    const products = launchProducts(await all('ka_store_products'), ready);
+    const drafts = async (c) => (await all(c)).filter((r) => r.status === 'draft').map((r) => r.id);
+    const report = {
+      items: await approve('ka_shop_items', shop.approve),
+      relabelled: relabelled.length,
+      retired: shop.retire.length,
+      waiting: shop.waiting,
+      products: await approve('ka_store_products', products.approve),
+      productsWaiting: products.waiting.length,
+      achievements: await approve('ka_achievements', await drafts('ka_achievements')),
+      missions: await approve('ka_missions', await drafts('ka_missions')),
+      flags: [],
+    };
+    const row = (await all('ka_config')).find((r) => r.group === 'flags');
+    report.flags = LAUNCH_FLAGS.filter((f) => row?.overrides?.[f] !== true);
+    if (report.flags.length) {
+      const overrides = { ...(row?.overrides ?? {}), ...Object.fromEntries(report.flags.map((f) => [f, true])) };
+      const change_reason = 'Owner 全部上架（題目匯入頁）';
+      if (row) await items('ka_config').updateOne('flags', { overrides, change_reason });
+      else await items('ka_config').createOne({ group: 'flags', overrides, change_reason });
+    }
+    return launchReport(report);
+  }
 
   /**
    * ADR 0038: approve the AI text questions of a finished import when flags.aiQuestionsLive is on. Runs as the system
@@ -897,6 +992,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       if (row.overrides && Object.keys(row.overrides).length) cfg[row.group] = row.overrides;
     }
+    // a CMS that has not run access migration 0022 yet has no store products of its own
+    const products = await readAll('ka_store_products').catch(() => []);
+    const config = withStoreProducts(cfg, products);
     const shopItems = await readAll('ka_shop_items');
     // a CMS that has not created ka_cosmetic_assets yet has no art to send; once any item links a version, a read
     // failure stops the publish instead of sending the item without its art
@@ -915,17 +1013,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         media: await readAll('ka_media'),
         shopItems,
         cosmeticAssets,
-        skus: await readAll('ka_store_skus'),
+        skus: storeSkusOf(await readAll('ka_store_skus'), products),
         announcements: await readAll('ka_announcements'),
         offers: await readAll('ka_official_offers'),
         // operations-ready catalogs: a CMS that has not run access migration 0016 yet has none to send
         achievements: await readAll('ka_achievements').catch(() => []),
         missions: await readAll('ka_missions').catch(() => []),
-        cfg,
+        cfg: config,
       },
       { ...rel, approvals, now: Date.parse(rel.date_created) },
     );
-    return { cfg, manifest };
+    return { cfg: config, manifest };
   }
 
   // The operating mode and the staff role come from the API (the Owner's stored choice, else OPERATING_MODE on the API
@@ -1812,6 +1910,24 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     'status' in (payload ?? {}) ? run('shop item', stampRetired(keys)) : undefined,
   );
 
+  // store products: the same checks on every save, so a release never fails on a row the form accepted
+  const storeProductSave = async (payload, keys, context) => {
+    const schema = context?.schema ?? (await getSchema());
+    const products = new ItemsService('ka_store_products', { schema });
+    const known = new Set(
+      (await new ItemsService('ka_shop_items', { schema }).readByQuery({ limit: -1, fields: ['id'] })).map((r) => r.id),
+    );
+    for (const prev of keys.length ? await products.readMany(keys) : [null]) {
+      const problem = storeProductProblem(prev, { ...(prev ?? {}), ...payload }, known);
+      if (problem) throw refuse(problem);
+    }
+    return payload;
+  };
+  filter('ka_store_products.items.create', (payload, meta, context) => storeProductSave(payload, [], context));
+  filter('ka_store_products.items.update', (payload, meta, context) =>
+    storeProductSave(payload, meta?.keys ?? [], context),
+  );
+
   const cosmeticBudgets = async () =>
     (await readAll('ka_config', { group: { _eq: 'cosmetics' } }).catch(() => []))[0]?.overrides?.budgets ?? {};
   const cosmeticStore = sqlJobStore(async (sql, params) => (await database.raw(sql, params)).rows ?? []);
@@ -2162,6 +2278,51 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     for (const id of keys) await queueReport(id);
   });
 
+  // ---------------------------------------------------------------- question reports (錯題回報)
+  filter(`${REPORTS_COLLECTION}.items.update`, async (payload, meta) => {
+    if (payload?.decision === undefined) return payload;
+    const reports = await svc(REPORTS_COLLECTION);
+    for (const id of meta?.keys ?? [])
+      if ((await reports.readOne(id)).status !== 'OPEN') throw refuse('這筆回報已經處理過，不能再改結果。');
+    return payload;
+  });
+  action(`${REPORTS_COLLECTION}.items.update`, async ({ keys, payload }, { accountability }) => {
+    if (payload?.decision !== 'VALID' && payload?.decision !== 'INVALID') return;
+    const reports = await svc(REPORTS_COLLECTION);
+    const staffId = await staffIdOf(accountability);
+    for (const id of keys) {
+      const row = await reports.readOne(id);
+      const r = staffId
+        ? await signedFetch(env, 'POST', `/internal/ops/question-reports/${id}/decide`, {
+            decision: payload.decision,
+            staffId,
+            ...(row.reply?.trim() ? { reply: row.reply.trim().slice(0, 500) } : {}),
+          })
+        : { ok: false, error: { message: '這個 CMS 帳號還沒有連結員工編號' } };
+      await reports.updateOne(
+        id,
+        { result: outcomeText(r), ...(r.ok ? { status: r.data.status } : { decision: null }) },
+        { emitEvents: false },
+      );
+    }
+  });
+  async function saveReports(ids) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const r = await signedFetch(env, 'POST', '/internal/ops/question-reports', { ids: ids.slice(i, i + 200) });
+      if (!r.ok) throw new Error(`question reports: ${r.error?.message ?? r.status}`);
+      const wanted = [...new Set(r.data.rows.map((x) => x.questionId))];
+      const known = new Set(
+        wanted.length ? (await database('ka_questions').whereIn('id', wanted).select('id')).map((q) => q.id) : [],
+      );
+      const reports = await svc(REPORTS_COLLECTION);
+      for (const x of r.data.rows) {
+        const exists = await reports.readOne(x.reportId).catch(() => null);
+        if (exists) await reports.updateOne(x.reportId, reportRow(x, known), { emitEvents: false });
+        else await reports.createOne(reportRow(x, known), { emitEvents: false });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)
   schedule('*/1 * * * *', () =>
     pullProjection().catch((e) => logger.warn(`ka-publish projection pull skipped: ${e?.message ?? e}`)),
@@ -2194,6 +2355,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       after = r.data.nextCursor;
     }
+    // work rows for the question reports that have none yet; also catches one a failed read left behind
+    const open = await database('ops_reports as r')
+      .leftJoin(`${REPORTS_COLLECTION} as q`, database.raw('q.id::text = r.id'))
+      .whereNull('q.id')
+      .where('r.tombstoned', false)
+      .whereRaw(`r.payload::jsonb ->> 'targetType' = 'QUESTION'`)
+      .limit(400)
+      .pluck('r.id');
+    if (open.length) await saveReports(open);
     // Every row up to `after` is now stored here (or is a kind this projection does not keep). The API deletes rows
     // at or below the acknowledged cursor 14 days later, so acknowledge only after the writes above (DBL-06).
     if (after > 0) {

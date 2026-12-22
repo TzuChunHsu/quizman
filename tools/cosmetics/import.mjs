@@ -117,6 +117,9 @@ export function renderFor(item) {
       if (item.type === 'victory_animation') animation.skippable = a.skippable !== false;
       return { animation };
     }
+    // where the rope leaves each of the eight poses, as shares of one pose
+    case 'tug_pet':
+      return item.rope ? { rope: item.rope } : {};
     default:
       return {};
   }

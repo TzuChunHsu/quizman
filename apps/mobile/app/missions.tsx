@@ -1,3 +1,4 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * 任務 (operations-ready §3): today's three missions, this week's three, their chests, and last period's rewards
  * still waiting. The server deals the boards, counts progress and pays; each claim carries one idempotency key kept
@@ -89,9 +90,18 @@ export default function MissionsScreen() {
         if (r.gems > 0) announceGain({ txId: `${slot}:gems`, userId, kind: 'gems', amount: r.gems });
         if (r.credits > 0) announceGain({ txId: `${slot}:credits`, userId, kind: 'credits', amount: r.credits });
       }
-      setMsg({ kind: 'success', text: claimedText(r, names) });
+      keys.current.delete(slot);
+      if (!r.alreadyClaimed) showPrize(claimedText(r, names), r);
+      else setMsg({ kind: 'success', text: '已領取。' });
       await refresh();
     } catch (e) {
+      if (
+        e instanceof ApiError &&
+        ['INVALID_STATE', 'GUEST_NOT_ALLOWED', 'VALIDATION_FAILED', 'FEATURE_UNAVAILABLE'].includes(e.code)
+      ) {
+        keys.current.delete(slot);
+        void refresh();
+      }
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
       setBusy(null);

@@ -8,7 +8,7 @@ push from putting code in front of a database it does not fit, and from leaving 
 | Piece                                             | Where                                                                        |
 | ------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Last migration applied in each hosted environment | `supabase/hosted-ledger.json`                                                |
-| Migration a Worker needs                          | `quizman.requiresGameMigration` in the Worker's `package.json` (API: `0040`) |
+| Migration a Worker needs                          | `quizman.requiresGameMigration` in the Worker's `package.json` (API: `0062`) |
 | Rule                                              | `migrationProblem()` in `tools/deploy/guard.mjs`, called by `decide()`       |
 
 `deploy.mjs` refuses both `wrangler deploy` and `wrangler versions upload` when the requirement is above the ledger, or

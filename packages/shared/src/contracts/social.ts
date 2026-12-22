@@ -51,7 +51,7 @@ export const FriendCodeZ = z
     return c;
   });
 
-export const FriendRequestReqZ = z.strictObject({ code: FriendCodeZ });
+export const FriendRequestReqZ = z.union([z.strictObject({ code: FriendCodeZ }), z.strictObject({ userId: uuid })]);
 export const FriendLookupReqZ = z.strictObject({ code: FriendCodeZ });
 export const SocialSettingsReqZ = z.strictObject({
   allowRequests: z.boolean().optional(),

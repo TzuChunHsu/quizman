@@ -113,15 +113,11 @@ export function Certificate({
             >
               <View
                 style={{
-                  borderLeftWidth: 3,
-                  borderLeftColor: stampColor,
                   paddingVertical: 5,
                   paddingHorizontal: 10,
-                  backgroundColor: ink.panelInset,
-                  borderRadius: radius.sm,
                 }}
               >
-                <Text style={{ fontSize: font.lead, color: stampColor, fontWeight: '900' }}>{stamp}</Text>
+                <Text style={{ fontSize: font.body, color: stampColor, fontWeight: '900' }}>{stamp}</Text>
               </View>
             </Animated.View>
           </View>

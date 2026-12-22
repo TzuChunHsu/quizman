@@ -127,7 +127,12 @@ describe('config contract (T01-12)', () => {
     const p = publicConfig(c, 'v') as any;
     expect(p.ads.enabled).toBe(false);
     expect(p.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
-    expect(p.storeProducts.products.map((x: any) => x.kind)).toEqual(['STARTER', 'CLUB_PASS']);
+    expect(p.storeProducts.products.map((x: any) => x.kind)).toEqual([
+      'STARTER',
+      'CLUB_PASS',
+      ...Array(4).fill('BUNDLE'),
+      ...Array(7).fill('GEM_PACK'),
+    ]);
   });
 
   it('retired §19.7 keys are refused, not ignored', () => {

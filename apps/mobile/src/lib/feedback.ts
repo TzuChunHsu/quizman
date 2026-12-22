@@ -13,7 +13,7 @@ import { useMatchTicket } from '../state/match';
 import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
 import { LruPool } from './audio-pool.logic';
-import { audioScene, musicAllowed, trimForTrack } from './music-scenes.logic';
+import { audioScene, musicAllowed, trimForTrack, type BattlePhase } from './music-scenes.logic';
 
 const effects = {
   fast_correct: require('../../assets/audio/fast_correct.m4a'),
@@ -80,6 +80,7 @@ function player(c: Cue) {
 const music = {
   lobby: require('../../assets/audio/bgm_lobby.m4a'),
   stage: require('../../assets/audio/bgm_stage.m4a'),
+  final: require('../../assets/audio/bgm_final.m4a'),
   friends: require('../../assets/audio/bgm_friends.m4a'),
   solo: require('../../assets/audio/bgm_solo.m4a'),
   results: require('../../assets/audio/bgm_results.m4a'),
@@ -94,6 +95,7 @@ export function useGameAudio() {
   const signedIn = useSession((s) => s.signedIn);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [resultPath, setResultPath] = useState<string | null>(null);
+  const [battle, setBattle] = useState<{ path: string; phase: BattlePhase } | null>(null);
   const musicPlayer = useRef<AudioPlayer | null>(null);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false }).catch(() => undefined);
@@ -116,12 +118,15 @@ export function useGameAudio() {
   }, []);
   useEffect(() => {
     onResult = (done) => setResultPath((prev) => (done ? path : prev === path ? null : prev));
+    onBattle = (phase) => setBattle(phase ? { path, phase } : null);
     return () => {
       onResult = undefined;
+      onBattle = undefined;
+      setBattle(null);
       setResultPath((prev) => (prev === path ? null : prev));
     };
   }, [path]);
-  const track = audioScene(route, path, ticket, resultPath);
+  const track = audioScene(route, path, ticket, resultPath, battle);
   const enabled = musicAllowed(track, ids);
   const volume = volumeFraction(settings, 'bgm');
   const shouldCreate = enabled && active && signedIn && musicOn && !settings.lowPowerMode;
@@ -155,6 +160,11 @@ export function useGameAudio() {
   }, [shouldCreate, track, volume]);
 }
 let onResult: ((done: boolean) => void) | undefined;
+let onBattle: ((phase: BattlePhase | null) => void) | undefined;
+/** The match screen says when the fight is on, and when it reaches the multiplied questions. */
+export function battleMusic(phase: BattlePhase | null) {
+  onBattle?.(phase);
+}
 export function resultMusic(done: boolean) {
   onResult?.(done);
 }

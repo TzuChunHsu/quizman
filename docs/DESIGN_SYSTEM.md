@@ -148,35 +148,35 @@ Owner 指示：受眾不只學生，也包括上班族、大學生與喜歡和�
 
 ## 6. 元件
 
-| 元件                                                                     | 檔案                | 說明                                                                                                    |
-| ------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Screen` / `Floor`                                                       | ui.tsx              | 磨石子底、安全區、可捲動、固定底部 `footer`                                                             |
-| `Button`                                                                 | ui.tsx              | `primary` 搶答鈴（`hero` 大廳尺寸）、`secondary` 制服藍框、`quiet` 文字、`danger` 紅框；`detail` 放消耗 |
-| `Card`                                                                   | ui.tsx              | 牆面面板，`tone`：plaster 閱讀、wainscot 群組、navy 自己的、board 遊戲內容                              |
-| `Banner`                                                                 | ui.tsx              | info / success / warn / error，可帶一個動作；錯誤一律是中文、說明怎麼做                                 |
-| `Display` / `Num`                                                        | ui.tsx              | 粉圓字標題與等寬數字                                                                                    |
-| `PlayerHud` / `HudCounter`                                               | game.tsx            | 首頁玩家列：頭像＋等級徽章、經驗尺、三種資源（可補充的資源有黃色「＋」）                                |
-| `DoorPlate`                                                              | game.tsx            | 模式入口（班級門牌），色帶＋圖示＋名稱＋一行說明＋「免費」等標記                                        |
-| `PlayerCard` / `Tag`                                                     | game.tsx            | 公開名片：暱稱或匿名代號（繡學號樣式）、等級、段位、稱號；永遠不顯示 user id                            |
-| `VsBanner`                                                               | game.tsx            | 運動會紅白對抗                                                                                          |
-| `Sheet` / `Dialog`                                                       | game.tsx            | 底部面板（入場確認、商品預覽）／置中對話框（綁定提醒、離開對局、需要更新）                              |
-| `CostLine`                                                               | game.tsx            | 「消耗 [資源] 1　開始後剩 4」：入場前一定看得到                                                         |
-| `Chalkboard` / `Chalk`                                                   | campus.tsx          | 黑板與粉筆字                                                                                            |
-| `PaperSheet`                                                             | campus.tsx          | 考卷（紅色邊線）                                                                                        |
-| `RedStamp` / `Stamp`                                                     | campus.tsx / ui.tsx | 紅筆印章、答對答錯章                                                                                    |
-| `StickerCard`                                                            | campus.tsx          | 今日集點卡                                                                                              |
-| `LivesBar` / `ProgressDots` / `FeverBadge` / `MultiplierBadge` / `Stars` | campus.tsx          | 生命、題目進度、Fever、最終題倍率、星等                                                                 |
-| `Chip` / `ProgressBar`                                                   | campus.tsx          | 篩選、尺規式進度條（深色底用 `tone="chalk"`）                                                           |
-| `LoadingView` / `SkeletonRows` / `EmptyView` / `ErrorView` / `Mascot`    | campus.tsx          | 柯基主持人的狀態畫面；空畫面一定給下一步，錯誤一定給重試                                                |
-| `TopicCover`                                                             | topic.tsx           | 作業簿封面                                                                                              |
-| `StudentId`                                                              | game.tsx            | 「我的」學生證：制服藍校名帶、大頭照位、暱稱、繡學號（公開代號）、經驗尺、鉛筆編輯                      |
-| `StatTile` / `MenuGroup` / `MenuRow`                                     | game.tsx            | 成績單大數字；查詢與帳號的導覽列（圖示、名稱、值、箭頭；`danger` 給刪除帳號）                           |
-| `SwitchRow` / `Segmented`                                                | game.tsx            | 設定列（名稱、一行「會改變什麼」、開關）；分段選擇（文字大小、作答方式、題數、秒數、人數）              |
-| `Badge`                                                                  | PlayerRecord.tsx    | 成就徽章：稀有度決定外框色，未解鎖是虛線空框，隱藏成就達成前不揭曉                                      |
-| `RoomCode` / `SeatChart`                                                 | match.tsx           | 房號字卡（一格一字）；座位表（房主、已準備、離線、單一玩家表情靜音）                                    |
-| `ScoreStrip` / `Standings`                                               | match.tsx           | 對戰計分：兩人用紅白對抗條、多人用名牌列（不在題中重排）；結算名次                                      |
-| `Certificate`                                                            | results.tsx         | 獎狀：單人結算、對戰成績、教學結業；印章只動一次、可點掉、尊重減少動態                                  |
-| `Icon` / `ResourceIcon` / `StarMark` / `GradeMark` / `PawMark`           | icons.tsx           | 自繪 SVG 圖示                                                                                           |
+| 元件                                                                     | 檔案                | 說明                                                                                                                                  |
+| ------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `Screen` / `Floor`                                                       | ui.tsx              | 磨石子底、安全區、可捲動、固定底部 `footer`                                                                                           |
+| `Button`                                                                 | ui.tsx              | 遊戲按鍵：底部有厚度、按下會沉下去。`primary` 金色（`hero` 大廳尺寸）、`secondary` 藍色、`quiet` 灰藍、`danger` 紅色；`detail` 放消耗 |
+| `Card`                                                                   | ui.tsx              | 牆面面板，`tone`：plaster 閱讀、wainscot 群組、navy 自己的、board 遊戲內容                                                            |
+| `Banner`                                                                 | ui.tsx              | info / success / warn / error，可帶一個動作；錯誤一律是中文、說明怎麼做                                                               |
+| `Display` / `Num`                                                        | ui.tsx              | 粉圓字標題與等寬數字                                                                                                                  |
+| `PlayerHud` / `HudCounter`                                               | game.tsx            | 首頁玩家列：頭像＋等級徽章、經驗尺、三種資源（可補充的資源有黃色「＋」）                                                              |
+| `DoorPlate`                                                              | game.tsx            | 模式入口（班級門牌），色帶＋圖示＋名稱＋一行說明＋「免費」等標記                                                                      |
+| `PlayerCard` / `Tag`                                                     | game.tsx            | 公開名片：暱稱或匿名代號（繡學號樣式）、等級、段位、稱號；永遠不顯示 user id                                                          |
+| `VsBanner`                                                               | game.tsx            | 運動會紅白對抗                                                                                                                        |
+| `Sheet` / `Dialog`                                                       | game.tsx            | 底部面板（入場確認、商品預覽）／置中對話框（綁定提醒、離開對局、需要更新）                                                            |
+| `CostLine`                                                               | game.tsx            | 「消耗 [資源] 1　開始後剩 4」：入場前一定看得到                                                                                       |
+| `Chalkboard` / `Chalk`                                                   | campus.tsx          | 黑板與粉筆字                                                                                                                          |
+| `PaperSheet`                                                             | campus.tsx          | 考卷（紅色邊線）                                                                                                                      |
+| `RedStamp` / `Stamp`                                                     | campus.tsx / ui.tsx | 紅筆印章、答對答錯章                                                                                                                  |
+| `StickerCard`                                                            | campus.tsx          | 今日集點卡                                                                                                                            |
+| `LivesBar` / `ProgressDots` / `FeverBadge` / `MultiplierBadge` / `Stars` | campus.tsx          | 生命、題目進度、Fever、最終題倍率、星等                                                                                               |
+| `Chip` / `ProgressBar`                                                   | campus.tsx          | 篩選、尺規式進度條（深色底用 `tone="chalk"`）                                                                                         |
+| `LoadingView` / `SkeletonRows` / `EmptyView` / `ErrorView` / `Mascot`    | campus.tsx          | 柯基主持人的狀態畫面；空畫面一定給下一步，錯誤一定給重試                                                                              |
+| `TopicCover`                                                             | topic.tsx           | 作業簿封面                                                                                                                            |
+| `StudentId`                                                              | game.tsx            | 「我的」學生證：制服藍校名帶、大頭照位、暱稱、繡學號（公開代號）、經驗尺、鉛筆編輯                                                    |
+| `StatTile` / `MenuGroup` / `MenuRow`                                     | game.tsx            | 成績單大數字；查詢與帳號的導覽列（圖示、名稱、值、箭頭；`danger` 給刪除帳號）                                                         |
+| `SwitchRow` / `Segmented`                                                | game.tsx            | 設定列（名稱、一行「會改變什麼」、開關）；分段選擇（文字大小、作答方式、題數、秒數、人數）                                            |
+| `Badge`                                                                  | PlayerRecord.tsx    | 成就徽章：稀有度決定外框色，未解鎖是虛線空框，隱藏成就達成前不揭曉                                                                    |
+| `RoomCode` / `SeatChart`                                                 | match.tsx           | 房號字卡（一格一字）；座位表（房主、已準備、離線、單一玩家表情靜音）                                                                  |
+| `ScoreStrip` / `Standings`                                               | match.tsx           | 對戰計分：兩人用紅白對抗條、多人用名牌列（不在題中重排）；結算名次                                                                    |
+| `Certificate`                                                            | results.tsx         | 獎狀：單人結算、對戰成績、教學結業；印章只動一次、可點掉、尊重減少動態                                                                |
+| `Icon` / `ResourceIcon` / `StarMark` / `GradeMark` / `PawMark`           | icons.tsx           | Owner 提供的美術圖；沒有素材時只用文字符號，不自行畫圖示（docs/ART_REQUESTS.md）                                                      |
 
 ## 7. 圖示
 
@@ -247,3 +247,16 @@ node scripts/screens.mjs reports/screens/after --as=player2
 
 Web 預覽只用來檢查版面與狀態，不代表原生行為（輸入法、觸覺、商店付款、瀏海安全區）；那些仍需實機
 （`docs/DEVICE_TEST_PLAN.md`）。
+
+## Match pages (2026-12-22)
+
+- A live match never scrolls. `lib/stage-fit.logic.ts` divides the free height between the question and the answers:
+  short answers sit two by two, long ones get a full row each, and the letters shrink before anything is cut.
+- A picture fills its card edge to edge over a soft copy of itself, and opens full screen with a tap.
+- With the keyboard open (`lib/use-keyboard-cover.ts`) the scoreboard gives way to the clock, and the answer row sits right
+  above the keys. The picture always keeps the room between them.
+- Nothing is explained during a match. 復盤 (`components/match-recap.tsx`) opens from the result: a number row coloured by
+  right and wrong, then one card per question with the answer, my choice, who got it and the explanation. Its data is
+  `GET /v1/me/matches/:matchId/review`, only for a player of that match and only after settlement.
+- Level-up is a full page: the corgi on the stage with the level on its medal, the rewards, one button and the road
+  ahead. Rewards are taken on the page itself.

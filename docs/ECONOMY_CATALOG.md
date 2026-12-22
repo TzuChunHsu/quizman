@@ -12,27 +12,26 @@ until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 
 ## Prices by type and rarity (Owner-approved starting prices)
 
-| Type               | Common                       | Rare         | Epic     | Legendary        |
-| ------------------ | ---------------------------- | ------------ | -------- | ---------------- |
-| avatar             | 300 柯基幣 (經典柯基 free)   | 1,200 柯基幣 | 180 汪鑽 | achievement-only |
-| frame              | 300 柯基幣 (經典銀環 free)   | 1,500 柯基幣 | 220 汪鑽 | achievement-only |
-| nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 220 汪鑽 | achievement-only |
-| title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                |
-| emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                |
-| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | —                |
-| battle background  | —                            | 2,200 柯基幣 | 320 汪鑽 | —                |
-| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                |
-| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                |
-| victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                |
-| home theme         | —                            | 2,500 柯基幣 | 380 汪鑽 | 680 汪鑽         |
+| Type               | Common                       | Rare         | Epic     | Legendary                |
+| ------------------ | ---------------------------- | ------------ | -------- | ------------------------ |
+| avatar             | 300 柯基幣 (經典柯基 free)   | 1,200 柯基幣 | 200 汪鑽 | achievement-only         |
+| frame              | 300 柯基幣 (經典銀環 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
+| nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
+| title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                        |
+| emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                        |
+| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | —                        |
+| battle background  | —                            | 2,200 柯基幣 | 320 汪鑽 | —                        |
+| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                        |
+| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                        |
+| victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                        |
 
-Collector home themes (知識王者, 初代紀念) come only from an achievement or an event.
+Home themes were retired on 2026-12-21 (Owner; migration 0063): not sold, not stored, not in the app.
 
 ## Shelves
 
 | Section   | Items                                          | Rule                                                                                                                       |
 | --------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| PERMANENT | common cosmetics, shop titles, home themes     | always listed                                                                                                              |
+| PERMANENT | common cosmetics, shop titles                  | always listed                                                                                                              |
 | ROTATION  | rare (weight 10) and epic (weight 6) cosmetics | daily (6 slots), weekly (3) and featured (2) shelves from config `shop.rotation`, the same for every player all Taipei day |
 | BUNDLE    | the two bundles                                | always listed                                                                                                              |
 | EVENT     | none at launch                                 | for limited events with `available_from` / `available_to`                                                                  |
@@ -47,42 +46,100 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 
 | Bundle                                              | Parts                                                | Sum      | Price        |
 | --------------------------------------------------- | ---------------------------------------------------- | -------- | ------------ |
-| 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (180 + 220 + 220 + 260 汪鑽)            | 880 汪鑽 | **660 汪鑽** |
-| 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (180 汪鑽 + 4,200 柯基幣 ≈ 600 汪鑽) | 600 汪鑽 | **450 汪鑽** |
+| 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (200 + 260 + 260 + 260 汪鑽)            | 980 汪鑽 | **740 汪鑽** |
+| 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (200 汪鑽 + 4,200 柯基幣 ≈ 620 汪鑽) | 620 汪鑽 | **470 汪鑽** |
 
-幾何霓虹柯基 (`frame-geo-neon-corgi`) is the 破冰首儲包 frame and is never sold alone (its row has an end date in the
+幾何霓虹柯基 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).
 
-## Paid products (unchanged, `docs/MONETIZATION_PLAN.md`)
+## Paid products
 
-| Product                                 | Reference price               | Content                                                                                             |
-| --------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------- |
-| 破冰首儲包 `quizman.starter.icebreaker` | NT$33                         | 150 汪鑽 + 10 靈感 + 幾何霓虹柯基 frame, once                                                       |
-| 俱樂部月卡 `quizman.club.30d`           | NT$120                        | 100 汪鑽 now + 12 汪鑽 a day for 30 days (about 460 汪鑽), larger 靈感 cap, 3 ad-free tickets a day |
-| 汪鑽 100 / 330 / 600 / 1,250 / 2,700    | NT$33 / 100 / 170 / 330 / 670 | 100 汪鑽 ≈ NT$33                                                                                    |
+`docs/MONETIZATION_PLAN.md` lists them; they are edited in the CMS collection `ka_store_products`.
+
+## Review of the whole economy (2026-12-22, second pass: priced for revenue)
+
+What the live CMS really holds, read on 2026-12-22:
+
+| Shelf                 | Items on sale | Cost of everything |
+| --------------------- | ------------- | ------------------ |
+| 柯基幣 (common, rare) | 406           | 288,100 柯基幣     |
+| 汪鑽 (epic)           | 114           | 24,880 汪鑽        |
+| Legendary, 汪鑽       | **0 of 96**   | none could be got  |
+
+Findings and what changed:
+
+1. **Nothing expensive was for sale.** 93 legendary frames and nameplates were drawn, approved and locked. Fourteen now
+   open: twelve at 680 汪鑽 and two only in 皇家典藏箱. The rest come out a few a month, which gives payers a reason to
+   return. Three legendary items stay achievement-only.
+2. **The 柯基幣 catalog is five times larger than this file said** (it said 52,700). Free players cannot run out, so the
+   柯基幣 side can stay generous and carry the ads: free 柯基幣 ad 40 → 60 and 2 → 3 a day, doubled result 2 → 3 a day.
+3. **汪鑽 were given away too fast to the players most likely to pay.** A player with 18 games a day got 685 a month
+   free, more than the NT$170 pack. Ranked chests, the daily chest and the daily 汪鑽 ad pay a little less: 533 now. A
+   normal player goes from 205 to 170.
+4. **Epic prices rise a little** (avatar 180 → 200, frame and nameplate 220 → 260, animals 280 → 320), so the NT$100
+   pack buys one with little left over.
+
+| Player                       | 柯基幣 a day | Free 汪鑽 a month | What that buys                                                       |
+| ---------------------------- | ------------ | ----------------- | -------------------------------------------------------------------- |
+| normal, 4–5 games, a few ads | 406          | 170               | a common item a day or a rare one every 4 days; an epic in 5–8 weeks |
+| heavy, 18 games, every ad    | 1,429        | 533               | a rare item a day; two epics a month, or a legendary in 6 weeks      |
+| normal with the monthly pass | 506          | 1,370             | two legendaries, or five epics, a month                              |
+
+These are model figures (`reports/operations-economy.md`, seed 20261218, 84 days), not player data.
 
 ## Free 汪鑽
 
-About 210 汪鑽 a month is the design target for a player who logs in most days. `reports/operations-economy.md`
-(`pnpm simulate`) gives the modelled figures: weekly supply, the daily chest of the missions (3 汪鑽), the weekly chest
-(20 汪鑽), the daily 汪鑽 ad (5) and epic and rare achievements.
+About 180 汪鑽 a month is the design target for a player who logs in most days (`OPS_BUDGET.freeGemsPer30Days`). Raise it
+before raising anything else if new players leave without ever owning an epic item.
 
 ## Daily 柯基幣 budget (§3)
 
-Target: a normal player earns about 300–450 柯基幣 a day, a heavy player at most about 800. The latest model run
-(`reports/operations-economy.md`, seed 20261218, 84 days):
+Target: 300–450 柯基幣 a day for a normal player and at most 1,500 for a heavy one. At 1,500 a day the live 柯基幣
+catalog still lasts more than six months.
 
-| Profile                                | 柯基幣 per day   | Free 汪鑽 per 30 days |
-| -------------------------------------- | ---------------- | --------------------- |
-| normal (≈ 4–5 games, a few ads)        | 320 (within)     | 150                   |
-| heavy (≈ 18 games, every ad placement) | 1,108 (**over**) | 415                   |
+## Rewards for playing
 
-The heavy player is over the band mostly from sources that existed before this work: ranked rewards (≈ 270 a day up to
-the 600 cap) and the result-doubling and free-coin ads (≈ 260 a day). Missions and achievements add ≈ 375. Bringing a
-heavy player under 800 needs an Owner decision on existing economy values, for example `rewards.rankedDailyCap`
-600 → 300 or `shop.ads.placements.resultCoinsDouble.perDay` 3 → 1. Nothing was changed without that decision.
+| Source                  | Amount (default config)                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 經典十題                | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`), at most 20 a game                                    |
+| Ranked and friend match | a win pays more than a draw and a draw more than a loss (`rewards.rankedWin/Draw/Loss`, `friendWin/friendMatch`) |
+| Levels                  | 40 柯基幣 a level; every fifth level 200 柯基幣 and 10 汪鑽 (`xp.levelCoins`, `xp.milestone*`)                   |
+| Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                            |
+| Ranked season           | by the highest tier reached, see below                                                                           |
 
-## Titles (40)
+### Level rewards (`xp`)
+
+Every level pays 40 柯基幣 and every fifth level 200 with 10 汪鑽. Every third level up to 30 (`itemEvery`) also pays a cosmetic
+that is never sold (`itemRewards`), an animal and a title in turn: 柴犬 (3), 出道新星 (6), 石虎 (9), 寶藏獵人 (12),
+台灣黑熊 (15), 舞台常客 (18), 水獺 (21), 答題老江湖 (24), 小熊貓 (27), 活傳說 (30). The next one is always on screen, at most
+three levels away.
+
+### Tug-of-war animals
+
+26 animals ship with the app: 5 level rewards, 2 that come only with a store product (黃金獵犬 with the first purchase, 黑貓
+with the club pass), 15 for sale, and four cats that stay drafts until they are redrawn sitting (賓士貓, 布偶貓, 暹羅貓 and
+無毛貓, ART_REQUESTS A2). Common 600 and rare 1,800 柯基幣, epic 320 汪鑽.
+
+### Ranked season rewards (`rewards.season`)
+
+One reward per player and season, for the better of the two answer modes, after at least 10 games. The highest tier
+reached counts, so a late drop never takes a reward away; LEGEND is the top of 宗師 on the last day.
+
+| Tier | 柯基幣 | 汪鑽 | Items               |
+| ---- | ------ | ---- | ------------------- |
+| 銅   | 100    | 0    |                     |
+| 銀   | 300    | 10   |                     |
+| 金   | 600    | 20   | season frame        |
+| 白金 | 1,000  | 40   | season frame        |
+| 鑽石 | 1,500  | 70   | frame and nameplate |
+| 大師 | 2,200  | 110  | frame and nameplate |
+| 宗師 | 3,000  | 160  | frame and nameplate |
+| 傳奇 | 4,000  | 240  | frame and nameplate |
+
+`frame-ranked-season` and `nameplate-ranked-season` must be approved and published before a season ends; until then the
+reward pays only the currencies. Their art ships with the app.
+
+## Titles (45)
 
 | id                        | 稱號           | Rarity    | Obtained from | Price        |
 | ------------------------- | -------------- | --------- | ------------- | ------------ |
@@ -126,15 +183,18 @@ heavy player under 800 needs an Owner decision on existing economy values, for e
 | title-friend-maker        | 揪團王         | rare      | REFERRAL      | —            |
 | title-welcome             | 新生報到       | common    | MAIL          | —            |
 | title-quiz-buddy          | 考考你好夥伴   | rare      | STARTER_PACK  | —            |
+| title-rookie-star         | 出道新星       | common    | LEVEL (6)     | —            |
+| title-chest-hunter        | 寶藏獵人       | epic      | LEVEL (12)    | —            |
+| title-stage-regular       | 舞台常客       | rare      | LEVEL (18)    | —            |
+| title-quiz-veteran        | 答題老江湖     | epic      | LEVEL (24)    | —            |
+| title-living-legend       | 活傳說         | epic      | LEVEL (30)    | —            |
 
-Two titles need an Owner step before players can get them: 考考你好夥伴 (`title-quiz-buddy`) is meant for the
-破冰首儲包, which changes a paid product (add it to `shop.products[0].itemIds` only after approval), and 新生報到
-(`title-welcome`) rides on the welcome mail draft. Event, code and referral titles are given by the campaign or event
+考考你好夥伴 (`title-quiz-buddy`) comes with the first-purchase pack. 新生報到 (`title-welcome`) rides on the welcome mail draft. Event, code and referral titles are given by the campaign or event
 that the Owner creates.
 
 ## Acquisition channels
 
 Every cosmetic lists where it can be obtained (`acquisition`, shown on the item page): `SHOP`, `ACHIEVEMENT`,
-`MISSION`, `EVENT`, `REDEEM`, `MAIL`, `STARTER_PACK`, `LEVEL`, `REFERRAL`. The weekly chest's eight designated items
+`MISSION`, `EVENT`, `REDEEM`, `MAIL`, `STARTER_PACK`, `LEVEL`, `REFERRAL`, `SEASON`. The weekly chest's eight designated items
 (`missions.weeklyDesignatedItems`) also list `MISSION`. Unlock-only items cannot list `SHOP`, carry a price or sit on
 a shelf; the release validation refuses that.

@@ -86,7 +86,7 @@ export const EntryQuoteReqZ = z.strictObject({
   topicId: uuid.optional(),
   difficulty: DifficultyZ.optional(),
 });
-export const CreateRunReqZ = z.strictObject({ quoteId: uuid });
+export const CreateRunReqZ = z.strictObject({ quoteId: uuid, format: z.enum(['TEN', 'SURVIVAL']).optional() });
 export const RevisionReqZ = z.strictObject({ expectedRevision: z.number().int().min(0) });
 /**
  * Invariant 1: the client never sends a price. The revive price is derived on the server from the run's pinned
@@ -107,7 +107,6 @@ export const CreditExchangeReqZ = z.strictObject({ quoteId: uuid });
 // ---------- shop ----------
 export const ShopQuoteReqZ = z.strictObject({
   itemId: z.string().min(1).max(64),
-  themeAssetId: z.string().min(1).max(80).optional(),
 });
 export const ShopPurchaseReqZ = z.strictObject({ quoteId: uuid });
 export const EquipReqZ = z.strictObject({
@@ -121,13 +120,14 @@ export const EquipReqZ = z.strictObject({
     'answer_effect',
     'victory_animation',
     'title',
-    'home_theme',
+    'emote_pack',
+    'tug_pet',
   ]),
   itemId: z.string().min(1).max(64).nullable(),
 });
 
 /** V7 wardrobe: a whole outfit, slot → item id (null puts the slot back to its default). */
-const WardrobeSlotZ = z.enum(['avatar', 'frame', 'nameplate', 'title', 'home_theme']);
+const WardrobeSlotZ = z.enum(['avatar', 'frame', 'nameplate', 'title']);
 const ItemIdZ = z.string().regex(/^[a-z0-9_-]{1,64}$/);
 export const WardrobeOutfitReqZ = z.strictObject({
   items: z.partialRecord(WardrobeSlotZ, ItemIdZ.nullable()).refine((o) => Object.keys(o).length > 0, {
@@ -196,13 +196,18 @@ export const NicknameReqZ = z.strictObject({
     })
     .optional(),
 });
-export const ReportReqZ = z.strictObject({
-  targetType: z.enum(['QUESTION', 'NICKNAME', 'PLAYER_BEHAVIOR', 'ANSWER_ALIAS', 'IMAGE_RIGHTS']),
-  targetId: z.string().min(1).max(64),
-  reason: z.enum(['WRONG_ANSWER', 'AMBIGUOUS', 'OUTDATED', 'OFFENSIVE', 'CHEATING', 'RIGHTS', 'OTHER']),
-  note: z.string().max(500).optional(),
-  contextId: uuid.optional(),
-});
+export const ReportReqZ = z
+  .strictObject({
+    targetType: z.enum(['QUESTION', 'NICKNAME', 'PLAYER_BEHAVIOR', 'ANSWER_ALIAS', 'IMAGE_RIGHTS']),
+    targetId: z.string().min(1).max(64),
+    reason: z.enum(['WRONG_ANSWER', 'AMBIGUOUS', 'OUTDATED', 'OFFENSIVE', 'CHEATING', 'RIGHTS', 'OTHER']),
+    note: z.string().max(500).optional(),
+    contextId: uuid.optional(),
+  })
+  .refine((r) => r.targetType !== 'QUESTION' || (r.note?.trim().length ?? 0) >= 5, {
+    path: ['note'],
+    message: 'say what is wrong with the question',
+  });
 
 // ---------- rooms / matchmaking ----------
 export const CreateQuizRoomReqZ = z.strictObject({
@@ -255,6 +260,9 @@ export const SettlementPlayerZ = z.strictObject({
   answered: z.number().int().min(0),
   validSubmissions: z.number().int().min(0),
   abandoned: z.boolean(),
+  /** ranked quiz: correct share of the questions shown, and the share of correct answers in the first third of the time */
+  accuracyPct: z.number().int().min(0).max(100).optional(),
+  fastPct: z.number().int().min(0).max(100).optional(),
 });
 export const SettlementReqZ = z.strictObject({
   matchId: uuid,

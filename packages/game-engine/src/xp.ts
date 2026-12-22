@@ -13,6 +13,18 @@ export interface XpRules {
   maxLevel: number;
   milestoneEvery: number;
   milestoneCoins: number;
+  /** 汪鑽 on every milestone level */
+  milestoneGems: number;
+  /** 柯基幣 on every other level */
+  levelCoins: number;
+  /** every this many levels also pays one cosmetic, in the order of `itemRewards` */
+  itemEvery: number;
+  itemRewards: string[];
+}
+
+/** The cosmetic a level pays, or null. */
+export function levelItem(rules: Pick<XpRules, 'itemEvery' | 'itemRewards'>, level: number): string | null {
+  return level % rules.itemEvery === 0 ? (rules.itemRewards[level / rules.itemEvery - 1] ?? null) : null;
 }
 
 export const DEFAULT_XP_RULES: XpRules = {
@@ -28,7 +40,23 @@ export const DEFAULT_XP_RULES: XpRules = {
   curveStep: 20,
   maxLevel: 100,
   milestoneEvery: 5,
-  milestoneCoins: 100,
+  milestoneCoins: 200,
+  milestoneGems: 10,
+  levelCoins: 40,
+  // animals and titles in turn, never more than three levels apart up to level 30
+  itemEvery: 3,
+  itemRewards: [
+    'tug-pet-shiba',
+    'title-rookie-star',
+    'tug-pet-leopard-cat',
+    'title-chest-hunter',
+    'tug-pet-black-bear',
+    'title-stage-regular',
+    'tug-pet-otter',
+    'title-quiz-veteran',
+    'tug-pet-red-panda',
+    'title-living-legend',
+  ],
 };
 
 /** XP required to go from level L to L+1 = base + step×(L−1). */

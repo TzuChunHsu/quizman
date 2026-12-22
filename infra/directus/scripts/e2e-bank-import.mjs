@@ -1,0 +1,359 @@
+// Whole-bank import (ADR 0039) on a real Directus 12.7: src/bulk-import.js through ka_question_imports.csv_file.
+//
+//   DIRECTUS_LOCAL_CLI=/path/to/node_modules/directus/cli.js DIRECTUS_FIXTURE_PG_PORT=54329 \
+//     node infra/directus/scripts/e2e-bank-import.mjs [bank.csv]
+//
+// Needs an empty local database `quizman_cms_bank_fixture`. The API check is the real validator
+// (tools/question-bank through services/api), run in a child process. Without a file it makes a bank of 900 rows.
+//   1. refused while flags.aiQuestionsLive is off, and nothing is created;
+//   2. a bank in several parts: topics made from the official catalogue, questions approved, readable ones ranked,
+//      the questions that were live before are retired and their empty topic archived;
+//   3. the same file again adds nothing; a file with one bad row changes nothing.
+import assert from 'node:assert/strict';
+import { spawn, execFile, execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const cli = process.env.DIRECTUS_LOCAL_CLI;
+const pgPort = Number(process.env.DIRECTUS_FIXTURE_PG_PORT);
+if (!cli || !Number.isInteger(pgPort) || pgPort < 1024 || pgPort > 65535)
+  throw new Error('Set DIRECTUS_LOCAL_CLI and DIRECTUS_FIXTURE_PG_PORT for a disposable local runtime.');
+const DB = 'quizman_cms_bank_fixture';
+const pgPassword = process.env.DIRECTUS_FIXTURE_PG_PASSWORD;
+const temporary = await mkdtemp(join(tmpdir(), 'qa-cms-bank-'));
+const port = 8064;
+const cms = `http://127.0.0.1:${port}`;
+const adminEmail = 'fixture-admin@example.com';
+const password = randomBytes(24).toString('hex');
+const KEEP = [
+  'ka_questions',
+  'ka_prompts',
+  'ka_variants',
+  'ka_options',
+  'ka_media',
+  'ka_config',
+  'ka_topics',
+  'ka_question_imports',
+  'ka_shop_items',
+  'ka_store_products',
+  'ka_achievements',
+  'ka_missions',
+];
+
+// the API's own check, answered over stdin and stdout
+const api = spawn(
+  process.execPath,
+  [
+    '--import',
+    'tsx',
+    '-e',
+    `import { createInterface } from 'node:readline';
+     const { checkDraftCsv } = await import('@ka/question-bank');
+     for await (const line of createInterface({ input: process.stdin }))
+       process.stdout.write(JSON.stringify(checkDraftCsv(JSON.parse(line).csv, Date.now())) + '\\n');`,
+  ],
+  { cwd: resolve(import.meta.dirname, '../../../services/api'), stdio: ['pipe', 'pipe', 'inherit'] },
+);
+const waiting = [];
+let buffered = '';
+api.stdout.setEncoding('utf8');
+api.stdout.on('data', (d) => {
+  buffered += d;
+  for (let n; (n = buffered.indexOf('\n')) >= 0; buffered = buffered.slice(n + 1))
+    waiting.shift()(buffered.slice(0, n));
+});
+const upstream = createServer(async (req, res) => {
+  const parts = [];
+  for await (const part of req) parts.push(part);
+  res.setHeader('content-type', 'application/json');
+  if (req.url !== '/internal/question-drafts/check') {
+    res.statusCode = 503;
+    return res.end(JSON.stringify({ data: null, error: { code: 'UNAVAILABLE', message: 'not in this rehearsal' } }));
+  }
+  const answer = await new Promise((done) => {
+    waiting.push(done);
+    api.stdin.write(JSON.stringify({ csv: JSON.parse(Buffer.concat(parts).toString()).csv }) + '\n');
+  });
+  res.end(`{"data":${answer},"error":null}`);
+});
+await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+
+const sql = (query) =>
+  execFileSync('psql', ['-h', '127.0.0.1', '-p', String(pgPort), '-U', 'postgres', '-d', DB, '-tAc', query], {
+    env: { ...process.env, ...(pgPassword ? { PGPASSWORD: pgPassword } : {}) },
+  })
+    .toString()
+    .trim();
+
+const all = JSON.parse(await readFile(resolve(import.meta.dirname, '../schema/collections.json'), 'utf8'));
+/** The tables an import touches; the Core licence caps the number of collections. */
+const schema = all
+  .filter((c) => KEEP.includes(c.collection))
+  .map((c) => ({
+    ...c,
+    fields: c.fields.filter((f) => {
+      const t = f.schema?.foreign_key_table;
+      if (t && !KEEP.includes(t) && !t.startsWith('directus_')) return false;
+      return (
+        f.type !== 'alias' || f.meta?.special?.includes('group') || ['prompts', 'variants', 'options'].includes(f.field)
+      );
+    }),
+  }));
+
+let directus;
+let log = '';
+async function stage() {
+  const dir = join(temporary, 'extensions', 'ka-publish');
+  await rm(dir, { recursive: true, force: true });
+  if (process.env.DIRECTUS_FIXTURE_FROM_EMBED === '1') {
+    const generated = await readFile(
+      resolve(import.meta.dirname, '../../../services/cms/src/extension-files.generated.ts'),
+      'utf8',
+    );
+    const marker = 'EXTENSION_FILES: Record<string, string> = ';
+    const files = JSON.parse(generated.slice(generated.indexOf(marker) + marker.length, generated.lastIndexOf(';')));
+    for (const [key, text] of Object.entries(files)) {
+      if (!key.startsWith('extensions/ka-publish/') || key.includes('/schema/')) continue;
+      assert.ok(/^extensions\/ka-publish\/[\w./-]+$/.test(key) && !key.includes('..'));
+      await mkdir(dirname(join(temporary, key)), { recursive: true });
+      await writeFile(join(temporary, key), text);
+    }
+  } else {
+    await cp(resolve(import.meta.dirname, '../extensions/ka-publish'), dir, {
+      recursive: true,
+      filter: (s) => !s.includes('node_modules') && !s.includes('/schema'),
+    });
+  }
+  await mkdir(join(dir, 'schema'), { recursive: true });
+  await writeFile(join(dir, 'schema', 'collections.json'), JSON.stringify(schema));
+  // one row of the seed file: enough to see the launch give an imported picture its name and price
+  const seeds = JSON.parse(await readFile(resolve(import.meta.dirname, '../schema/seed-items.json'), 'utf8')).items;
+  await writeFile(
+    join(dir, 'schema', 'seed-items.json'),
+    JSON.stringify({ items: seeds.filter((s) => s.item.id === 'nameplate-legendary-162') }),
+  );
+  await writeFile(join(dir, 'schema', 'dashboards.json'), JSON.stringify({ dashboards: [] }));
+}
+const env = {
+  PATH: process.env.PATH,
+  HOME: temporary,
+  HOST: '127.0.0.1',
+  PORT: String(port),
+  PUBLIC_URL: cms,
+  SECRET: randomBytes(32).toString('hex'),
+  DB_CLIENT: 'pg',
+  DB_HOST: '127.0.0.1',
+  DB_PORT: String(pgPort),
+  DB_DATABASE: DB,
+  DB_USER: 'postgres',
+  ...(pgPassword ? { DB_PASSWORD: pgPassword } : {}),
+  ADMIN_EMAIL: adminEmail,
+  ADMIN_PASSWORD: password,
+  EXTENSIONS_PATH: join(temporary, 'extensions'),
+  TELEMETRY: 'false',
+  PM2_NO_INTERACTION: 'true',
+  PM2_INTERACTOR_RPC_PORT: 'tcp://127.0.0.1:1',
+  KA_ACCESS_SETUP: 'false',
+  KA_API_URL: 'http://127.0.0.1:' + upstream.address().port,
+  KA_PUBLISH_SIGNING_SECRET: randomBytes(32).toString('hex'),
+};
+async function start(label) {
+  log = '';
+  directus = spawn(process.execPath, [resolve(cli), 'start'], { cwd: temporary, env });
+  directus.stdout.on('data', (d) => (log += d));
+  directus.stderr.on('data', (d) => (log += d));
+  for (let i = 0; i < 90 && !/table setup: (nothing to add|\d+ changes applied)|setup failed/.test(log); i++)
+    await sleep(1000);
+  await sleep(1500); // the preview backfill runs right after the table setup
+  assert.doesNotMatch(log, /ka-publish setup failed/, `${label}: ${log.match(/.*setup failed.*/)?.[0]}`);
+  assert.match(log, /table setup/, `${label}: Directus did not finish starting`);
+}
+async function stop() {
+  if (!directus) return;
+  directus.kill();
+  await new Promise((r) => directus.once('exit', r));
+  directus = null;
+}
+let token;
+async function call(method, path, body) {
+  const res = await fetch(`${cms}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  const json = text ? JSON.parse(text) : null;
+  return { status: res.status, data: json?.data, error: json?.errors?.[0]?.message ?? '' };
+}
+async function ok(method, path, body) {
+  const r = await call(method, path, body);
+  assert.ok(r.status < 300, `${method} ${path} → ${r.status} ${r.error}`);
+  return r.data;
+}
+
+const HEADER =
+  'key,fact_family,category,topics,difficulty,prompt,explanation,source_text,source_url,license,volatile,origin,mc_option_1,mc_option_2,mc_option_3,mc_option_4,mc_correct,text_canonical,text_aliases,text_negatives';
+const row = (i) =>
+  `k${i},fam-${i},science,${i % 2 ? 'deep-space' : 'human-body'},EASY,"第 ${i} 題，""測試""用的題目是哪一個？",第 ${i} 題的解析,e2e,https://example.com/,QuizMan original,false,AI_DRAFT,甲${i},乙${i},丙${i},${i % 3 ? '丁' : '這是一個長到不適合放進排位賽的選項內容'}${i},1,,,`;
+const official = process.argv[2];
+const bank = official
+  ? await readFile(official, 'utf8')
+  : [HEADER, ...Array.from({ length: 900 }, (_, i) => row(i))].join('\n');
+
+async function upload(name, text) {
+  const form = new FormData();
+  form.append('file', new Blob([text], { type: 'text/csv' }), name);
+  const res = await fetch(`${cms}/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+    body: form,
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  return (await res.json()).data.id;
+}
+async function run(name, text, extra = {}) {
+  const made = await ok('POST', '/items/ka_question_imports', {
+    title: name,
+    csv_file: await upload(name, text),
+    ...extra,
+  });
+  for (let i = 0; i < 900; i++) {
+    const r = await ok('GET', `/items/ka_question_imports/${made.id}?fields=status,report`);
+    if (r.status === 'imported' || r.status === 'failed') return r;
+    await sleep(1000);
+  }
+  throw new Error('the import did not finish');
+}
+const count = (where) => Number(sql(`select count(*) from ka_questions where ${where}`));
+
+try {
+  await writeFile(join(temporary, 'package.json'), JSON.stringify({ name: 'quizman-cms-bank', private: true }));
+  await stage();
+  await promisify(execFile)(process.execPath, [resolve(cli), 'bootstrap'], { cwd: temporary, env, timeout: 120_000 });
+  await start('bank');
+  token = (await ok('POST', '/auth/login', { email: adminEmail, password })).access_token;
+
+  const old = { topic: randomUUID(), question: randomUUID() };
+  await ok('POST', '/items/ka_topics', {
+    id: old.topic,
+    slug: 'old-topic',
+    name: '舊主題',
+    category: 'life',
+    status: 'approved',
+  });
+  // as if approved earlier: the page itself makes drafts only
+  sql(`insert into ka_questions (id, version, fact_family_id, category, locale, explanation, source_text, license, origin, status, topics)
+       values ('${old.question}', 1, '${old.question}', 'life', 'zh-TW', '舊題', 'e2e', 'internal-test', 'HUMAN', 'approved', '["${old.topic}"]')`);
+
+  const off = await run('off.csv', bank);
+  assert.equal(off.status, 'failed');
+  assert.match(off.report, /aiQuestionsLive/);
+  assert.equal(count('true'), 1);
+
+  sql(`insert into ka_config ("group", overrides) values ('flags', '{"aiQuestionsLive":true}')`);
+  const bad = await run('bad.csv', bank + '\n' + row(9999).replace(',1,,,', ',7,,,'));
+  assert.equal(bad.status, 'failed');
+  assert.match(bad.report, /k9999/);
+  assert.equal(count('true'), 1);
+
+  const started = Date.now();
+  const first = await run('bank.csv', bank, { ranked_mc: true, retire_existing: true });
+  assert.equal(first.status, 'imported', first.report);
+  console.log(`${first.report}\n${Math.round((Date.now() - started) / 1000)} s`);
+  const rows = official ? count(`status = 'approved'`) : 900;
+  assert.equal(count(`status = 'approved'`), rows);
+  assert.equal(count(`status = 'retired'`), 1);
+  assert.equal(sql(`select status from ka_topics where slug = 'old-topic'`), 'archived');
+  assert.equal(
+    sql(`select count(*) from ka_options where correct`),
+    sql(`select count(*) from ka_variants where answer_mode = 'MULTIPLE_CHOICE'`),
+  );
+  if (!official) {
+    assert.equal(
+      sql(`select string_agg(slug, ',' order by slug) from ka_topics where status = 'approved'`),
+      'deep-space,human-body',
+    );
+    assert.equal(Number(sql(`select count(*) from ka_variants where ranked_eligible`)), 600);
+    const q = await ok(
+      'GET',
+      `/items/ka_questions?limit=1&sort=prompt_preview&filter[status][_eq]=approved&fields=reviewer,prompt_preview,topics,variants.answer_preview`,
+    );
+    assert.equal(q[0].reviewer, 'Owner 批次核准');
+    assert.match(q[0].variants[0].answer_preview, /選擇題｜A\. 甲\d+（正解）/);
+    assert.equal(q[0].topics.length, 1);
+  }
+
+  const again = await run('bank.csv', bank, { ranked_mc: true, retire_existing: true });
+  assert.match(again.report, /新增 0 題/);
+  assert.equal(count(`status = 'approved'`), rows);
+  assert.equal(count(`status = 'retired'`), 1);
+
+  // 全部上架 on its own: drafts with a picture go on sale, the rest stay drafts, and the features open
+  const item = (id, type, asset) =>
+    ok('POST', '/items/ka_shop_items', { id, type, name: id, rarity: 'rare', asset_id: asset });
+  await item('title-e2e', 'title', 'title-e2e');
+  await item('tug-pet-golden', 'tug_pet', 'tug_pet-golden');
+  await item('answer-e2e', 'answer_effect', 'answer_effect-e2e');
+  // a live row of the art import: gets its name and price from the seed file (launch.js relabelShop)
+  await ok('PATCH', '/items/ka_shop_items/nameplate-legendary-162', {
+    name: 'Nameplate Legendary 162',
+    price: null,
+    currency: null,
+    shop_section: null,
+    unlock_only: true,
+    acquisition: ['ACHIEVEMENT'],
+    status: 'approved',
+  });
+  const product = { id: 'quizman.e2e', kind: 'STARTER', label: '首儲', gems: 150, items: ['tug-pet-golden'] };
+  assert.equal((await call('POST', '/items/ka_store_products', { ...product, items: ['nope'] })).status >= 400, true);
+  await ok('POST', '/items/ka_store_products', product);
+  await ok('POST', '/items/ka_achievements', {
+    id: 'e2e_goal',
+    version: 3,
+    category: 'GROWTH',
+    rarity: 'common',
+    title: 't',
+    description: 'd',
+    metric: 'games',
+    scope: 'ALL',
+    target: 1,
+  });
+  const made = await ok('POST', '/items/ka_question_imports', { title: '上架', launch_catalog: true });
+  let launched;
+  for (let i = 0; i < 60 && launched?.status !== 'imported'; i++) {
+    launched = await ok('GET', `/items/ka_question_imports/${made.id}?fields=status,report`);
+    assert.notEqual(launched.status, 'failed', launched.report);
+    await sleep(500);
+  }
+  console.log(launched.report);
+  assert.equal(
+    sql(`select string_agg(id || ':' || status, ',' order by id) from ka_shop_items`),
+    'answer-e2e:draft,nameplate-legendary-162:approved,title-e2e:approved,tug-pet-golden:approved',
+  );
+  assert.equal(
+    sql(
+      `select name || ':' || price || ':' || currency || ':' || unlock_only || ':' || price_version from ka_shop_items where id = 'nameplate-legendary-162'`,
+    ),
+    '星鯨:680:gems:false:2',
+  );
+  assert.equal(sql(`select status from ka_store_products`), 'approved');
+  assert.equal(sql(`select status from ka_achievements`), 'approved');
+  assert.match(sql(`select overrides::text from ka_config where "group" = 'flags'`), /"cosmeticAssets":\s*true/);
+  const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
+  assert.ok(locked.status >= 400);
+  await ok('PATCH', '/items/ka_store_products/quizman.e2e', { bonus_gems: 200, label: '首儲大禮包' });
+  console.log('ok: whole-bank import and launch');
+} catch (e) {
+  console.error(log.slice(-4000));
+  throw e;
+} finally {
+  await stop();
+  api.kill();
+  upstream.close();
+  if (!process.env.KEEP_FIXTURE) await rm(temporary, { recursive: true, force: true });
+}

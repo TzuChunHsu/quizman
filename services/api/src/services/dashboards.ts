@@ -172,6 +172,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   CHECKPOINT: '單人關卡獎勵',
   LEVEL_UP: '升級獎勵',
   LEVEL_MILESTONE: '等級里程碑',
+  SEASON_REWARD: '賽季獎勵',
   DAILY_PLAYS: '每日遊玩獎勵',
   WEEKLY_SUPPLY: '每週補給',
   THREE_STAR_REFILL: '三星回補',

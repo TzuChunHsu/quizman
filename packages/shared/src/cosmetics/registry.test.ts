@@ -18,8 +18,8 @@ import {
 const repo = join(__dirname, '../../../..');
 
 describe('cosmetic registry', () => {
-  it('lists the eleven shop types', () => {
-    expect(COSMETIC_TYPES).toHaveLength(11);
+  it('lists the twelve shop types', () => {
+    expect(COSMETIC_TYPES).toHaveLength(12);
     for (const t of COSMETIC_TYPES) expect(COSMETIC_TYPE_DATA[t].type).toBe(t);
   });
 
@@ -83,7 +83,7 @@ describe('cosmetic registry', () => {
 
   it('picks variants per payload use', () => {
     expect(variantsFor('avatar', ['list'])).toEqual(['icon', 'thumb']);
-    expect(variantsFor('nameplate', ['equipped'])).toEqual(['slice_left', 'slice_mid', 'slice_right']);
+    expect(variantsFor('nameplate', ['equipped'])).toEqual(['slice_left', 'slice_mid', 'slice_right', 'full']);
     expect(variantsFor('title', ['detail'])).toEqual(['icon']);
   });
 

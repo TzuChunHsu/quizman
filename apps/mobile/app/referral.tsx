@@ -25,156 +25,10 @@ import {
   socialErrorText,
   taipeiDate,
 } from '../src/lib/social.logic';
+import { ReferralEntry, referralError, useReferralStatus } from '../src/components/referral-entry';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
-
-interface ReferralStatus {
-  code: string;
-  display: string;
-  linked: boolean;
-  campaign: {
-    campaignId: string;
-    title: string;
-    rulesText: string;
-    status: 'ACTIVE' | 'PAUSED' | 'NOT_STARTED';
-    startsAt: string;
-    endsAt: string;
-    qualify: { games: number; days: number; windowDays: number };
-    maxRewardedInvites: number;
-    inviteeReward: boolean;
-    milestones: { count: number; reached: boolean; granted: boolean }[];
-  } | null;
-  invited: number;
-  qualified: number;
-  records: { nickname: string; status: string; boundAt: string; games: number; days: number }[];
-  myInviter: {
-    nickname: string;
-    status: string;
-    boundAt: string;
-    progress: { games: number; days: number; reason: string | null } | null;
-    rewarded: boolean;
-  } | null;
-  canBind: { allowed: boolean; reason: string | null; deadline: string };
-}
-
-const fail = (e: unknown) => (e instanceof ApiError ? socialErrorText(e.code, e.details, errorText(e)) : errorText(e));
-
-export function useReferralStatus(enabled = true) {
-  const userId = useSession((x) => x.me?.userId);
-  return useQuery({
-    queryKey: ['referral', userId],
-    queryFn: ({ signal }) => api<ReferralStatus>('/v1/referral', { signal }),
-    enabled: enabled && !!userId,
-  });
-}
-
-/**
- * The 推薦邀請碼（選填） field: preview names the inviter, then a dialog asks for confirmation. One Idempotency-Key
- * per code is kept across network retries. `initial` comes from a /f/CODE link or the welcome screen.
- */
-export function ReferralEntry({
-  initial,
-  deadline,
-  onBound,
-}: {
-  initial?: string;
-  deadline: string;
-  onBound: (inviter: string) => void;
-}) {
-  const styles = useStyles();
-  const palette = usePalette();
-  const [input, setInput] = useState(friendCodeInput(initial ?? ''));
-  const [preview, setPreview] = useState<{ code: string; nickname: string; level: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const key = useRef<{ code: string; key: string } | null>(null);
-  const code = normalizeFriendCode(input);
-
-  const check = async () => {
-    if (!code) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await api<{ nickname: string; level: number }>('/v1/referral/preview', {
-        method: 'POST',
-        body: { code },
-      });
-      setPreview({ code, nickname: r.nickname, level: r.level });
-    } catch (e) {
-      setErr(fail(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const bind = async () => {
-    if (!preview) return;
-    if (key.current?.code !== preview.code) key.current = { code: preview.code, key: newKey() };
-    setBusy(true);
-    setErr(null);
-    try {
-      const r = await api<{ inviter: string }>('/v1/referral/bind', {
-        method: 'POST',
-        body: { code: preview.code, confirm: true },
-        idempotencyKey: key.current.key,
-      });
-      key.current = null;
-      setPreview(null);
-      onBound(r.inviter);
-    } catch (e) {
-      if (e instanceof ApiError && e.code !== 'NETWORK') key.current = null;
-      setPreview(null);
-      setErr(fail(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <View style={styles.panel}>
-      <View style={styles.item}>
-        <Text style={styles.title}>推薦邀請碼（選填）</Text>
-        <Body muted small>
-          填入邀請你的朋友的好友碼，{taipeiDate(deadline)} 前都可以填，填寫後無法更改。
-        </Body>
-        {err && <Banner kind="error" text={err} />}
-        <TextInput
-          value={input}
-          onChangeText={(t) => setInput(friendCodeInput(t))}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          autoComplete="off"
-          maxLength={9}
-          placeholder="例如 ABCD-2345"
-          placeholderTextColor={palette.inkSoft}
-          accessibilityLabel="推薦邀請碼，選填，8 個英文字母或數字"
-          returnKeyType="next"
-          onSubmitEditing={() => void check()}
-          style={[styles.input, input ? styles.inputFilled : null]}
-        />
-        <Button
-          label="確認邀請人"
-          kind="secondary"
-          icon="search"
-          busy={busy}
-          disabled={!code || busy}
-          onPress={() => void check()}
-        />
-      </View>
-      <Dialog visible={!!preview} title="確認推薦邀請碼" onClose={() => setPreview(null)}>
-        <Body>邀請你的人是：</Body>
-        <Text style={styles.readBack}>
-          {preview?.nickname}　<Text style={styles.meta}>Lv.{preview?.level}</Text>
-        </Text>
-        <Body muted small>
-          確認後就不能更改。這不會讓你們自動成為好友；你可以另外加對方好友。
-        </Body>
-        <Button label="確認綁定" icon="check" busy={busy} disabled={busy} onPress={() => void bind()} />
-        <Button label="修改" kind="quiet" onPress={() => setPreview(null)} />
-      </Dialog>
-    </View>
-  );
-}
 
 export default function ReferralScreen() {
   const styles = useStyles();
@@ -201,7 +55,7 @@ export default function ReferralScreen() {
   if (status.error || !status.data)
     return (
       <Screen>
-        <ErrorView text={fail(status.error)} onRetry={() => void status.refetch()} />
+        <ErrorView text={referralError(status.error)} onRetry={() => void status.refetch()} />
       </Screen>
     );
   const s = status.data;
@@ -235,16 +89,8 @@ export default function ReferralScreen() {
           <Text style={styles.code} selectable>
             {s.display}
           </Text>
-          <Button
-            label="分享給朋友"
-            icon="share"
-            compact
-            kind="secondary"
-            onPress={() => void shareFriendCode(s.code)}
-          />
-          {friendsOn ? (
-            <Button label="好友名單" icon="users" compact kind="quiet" onPress={() => router.push('/friends')} />
-          ) : null}
+          <Button label="分享給朋友" compact kind="secondary" onPress={() => void shareFriendCode(s.code)} />
+          {friendsOn ? <Button label="好友名單" compact kind="quiet" onPress={() => router.push('/friends')} /> : null}
         </View>
       </View>
 

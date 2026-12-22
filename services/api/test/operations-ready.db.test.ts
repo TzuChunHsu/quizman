@@ -143,6 +143,23 @@ describe('achievement rewards', () => {
       expect.objectContaining({ id: 'ops_coins', state: 'UNLOCKED', claimable: false }),
     );
   });
+  it('keeps a broken item unpaid without rolling back unrelated claim-all rewards', async () => {
+    const p = await player();
+    await unlock(p.userId, 'ops_coins');
+    await h.admin`INSERT INTO game.player_awards (user_id,award_id,kind,definition_version,unlocked_at,source_event,unlock_release_id,definition_snapshot)
+ SELECT ${p.userId},'ops_gems','ACHIEVEMENT',1,now(),'test',release_id,jsonb_set(d,'{reward,items}','["missing_item"]'::jsonb) FROM content.release_catalogs CROSS JOIN LATERAL jsonb_array_elements(payload) d WHERE release_id=${RELEASE} AND kind='ACHIEVEMENTS' AND d->>'id'='ops_gems'`;
+    const single = await call(h, 'POST', '/v1/me/achievements/ops_gems/claim', { token: p.tok, idem: idemKey() });
+    expect(single.body.error?.details).toMatchObject({ reason: 'ITEM_UNAVAILABLE' });
+    expect(await ledger(p.userId, 'ACHIEVEMENT')).toEqual([]);
+    const claim = () => call(h, 'POST', '/v1/me/achievements/claim-all', { token: p.tok, idem: idemKey() });
+    const result = await claim();
+    expect(result.body.data).toMatchObject({
+      claimed: [{ awardId: 'ops_coins', coins: 100 }],
+      unavailable: ['ops_gems'],
+    });
+    expect((await claim()).body.data.claimed).toEqual([]);
+    expect(await ledger(p.userId, 'ACHIEVEMENT')).toEqual([{ currency: 'coins', amount: 100 }]);
+  });
   it('pays an unlocked achievement once, and replays the same claim without paying again', async () => {
     const p = await player();
     const locked = await call(h, 'POST', '/v1/me/achievements/ops_coins/claim', { token: p.tok, idem: idemKey() });

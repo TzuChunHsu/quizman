@@ -20,6 +20,6 @@ export function entryQuote(body: {
   return api<EntryQuote>('/v1/solo/entry-quotes', { method: 'POST', body });
 }
 
-export function createRun(quoteId: string, key = newKey()) {
-  return api<{ run: RunDto }>('/v1/solo/runs', { method: 'POST', body: { quoteId }, idempotencyKey: key });
+export function createRun(quoteId: string, key = newKey(), format?: 'TEN' | 'SURVIVAL') {
+  return api<{ run: RunDto }>('/v1/solo/runs', { method: 'POST', body: { quoteId, format }, idempotencyKey: key });
 }

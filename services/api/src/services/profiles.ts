@@ -6,7 +6,7 @@
  *   credit state are created then — progress stays on the same stable user id.
  */
 import type { Sql, TxSql } from '@ka/db';
-import { levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
+import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import type { AuthUser } from '../lib/auth';
 import { forceEndLock, lockRows } from './activity-lock';
@@ -173,6 +173,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
       answerMode: r.answer_mode,
       rating: r.rating,
       tier: tierFor(cfg.tiers, r.rating),
+      division: divisionFor(cfg.tiers, r.rating),
       wins: r.wins,
       losses: r.losses,
       draws: r.draws,

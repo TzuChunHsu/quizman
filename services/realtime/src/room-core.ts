@@ -877,7 +877,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
         ...(plan.legs
           ? { legStreams: buildDuelLegStreams(pool, players, rules.legs, rng) }
           : { streams: buildDuelStreams(pool, players, rng) }),
-        now: now + cfg.room.countdownMs,
+        now: now + introMs(cfg, s),
       }).state;
     } catch (e) {
       if (e instanceof DuelError) return planFailed(s0, e.message, now);
@@ -889,7 +889,7 @@ export function planLoaded(cfg: GameConfig, s0: RoomState, plan: MatchPlan, now:
   s.rules = effectiveRules(cfg, s);
   if (s.entry?.status === 'HELD') s.entry.status = 'COMMITTED';
   s.phase = 'COUNTDOWN';
-  s.phaseEndsAt = now + cfg.room.countdownMs;
+  s.phaseEndsAt = now + introMs(cfg, s);
   const active = Object.values(s.players).filter((p) => !p.left);
   // friend rooms: the lobby locks become match locks now that the match really starts (ranked: at handoff)
   const toMatch: LockChange[] = [];
@@ -1290,6 +1290,34 @@ function resultPayload(s: RoomState) {
     : { ...summary, standings: standings(s) };
 }
 
+/** Ranked holds the VS screen longer, so both players can read each other's rank, title and nameplate. */
+export const RANKED_INTRO_MS = 5_000;
+function introMs(cfg: GameConfig, s: RoomState) {
+  return s.kind === 'RANKED' ? Math.max(RANKED_INTRO_MS, cfg.room.countdownMs) : cfg.room.countdownMs;
+}
+
+/** What a finished quiz says about one player's answers: used by the result screen's side-by-side comparison. */
+function answerSummary(s: RoomState, answers: RoomState['players'][string]['answers']) {
+  const asked = s.plan?.questions.length ?? 0;
+  let run = 0;
+  let bestStreak = 0;
+  let timeMs = 0;
+  let timed = 0;
+  const marks: boolean[] = [];
+  for (let i = 0; i < asked; i++) {
+    const a = answers[i];
+    const right = !!a?.correct;
+    marks.push(right);
+    run = right ? run + 1 : 0;
+    bestStreak = Math.max(bestStreak, run);
+    if (right && typeof a?.elapsedMs === 'number') {
+      timeMs += a.elapsedMs;
+      timed++;
+    }
+  }
+  return { bestStreak, avgMs: timed ? Math.round(timeMs / timed) : null, marks };
+}
+
 export function standings(s: RoomState) {
   const list = Object.values(s.players)
     .filter((p) => p.answered > 0 || !p.left)
@@ -1299,8 +1327,12 @@ export function standings(s: RoomState) {
       total: p.total,
       correct: p.correct,
       abandoned: p.abandoned || p.left,
+      ...(s.duel || s.cs ? {} : answerSummary(s, p.answers)),
     }));
   list.sort((a, b) => b.total - a.total || a.nickname.localeCompare(b.nickname));
+  // Ranked settlement gives the match to the player who stayed, whatever the score. The review must say the same.
+  if (s.kind === 'RANKED' && list.length === 2 && list[0]!.abandoned !== list[1]!.abandoned)
+    return list.sort((a, b) => Number(a.abandoned) - Number(b.abandoned)).map((e, i) => ({ ...e, rank: i + 1 }));
   let rank = 0;
   let prev: number | null = null;
   return list.map((e, i) => {
@@ -1438,6 +1470,21 @@ export function nextAlarm(cfg: GameConfig, s: RoomState): number | null {
   return times.length ? Math.min(...times) : null;
 }
 
+/** How well a ranked player played, for the points on top of Elo. 極限攻防 has clocks of its own and only accuracy. */
+function performance(s: RoomState, p: RoomState['players'][string]) {
+  if (s.duel) {
+    return p.validSubmissions ? { accuracyPct: Math.min(100, Math.round((p.correct * 100) / p.validSubmissions)) } : {};
+  }
+  const shown = s.exposedQuestions?.[p.userId] ?? s.plan?.questions.length ?? 0;
+  const right = Object.values(p.answers).filter((a) => a?.correct);
+  if (!shown) return {};
+  const fast = right.filter((a) => typeof a?.elapsedMs === 'number' && a.elapsedMs * 3 <= (s.rules?.answerTimeMs ?? 0));
+  return {
+    accuracyPct: Math.min(100, Math.round((p.correct * 100) / shown)),
+    fastPct: right.length ? Math.round((fast.length * 100) / right.length) : 0,
+  };
+}
+
 /** Settlement payload for the API (without summaryHash, which the DO computes over canonical JSON). */
 export function settlementPayload(s: RoomState) {
   return {
@@ -1459,6 +1506,7 @@ export function settlementPayload(s: RoomState) {
         answered: p.answered,
         validSubmissions: p.validSubmissions,
         abandoned: p.abandoned || p.left,
+        ...(s.kind === 'RANKED' ? performance(s, p) : {}),
       })),
   };
 }

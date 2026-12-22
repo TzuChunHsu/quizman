@@ -364,3 +364,9 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 ## Release preparation
 
 - REL-CLEAN-01 (in review) — Retire superseded handoffs and verification snapshots. Preserve historical evidence in Git.
+
+## Mobile release review
+
+- MOB-95 (in review) — Sign-in, navigation, settings, match and reward UI, shop image recovery, room topic validation and question reporting.
+- SOLO-95 (in review) — Ten-question sessions alongside survival. Five questions per stage, three correct answers required for stage income. No survival leaderboard entry.
+- OPS-95 (manual) — Review question reports by question ID and context. Verify the correction and check prior reports before awarding the first eligible linked reporter fifteen gems through official mail. Record the report ID in the approval evidence. No automatic payouts.

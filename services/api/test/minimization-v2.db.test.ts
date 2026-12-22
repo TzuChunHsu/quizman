@@ -190,12 +190,11 @@ describe('ranked summary on the rating row (P0-03)', () => {
       expect(mine.at(-1)!.rating_after).toBe(r.rating);
       expect(r.peak_rating).toBe(Math.max(1000, ...mine.map((x) => x.rating_after)));
     }
-    // Elo is unchanged and symmetric: in each match what one gains the other loses
-    for (const id of ids) {
-      const i = ids.indexOf(id);
-      expect(steps.filter((x, j) => Math.floor(j / 2) === i).reduce((t, x) => t + x.rating_delta, 0)).toBe(0);
+    // a decided match raises one player and lowers the other (points for how it was played make it uneven)
+    for (const [i, [, decisive]] of results.entries()) {
+      const [x, y] = steps.filter((_, j) => Math.floor(j / 2) === i);
+      if (decisive) expect(x!.rating_delta * y!.rating_delta).toBeLessThan(0);
     }
-    expect(ra.rating + rb.rating).toBe(2000);
 
     const mine = await call(h, 'GET', '/v1/me/ranked', { token: a.tok });
     expect(mine.body.data.seasons[0]).toMatchObject({

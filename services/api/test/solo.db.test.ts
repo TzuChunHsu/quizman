@@ -72,7 +72,7 @@ describe('solo classic', () => {
     expect(me.body.data.wallet).toEqual({ coins: 0, gems: 0, coinsDebt: 0, gemsDebt: 0 });
   });
 
-  it('charges exactly one credit, replays idempotently and scores level 1 = 118', async () => {
+  it('charges exactly one credit, replays idempotently and scores level 1 = 168 (118 with combo, 50 for speed)', async () => {
     const tok = await token(h, uid());
     const q = await call(h, 'POST', '/v1/solo/entry-quotes', {
       token: tok,
@@ -107,7 +107,7 @@ describe('solo classic', () => {
       run = result.run;
     }
     expect(run.classic.level).toBe(2);
-    expect(run.score).toBe(118);
+    expect(run.score).toBe(168);
     // a second active run is refused
     const again = await call(h, 'POST', '/v1/solo/entry-quotes', {
       token: tok,
@@ -132,7 +132,7 @@ describe('solo classic', () => {
     expect(history.body.data.runs).toMatchObject([
       { run_id: run.runId, mode: 'CLASSIC', state: 'FINISHED', end_reason: 'QUIT', ended_at: expect.any(String) },
     ]);
-    expect(Number(history.body.data.runs[0].score)).toBe(118);
+    expect(Number(history.body.data.runs[0].score)).toBe(168);
     expect(history.body.data.matches).toEqual([]);
   });
 

@@ -45,6 +45,7 @@ const CHANNEL: Record<string, string> = {
   STARTER_PACK: '新手禮包',
   BUNDLE: '組合包',
   SEASON: '賽季獎勵',
+  LEVEL: '升級獎勵',
 };
 
 /** "取得方式：商店購買、成就獎勵". Unknown channels are skipped; nothing when the server sent none. */

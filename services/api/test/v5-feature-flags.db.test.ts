@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CreateSurvivalRoomReqZ, DEFAULT_CONFIG, validateConfig, type GameConfig } from '@ka/shared';
 import { syntheticPublishBody } from '../src/dev/synthetic';
 import { loadActiveConfig } from '../src/services/config-provider';
-import { assertRetentionV5Enabled, loadPublishedHomeThemes } from '../src/services/cosmetic-collections';
+import { assertRetentionV5Enabled } from '../src/services/cosmetic-collections';
 import { SECRETS, setup, signedCall, type Harness } from './helpers';
 
 const flags = [
@@ -12,13 +12,11 @@ const flags = [
   'csCoopMode',
   'csWordChainMode',
   'longTermExposure',
-  'dynamicHomeThemes',
   'cosmeticCollections',
-  'dynamicLoadingThemes',
   'retentionV5',
 ] as const satisfies readonly (keyof GameConfig['flags'])[];
 
-it('defaults all ten V5 flags to OFF and rejects incomplete snapshots', () => {
+it('defaults all eight V5 flags to OFF and rejects incomplete snapshots', () => {
   const stored = structuredClone(DEFAULT_CONFIG);
   for (const flag of flags) Reflect.deleteProperty(stored.flags, flag);
   for (const flag of flags) {
@@ -51,10 +49,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('isolated V5 flag rollout', () =
     expect(result.status, JSON.stringify(result.body.error)).toBe(201);
   }
 
-  it('persists each flag in a signed test release without implicitly enabling any of the other nine', async () => {
+  it('persists each flag in a signed test release without implicitly enabling any of the other seven', async () => {
     const saved = await loadActiveConfig(h.api, h.clock.now(), { fresh: true });
-    const catalog = await loadPublishedHomeThemes(h.api, saved.releaseId, saved.config, '1.0.0');
-    expect(catalog).toMatchObject({ enabled: false, dynamicLoadingEnabled: false });
     expect(() => assertRetentionV5Enabled(saved.config)).toThrow(/cleanup is disabled/);
     for (const [index, flag] of flags.entries()) {
       const releaseId = `v5-flags-case-${index}`;
@@ -65,17 +61,6 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('isolated V5 flag rollout', () =
         flags.filter((key) => config.flags[key]),
         flag,
       ).toEqual([flag]);
-
-      if (flag === 'dynamicHomeThemes' || flag === 'dynamicLoadingThemes') {
-        expect(await loadPublishedHomeThemes(h.api, releaseId, config, '1.0.0')).toMatchObject({
-          enabled: flag === 'dynamicHomeThemes',
-          dynamicLoadingEnabled: flag === 'dynamicLoadingThemes',
-        });
-        expect(await loadPublishedHomeThemes(h.api, releaseId, config, undefined)).toMatchObject({
-          enabled: false,
-          dynamicLoadingEnabled: false,
-        });
-      }
 
       if (flag === 'csCoopMode' || flag === 'csWordChainMode') {
         // These deferred modes have engine support but cannot be started through the public room API.

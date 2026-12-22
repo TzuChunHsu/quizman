@@ -22,8 +22,9 @@ import { Image } from 'expo-image';
 import { stageChrome as broadcast } from '../lib/stage-chrome';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { useFont } from '../state/text-scale';
-import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { Icon, type IconName } from './icons';
+import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { tapFeedback } from '../lib/tap';
+import { Icon } from './icons';
 
 /** Low-contrast set behind the shared chrome. Equipped scenes replace this layer. */
 export function Floor({
@@ -65,6 +66,7 @@ export function Screen({
   padded = true,
   compactStage = false,
   backdrop,
+  onClose,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -74,15 +76,19 @@ export function Screen({
   compactStage?: boolean;
   /** a decorative layer behind the content (an equipped background, operations-ready §5) */
   backdrop?: ReactNode;
+  /** full-screen game pages have no header, only a floating ✕ over their own art */
+  onClose?: () => void;
 }) {
   const styles = useStyles();
   const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
   const tabsOwnBottom = useAppTabsOwnBottomInset();
+  const top = useSafeAreaInsets().top;
+  const own: Edge[] = onClose && !edges.includes('top') ? ['top', ...edges] : edges;
   return (
     <Floor stage={!backdrop}>
       {backdrop}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
-        <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? edges.filter((edge) => edge !== 'bottom') : edges}>
+        <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? own.filter((edge) => edge !== 'bottom') : own}>
           {scroll ? (
             <ScrollView
               contentContainerStyle={[pad, contentColumn, { flexGrow: 1 }]}
@@ -96,6 +102,7 @@ export function Screen({
           {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
         </SafeAreaView>
       </KeyboardAvoidingView>
+      {onClose ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
     </Floor>
   );
 }
@@ -175,10 +182,19 @@ export function Num({
 
 export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger';
 
+/** Key colours: face, its lit upper half, the lip under it, and the label. */
+const KEYS = {
+  primary: { face: '#FFB31F', light: '#FFD04F', lip: '#A95A06', edge: '#FFE9A3', text: '#4A2300' },
+  secondary: { face: '#2C62C9', light: '#3E7BE6', lip: '#173A80', edge: '#86B0FF', text: '#FFFFFF' },
+  quiet: { face: '#2A3B57', light: '#334867', lip: '#16233A', edge: '#506A92', text: '#E6EDF8' },
+  danger: { face: '#C9321F', light: '#DE4A34', lip: '#741506', edge: '#FF9A86', text: '#FFFFFF' },
+} as const;
+
 /**
- * Buttons. `primary` is the 搶答鈴 (buzzer): red with a deep lip that collapses when pressed — the one bold element,
- * used once per screen for the action the screen exists for. `secondary` is a navy-outlined plate, `quiet` a text
- * button, `danger` a red outline for destructive choices (never the buzzer, so nobody deletes by reflex).
+ * The game key. Every button is one moulded piece: a two-tone face on a thick lip, and pressing pushes the face down
+ * into the lip with a tap sound and a tick of haptics. `primary` is gold and appears once per screen; `secondary`
+ * is blue; `quiet` is slate for leaving and skipping; `danger` is red for destructive choices. No icons: the label
+ * and the optional cost at the right edge say everything.
  */
 export function Button({
   label,
@@ -187,7 +203,6 @@ export function Button({
   disabled,
   busy,
   accessibilityHint,
-  icon,
   detail,
   compact,
   hero,
@@ -199,89 +214,113 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
   accessibilityHint?: string;
-  icon?: IconName;
   /** a short cost or status shown at the right edge (e.g. the resource the action spends) */
   detail?: ReactNode;
   compact?: boolean;
-  /** the lobby's big buzzer (one per app screen at most) */
+  /** the one oversized key a screen exists for */
   hero?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
-  const f = useFont(compact ? font.body : hero ? font.title : font.lead);
-  const fPlate = useFont(compact ? font.small + 1 : font.body);
+  const small = compact || kind === 'quiet';
+  const f = useFont(hero ? font.display - 2 : small ? font.body : font.lead + 1);
   const off = !!disabled || !!busy;
-  if (kind === 'primary') {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: off, busy: !!busy }}
-        accessibilityHint={accessibilityHint}
-        accessibilityLabel={label}
-        onPress={onPress}
-        disabled={off}
-        style={[
-          styles.buzzerBase,
-          compact && { minHeight: touch + lip.md },
-          hero && { minHeight: 76 + lip.lg, paddingBottom: lip.lg, borderRadius: radius.sheet },
-          off && { opacity: 0.45 },
-          style,
-        ]}
-      >
-        {({ pressed }) => (
-          <View
-            style={[
-              styles.buzzerFace,
-              compact && { minHeight: touch },
-              hero && { minHeight: 76, borderRadius: radius.sheet },
-              { transform: [{ translateY: pressed && !off ? (hero ? lip.lg : lip.md) : 0 }] },
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator color={broadcast.onAction} />
-            ) : (
-              <>
-                {icon ? <Icon name={icon} color={broadcast.onAction} size={hero ? 28 : 22} /> : null}
-                <Text style={[styles.buzzerText, f]} numberOfLines={1}>
-                  {label}
-                </Text>
-                {detail ? <View style={styles.detail}>{detail}</View> : null}
-              </>
-            )}
-          </View>
-        )}
-      </Pressable>
-    );
-  }
-  const fg = kind === 'danger' ? palette.wrong : kind === 'secondary' ? broadcast.ink : broadcast.gold;
+  const key = KEYS[kind];
+  const height = hero ? 68 : small ? 42 : 54;
+  const depth = hero ? 4 : small ? 2 : 3;
+  const round = hero ? 22 : small ? 14 : 18;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy: !!busy }}
       accessibilityHint={accessibilityHint}
       accessibilityLabel={label}
+      onPressIn={() => {
+        if (!off) tapFeedback();
+      }}
       onPress={onPress}
       disabled={off}
-      style={({ pressed }) => [
-        kind === 'quiet' ? styles.quiet : styles.plate,
-        kind === 'danger' && { borderColor: palette.wrong, backgroundColor: palette.wrongSoft },
-        compact && { minHeight: 40 },
-        pressed && !off && (kind === 'quiet' ? { backgroundColor: 'rgba(229, 196, 131, 0.14)' } : styles.platePressed),
-        off && { opacity: 0.45 },
+      hitSlop={small ? 4 : 0}
+      style={[
+        styles.keyLip,
+        { borderRadius: round, backgroundColor: key.lip, paddingBottom: depth },
+        disabled && { opacity: 0.42 },
         style,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <>
-          {icon ? <Icon name={icon} color={fg} size={20} /> : null}
-          <Text style={[styles.plateText, fPlate, { color: fg }]}>{label}</Text>
-          {detail ? <View style={styles.detail}>{detail}</View> : null}
-        </>
+      {({ pressed }) => (
+        <View
+          style={[
+            styles.keyFace,
+            {
+              minHeight: height,
+              borderRadius: round,
+              backgroundColor: key.face,
+              borderColor: key.edge,
+              paddingHorizontal: small ? space.md : space.lg,
+              transform: [{ translateY: pressed && !off ? depth - 1 : 0 }],
+            },
+          ]}
+        >
+          <View
+            pointerEvents="none"
+            style={[styles.keyLight, { backgroundColor: key.light, borderRadius: round - 4 }]}
+          />
+          {busy ? (
+            <ActivityIndicator color={key.text} />
+          ) : (
+            <>
+              <Text style={[styles.keyText, f, { color: key.text }]} numberOfLines={2}>
+                {label}
+              </Text>
+              {detail ? <View style={styles.detail}>{detail}</View> : null}
+            </>
+          )}
+        </View>
       )}
     </Pressable>
+  );
+}
+
+/** The small round ✕ that leaves a full-screen game page. */
+export function CloseButton({
+  onPress,
+  label = '離開',
+  style,
+}: {
+  onPress: () => void;
+  label?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={() => {
+        tapFeedback();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.close, pressed && { transform: [{ translateY: 2 }], opacity: 0.85 }, style]}
+    >
+      <Icon name="close" size={17} color="#FFFFFF" />
+    </Pressable>
+  );
+}
+
+/** Title row of a page: the name at the left, ✕ at the right. It replaces the platform navigation bar. */
+export function PageHeader({ title, onClose, corner }: { title: string; onClose?: () => void; corner?: ReactNode }) {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.pageHeader, { paddingTop: insets.top + 6 }]}>
+      <Display size={font.title} header numberOfLines={1} style={{ flex: 1 }}>
+        {title}
+      </Display>
+      {corner}
+      {onClose ? <CloseButton onPress={onClose} label="返回" /> : null}
+    </View>
   );
 }
 
@@ -346,11 +385,7 @@ export function Banner({
   return (
     <View style={[styles.banner, { backgroundColor: map.bg }]} accessibilityLiveRegion="polite">
       <Text style={[{ color: map.fg, flex: 1, fontWeight: '600' }, f]}>{text}</Text>
-      {action ? (
-        <Text accessibilityRole="button" onPress={action.onPress} style={[styles.bannerAction, { color: map.fg }]}>
-          {action.label}
-        </Text>
-      ) : null}
+      {action ? <Button label={action.label} kind="secondary" compact onPress={action.onPress} /> : null}
     </View>
   );
 }
@@ -445,50 +480,38 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.sm,
     },
     body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
-    buzzerBase: {
-      minHeight: 54 + lip.md,
-      borderRadius: radius.tile,
-      backgroundColor: '#8F2910',
-      paddingBottom: lip.md,
-    },
-    buzzerFace: {
-      minHeight: 54,
-      borderRadius: radius.tile,
-      backgroundColor: broadcast.action,
+    keyLip: { alignSelf: 'stretch' },
+    keyFace: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: space.sm,
-      paddingHorizontal: space.xl,
-      borderTopWidth: 1,
-      borderTopColor: 'rgba(255, 255, 255, 0.28)',
+      borderWidth: 1.5,
+      paddingVertical: 4,
+      overflow: 'hidden',
     },
-    buzzerText: { color: broadcast.onAction, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-    detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
-    plate: {
-      minHeight: touch,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: broadcast.seam,
-      backgroundColor: broadcast.panel,
-      flexDirection: 'row',
+    keyLight: { position: 'absolute', left: 3, right: 3, top: 3, height: '46%' },
+    keyText: { fontFamily: DISPLAY_FONT, textAlign: 'center', flexShrink: 1 },
+    close: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: '#22324C',
+      borderWidth: 1.5,
+      borderColor: '#5C7499',
+    },
+    floatClose: { position: 'absolute', right: 12, zIndex: 50 },
+    pageHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: space.sm,
       paddingHorizontal: space.lg,
-      borderBottomWidth: 2 + lip.sm,
+      paddingBottom: 6,
+      backgroundColor: broadcast.shell,
     },
-    platePressed: { transform: [{ translateY: 1 }], opacity: 0.88 },
-    plateText: { fontWeight: '700' },
-    quiet: {
-      minHeight: 40,
-      borderRadius: radius.pill,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.xs,
-      paddingHorizontal: space.md,
-    },
+    detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
     card: {
       shadowColor: '#071A32',
       shadowOpacity: 0.13,
@@ -510,7 +533,6 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
       paddingVertical: space.sm + 2,
     },
-    bannerAction: { fontWeight: '800', textDecorationLine: 'underline', padding: space.xs },
     stamp: {
       borderWidth: 3,
       borderRadius: radius.md,

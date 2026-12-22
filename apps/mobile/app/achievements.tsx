@@ -1,13 +1,15 @@
+import { showPrize } from '../src/components/RewardChest';
 /**
  * All achievements (NEW-PROF-06): categories, locked / in progress / unlocked, hidden ones masked by the server, and
  * the profile showcase. Only unlocked achievements can be picked; the server checks again (PUT /v1/me/showcase).
  */
+import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { Segmented, Sheet, Tag } from '../src/components/game';
-import { Icon } from '../src/components/icons';
+import { Segmented, Sheet } from '../src/components/game';
+import { Icon, ResourceIcon } from '../src/components/icons';
 import { Badge, Showcase } from '../src/components/PlayerRecord';
 import { TransientNotice, Button, Screen } from '../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
@@ -22,6 +24,7 @@ import {
   STATE_LABEL,
   toggleShowcase,
 } from '../src/lib/achievements.logic';
+import { RANK_UP_BURST } from '../src/lib/brand-art';
 import { nearCompletion, remainingText } from '../src/lib/experience';
 import { useExperience } from '../src/lib/experience-query';
 import { RARITY_LABEL, type AchievementView, type AwardsView } from '../src/lib/record.logic';
@@ -49,7 +52,7 @@ export default function AchievementsScreen() {
     queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
   });
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [filter, setFilter] = useState<AchievementStatusFilter>('unlocked');
+  const [chosen, setFilter] = useState<AchievementStatusFilter | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -68,6 +71,8 @@ export default function AchievementsScreen() {
   }, [awards.data?.showcase]);
 
   const list = awards.data?.achievements ?? EMPTY_ACHIEVEMENTS;
+  // a new player has nothing unlocked: open on what there is to win
+  const filter = chosen ?? (list.some((a) => a.state === 'UNLOCKED') ? 'unlocked' : 'locked');
   const categoryStats = useMemo(() => categorySummaries(list), [list]);
   const page = useMemo(
     () => listedAchievements(list, category, limit, guest, filter),
@@ -161,12 +166,19 @@ export default function AchievementsScreen() {
       });
       if (useSession.getState().me?.userId !== userId) return;
       announce(`achievement:${a.id}`, r);
-      setMsg({ kind: 'success', text: claimedText(r, names, itemNames) });
+      if (!r.alreadyClaimed) showPrize(claimedText(r, names, itemNames), r);
+      else setMsg({ kind: 'success', text: '已領取。' });
       await refreshAfterClaim([a.id], r.items.granted.length > 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
-      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+      setMsg({
+        kind: 'error',
+        text:
+          e instanceof ApiError && (e.details as { reason?: string } | null)?.reason === 'ITEM_UNAVAILABLE'
+            ? '這份外觀尚無法發放，整份獎勵已保留，請稍後重試。'
+            : claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)),
+      });
     } finally {
       claimInFlight.current = false;
       setClaiming(null);
@@ -181,10 +193,11 @@ export default function AchievementsScreen() {
     setClaiming('*');
     setMsg(null);
     try {
-      const r = await api<{ claimed: (RewardPaidView & { awardId: string })[]; waiting: string[] }>(
-        '/v1/me/achievements/claim-all',
-        { method: 'POST', idempotencyKey: key },
-      );
+      const r = await api<{
+        claimed: (RewardPaidView & { awardId: string })[];
+        waiting: string[];
+        unavailable?: string[];
+      }>('/v1/me/achievements/claim-all', { method: 'POST', idempotencyKey: key });
       if (useSession.getState().me?.userId !== userId) return;
       keys.current.delete('*'); // the next "全部領取" is a new request
       for (const c of r.claimed) announce(`achievement:${c.awardId}`, c);
@@ -203,13 +216,12 @@ export default function AchievementsScreen() {
         }),
         { coins: 0, credits: 0, gems: 0, items: { granted: [], duplicates: [], skipped: [] } },
       );
-      const waiting = r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '';
-      setMsg({
-        kind: 'success',
-        text:
-          `${paid.length ? claimedText(total, names, itemNames) : ''}${waiting}` ||
-          (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。'),
-      });
+
+      const retry = r.unavailable?.length ? `${r.unavailable.length} 份造型尚未開放，保留到下次領取。` : '';
+      const waiting = retry + (r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '');
+      if (paid.length) showPrize([claimedText(total, names, itemNames), waiting].filter(Boolean).join('\n'), total);
+      if (!paid.length || waiting)
+        setMsg({ kind: 'success', text: waiting || (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。') });
       await refreshAfterClaim(
         r.claimed.map((c) => c.awardId),
         total.items.granted.length > 0,
@@ -217,7 +229,13 @@ export default function AchievementsScreen() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
-      setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
+      setMsg({
+        kind: 'error',
+        text:
+          e instanceof ApiError && (e.details as { reason?: string } | null)?.reason === 'ITEM_UNAVAILABLE'
+            ? '這份外觀尚無法發放，整份獎勵已保留，請稍後重試。'
+            : claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)),
+      });
     } finally {
       claimInFlight.current = false;
       setClaiming(null);
@@ -289,7 +307,6 @@ export default function AchievementsScreen() {
       )}
 
       <Button
-        icon="grid"
         kind="secondary"
         label={selected.label + '　' + selected.unlocked + ' / ' + selected.total}
         onPress={() => choose(true)}
@@ -313,32 +330,61 @@ export default function AchievementsScreen() {
         <EmptyView text={filter === 'unlocked' ? '這個分類還沒有解鎖的成就。' : '這個分類沒有未解鎖的成就。'} />
       ) : (
         <View style={styles.list}>
-          {page.items.map((a, i) => {
+          {page.items.map((a) => {
+            const tier = TIER[a.rarity];
+            const open = a.state === 'UNLOCKED';
             const on = picked.includes(a.id);
             const full = !on && picked.length >= slots;
             const hiddenLocked = a.hidden && a.state !== 'UNLOCKED';
             return (
-              <View key={a.id} style={[styles.row, i > 0 && styles.rule]}>
+              <View key={a.id} style={[styles.row, { backgroundColor: tier.back, borderColor: tier.edge }]}>
                 <View style={styles.rowBadge}>
-                  <Badge a={a} size={48} bare />
+                  {tier.shine ? (
+                    <Image
+                      source={RANK_UP_BURST}
+                      style={[styles.shine, { opacity: open ? tier.shine : tier.shine * 0.45 }]}
+                      contentFit="contain"
+                      accessible={false}
+                    />
+                  ) : null}
+                  {/* a goal shows what it will look like; only a hidden one stays dark */}
+                  <View style={!open && !hiddenLocked && { opacity: 0.62 }}>
+                    <Badge a={hiddenLocked ? a : { ...a, state: 'UNLOCKED' }} size={tier.size} bare />
+                  </View>
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <View style={styles.titleRow}>
-                    <Text style={[styles.title, a.state !== 'UNLOCKED' && { color: palette.inkSoft }]}>
-                      {hiddenLocked ? '隱藏成就' : a.title}
+                    <Text style={styles.title}>{hiddenLocked ? '隱藏成就' : a.title}</Text>
+                    <Text style={[styles.tier, { backgroundColor: tier.edge, color: tier.ink }]}>
+                      {RARITY_LABEL[a.rarity]}
                     </Text>
-                    <Tag text={RARITY_LABEL[a.rarity]} tone={RARITY_TONE[a.rarity]} />
                   </View>
                   <Text style={styles.desc}>{hiddenLocked ? '達成後才會揭曉。' : a.description}</Text>
-                  {!hiddenLocked && a.reward && rewardText(a.reward, names, itemNames) ? (
-                    <Text style={styles.reward}>
-                      {`獎勵：${rewardText(a.reward, names, itemNames)}`}
-                      {a.claimedAt ? '・已領取' : ''}
-                    </Text>
+                  {!hiddenLocked && a.reward ? (
+                    <View
+                      style={styles.rewards}
+                      accessible
+                      accessibilityLabel={`獎勵：${rewardText(a.reward, names, itemNames)}${a.claimedAt ? '，已領取' : ''}`}
+                    >
+                      {a.reward.gems ? <Prize kind="gems" value={a.reward.gems} /> : null}
+                      {a.reward.coins ? <Prize kind="coins" value={a.reward.coins} /> : null}
+                      {a.reward.credits ? <Prize kind="play_credit" value={a.reward.credits} /> : null}
+                      {(a.reward.items ?? []).map((id) => (
+                        <Text key={id} style={styles.gift} numberOfLines={1}>
+                          {itemNames?.[id]?.name ?? '限定造型'}
+                        </Text>
+                      ))}
+                      {a.claimedAt ? <Text style={styles.claimed}>已領取</Text> : null}
+                    </View>
                   ) : null}
                   {a.state === 'UNLOCKED' && a.reward && !a.claimedAt && !a.claimable ? (
-                    <Text style={styles.desc}>這份獎勵目前無法領取，解鎖紀錄會保留。</Text>
+                    <Text style={styles.desc}>
+                      {awards.data?.achievementRewardsEnabled === false
+                        ? '成就獎勵尚未開放，解鎖紀錄會保留。'
+                        : '缺少解鎖時的獎勵紀錄，請聯絡客服。'}
+                    </Text>
                   ) : null}
+                  {a.state === 'UNLOCKED' && !a.reward && <Text style={styles.desc}>紀念徽章 · 已收藏</Text>}
                   {a.claimable && needsLink(a) ? (
                     <Text style={styles.desc}>綁定帳號後即可領取含汪鑽的獎勵。</Text>
                   ) : a.claimable ? (
@@ -400,12 +446,25 @@ export default function AchievementsScreen() {
   );
 }
 
-const RARITY_TONE: Record<AchievementView['rarity'], 'navy' | 'green' | 'red' | 'gold'> = {
-  common: 'navy',
-  rare: 'green',
-  epic: 'red',
-  legendary: 'gold',
+/** The harder the goal, the bigger and richer its plaque. */
+const TIER: Record<
+  AchievementView['rarity'],
+  { back: string; edge: string; ink: string; size: number; shine: number }
+> = {
+  common: { back: '#33291F', edge: '#C08A52', ink: '#2A1704', size: 66, shine: 0 },
+  rare: { back: '#16345F', edge: '#74B4FF', ink: '#0B2247', size: 72, shine: 0 },
+  epic: { back: '#3B1F66', edge: '#CE9BFF', ink: '#2A0F52', size: 78, shine: 0.7 },
+  legendary: { back: '#5E3A08', edge: '#FFD04A', ink: '#432600', size: 84, shine: 1 },
 };
+
+function Prize({ kind, value }: { kind: 'gems' | 'coins' | 'play_credit'; value: number }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <ResourceIcon kind={kind} size={24} />
+      <Text style={{ color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 24 }}>{value}</Text>
+    </View>
+  );
+}
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
@@ -434,28 +493,42 @@ const useStyles = makeThemedStyles((palette) =>
     shelfCount: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.navy },
     shelfNote: { color: palette.navy, fontSize: font.small },
 
-    list: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-    },
+    list: { gap: 10 },
     row: {
-      paddingHorizontal: 6,
       flexDirection: 'row',
+      alignItems: 'center',
       gap: space.md,
-      paddingVertical: space.md,
-      alignItems: 'flex-start',
+      padding: 12,
+      borderRadius: 20,
+      borderWidth: 2.5,
+      overflow: 'hidden',
     },
-    rowBadge: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    rowBadge: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
+    shine: { position: 'absolute', width: 150, height: 150 },
+    tier: {
+      fontFamily: DISPLAY_FONT,
+      fontSize: 13,
+      lineHeight: 20,
+      paddingHorizontal: 9,
+      borderRadius: 10,
+      overflow: 'hidden',
+    },
+    rewards: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4 },
+    gift: {
+      color: '#4A2300',
+      backgroundColor: '#FFD98A',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 13,
+      lineHeight: 21,
+      paddingHorizontal: 8,
+      borderRadius: 9,
+      overflow: 'hidden',
+    },
+    claimed: { color: '#A9E5BF', fontWeight: '800', fontSize: font.small },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-    desc: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5 },
-    meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    reward: { color: palette.navy, fontSize: font.caption, fontWeight: '700' },
+    title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 26 },
+    desc: { color: '#E8EEF8', fontSize: font.small, lineHeight: font.small * 1.5 },
+    meta: { color: '#C9D4E6', fontSize: font.caption, fontWeight: '700' },
     claimBar: {
       flexDirection: 'row',
       alignItems: 'center',

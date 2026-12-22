@@ -56,18 +56,7 @@ export async function grantXp(
           now,
         );
   }
-  for (const m of milestones) {
-    const ins =
-      await tx`INSERT INTO game.level_claims (user_id, level, coins) VALUES (${userId}, ${m}, ${cfg.xp.milestoneCoins}) ON CONFLICT DO NOTHING RETURNING level`;
-    if (ins.length && cfg.xp.milestoneCoins > 0) {
-      await credit(tx, userId, 'coins', cfg.xp.milestoneCoins, {
-        sourceType: 'LEVEL_MILESTONE',
-        sourceId: `${userId}:${m}`,
-        transactionGroup: newId(),
-        dayKey: dk,
-      });
-    }
-  }
+  // level rewards are opened by the player (services/level-track.ts)
   return { granted, level, milestones, leveledUp: level > p.level };
 }
 

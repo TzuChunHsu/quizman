@@ -117,13 +117,14 @@ The music player selects one scene, not simultaneous stems. Existing CMS allowli
 loops under `bgm_stage`, so no config publish is required to recognize the new arrangements. Mode changes do not
 reset the saved music/effects mixer levels; iOS silent mode, backgrounding and low-power suppression still apply.
 
-| ID            | Product label (zh-TW) | Scene        | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------ | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | Lobby        | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
-| `bgm_stage`   | 排位競技配樂（循環）  | Ranked       | `bgm_stage.m4a`   | 148 BPM, 16 bars | 25,946        | 101,475      | `70d4a17abb3e7d07`    |
-| `bgm_solo`    | 單人挑戰配樂（循環）  | Solo runs    | `bgm_solo.m4a`    | 134 BPM, 8 bars  | 14,328        | 56,178       | `d47a2109b15cd766`    |
-| `bgm_friends` | 好友對戰配樂（循環）  | Friend rooms | `bgm_friends.m4a` | 116 BPM, 6 bars  | 12,414        | 53,636       | `896f0d1595166407`    |
-| `bgm_results` | 結算配樂（循環）      | Results      | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
+| ID            | Product label (zh-TW) | Scene                     | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | ------------------------- | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | Lobby                     | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
+| `bgm_stage`   | 對戰配樂（循環）      | Every 1v1 and room battle | `bgm_stage.m4a`   | 156 BPM, 16 bars | 24,615        | 191,735      | `94205c2f4c1a0945`    |
+| `bgm_final`   | 加倍題配樂（循環）    | Multiplied questions      | `bgm_final.m4a`   | 172 BPM, 8 bars  | 11,163        | 86,499       | `55eb541f8b003281`    |
+| `bgm_solo`    | 單人挑戰配樂（循環）  | Solo runs                 | `bgm_solo.m4a`    | 134 BPM, 8 bars  | 14,328        | 56,178       | `d47a2109b15cd766`    |
+| `bgm_friends` | 好友對戰配樂（循環）  | Friend rooms              | `bgm_friends.m4a` | 116 BPM, 6 bars  | 12,414        | 53,636       | `896f0d1595166407`    |
+| `bgm_results` | 結算配樂（循環）      | Results                   | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
 
 ## Feedback event mapping (section 5)
 

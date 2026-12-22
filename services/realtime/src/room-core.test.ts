@@ -18,6 +18,7 @@ import {
   nextAlarm,
   planFailed,
   planLoaded,
+  RANKED_INTRO_MS,
   RoomError,
   snapshotFor,
   setReady,
@@ -102,9 +103,22 @@ function ranked(now = 0): RoomState {
 }
 
 describe('ranked match flow', () => {
+  it('ranks the player who stayed first when the leader walks out', () => {
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
+    s = answer(cfg, s, A, ans(0, 'a'), RANKED_INTRO_MS + 500).state;
+    s = answer(cfg, s, B, ans(0, 'b'), RANKED_INTRO_MS + 600).state;
+    s = leave(cfg, s, A, RANKED_INTRO_MS + 800).state;
+    const st = standings(s);
+    expect(st.map((x) => [x.userId, x.rank, x.abandoned])).toEqual([
+      [B, 1, false],
+      [A, 2, true],
+    ]);
+    expect(st[1]!.total).toBeGreaterThan(st[0]!.total);
+  });
+
   it('plays 10 questions, scores server-side, answers hidden until reveal, ties are draws', () => {
     let s = ranked(0);
-    let now = cfg.room.countdownMs;
+    let now = RANKED_INTRO_MS;
     s = tick(cfg, s, now).state;
     expect(s.phase).toBe('QUESTION');
     for (let i = 0; i < 10; i++) {
@@ -130,12 +144,13 @@ describe('ranked match flow', () => {
     expect(st[0]!.total).toBeGreaterThan(st[1]!.total);
     const sp = settlementPayload(s);
     expect(sp).toMatchObject({ kind: 'RANKED', status: 'COMPLETED', questionCount: 10, seasonId: 's1' });
-    expect(sp.players.find((p) => p.userId === A)!.correct).toBe(10);
+    expect(sp.players.find((p) => p.userId === A)).toMatchObject({ correct: 10, accuracyPct: 100, fastPct: 100 });
+    expect(sp.players.find((p) => p.userId === B)).toMatchObject({ correct: 5, accuracyPct: 50, fastPct: 100 });
     expect(snapshotFor(s, A).result).toMatchObject({ status: 'COMPLETED', standings: st });
   });
 
   it('resumes with public speed thresholds and shows awarded bonuses and broken streaks only at reveal', () => {
-    let s = tick(cfg, ranked(), cfg.room.countdownMs).state;
+    let s = tick(cfg, ranked(), RANKED_INTRO_MS).state;
     for (let i = 0; i < 4; i++) {
       const first = answer(cfg, s, A, ans(i, 'a'), s.qOpenedAt + 1000);
       const during = snapshotFor(first.state, B);
@@ -157,7 +172,7 @@ describe('ranked match flow', () => {
   });
 
   it('duplicate answers keep the first; late answers are rejected; timeouts score 0', () => {
-    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
     const t0 = s.qOpenedAt;
     expect(() => answer(cfg, s, A, ans(0, 'a'), t0 - 1)).toThrow(RoomError);
     s = answer(cfg, s, A, ans(0, 'b'), t0 + 500).state;
@@ -171,7 +186,7 @@ describe('ranked match flow', () => {
   });
 
   it('equal totals share rank 1 (draw)', () => {
-    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
     const t0 = s.qOpenedAt;
     s = answer(cfg, s, A, ans(0, 'a'), t0 + 1000).state;
     s = answer(cfg, s, B, ans(0, 'a'), t0 + 1000).state;
@@ -179,7 +194,7 @@ describe('ranked match flow', () => {
   });
 
   it('a player who leaves mid-match forfeits and the match completes', () => {
-    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
     const r = leave(cfg, s, B, s.qOpenedAt + 100);
     s = r.state;
     expect(s.phase).toBe('FINISHED');
@@ -187,7 +202,7 @@ describe('ranked match flow', () => {
   });
 
   it('disconnect beyond the grace period counts as abandonment', () => {
-    let s = tick(cfg, ranked(0), cfg.room.countdownMs).state;
+    let s = tick(cfg, ranked(0), RANKED_INTRO_MS).state;
     s = disconnect(s, B, s.qOpenedAt).state;
     expect(nextAlarm(cfg, s)).toBe(Math.min(s.qDeadline, s.qOpenedAt + cfg.room.reconnectGraceMs));
     // reconnect within grace: fine
@@ -978,7 +993,7 @@ describe('isolated ranked fairness candidate config', () => {
           settings: { ...started.settings, answerMode: mode, timeLimitMs: mode === 'MULTIPLE_CHOICE' ? 15000 : 20000 },
         };
         const loaded = planLoaded(selected, waiting, plan(10, mode), 0).state;
-        return tick(selected, loaded, selected.room.countdownMs).state;
+        return tick(selected, loaded, RANKED_INTRO_MS).state;
       };
       const submit: Extract<ClientMessage, { type: 'ANSWER' }> =
         mode === 'MULTIPLE_CHOICE'

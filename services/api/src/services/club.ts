@@ -77,6 +77,7 @@ export async function clubStatus(sql: AnySql, cfg: GameConfig, userId: string, n
     endsAt: pass.endsAt.toISOString(),
     daysLeft: Math.max(1, Math.ceil((pass.endsAt.getTime() - now) / 86_400_000)),
     dailyGems: cfg.shop.clubPass.dailyGems,
+    dailyCoins: cfg.shop.clubPass.dailyCoins,
     dailyClaimed: Boolean(claimed),
     sparksCapBonus: cfg.shop.clubPass.sparksCapBonus,
     adFreeTickets: { perDay: cfg.shop.clubPass.adFreeTicketsPerDay, usedToday: Number(t?.value ?? 0) },
@@ -92,13 +93,17 @@ export async function claimPassDaily(tx: TxSql, cfg: GameConfig, userId: string,
   if (!pass) throw new ApiError('FORBIDDEN', 'no active QuizMan 俱樂部月卡');
   const day = dayKey(now, cfg.global.rewardTimezone);
   await ensureWallets(tx, userId);
-  const e = await credit(tx, userId, 'gems', cfg.shop.clubPass.dailyGems, {
+  const { dailyGems, dailyCoins } = cfg.shop.clubPass;
+  const source = {
     sourceType: 'PASS_DAILY',
     sourceId: `${pass.passId}:${day}`,
     transactionGroup: newId(),
     dayKey: day,
-  });
-  return { gems: cfg.shop.clubPass.dailyGems, replayed: e.replayed, balance: e.balanceAfter };
+  };
+  const e = await credit(tx, userId, 'gems', dailyGems, source);
+  // the 汪鑽 entry decides whether today is paid, so a changed amount never pays the 柯基幣 on its own later
+  if (dailyCoins > 0 && !e.replayed) await credit(tx, userId, 'coins', dailyCoins, source);
+  return { gems: dailyGems, coins: dailyCoins, replayed: e.replayed, balance: e.balanceAfter };
 }
 
 // ------------------------------------------------------------------ 每週補給

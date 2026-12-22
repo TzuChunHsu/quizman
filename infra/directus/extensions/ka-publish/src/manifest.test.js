@@ -153,7 +153,7 @@ test('origin: HUMAN is not sent (same hash as before the field); other origins a
   assert.equal(canonicalJson(h), canonicalJson(before));
   const draft = cms();
   draft.questions[0].origin = 'AI_DRAFT';
-  draft.cfg.flags = { aiQuestionsLive: true }; // ADR 0038: otherwise the AI row is left out
+  draft.cfg.flags = { aiQuestionsLive: true, aiQuestionsRanked: true }; // ADR 0038: otherwise the AI row is left out
   const d = buildManifest(draft, rel).questions[0];
   assert.equal(d.origin, 'AI_DRAFT');
   assert.equal(d.questionVersionId, before.questions[0].questionVersionId);

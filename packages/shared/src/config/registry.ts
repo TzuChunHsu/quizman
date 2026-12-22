@@ -114,8 +114,16 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     effect: 'NEXT_SEASON',
     approvers: ['GameOps', 'Owner'],
     highRisk: true,
-    consumers: ['services/api/src/services/settlement.ts', 'services/api/src/jobs/tasks.ts'],
-    tests: ['services/api/test/matches.db.test.ts', 'packages/game-engine/src/elo.test.ts'],
+    consumers: [
+      'services/api/src/services/settlement.ts',
+      'services/api/src/jobs/tasks.ts',
+      'packages/game-engine/src/ranked-score.ts',
+    ],
+    tests: [
+      'services/api/test/matches.db.test.ts',
+      'packages/game-engine/src/elo.test.ts',
+      'packages/game-engine/src/ranked-score.test.ts',
+    ],
   },
   {
     group: 'tiers',
@@ -146,6 +154,7 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
     highRisk: true,
     consumers: [
       'services/api/src/services/rewards.ts',
+      'services/api/src/services/question-reports.ts',
       'services/api/src/services/plans.ts',
       'services/api/src/services/solo.ts',
     ],

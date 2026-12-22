@@ -1,3 +1,6 @@
+import { Image } from 'expo-image';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '../src/state/session';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { useRankedAvailability } from '../src/lib/use-ranked-availability';
@@ -8,7 +11,10 @@ import { RankedQueueArt } from '../src/components/ArenaMotion';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
 import { arenaQueueState, rankedAutoEntry, rankedAutoState } from '../src/lib/arena-stage.logic';
-import { Icon } from '../src/components/icons';
+import { SeasonRewardClaim, SeasonRewardStrip } from '../src/components/season-rewards';
+import { ResourceIcon } from '../src/components/icons';
+import { RANKED_CHEST } from '../src/components/RewardChest';
+import { tapFeedback } from '../src/lib/tap';
 import { Banner, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText } from '../src/lib/api';
 import { cue } from '../src/lib/feedback';
@@ -17,6 +23,7 @@ import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
 import { MatchSocket } from '../src/lib/ws';
 import { useSocketWake } from '../src/lib/ws-wake';
 import { renewalIsFinal } from '../src/lib/ws.logic';
+import { RATING_RULE_LINES } from '../src/lib/ranked-result.logic';
 import { queueOpenNow, quizDuelRuleLines, rankedModeLabels, scheduleText } from '../src/lib/remote-config.logic';
 import { DISPLAY_FONT, font, space } from '../src/theme';
 import { useDisplay } from '../src/state/display';
@@ -174,11 +181,11 @@ export default function Ranked() {
     setAutoResolved(true);
   };
   const ruleLines = duelRules
-    ? [...quizDuelRuleLines(quizDuel, true), '中途離開視為落敗']
+    ? [...quizDuelRuleLines(quizDuel, true), ...RATING_RULE_LINES]
     : [
         '一對一，同時出題、伺服器計時',
         '同分為和局，不比毫秒',
-        '中途離開視為落敗',
+        ...RATING_RULE_LINES,
         `${labels.MULTIPLE_CHOICE}與${labels.TEXT_ENTRY}各自計分、各自排行`,
       ];
   useEffect(() => {
@@ -192,19 +199,23 @@ export default function Ranked() {
   return (
     <Screen
       backdrop={<ArenaBackdrop />}
+      onClose={
+        searching || preparing ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/battle'))
+      }
+      edges={['top', 'bottom']}
       footer={
         searching ? (
-          <Button label="取消配對" kind="secondary" icon="close" onPress={cancel} busy={busy} />
+          <Button label="取消配對" kind="secondary" onPress={cancel} busy={busy} />
         ) : preparing ? (
           busy ? null : (
-            <Button label="取消" kind="secondary" icon="close" onPress={consumeAuto} />
+            <Button label="取消" kind="secondary" onPress={consumeAuto} />
           )
         ) : (
           <Button
+            hero
             label={
               open ? '登場配對' : scheduled && availability?.[mode] === undefined ? '確認開放狀態中' : '目前不開放'
             }
-            icon="buzzer"
             onPress={join}
             busy={busy}
             disabled={!open}
@@ -228,24 +239,9 @@ export default function Ranked() {
         </View>
       ) : (
         <View style={styles.selection}>
-          <View style={styles.masthead}>
-            <View style={styles.heading}>
-              <Text style={styles.kicker}>一對一 · 排位競技</Text>
-              <Text style={styles.modeTitle} accessibilityRole="header">
-                選你的擂台
-              </Text>
-            </View>
-            <Pressable
-              style={({ pressed }) => [styles.rulesHit, pressed && { opacity: 0.7 }]}
-              onPress={() => setRulesVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`查看${labels[mode]}規則`}
-            >
-              <View style={styles.rulesDot}>
-                <Text style={styles.rulesPunctuation}>!</Text>
-              </View>
-            </Pressable>
-          </View>
+          <Text style={styles.modeTitle} accessibilityRole="header">
+            選你的擂台
+          </Text>
           <ArenaTile
             hero
             variant="quick"
@@ -265,16 +261,24 @@ export default function Ranked() {
             style={styles.modeTile}
           />
           <View style={styles.time}>
-            <Icon name="clock" size={16} color={arenaInk.brass} />
-            <Text style={styles.timeText}>
-              {labels[mode]} · {scheduleText(schedule[mode])}
-            </Text>
+            <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>
+            <Button
+              label="規則"
+              kind="quiet"
+              accessibilityHint={`查看${labels[mode]}規則`}
+              onPress={() => setRulesVisible(true)}
+              style={{ alignSelf: 'center' }}
+            />
+          </View>
+          <SeasonRewardClaim />
+          <View style={{ gap: 8 }}>
+            <Track />
+            <SeasonRewardStrip />
           </View>
           <Sheet visible={rulesVisible} title={`${labels[mode]}規則`} onClose={() => setRulesVisible(false)}>
             <View style={styles.rules}>
               {ruleLines.map((line) => (
                 <View key={line} style={styles.ruleRow}>
-                  <Icon name="check" size={16} color={arenaInk.brass} strokeWidth={3} />
                   <Text style={styles.ruleText}>{line}</Text>
                 </View>
               ))}
@@ -307,23 +311,8 @@ function SearchClock() {
 
 const styles = StyleSheet.create({
   selection: { flexGrow: 1, gap: 10 },
-  masthead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { flex: 1, gap: 3 },
-  kicker: { color: arenaInk.brass, fontWeight: '900', letterSpacing: 1.5, fontSize: 11 },
-  modeTitle: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 29 },
-  rulesHit: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  rulesDot: {
-    width: 27,
-    height: 27,
-    borderRadius: 14,
-    backgroundColor: ink.panel,
-    borderColor: arenaInk.brass,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rulesPunctuation: { color: arenaInk.brass, fontWeight: '900', fontSize: 16, includeFontPadding: false },
-  modeTile: { flexGrow: 1, minHeight: 134 },
+  modeTitle: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 30, paddingRight: 48 },
+  modeTile: { flexGrow: 1, minHeight: 124 },
   rules: { backgroundColor: arenaInk.base, borderRadius: 12, padding: space.md, gap: space.sm },
   ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   ruleText: { color: arenaInk.text, fontSize: font.body, flex: 1 },
@@ -333,4 +322,141 @@ const styles = StyleSheet.create({
   searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: arenaInk.text, textAlign: 'center' },
   searchBody: { color: arenaInk.text, fontSize: font.body, textAlign: 'center' },
   searchHint: { color: arenaInk.soft, fontSize: font.small, textAlign: 'center' },
+});
+
+interface RankedTrack {
+  weekly: number;
+  index: number;
+  remaining: number;
+  won: boolean;
+  firstWinCoins: number;
+  tiers: { goal: number; coins: number; gems: number }[];
+}
+const TRACK_CHESTS = [RANKED_CHEST.bronze, RANKED_CHEST.silver, RANKED_CHEST.gold, RANKED_CHEST.repeat] as const;
+const TRACK_NAMES = ['銅寶箱', '銀寶箱', '金寶箱', '循環寶箱'] as const;
+
+/** The next chest at a glance; the whole ladder, the rules and the season look are one tap away. */
+function Track() {
+  const [open, setOpen] = useState(false);
+  const me = useSession((s) => s.me);
+  const { data } = useQuery({
+    queryKey: ['me', 'ranked-track', me?.userId],
+    enabled: !!me && !me.isGuest,
+    queryFn: () => api<{ track: RankedTrack | null }>('/v1/me/ranked-track'),
+  });
+  const t = data?.track;
+  if (!t) return null;
+  const next = t.tiers[t.index];
+  if (!next) return null;
+  const from = t.index === 0 || t.index === 3 ? 0 : t.tiers[t.index - 1]!.goal;
+  const span = Math.max(1, t.index === 3 ? next.goal : next.goal - from);
+  const got = Math.max(0, Math.min(span, span - t.remaining));
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`再 ${t.remaining} 枚勳章開${TRACK_NAMES[t.index]}，查看全部寶箱`}
+        onPressIn={tapFeedback}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [track.strip, pressed && { transform: [{ translateY: 3 }] }]}
+      >
+        <Image source={TRACK_CHESTS[t.index]!.closed} style={{ width: 58, height: 58 }} contentFit="contain" />
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={track.title}>
+            再 {t.remaining} 枚勳章，開{TRACK_NAMES[t.index]}
+          </Text>
+          <View style={track.bar}>
+            <View style={[track.fill, { width: `${(got / span) * 100}%` }]} />
+          </View>
+          <Prize coins={next.coins} gems={next.gems} />
+        </View>
+        {t.won ? null : (
+          <View style={track.firstWin}>
+            <Text style={track.firstWinText}>首勝</Text>
+            <Text style={track.firstWinText}>+{t.firstWinCoins}</Text>
+          </View>
+        )}
+      </Pressable>
+      <Sheet visible={open} title="本週排位寶箱" onClose={() => setOpen(false)}>
+        {t.tiers.map((r, i) => {
+          const done = i < t.index;
+          return (
+            <View key={i} style={[track.row, i === t.index && track.rowNow]}>
+              <Image
+                source={done ? TRACK_CHESTS[i]!.open : TRACK_CHESTS[i]!.closed}
+                style={{ width: 54, height: 54, opacity: done ? 0.6 : 1 }}
+                contentFit="contain"
+                accessible={false}
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={track.title}>{TRACK_NAMES[i]}</Text>
+                <Text style={track.note}>
+                  {i === 3 ? `滿 50 枚後，每 ${r.goal} 枚開一次` : done ? '已打開' : `累積 ${r.goal} 枚`}
+                </Text>
+              </View>
+              <Prize coins={r.coins} gems={r.gems} />
+            </View>
+          );
+        })}
+        <Text style={track.note}>
+          贏一場 3 枚、平手 2 枚、輸了也有 1 枚。雙方都要答完一半以上，同一位對手每天算 3
+          場。每週一重新累積，循環寶箱的進度會留著。
+        </Text>
+        <Button label="回到擂台" kind="secondary" onPress={() => setOpen(false)} />
+      </Sheet>
+    </>
+  );
+}
+
+function Prize({ coins, gems }: { coins: number; gems: number }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <ResourceIcon kind="coins" size={20} />
+      <Text style={track.amount}>{coins}</Text>
+      {gems ? (
+        <>
+          <ResourceIcon kind="gems" size={20} />
+          <Text style={track.amount}>{gems}</Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const track = StyleSheet.create({
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#1B2D4E',
+    borderWidth: 2,
+    borderColor: '#506A92',
+  },
+  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body },
+  bar: { height: 12, borderRadius: 6, backgroundColor: '#0A1322', overflow: 'hidden' },
+  fill: { height: 12, borderRadius: 6, backgroundColor: '#FFC02E' },
+  amount: { color: '#FFE9A3', fontFamily: DISPLAY_FONT, fontSize: font.body },
+  firstWin: {
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 12,
+    backgroundColor: '#D34B2E',
+  },
+  firstWinText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 8,
+    borderRadius: 16,
+    backgroundColor: '#0D182B',
+    borderWidth: 2,
+    borderColor: '#0D182B',
+  },
+  rowNow: { borderColor: '#FFC93C' },
+  note: { color: ink.soft, fontSize: font.small, lineHeight: 20 },
 });

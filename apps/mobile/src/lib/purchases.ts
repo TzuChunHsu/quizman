@@ -1,5 +1,5 @@
 /**
- * Platform purchases through RevenueCat. The app never grants anything itself: 汪鑽, 破冰首儲包 extras and 俱樂部月卡
+ * Platform purchases through RevenueCat. The app never grants anything itself: 汪鑽, 首儲大禮包 extras and 俱樂部月卡
  * days come ONLY from the server's verified webhook, and the app then refreshes its own balance. Every product is a
  * one-time (non-renewing) purchase, the 30-day pass included.
  */

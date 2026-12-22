@@ -9,20 +9,32 @@ import {
   type ReactNode,
 } from 'react';
 import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useKeyboardCover } from '../lib/use-keyboard-cover';
 
-const Viewport = createContext<{ height: number; setAnswerFocused(focused: boolean): void } | null>(null);
+const Viewport = createContext<{
+  height: number;
+  /** the stage never scrolls: its content divides `height` between its blocks */
+  fixed: boolean;
+  setAnswerFocused(focused: boolean): void;
+} | null>(null);
 
 export const useStageViewport = () => useContext(Viewport);
 
-/** A live HUD never sits in the scrollable answer area. Long prompts and enlarged text can still scroll. */
+/**
+ * A live HUD over the answer area. While a question is open the area is `fixed`: nothing scrolls, and with the keyboard
+ * open the HUD gives way to `keyboardHud` so the question and the answer box keep the space above it. Pages read
+ * afterwards may scroll.
+ */
 export function StageViewport({
   hud,
+  keyboardHud,
   children,
   footer,
   pageKey,
   fixed = false,
 }: {
   hud?: ReactNode;
+  keyboardHud?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   pageKey?: string;
@@ -31,6 +43,7 @@ export function StageViewport({
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const answerFocused = useRef(false);
   const [height, setHeight] = useState(0);
+  const keyboard = useKeyboardCover();
   useEffect(() => {
     answerFocused.current = false;
     scroller.current?.scrollTo({ y: 0, animated: false });
@@ -45,33 +58,44 @@ export function StageViewport({
   const viewport = useMemo(
     () => ({
       height,
+      fixed,
       setAnswerFocused(focused: boolean) {
         answerFocused.current = focused;
         if (focused && Keyboard.isVisible()) scroller.current?.scrollToEnd({ animated: false });
       },
     }),
-    [height],
+    [fixed, height],
   );
+  const measure = (event: { nativeEvent: { layout: { height: number } } }) =>
+    setHeight(Math.round(event.nativeEvent.layout.height));
 
   return (
-    <View style={styles.viewport}>
-      {hud}
-      {fixed ? (
-        <View style={styles.viewport}>{children}</View>
-      ) : (
-        <ScrollView
-          ref={scroller}
-          style={styles.viewport}
-          contentContainerStyle={styles.content}
-          onLayout={(event) => setHeight(Math.round(event.nativeEvent.layout.height))}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-        >
-          <Viewport.Provider value={viewport}>{children}</Viewport.Provider>
-        </ScrollView>
-      )}
-      {footer ? (
+    <View
+      ref={keyboard.ref}
+      onLayout={keyboard.onLayout}
+      style={[styles.viewport, fixed && { paddingBottom: keyboard.cover }]}
+    >
+      {fixed && keyboard.up && keyboardHud !== undefined ? keyboardHud : hud}
+      <Viewport.Provider value={viewport}>
+        {fixed ? (
+          <View style={[styles.viewport, styles.fixed]} onLayout={measure}>
+            {children}
+          </View>
+        ) : (
+          <ScrollView
+            ref={scroller}
+            style={styles.viewport}
+            contentContainerStyle={styles.content}
+            onLayout={measure}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          >
+            {children}
+          </ScrollView>
+        )}
+      </Viewport.Provider>
+      {footer && !(fixed && keyboard.up) ? (
         <View style={styles.footer} testID="stage-footer">
           {footer}
         </View>
@@ -82,6 +106,7 @@ export function StageViewport({
 
 const styles = StyleSheet.create({
   viewport: { flex: 1, gap: 6 },
+  fixed: { minHeight: 0 },
   footer: { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch', paddingTop: 4 },
   content: { gap: 6, flexGrow: 1, paddingBottom: 4 },
 });

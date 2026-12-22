@@ -83,8 +83,7 @@ describe('cosmetic art resolution (ASSET-12)', () => {
     // operations-ready §5: the scene and animation types are drawn too
     expect(isArtType('profile_background')).toBe(true);
     expect(isArtType('victory_animation')).toBe(true);
-    // home themes come with their own manifest, not cosmetic art; unknown types are never drawn
-    expect(isArtType('home_theme')).toBe(false);
+    // unknown types are never drawn
     expect(isArtType('hologram')).toBe(false);
   });
 });
@@ -116,7 +115,7 @@ describe('download policy (§6.3)', () => {
         [
           { type: 'avatar', art: art({ thumb: sha('1') }) },
           { type: 'profile_background', art: art({ thumb: sha('2') }) },
-          { type: 'home_theme', art: art({ thumb: sha('3') }) },
+          { type: 'hologram', art: art({ thumb: sha('3') }) },
           { type: 'avatar' },
         ],
         cdn,

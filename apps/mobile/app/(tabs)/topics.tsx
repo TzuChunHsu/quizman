@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Chip } from '../../src/components/campus';
+import { Segmented } from '../../src/components/game';
 import { Icon } from '../../src/components/icons';
 import { TOPIC_STAGE as stage, TopicCard, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
 import { Sheet } from '../../src/components/game';
@@ -87,22 +88,7 @@ export default function Topics() {
         />
       </View>
 
-      <View style={styles.sortRow} accessibilityRole="tablist" accessibilityLabel="排序">
-        {SORTS.map((s) => {
-          const on = s.value === sort;
-          return (
-            <Pressable
-              key={s.value}
-              onPress={() => setSort(s.value)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={[styles.sort, on && styles.sortOn]}
-            >
-              <Text style={[styles.sortText, on && styles.sortTextOn]}>{s.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Segmented label="排序" hideLabel options={SORTS} value={sort} onChange={setSort} />
 
       <Pressable
         onPress={() => {
@@ -216,23 +202,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minWidth: 0, fontSize: font.body, color: stage.ink, paddingVertical: space.sm },
   sheetSearch: { color: stage.ink, minHeight: 48, paddingHorizontal: space.sm, fontSize: font.body },
   sheetText: { color: stage.secondary, fontSize: font.small },
-  sortRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: stage.edge,
-    gap: space.xs,
-  },
-  sort: {
-    flex: 1,
-    minHeight: 44,
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sortOn: { borderBottomColor: stage.brass, backgroundColor: stage.panel },
-  sortText: { color: stage.secondary, fontSize: font.body, fontWeight: '700' },
-  sortTextOn: { color: stage.brass, fontWeight: '900' },
   filterButton: {
     flexDirection: 'row',
     alignItems: 'center',

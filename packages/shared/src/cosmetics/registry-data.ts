@@ -20,6 +20,8 @@ export const COSMETIC_TYPES = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  // the animal on a player's end of the rope (docs/COSMETIC_ASSETS.md)
+  'tug_pet',
   'bundle',
 ] as const;
 export type CosmeticType = (typeof COSMETIC_TYPES)[number];
@@ -147,7 +149,15 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
         budget: kb(10, 20, 50),
         use: ['equipped', 'match'],
       },
-      { name: 'full', width: 1200, height: 240, derive: 'resize', budget: kb(50, 80, 200), use: ['detail'] },
+      // the whole picture, used everywhere: the scene is painted on the right half, which no cut shows (2026-12-22)
+      {
+        name: 'full',
+        width: 1200,
+        height: 240,
+        derive: 'resize',
+        budget: kb(50, 80, 200),
+        use: ['list', 'detail', 'equipped', 'match'],
+      },
       {
         name: 'preview_long',
         width: 582,
@@ -275,6 +285,25 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
     renderedByClient: true,
     minAppVersion: '0.1.0',
   },
+  tug_pet: {
+    type: 'tug_pet',
+    master: { width: 512, height: 512, alpha: true },
+    variants: [
+      square('static', 256, kb(10, 20, 50), ['list']),
+      {
+        name: 'sprite',
+        width: 2304,
+        height: 288,
+        derive: 'exact',
+        from: 'sprite',
+        budget: kb(80, 150, 300),
+        use: ['detail', 'equipped', 'match'],
+      },
+    ],
+    extraSources: 'sprite',
+    renderedByClient: true,
+    minAppVersion: '0.1.0',
+  },
   bundle: {
     type: 'bundle',
     master: { width: 1024, height: 1024, alpha: true },
@@ -306,6 +335,8 @@ export const COSMETIC_RENDER_DEFAULTS: Record<CosmeticType, Record<string, unkno
   victory_animation: {
     animation: { frames: 16, frameSize: 384, grid: { cols: 4, rows: 4 }, fps: 20, durationMs: 800, skippable: true },
   },
+  // eight poses facing right; `rope` is where the rope leaves each pose, as shares of the frame
+  tug_pet: { rope: Array.from({ length: 8 }, () => ({ x: 1, y: 0.5 })) },
   bundle: {},
 };
 

@@ -97,7 +97,7 @@ describe('guest policy C: real Classic', () => {
     const f2 = await finish(tok, run, key);
     expect(f2).toEqual(f1);
     expect(f1.run.state).toBe('FINISHED');
-    expect(f1.run.score).toBe(118);
+    expect(f1.run.score).toBe(168);
     await playLevel(tok, 'TEXT_ENTRY');
 
     const me = (await call(h, 'GET', '/v1/me', { token: tok })).body.data;

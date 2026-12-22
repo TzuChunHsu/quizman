@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { formatDuration, ServerClock } from './clock.logic';
-import { backoffMs, lockedUserIds, queueProbe, renewalIsFinal, requestId, roomErrorText, SeqTracker } from './ws.logic';
+import {
+  backoffMs,
+  lockedUserIds,
+  queueProbe,
+  renewalIsFinal,
+  requestId,
+  roomStartBlock,
+  roomErrorText,
+  SeqTracker,
+} from './ws.logic';
+
+it('matches the host start gate including disconnected players and shared entry', () => {
+  const host = { userId: 'h', connected: true, ready: false },
+    guest = { ...host, userId: 'g' };
+  const ready = [host, { ...guest, ready: true }];
+  expect(roomStartBlock('LOBBY', [host, { ...guest, connected: false }], 'h')).toContain('2 人');
+  expect(roomStartBlock('LOBBY', [host, guest], 'h')).toContain('1 人準備');
+  expect(roomStartBlock('LOBBY', ready, 'h', 'OPEN')).toContain('支付');
+  expect(roomStartBlock('LOBBY', ready, 'h', 'HELD')).toBeNull();
+  expect(roomStartBlock('LOBBY', ready, 'h')).toBeNull();
+  expect(roomStartBlock('WAITING', ready, 'h')).toBeTruthy();
+});
 
 describe('ServerClock', () => {
   it('estimates offset from the lowest-RTT sample and computes remaining time', () => {

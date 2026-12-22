@@ -4,7 +4,7 @@ import { Hero, ModeCard, Goal, LobbyBackdrop } from '../../src/components/lobby'
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorView, ProgressBar } from '../../src/components/campus';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
@@ -13,6 +13,11 @@ import { LoadingScene } from '../../src/components/loading-scene';
 import { Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
 import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
 import { TopicCard } from '../../src/components/topic';
+import { ReferralPrompt } from '../../src/components/referral-entry';
+import { SeasonRewardClaim } from '../../src/components/season-rewards';
+import { LevelRewards } from '../../src/components/level-rewards';
+import { useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { LevelUpMoment } from '../../src/components/level-up';
 import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
 import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
 import {
@@ -27,8 +32,6 @@ import type { ConditionalValue } from '../../src/lib/request-optimizer';
 import { pollInterval } from '../../src/lib/settings.logic';
 import { profileQueryOptions } from '../../src/lib/profile-query';
 import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
-import { useCosmeticEquipment, useHomeThemes } from '../../src/lib/cosmetics';
-import { homeThemePalette } from '../../src/lib/theme.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
@@ -39,17 +42,7 @@ import { sortTopics, type TopicCatalog } from '../../src/lib/topics.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import {
-  contentColumn,
-  HomePaletteContext,
-  DISPLAY_FONT,
-  font,
-  useScheme,
-  usePalette,
-  makeThemedStyles,
-  radius,
-  space,
-} from '../../src/theme';
+import { contentColumn, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -60,24 +53,6 @@ interface Home {
 }
 
 export default function HomeScreen() {
-  const equipment = useCosmeticEquipment();
-  const catalog = useHomeThemes();
-  const theme = catalog.data?.enabled
-    ? catalog.data.themes.find((t) => t.assetId && t.assetId === equipment.data?.home_theme?.assetId)
-    : undefined;
-  const palette = useMemo(
-    () => (theme ? homeThemePalette(theme.manifest.fallback_theme_id, theme.manifest.color_tokens) : null),
-    [theme],
-  );
-  return (
-    <HomePaletteContext.Provider value={palette}>
-      <HomeContent night={theme ? theme.manifest.fallback_theme_id === 'minimal-dark' : undefined} />
-    </HomePaletteContext.Provider>
-  );
-}
-
-function HomeContent({ night }: { night?: boolean }) {
-  const scheme = useScheme();
   const palette = usePalette();
   const styles = useStyles();
   const d = useDisplay((x) => x.display);
@@ -85,6 +60,7 @@ function HomeContent({ night }: { night?: boolean }) {
   const setMe = useSession((s) => s.setMe);
   const currentUser = useSession((s) => s.me?.userId);
   const lowData = useSession((s) => !!s.settings.lowDataMode);
+  const outfit = useCosmeticEquipment();
   const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const queryClient = useQueryClient();
   const homeKey = ['home', me.data?.userId] as const;
@@ -116,6 +92,7 @@ function HomeContent({ night }: { night?: boolean }) {
   const rankAfterLowSparks = useRef(false);
 
   const [lowSparks, setLowSparks] = useState(false);
+  const [askingReferral, setAskingReferral] = useState(false);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -201,6 +178,7 @@ function HomeContent({ night }: { night?: boolean }) {
       <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
         <PlayerHud
           nickname={m.nickname}
+          outfit={outfit.data}
           level={m.xp.level}
           xpFraction={xpFraction(m.xp.intoLevel, m.xp.toNext)}
           xpLabel={xpLabel}
@@ -211,15 +189,15 @@ function HomeContent({ night }: { night?: boolean }) {
             <View style={styles.hudButtons}>
               {missions.data?.enabled ? (
                 <HudIconButton
-                  icon="flag"
                   label="任務"
+                  icon="mission"
                   badge={missionsBadge(missions.data)}
                   onPress={() => router.push('/missions' as never)}
                 />
               ) : null}
               <HudIconButton
-                icon="mail"
                 label="官方信箱"
+                icon="mail"
                 badge={badgeText(mailCount.data)}
                 onPress={() => router.push('/mail')}
               />
@@ -238,7 +216,7 @@ function HomeContent({ night }: { night?: boolean }) {
           {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
 
           <Hero
-            night={night ?? scheme === 'dark'}
+            night
             cost={names.play_credit + ' ×' + d.entryCost.CLASSIC}
             onStart={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
           />
@@ -272,12 +250,12 @@ function HomeContent({ night }: { night?: boolean }) {
             />
           )}
           {c && noCredits ? (
-            <Text style={styles.costHint}>
-              {names.play_credit}用完了，
-              <Text style={styles.link} onPress={() => setLowSparks(true)}>
-                看看還能做什麼
-              </Text>
-            </Text>
+            <Button
+              label={`${names.play_credit}用完了，看看還能做什麼`}
+              kind="secondary"
+              compact
+              onPress={() => setLowSparks(true)}
+            />
           ) : null}
 
           <View style={styles.corridor}>
@@ -320,13 +298,16 @@ function HomeContent({ night }: { night?: boolean }) {
               />
             </Pressable>
           )}
+          <SeasonRewardClaim />
+          <LevelRewards />
+          <LevelUpMoment user={me.data?.userId} />
           <Goal />
           {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
             <View style={styles.bento} accessibilityLabel="今天的進度">
-              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
               {!m.isGuest && liveops.data.weeklySupply && !liveops.data.weeklySupply.claimedToday && (
                 <SupplyCard liveops={liveops.data} onMessage={setMsg} />
               )}
+              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
               <ClubCard liveops={liveops.data} onOpenStore={() => router.push('/store')} onMessage={setMsg} />
             </View>
           ) : null}
@@ -338,8 +319,6 @@ function HomeContent({ night }: { night?: boolean }) {
                 gap: 9,
                 borderRadius: 16,
                 backgroundColor: palette.board,
-                borderBottomWidth: 4,
-                borderBottomColor: palette.boardDeep,
               }}
             >
               <Text style={{ color: palette.chalk, fontWeight: '800' }}>
@@ -362,9 +341,7 @@ function HomeContent({ night }: { night?: boolean }) {
               <Display size={font.lead} color={ink.ink} header style={{ flex: 1 }}>
                 熱門主題
               </Display>
-              <Text onPress={() => router.push('/topics')} style={styles.more} accessibilityRole="link">
-                全部主題
-              </Text>
+              <Button label="全部主題" kind="quiet" compact onPress={() => router.push('/topics')} />
             </View>
           )}
         </View>
@@ -409,12 +386,13 @@ function HomeContent({ night }: { night?: boolean }) {
         )}
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
+      <ReferralPrompt allowed={!!home.data && !urgent && !lowSparks} onOpenChange={setAskingReferral} />
       <SupplyPopup
         key={m.userId}
         liveops={currentUser === m.userId ? liveops.data : undefined}
         userId={m.userId}
         isGuest={m.isGuest}
-        announcementOpen={!!urgent || !home.data || lowSparks || !!home.data.maintenance}
+        announcementOpen={askingReferral || !!urgent || !home.data || lowSparks || !!home.data.maintenance}
         onMessage={setMsg}
       />
       <LowSparksSheet
@@ -463,13 +441,10 @@ const useStyles = makeThemedStyles((palette) =>
     },
     signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: palette.chalk },
     boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-    costHint: { textAlign: 'center', color: ink.soft, fontSize: font.small },
-    link: { color: ink.gold, fontWeight: '800', textDecorationLine: 'underline' },
     corridor: { flexDirection: 'row', gap: 10 },
     bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
     sectionBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: ink.gold },
-    more: { color: ink.gold, fontWeight: '800', padding: space.xs },
     shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   }),
 );

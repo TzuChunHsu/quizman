@@ -89,7 +89,7 @@ export default function Tutorial() {
   const footer =
     index < 0 ? (
       <View style={styles.introButtons}>
-        <Button label="開始練習" icon="play" onPress={() => open(0)} />
+        <Button label="開始練習" onPress={() => open(0)} />
         <Button
           label="略過教學"
           kind="quiet"
@@ -99,7 +99,6 @@ export default function Tutorial() {
     ) : step && result ? (
       <Button
         label={index + 1 < n ? '下一題' : '看練習回顧'}
-        icon="chevron"
         onPress={() => (index + 1 < n ? open(index + 1) : setIndex(n))}
       />
     ) : undefined;
@@ -167,10 +166,8 @@ export default function Tutorial() {
           rewards={[]}
           emptyRewards="練習不發獎勵，也不計戰績。"
         >
-          <Button label="去玩經典闖關" icon="buzzer" onPress={() => router.replace('/classic')} />
-          {guest ? (
-            <Button label="找朋友開房" kind="secondary" icon="users" onPress={() => router.replace('/room')} />
-          ) : null}
+          <Button label="去玩經典闖關" onPress={() => router.replace('/classic')} />
+          {guest ? <Button label="找朋友開房" kind="secondary" onPress={() => router.replace('/room')} /> : null}
           <Button label="再練一次" kind="quiet" onPress={() => (setScore(0), open(0))} />
         </Certificate>
       )}

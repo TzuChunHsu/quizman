@@ -37,13 +37,15 @@ export default function ProfileEdit() {
           </View>
         </View>
       </Pressable>
-      <Text style={styles.note}>暱稱會出現在對戰、好友房和排行榜（排行榜可以在設定改用匿名代號）。點鉛筆修改。</Text>
+      <Text style={styles.note}>
+        暱稱會出現在對戰、好友房和排行榜（排行榜可以在設定改用匿名代號）。點「改」就能修改。
+      </Text>
       {me?.publicAlias ? <Text style={styles.note}>公開代號 {me.publicAlias} 不能修改。</Text> : null}
 
       <SectionTitle>造型</SectionTitle>
       <MenuGroup>
-        <MenuRow first icon="store" label="衣櫃" value="試穿和更換造型" onPress={() => router.push('/wardrobe')} />
-        <MenuRow icon="store" label="造型館" value="買新造型" onPress={() => router.push('/shop')} />
+        <MenuRow first label="衣櫃" value="試穿和更換造型" onPress={() => router.push('/wardrobe')} />
+        <MenuRow label="造型館" value="買新造型" onPress={() => router.push('/shop')} />
       </MenuGroup>
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
     </Screen>

@@ -47,8 +47,9 @@ export function BannerPreview({
       </View>
       <View style={styles.identityRow}>
         <View style={styles.player}>
-          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn) ? (
+          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId) ? (
             <CosmeticNameplate
+              assetId={outfit?.nameplate?.assetId}
               art={outfit?.nameplate?.art}
               cdn={outfit?.cdn}
               name={name}

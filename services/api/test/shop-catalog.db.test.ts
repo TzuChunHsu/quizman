@@ -33,7 +33,8 @@ interface SeedRow {
 const seeds = JSON.parse(
   readFileSync(new URL('../../../infra/directus/schema/seed-items.json', import.meta.url), 'utf8'),
 ) as { items: SeedRow[] };
-const art = seeds.items.filter((s) => s.source === 'art-manifest').map((s) => s.item);
+// the imported art, plus one tug-of-war animal
+const art = seeds.items.filter((s) => s.source === 'art-manifest' || s.item.id === 'tug-pet-rabbit').map((s) => s.item);
 const TYPES = [
   'avatar',
   'frame',
@@ -46,6 +47,7 @@ const TYPES = [
   'vs_banner',
   'answer_effect',
   'victory_animation',
+  'tug_pet',
 ];
 
 let h: Harness;
@@ -83,7 +85,7 @@ async function buy(tok: string, itemId: string) {
 
 describe('launch cosmetic catalog', () => {
   it('seeds drafts only, with launch prices from the price table filled on empty drafts', () => {
-    expect(art.length).toBe(75);
+    expect(art.length).toBe(76);
     const rows = seeds.items.filter((s) => s.source === 'art-manifest');
     for (const r of rows) {
       const i = r.item;
@@ -96,7 +98,7 @@ describe('launch cosmetic catalog', () => {
     }
   });
 
-  it('lists every one of the 11 item types once priced and approved', async () => {
+  it('lists every one of the 12 item types once priced and approved', async () => {
     const { tok } = await player();
     const r = await call(h, 'GET', '/v1/shop', { token: tok });
     expect(r.status).toBe(200);
@@ -139,7 +141,7 @@ describe('launch cosmetic catalog', () => {
 
   it('each equippable type fits only its own slot', async () => {
     const { tok } = await player();
-    for (const type of TYPES.filter((t) => t !== 'bundle' && t !== 'emote_pack')) {
+    for (const type of TYPES.filter((t) => t !== 'bundle')) {
       const item = art.find((i) => i.type === type)!;
       expect((await buy(tok, item.id)).status).toBe(200);
       const ok = await call(h, 'POST', '/v1/me/equipment', {
@@ -148,7 +150,7 @@ describe('launch cosmetic catalog', () => {
         idem: idemKey(),
       });
       expect(ok.status, `${type}: ${JSON.stringify(ok.body.error)}`).toBe(200);
-      const wrong = TYPES.find((t) => t !== type && t !== 'bundle' && t !== 'emote_pack')!;
+      const wrong = TYPES.find((t) => t !== type && t !== 'bundle')!;
       const bad = await call(h, 'POST', '/v1/me/equipment', {
         token: tok,
         body: { slot: wrong, itemId: item.id },

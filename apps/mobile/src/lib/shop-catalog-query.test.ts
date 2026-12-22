@@ -61,7 +61,7 @@ it('marks a confirmed purchase in all of this player’s cached shelves without 
   const item = {
     itemId: 'frozen-lobby',
     assetId: 'frozen-lobby-v2',
-    type: 'home_theme',
+    type: 'title',
     name: 'Frozen Lobby',
     rarity: 'common',
     currency: 'coins' as const,
@@ -71,11 +71,9 @@ it('marks a confirmed purchase in all of this player’s cached shelves without 
   };
   const data = { pages: [{ ...empty, items: [item] }], pageParams: [null] };
   const a = ['shop', 'catalog', 'a', null];
-  const aTheme = ['shop', 'catalog', 'a', 'home_theme'];
+  const aTheme = ['shop', 'catalog', 'a', 'title'];
   const b = ['shop', 'catalog', 'b', null];
-  const publicThemes = ['home-themes', '1.0.0', 2];
   for (const key of [a, aTheme, b]) client.setQueryData(key, data);
-  client.setQueryData(publicThemes, { enabled: true });
   client.setQueryData(['me'], { userId: 'a', wallet: { coins: 50 } });
   client.setQueryData(['me', 'stats'], { plays: 5 });
 
@@ -88,6 +86,5 @@ it('marks a confirmed purchase in all of this player’s cached shelves without 
   expect(client.getQueryState(b)?.isInvalidated).toBe(false);
   expect(client.getQueryState(['me'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['me', 'stats'])?.isInvalidated).toBe(false);
-  expect(client.getQueryState(publicThemes)?.isInvalidated).toBe(false);
   client.clear();
 });

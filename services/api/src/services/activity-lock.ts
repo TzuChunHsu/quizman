@@ -140,9 +140,10 @@ export async function acquireLock(
   },
 ): Promise<LockRow> {
   await lockPlayerActivity(tx, p.userId, p.now);
-  const [solo] =
-    await tx`SELECT 1 FROM game.solo_runs WHERE user_id = ${p.userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
-  if (solo) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your solo run first');
+  const [solo] = await tx<
+    { run_id: string }[]
+  >`SELECT run_id FROM game.solo_runs WHERE user_id = ${p.userId} AND state NOT IN ('FINISHED', 'CANCELLED')`;
+  if (solo) throw new ApiError('ACTIVE_RUN_EXISTS', 'finish your solo run first', { runId: solo.run_id });
   await reclaimStaleRoomLock(tx, p.userId, p.now);
   const state: LockState = p.kind === 'QUEUE' ? 'MATCHMAKING' : 'LOBBY';
   const exp = new Date(p.now + p.ttlMs);

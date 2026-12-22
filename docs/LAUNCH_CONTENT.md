@@ -23,7 +23,7 @@ Defaults are in `packages/shared/src/config/schema.ts`; each flag is a `ka_confi
 | --------------------------------- | ---------------------- | ------------ |
 | Shop rows                         | 124                    |              |
 | Buyable items (excluding bundles) | 86                     | at least 60  |
-| Bundles                           | 2 (660 and 450 汪鑽)   | 2            |
+| Bundles                           | 2 (740 and 470 汪鑽)   | 2            |
 | Daily rotation pool               | 55                     |              |
 | Titles                            | 40                     | about 40     |
 | Achievements                      | 51                     | about 50     |
@@ -32,11 +32,11 @@ Defaults are in `packages/shared/src/config/schema.ts`; each flag is a `ka_confi
 | Announcements                     | 5                      | 5            |
 | Starter pack, monthly card, 汪鑽  | 1, 1, 5 store products | see below    |
 
-Buyable item types: 16 avatars, 13 titles, 10 frames, 10 home themes, 8 nameplates, 6 profile backgrounds, 6 VS
+Buyable item types: 16 avatars, 13 titles, 10 frames, 8 nameplates, 6 profile backgrounds, 6 VS
 banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory animations. 幾何霓虹柯基 is the starter
 pack frame and is not sold alone.
 
-Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 破冰首儲包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /
+Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 首儲大禮包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /
 600 / 1,250 / 2,700. They are sold only after the store, RevenueCat and `ka_store_skus` mappings are verified.
 
 ## Announcements (seeded as CMS drafts)
