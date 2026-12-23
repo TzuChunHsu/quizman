@@ -17,6 +17,8 @@ export type RealtimeAccountRevocation = {
   ref: string;
 };
 
+export type RealtimeProbe = 'ok' | 'unreachable' | 'service_secret' | 'ticket_secret' | 'callback';
+
 export interface RealtimeClient {
   /** Create/prime a room Durable Object with immutable settings. */
   createRoom(input: {
@@ -34,6 +36,8 @@ export interface RealtimeClient {
   }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
   leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
   revokeAccount?(notice: RealtimeAccountRevocation): Promise<unknown>;
+  /** Signed round trip API -> realtime -> API, for GET /health/realtime. Returns a fixed word, never a detail. */
+  probe?(ticketSecret: string): Promise<RealtimeProbe>;
 }
 
 /** Media objects (R2 in production, a folder in local dev, in-memory in tests). Only `/internal/media` writes. */

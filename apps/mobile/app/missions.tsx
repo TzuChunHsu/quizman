@@ -183,7 +183,7 @@ export default function MissionsScreen() {
           <Banner
             kind="info"
             text="寶箱裡的汪鑽要綁定帳號才能領，其他獎勵照常發放。"
-            action={{ label: '綁定', onPress: () => router.push('/settings') }}
+            action={{ label: '綁定', onPress: () => router.push('/settings?section=account') }}
           />
         ) : null}
       </View>

@@ -232,7 +232,8 @@ export async function createRoom(
       configHash: active.configHash,
       releaseId: active.releaseId,
     });
-  } catch {
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'room_init_failed', roomId, error: String((e as Error)?.message ?? e) }));
     await sql.begin(async (tx) => {
       await transitionLock(
         tx,

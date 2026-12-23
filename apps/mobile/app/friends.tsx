@@ -125,7 +125,7 @@ export default function FriendsScreen() {
         <Banner
           kind="info"
           text="訪客也有自己的好友碼。綁定 Google、Facebook 或 Apple 後，才能送出和接受好友申請。"
-          action={{ label: '去綁定', onPress: () => router.push('/settings') }}
+          action={{ label: '去綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
       <Segmented

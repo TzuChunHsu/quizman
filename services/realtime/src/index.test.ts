@@ -216,3 +216,48 @@ describe('realtime edge: internal room calls', () => {
     expect(seen).toHaveLength(0);
   });
 });
+
+describe('realtime edge: link check', () => {
+  const ping = async (token: string, api: (path: string) => number, secret = SERVICE) => {
+    const { env, seen } = harness();
+    env.API = {
+      fetch: async (req) => {
+        const status = api(new URL(req.url).pathname);
+        return Response.json(
+          status === 200
+            ? { data: { releaseId: 'r1', config: {} }, error: null }
+            : { data: null, error: { code: 'X' } },
+          { status },
+        );
+      },
+    };
+    const body = JSON.stringify({ token });
+    const ts = Date.now();
+    const res = await worker.fetch(
+      new Request('https://rt.example/internal/ping', {
+        method: 'POST',
+        body,
+        headers: {
+          'X-KA-Timestamp': String(ts),
+          'X-KA-Signature': await signRequest(secret, 'POST', '/internal/ping', body, ts),
+        },
+      }),
+      env,
+    );
+    expect(seen).toHaveLength(0);
+    return res;
+  };
+  const good = () => signToken(SECRET, { exp: Date.now() + 60_000 });
+
+  it('is refused without the service secret', async () => {
+    expect((await ping(await good(), () => 200, 'other')).status).toBe(401);
+  });
+
+  it('tells a ticket secret mismatch and a failing release config apart', async () => {
+    expect(await (await ping(await good(), () => 200)).json()).toEqual({ ticket: true, api: true });
+    const other = await signToken('other', { exp: Date.now() + 60_000 });
+    expect(await (await ping(other, () => 200)).json()).toEqual({ ticket: false, api: true });
+    const broken = await ping(await good(), (path) => (path.startsWith('/internal/configs/') ? 500 : 200));
+    expect(await broken.json()).toEqual({ ticket: true, api: false });
+  });
+});

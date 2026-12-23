@@ -53,6 +53,10 @@ type Channel = (typeof CHANNELS)[number]['id'];
 export default function SettingsScreen() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   const [channel, setChannel] = useState<Channel>(section === 'account' ? 'account' : 'sound');
+  // the screen can still be open underneath when a 「去綁定」 button leads here again
+  useEffect(() => {
+    if (section === 'account') setChannel('account');
+  }, [section]);
   const styles = useStyles();
   const me = useSession((x) => x.me);
   const display = useDisplay((x) => x.display);

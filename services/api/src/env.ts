@@ -9,7 +9,7 @@ import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient, RedemptionKeys } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
 import { mask } from './lib/http';
-import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest } from '@ka/shared';
+import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest, signToken } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
 import { createPlayApi, parseServiceAccount } from './services/google/play-api';
 import { createPushVerifier } from './services/google/push-auth';
@@ -177,6 +177,18 @@ export function signedRealtimeClient(
       const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
       if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);
       return (await res.json()) as Awaited<ReturnType<RealtimeClient['leaveRoom']>>;
+    },
+    async probe(ticketSecret) {
+      try {
+        const token = await signToken(ticketSecret, { exp: now() + 60_000 });
+        const res = await post('/internal/ping', { token }, AbortSignal.timeout(8_000));
+        if (res.status === 401) return 'service_secret';
+        if (!res.ok) return 'unreachable';
+        const r = (await res.json()) as { ticket?: boolean; api?: boolean };
+        return !r.ticket ? 'ticket_secret' : r.api ? 'ok' : 'callback';
+      } catch {
+        return 'unreachable';
+      }
     },
     async revokeAccount(notice) {
       const payload = RealtimeDeletionNoticeZ.parse(notice);
