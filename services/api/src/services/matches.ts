@@ -7,7 +7,7 @@
  * - Match plans: the DO asks the API (signed) for a frozen plan — same questions & option order for everyone.
  */
 import type { CategoryBank } from '@ka/game-engine';
-import { assertCategoryListed, type CategoryBankSource } from './category-banks';
+import { assertCategoryListed, bankPolicy, type CategoryBankSource } from './category-banks';
 import type { Sql, TxSql } from '@ka/db';
 import { isContentSafeAnswer, randomCode, type AnswerMode, type Difficulty, type Rng } from '@ka/game-engine';
 import {
@@ -185,7 +185,7 @@ export async function createRoom(
           cfg,
           input,
           cfg.flags.categorySurvival && input.validationMode !== 'CUSTOM_CATEGORY'
-            ? await deps.categoryBanks?.current(input.categoryId)
+            ? await deps.categoryBanks?.current(input.categoryId, bankPolicy(cfg))
             : undefined,
         )
       : input.mode === 'QUIZ_DUEL'

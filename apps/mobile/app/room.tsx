@@ -16,6 +16,7 @@ import {
   outcomeHint,
   outcomeLabel,
   parseCatalog,
+  pickerCategories,
   survivalRoomRequest,
   survivalSeatSteps,
   type CsOutcome,
@@ -64,6 +65,7 @@ export default function Room() {
   // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
   const duelRoom = game === 'DUEL' && quizDuel.friendRooms;
   const [categoryId, setCategoryId] = useState('random');
+  const [csQuery, setCsQuery] = useState('');
   const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
   const modes = availableModes(cs);
   // the creator's pick, else the server's default for this release; a mode switched off since falls back to strict
@@ -78,6 +80,7 @@ export default function Room() {
   const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
   const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
   const [csPlayers, setCsPlayers] = useState(4);
+  const csShown = pickerCategories(cs?.categories ?? [], csQuery, categoryId);
   const csCategory = custom ? null : (cs?.categories.find((c) => c.id === categoryId) ?? null);
   const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
@@ -301,9 +304,26 @@ export default function Room() {
               <Body muted small>
                 大家輪流說出屬於這個分類的東西，說過的不能重複，時間到或放棄就出局。
               </Body>
+              {cs.categories.length > 12 ? (
+                <View style={styles.search}>
+                  <TextInput
+                    value={csQuery}
+                    onChangeText={setCsQuery}
+                    placeholder="搜尋分類"
+                    placeholderTextColor={palette.inkSoft}
+                    accessibilityLabel="搜尋分類"
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    style={styles.searchInput}
+                  />
+                  {csQuery ? (
+                    <Button label="清除" kind="quiet" onPress={() => setCsQuery('')} style={{ alignSelf: 'center' }} />
+                  ) : null}
+                </View>
+              ) : null}
               <View style={styles.chips}>
                 <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
-                {cs.categories.map((c) => (
+                {csShown.map((c) => (
                   <Chip
                     key={c.id}
                     label={c.nameZhTW}
@@ -312,6 +332,11 @@ export default function Room() {
                   />
                 ))}
               </View>
+              {cs.categories.length > 0 && csShown.length === 0 ? (
+                <Body muted small>
+                  找不到「{csQuery.trim()}」，換個字試試。
+                </Body>
+              ) : null}
               {cs.categories.length === 0 ? (
                 <Body muted small>
                   目前還沒有開放的分類，請稍後再試。

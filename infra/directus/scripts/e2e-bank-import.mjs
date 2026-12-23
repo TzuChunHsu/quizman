@@ -71,6 +71,7 @@ api.stdout.on('data', (d) => {
   for (let n; (n = buffered.indexOf('\n')) >= 0; buffered = buffered.slice(n + 1))
     waiting.shift()(buffered.slice(0, n));
 });
+const shelf = new Map();
 const upstream = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
@@ -90,6 +91,18 @@ const upstream = createServer(async (req, res) => {
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     return res.end(JSON.stringify({ data: { sha256, width, height, bytes: bytes.length }, error: null }));
+  }
+  // the API's 逛三園 store: what is on the shelf, by category
+  if (req.url === '/internal/admin/survival/banks/publish') {
+    const { banks } = JSON.parse(Buffer.concat(parts).toString());
+    const published = banks.filter((b) => shelf.get(b.id) !== b.version).map((b) => b.id);
+    const unchanged = banks.map((b) => b.id).filter((id) => !published.includes(id));
+    for (const b of banks) shelf.set(b.id, b.version);
+    return res.end(JSON.stringify({ data: { published, unchanged, open: true }, error: null }));
+  }
+  if (req.url === '/internal/admin/survival/banks/retire') {
+    const { ids } = JSON.parse(Buffer.concat(parts).toString());
+    return res.end(JSON.stringify({ data: { retired: ids.filter((id) => shelf.delete(id)) }, error: null }));
   }
   if (req.url !== '/internal/question-drafts/check') {
     res.statusCode = 503;
@@ -413,10 +426,13 @@ try {
   }
   // 逛三園題庫包: SURVIVAL_PACK=<zip> stores every category as a draft; the same pack again changes nothing
   if (process.env.SURVIVAL_PACK) {
-    const importSurvival = async () => {
+    sql(`update directus_users set ka_staff_id = '${randomUUID()}' where ka_staff_id is null`);
+    const importSurvival = async (body) => {
       const row = await ok('POST', '/items/ka_question_imports', {
         title: '逛三園',
-        pack_zip: await upload('survival.zip', await readFile(process.env.SURVIVAL_PACK), 'application/zip'),
+        ...(body ?? {
+          pack_zip: await upload('survival.zip', await readFile(process.env.SURVIVAL_PACK), 'application/zip'),
+        }),
       });
       for (let i = 0; i < 240; i++) {
         const now = await ok('GET', `/items/ka_question_imports/${row.id}?fields=status,report`);
@@ -431,6 +447,18 @@ try {
     const n = Number(/存入 (\d+) 個主題/.exec(saved)[1]);
     assert.match(await importSurvival(), new RegExp(`存入 0 個主題草稿.*${n} 個沒有變動`));
     assert.equal(Number(sql('select count(*) from ka_survival_drafts')), n);
+    // one tick puts all of them on the shelf; 下架主題 takes one off by its name
+    const launchedAll = await importSurvival({ launch_survival: true });
+    console.log(launchedAll);
+    assert.match(launchedAll, new RegExp(`${n} 個主題新上架`));
+    assert.equal(shelf.size, n);
+    const name = sql('select name from ka_survival_drafts order by slug limit 1');
+    assert.match(
+      await importSurvival({ survival_off: [name, '沒有這個主題'] }),
+      /已下架[^]*找不到主題「沒有這個主題」/,
+    );
+    assert.equal(shelf.size, n - 1);
+    console.log(`ok: ${n} categories live, one taken down`);
   }
   const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
   assert.ok(locked.status >= 400);

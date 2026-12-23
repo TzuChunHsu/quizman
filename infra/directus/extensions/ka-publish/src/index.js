@@ -9,6 +9,7 @@ import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
 import { listDefaults, missingListDefaults, MATCH_ROWS_KEPT } from './list-defaults.js';
 import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
+import { BANKS_PER_CALL, batches, findCategories, newestDrafts, survivalReport } from './survival-launch.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
@@ -466,7 +467,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const imports = await svc('ka_question_imports');
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
-    if (payload?.csv_file || payload?.launch_catalog || payload?.pack_zip)
+    if (
+      payload?.csv_file ||
+      payload?.launch_catalog ||
+      payload?.pack_zip ||
+      payload?.launch_survival ||
+      payload?.survival_off?.length
+    )
       return importBankFile(key, payload, accountability, finish);
     try {
       const schema = await getSchema();
@@ -538,7 +545,12 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     try {
       if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
         return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
-      const art = payload.pack_zip ? await importPack(payload.pack_zip, accountability, finish) : '';
+      const pack = payload.pack_zip ? await importPack(payload.pack_zip, accountability, finish) : '';
+      const survival =
+        payload.launch_survival || payload.survival_off?.length
+          ? await launchSurvival(payload, accountability, finish)
+          : '';
+      const art = [pack, survival].filter(Boolean).join('\n\n');
       if (!payload.csv_file)
         return await finish(
           'imported',
@@ -640,6 +652,58 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
     const answers = rows.reduce((n, row) => n + row.total, 0);
     return `逛三園題庫包：存入 ${rows.length} 個主題草稿、${answers} 個答案${same ? `，${same} 個沒有變動、已略過` : ''}。`;
+  }
+
+  /**
+   * 逛三園主題全部上架／下架 (ADR 0042): the newest saved revision of every category goes to the game database, without a
+   * content release. 下架主題 wins over the tick. A call the API refuses is repeated one by one, so one bad category
+   * does not hold back the rest.
+   */
+  async function launchSurvival(payload, accountability, finish) {
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) throw new Error('你的帳號還沒有連結員工身分，不能上架逛三園主題');
+    const rows = await new ItemsService('ka_survival_drafts', { schema: await getSchema() }).readByQuery({ limit: -1 });
+    const newest = newestDrafts(rows);
+    const off = findCategories(payload.survival_off, newest);
+    const report = {
+      published: 0,
+      unchanged: 0,
+      answers: 0,
+      open: true,
+      retired: [],
+      problems: off.unknown.map((e) => `找不到主題「${e}」`),
+    };
+    const send = (list) =>
+      signedFetch(env, 'POST', '/internal/admin/survival/banks/publish', { staffId, banks: list.map((r) => r.bank) });
+    const count = (r, list) => {
+      report.published += r.data.published.length;
+      report.unchanged += r.data.unchanged.length;
+      report.answers += list.reduce((n, row) => n + row.total, 0);
+      report.open &&= r.data.open;
+    };
+    if (payload.launch_survival) {
+      const list = [...newest.values()].filter((r) => !off.ids.includes(r.slug));
+      for (const [i, some] of batches(list).entries()) {
+        await finish('running', `逛三園上架：${i * BANKS_PER_CALL} / ${list.length}`);
+        const r = await send(some);
+        if (r.ok) {
+          count(r, some);
+          continue;
+        }
+        if (r.status !== 400) throw new Error(`遊戲伺服器沒有接受逛三園主題：${r.error?.message ?? r.status}`);
+        for (const row of some) {
+          const one = await send([row]);
+          if (one.ok) count(one, [row]);
+          else report.problems.push(`${row.name}：${one.error?.message ?? one.status}`);
+        }
+      }
+    }
+    if (off.ids.length) {
+      const r = await signedFetch(env, 'POST', '/internal/admin/survival/banks/retire', { staffId, ids: off.ids });
+      if (!r.ok) throw new Error(`下架沒有成功：${r.error?.message ?? r.status}`);
+      report.retired = r.data.retired.map((id) => newest.get(id)?.name ?? id);
+    }
+    return survivalReport(report);
   }
 
   /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */

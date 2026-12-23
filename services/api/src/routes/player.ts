@@ -796,7 +796,9 @@ export function playerRoutes() {
       c,
       survivalCatalog(
         active.config,
-        active.config.flags.categorySurvival ? await d.categoryBanks?.current() : undefined,
+        active.config.flags.categorySurvival
+          ? await (d.categoryBanks?.heads ? d.categoryBanks.heads() : d.categoryBanks?.current())
+          : undefined,
       ),
     );
   });

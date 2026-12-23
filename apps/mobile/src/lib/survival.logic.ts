@@ -527,3 +527,12 @@ export function applyCsDelta(
 export function buildCsVotePayload(voteId: string, choice: 'ACCEPT' | 'REJECT' | 'UNSURE') {
   return { voteId, choice };
 }
+
+/** Categories the room form lists for a search text; the chosen one stays visible, first, when the search hides it. */
+export function pickerCategories(all: readonly CsCategory[], query: string, chosen: string): CsCategory[] {
+  const fold = (s: string) => s.normalize('NFKC').toLowerCase();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const found = all.filter((c) => words.every((w) => fold(c.nameZhTW).includes(w)));
+  const hidden = found.some((c) => c.id === chosen) ? undefined : all.find((c) => c.id === chosen);
+  return hidden ? [hidden, ...found] : found;
+}

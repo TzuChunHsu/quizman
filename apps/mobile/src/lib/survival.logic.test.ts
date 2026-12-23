@@ -7,6 +7,7 @@ import {
   isMyTurn,
   myRejection,
   parseCatalog,
+  pickerCategories,
   parseCsView,
   parseStandings,
   secondsLeft,
@@ -160,5 +161,17 @@ describe('category survival lobby', () => {
         { id: 'fruits', nameZhTW: '水果' },
       ])[0],
     ).toBe('分類：水果');
+  });
+});
+
+describe('category search in the room form', () => {
+  const all = ['水果', '狗的品種', '貓的品種'].map((nameZhTW, i) => ({ id: `c${i}`, nameZhTW }) as never);
+  const ids = (q: string, chosen = 'random') => pickerCategories(all, q, chosen).map((c) => c.id);
+  it('lists matches, and keeps the chosen category in sight', () => {
+    expect(ids('')).toEqual(['c0', 'c1', 'c2']);
+    expect(ids('品種')).toEqual(['c1', 'c2']);
+    expect(ids('品種 貓')).toEqual(['c2']);
+    expect(ids('品種', 'c0')).toEqual(['c0', 'c1', 'c2']);
+    expect(ids('火車')).toEqual([]);
   });
 });

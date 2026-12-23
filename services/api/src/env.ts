@@ -1,4 +1,4 @@
-import { createCategoryBankSource } from './services/category-banks';
+import { createCategoryBankSource, createDbCategoryBankSource } from './services/category-banks';
 import type { PrivateBankBucket } from './services/cs-candidates';
 /**
  * Build Deps from environment bindings (Worker env or process.env). Production refuses unsafe settings:
@@ -247,10 +247,12 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
   const playAccount = parseServiceAccount(env.GOOGLE_PLAY_SERVICE_ACCOUNT);
   if (env.GOOGLE_PLAY_SERVICE_ACCOUNT?.trim() && !playAccount)
     throw new ConfigError('GOOGLE_PLAY_SERVICE_ACCOUNT is not a service account key file');
+  const sql = connect({ url, max: 5, prepare: false });
+  const rng = cryptoRng();
   return {
-    sql: connect({ url, max: 5, prepare: false }),
+    sql,
     now,
-    rng: cryptoRng(),
+    rng,
     auth,
     secrets,
     environment,
@@ -292,11 +294,12 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     cosmeticStore,
     cdnPurge:
       env.CF_CACHE_PURGE_TOKEN && env.CF_ZONE_ID ? { zoneId: env.CF_ZONE_ID, token: env.CF_CACHE_PURGE_TOKEN } : null,
-    categoryBanks: createCategoryBankSource(
-      env.CATEGORY_BANK_APPROVALS,
-      env.CATEGORY_BANK_BUCKET,
-      env.CATEGORY_BANK_MANIFEST_SHA256,
-    ),
+    categoryBanks:
+      createCategoryBankSource(
+        env.CATEGORY_BANK_APPROVALS,
+        env.CATEGORY_BANK_BUCKET,
+        env.CATEGORY_BANK_MANIFEST_SHA256,
+      ) ?? createDbCategoryBankSource(sql, rng),
     redemptionKeys: (() => {
       try {
         return parseRedemptionKeys(env.REDEMPTION_HMAC_KEYS);

@@ -354,7 +354,7 @@ Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). S
 | `flags.csCoopMode` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.csWordChainMode` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.longTermExposure` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: tasks.ts, exposure-v2.ts, matches.ts, solo-hot.ts +1 | READ |
-| `flags.aiQuestionsLive` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: releases.ts | READ |
+| `flags.aiQuestionsLive` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-bank.ts, internal.ts, category-banks.ts, releases.ts | READ |
 | `flags.aiQuestionsRanked` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: releases.ts | READ |
 | `flags.cosmeticCollections` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, shop.ts | READ |
 | `flags.retentionV5` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-collections.ts | READ |

@@ -1,8 +1,8 @@
 # Importing Category Survival (逛三園) categories in the CMS
 
 This is the Owner's path from a spreadsheet or a JSON file to a category players can pick. The CMS keeps every save
-as a new draft revision; nothing in the CMS changes what rooms play. Publication still goes through the private bank
-exporter and the private R2 source in [PRIVATE_CATEGORY_BANKS.md](PRIVATE_CATEGORY_BANKS.md).
+as a new draft revision; nothing in the CMS changes what rooms play. Section 4 puts
+the saved categories online.
 
 Open **題庫管理** in Directus, then **逛三園**.
 
@@ -44,14 +44,21 @@ would pass 2,000 answers.
 (「已有新版，請重新載入分類」); reopen the category and apply your change again. Removed answers keep their ids
 retired, so game logs stay readable.
 
-## 4. Approve and publish
+## 4. Put them online, take one down
 
-1. Read every answer. AI-drafted categories must be checked one by one, then set 作者 to `HUMAN` and saved.
-2. **核准已儲存版本並匯出上架檔** downloads `<id>.approved.json` from the latest saved revision, with you as the
-   reviewer. It refuses unsaved or outdated work, non-`HUMAN` content and `TBD` or test licences.
-3. Follow [PRIVATE_CATEGORY_BANKS.md](PRIVATE_CATEGORY_BANKS.md) steps 1–4 with the approved files: the exporter
-   re-checks the publication gate and the capacity minimum (100 answers for easy, 60 normal, 40 hard; a closed set must
-   be complete), then the files go to the private R2 bucket. Running rooms keep the version they started with.
+In **題目匯入**, create a new row (Owner only, [ADR 0042](adr/0042-survival-one-tick-publishing.md)):
+
+- **逛三園主題全部上架**: the newest saved revision of every category goes live, AI drafts included. No review of each
+  answer and no content release. The report counts what is new, what was already live, and names any category the game
+  refused with the reason. Ticking it again after an edit publishes only what changed.
+- **逛三園下架主題**: names (or ids) of categories to take out. Running games finish. A later 「全部上架」 puts them
+  back unless they are named here in the same row.
+
+Players see the change when they open the room form again. The mode itself needs `flags.categorySurvival`, and AI
+categories need `flags.aiQuestionsLive`, both in the active content release; the report says so when they are off.
+
+The older route (**核准已儲存版本並匯出上架檔**, then [PRIVATE_CATEGORY_BANKS.md](PRIVATE_CATEGORY_BANKS.md)) is only for
+an environment that serves banks from a private R2 bucket.
 
 ## Topic categories (大類) do not apply here
 
