@@ -149,3 +149,22 @@ test('the bundled art list names every animal the app ships', () => {
     [...pets, ...planned].map((k) => `tug_pet-${k}`),
   );
 });
+
+test('the first backgrounds and emote packs get a Chinese title; a title somebody typed stays', () => {
+  const row = (id, name) => ({ id, name, type: 'emote_pack', rarity: 'common', status: 'approved', currency: 'coins' });
+  const out = relabelShop(
+    [
+      row('emote-pack-set06-calico-sass', 'Emote Pack Set06 Calico Sass'),
+      row('profile-bg-pb-13', 'Profile Bg Pb 13'),
+      row('emote-pack-set05-blackcat-prestige', '我取的名字'),
+    ],
+    [],
+  );
+  assert.deepEqual(
+    out.map((x) => [x.id, x.patch.name]),
+    [
+      ['emote-pack-set06-calico-sass', '三花貓傲嬌'],
+      ['profile-bg-pb-13', '窗邊貓咪'],
+    ],
+  );
+});

@@ -1104,18 +1104,6 @@
       "origin": "feedback"
     },
     {
-      "path": "feedback/answer-effect-electric-tick.sprite.webp",
-      "sha256": "3f27b188dcfa5e97a2bacad609149cb2c1b3533723db1b5f46eabfa43b661970",
-      "bytes": 35928,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/answer-effect-electric-tick.static.webp",
-      "sha256": "315c8ce71b89698835c1f8713fa34dc2035e5e73bae6c723547ccb81202bd530",
-      "bytes": 3656,
-      "origin": "feedback"
-    },
-    {
       "path": "feedback/cs-icon-animals_64.png",
       "sha256": "6078061a27167a71834bf7a9f8f78f83ff83e415fd727dea95e32bbdaa065cf6",
       "bytes": 6181,
@@ -1248,42 +1236,6 @@
       "origin": "feedback"
     },
     {
-      "path": "feedback/emote-pack-buzzer-moments--gg.thumb.png",
-      "sha256": "1406e9fd9c87c0199b710d06c137c1b821c7bf79dae7ece8273b75d838ef1773",
-      "bytes": 7337,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/emote-pack-buzzer-moments--nice.thumb.png",
-      "sha256": "0c96a381e896a6ba851ae8533405b2f44526735db6b67588bd39de40c09e2ad0",
-      "bytes": 9320,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/emote-pack-corgi-daily--helpless.thumb.png",
-      "sha256": "e0078a56b15c95cecc951020400b084453d419d8416669bcd454f6379f3b20fe",
-      "bytes": 8771,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/emote-pack-corgi-daily--shocked.thumb.png",
-      "sha256": "d4974021761aec5f68a419c149b5df60d90d357dc038ea0caef9fb10886220f4",
-      "bytes": 9847,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/emote-pack-stage-players--applause.thumb.png",
-      "sha256": "23faa9864c3619cb3bf5d8a0d729f2d21aad1e7c1554b502b4e466975bdd5b42",
-      "bytes": 10537,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/emote-pack-stage-players--salute.thumb.png",
-      "sha256": "ae9fb5269dc5ff095df4dd555ae51d68de707ded85f893bc9e093236f865d6cd",
-      "bytes": 8624,
-      "origin": "feedback"
-    },
-    {
       "path": "feedback/onboarding_corgi_buzzer.webp",
       "sha256": "be8c7603add7cabb77e3287d628ce58962d7c86bfe5c0950d53ce88ec673385c",
       "bytes": 52026,
@@ -1347,24 +1299,6 @@
       "path": "feedback/va-02.static.webp",
       "sha256": "706e65bb323009dbed17a062ab6adfe7d9bb91f012ebf8301b85c7298d2939d5",
       "bytes": 28480,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/victory-corgi-jump.sprite.webp",
-      "sha256": "b909d5b4a109e3663c5464a9cbe604d50b71af952a0d517a56d1617fecd50e71",
-      "bytes": 115796,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/victory-corgi-jump.static.webp",
-      "sha256": "4706ed227d0a827eefacc3d734f52c60295b1c76e322f891665dd2076ab09205",
-      "bytes": 6928,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/vs_banner_flagship.webp",
-      "sha256": "0f1eb6cb5dcc47bd3ee08a5b1423db701a577dcf214ede8d60382e1474771568",
-      "bytes": 126010,
       "origin": "feedback"
     },
     {

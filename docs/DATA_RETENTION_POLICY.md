@@ -74,6 +74,10 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 - **不影響**：進行中或尚未結算的局（遊戲重連）、未完成的局、客服調查（保留標記）。
 - **做法**：`services/api/src/jobs/lifecycle.ts` 的 `purgeSoloRuns`。依 run_id 順序每頁 1,000 局，每個交易最多 100 局，每分鐘最多 10 頁、6 秒。
 
+### 後台的對戰列表 `ops_matches`：只留最新 20,000 筆
+
+這張表是給後台看的副本，每場對戰一列。超過 20,000 筆時，同步工作會刪掉最舊的列（`list-defaults.js` 的 `MATCH_ROWS_KEPT`）。正式紀錄 `game.matches` 在遊戲資料庫，不受影響。
+
 ### R2 作答封存：停用，提供清理計畫
 
 - 已移除：`services/api/src/jobs/archive.ts`（封存寫入、讀回驗證、還原）、排程中的封存步驟、`ARCHIVE_BUCKET` 等相關設定與測試。
