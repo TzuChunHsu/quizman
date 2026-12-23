@@ -342,6 +342,11 @@ export default function SettingsScreen() {
           </MenuGroup>
         </>
       )}
+      {channel === 'sound' && (
+        <MenuGroup>
+          <MenuRow first label="音樂授權" onPress={() => router.push('/music-credits')} />
+        </MenuGroup>
+      )}
       <StageMark compact />
       <Text style={styles.version}>版本 {version}</Text>
 
