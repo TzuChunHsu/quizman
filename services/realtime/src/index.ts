@@ -14,7 +14,7 @@ import {
   verifyToken,
   type TicketTarget,
 } from '@ka/shared';
-import type { RealtimeEnv } from './api-client';
+import { activeConfig, apiCall, type RealtimeEnv } from './api-client';
 
 export { RoomDO } from './room-do';
 export { MatchmakerDO } from './matchmaker-do';
@@ -82,7 +82,8 @@ export default {
 
     const internal = INTERNAL.exec(url.pathname);
     const deletion = url.pathname === REALTIME_DELETION_PATH;
-    if ((internal || deletion) && req.method === 'POST') {
+    const ping = url.pathname === '/internal/ping';
+    if ((internal || deletion || ping) && req.method === 'POST') {
       const body = await req.text();
       const ok = await verifySignedRequest(
         env.SERVICE_SIGNING_SECRET,
@@ -94,6 +95,17 @@ export default {
         Date.now(),
       );
       if (!ok) return new Response('invalid signature', { status: 401 });
+      if (ping) {
+        const { token } = JSON.parse(body) as { token?: string };
+        const ticket = await verifyToken(env.TICKET_SECRET, String(token), Date.now()).then(Boolean, () => false);
+        const api = await activeConfig(env)
+          .then((a) => apiCall(env, 'GET', `/internal/configs/${encodeURIComponent(a.releaseId)}`))
+          .then(
+            () => true,
+            () => false,
+          );
+        return Response.json({ ticket, api });
+      }
       if (deletion) {
         let decoded: unknown;
         try {

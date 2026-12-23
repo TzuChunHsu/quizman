@@ -43,6 +43,16 @@ export function publicRoutes() {
     return ok(c, { status: 'ok', ...(commit && /^[0-9a-f]{40}$/.test(commit) ? { commit } : {}) });
   });
 
+  // Whether rooms and matchmaking can work: the API and the realtime Worker share two secrets and call each other, and a
+  // mismatch shows up nowhere else until a player opens a room. Answers one word and is asked at most twice a minute.
+  let link: { at: number; realtime: string } | null = null;
+  r.get('/health/realtime', async (c) => {
+    const d = c.get('deps');
+    if (!link || d.now() - link.at > 30_000)
+      link = { at: d.now(), realtime: (await d.realtime.probe?.(d.secrets.ticket)) ?? 'unreachable' };
+    return ok(c, { realtime: link.realtime }, link.realtime === 'ok' ? 200 : 503);
+  });
+
   r.get('/v1/config', async (c) => {
     const d = c.get('deps');
     // Bypass the isolate's snapshot TTL so activation, removal, and expiry are visible on the next read.

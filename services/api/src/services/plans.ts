@@ -37,8 +37,6 @@ export interface PoolFilter {
   difficulty?: Difficulty;
   rankedOnly?: boolean;
   categories?: string[];
-  /** only these prompt types (極限攻防 draws image prompts only) */
-  promptTypes?: ('TEXT' | 'IMAGE' | 'IMAGE_TEXT')[];
   /** Serving time (ms). Variants outside their release's validity window are not served (KI-REV-07). */
   at?: number;
   /** pool.verificationDays: a variant whose review is older than this (volatile or stable) is not served. */
@@ -84,7 +82,6 @@ function poolKey(f: PoolFilter) {
     f.difficulty ?? null,
     f.rankedOnly ?? false,
     f.categories ? [...f.categories].sort() : null,
-    f.promptTypes ? [...f.promptTypes].sort() : null,
   ]);
 }
 
@@ -110,7 +107,6 @@ export async function poolRows(sql: AnySql, f: PoolFilter): Promise<PoolRow[]> {
         ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
         ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
         ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
-        ${f.promptTypes ? sql`AND rv.prompt_type = ANY(${f.promptTypes}::text[])` : sql``}
     ), d AS (
       SELECT array_agg(s ORDER BY s) AS a FROM (SELECT difficulty AS s FROM p UNION SELECT category FROM p) x
     ), n AS (
@@ -564,8 +560,6 @@ export async function planMatch(
     difficulty?: Difficulty | 'MIXED';
     /** 極限攻防: difficulty mix for the plan (otherwise ranked or the friend-room default) */
     difficultyWeights?: Record<Difficulty, number>;
-    /** 極限攻防: only these prompt types */
-    promptTypes?: PoolFilter['promptTypes'];
     /** 極限攻防 topic legs: questions and fact families already used by an earlier leg of the same match */
     excludeQuestionIds?: Set<string>;
     excludeFamilies?: Set<string>;
@@ -607,7 +601,6 @@ async function planMatchOnce(sql: AnySql, cfg: GameConfig, rng: Rng, p: Paramete
         : ranked
           ? { rankedOnly: true, categories: Object.keys(cfg.ranked.categoryWeights) }
           : { topicIds: p.topicIds, difficulty: p.difficulty && p.difficulty !== 'MIXED' ? p.difficulty : undefined }),
-      ...(p.promptTypes ? { promptTypes: p.promptTypes } : {}),
     };
     const difficultyQuota = p.difficultyWeights
       ? largestRemainder(p.questionCount, p.difficultyWeights, rng)

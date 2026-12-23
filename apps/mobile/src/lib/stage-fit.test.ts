@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { battleLayout, fitText, keyboardCover, OPTION_GAP, pitHeight, textLines } from './stage-fit.logic';
+import {
+  balancedWidth,
+  battleLayout,
+  fitPrompt,
+  fitText,
+  keyboardCover,
+  OPTION_GAP,
+  pitHeight,
+  promptParts,
+  TEXT_ONLY_MAX,
+  textLines,
+} from './stage-fit.logic';
 
 const SHORT = ['珍珠奶茶', '蚵仔煎', '臭豆腐', '大腸包小腸'];
 const LONG = [
@@ -59,6 +70,46 @@ describe('a battle page that never scrolls', () => {
     expect(long.lines * long.line).toBeLessThanOrEqual(60);
     expect(fitText('很'.repeat(400), box).fits).toBe(false);
     expect(textLines('一二三四五六', 20, 60)).toBe(3);
+  });
+});
+
+describe('a question without a picture', () => {
+  const box = (height: number) => ({ width: 338, height, max: TEXT_ONLY_MAX, min: 13 });
+  it('fills the card with a short question and shrinks a long one, on a small phone with the keyboard open too', () => {
+    expect(fitText('海角＿號', box(200)).size).toBe(TEXT_ONLY_MAX);
+    for (const height of [70, 120, 200]) {
+      const long = fitText('劉德華、張學友、黎明，四大天王還有哪一位？', box(height));
+      expect(long.fits).toBe(true);
+      expect(long.size).toBeGreaterThanOrEqual(18);
+    }
+  });
+  it('breaks into even lines without needing one more', () => {
+    for (const text of ['中國片名《肖申克的救贖》，台灣叫什麼？', '劉德華、張學友、黎明，四大天王還有哪一位？'])
+      for (const size of [20, 27, 36]) {
+        const lines = textLines(text, size, 338);
+        const width = balancedWidth(text, size, lines, 338);
+        expect(width).toBeLessThanOrEqual(338);
+        expect(textLines(text, size, width)).toBe(lines);
+      }
+    expect(balancedWidth('Home Alone 的台灣片名是什麼呢？', 30, 2, 338)).toBe(338);
+  });
+  it('breaks after a comma when every clause then fits on one large line', () => {
+    const film = fitPrompt('中國片名《肖申克的救贖》，台灣叫什麼？', box(200));
+    expect(film.text.split('\n')).toEqual(['中國片名《肖申克的救贖》，', '台灣叫什麼？']);
+    expect(film).toMatchObject({ lines: 2, fits: true });
+    expect(film.size).toBeGreaterThanOrEqual(22);
+    // one line already, no comma, no room for large clauses: left to wrap freely
+    expect(fitPrompt('海角＿號', box(200)).text).toBe('海角＿號');
+    expect(fitPrompt('中國片名《肖申克的救贖》，台灣叫什麼？', box(40)).text).not.toContain('\n');
+  });
+  it('finds the blanks', () => {
+    expect(promptParts('海角＿號')).toEqual([
+      { text: '海角', blank: false },
+      { text: '＿', blank: true },
+      { text: '號', blank: false },
+    ]);
+    expect(promptParts('一家烤肉___').at(-1)).toEqual({ text: '___', blank: true });
+    expect(promptParts('這是什麼？')).toEqual([{ text: '這是什麼？', blank: false }]);
   });
 });
 

@@ -82,7 +82,7 @@ export function RenameSheet({ visible, onClose }: { visible: boolean; onClose: (
       const currentState = renameState(q, serverClock.now());
       if (currentState.kind === 'expired') return void quote.refetch();
       if (currentState.kind === 'cooldown' || currentState.kind === 'unavailable') return onClose();
-      if (currentState.kind === 'link') return (onClose(), router.push('/settings'));
+      if (currentState.kind === 'link') return (onClose(), router.push('/settings?section=account'));
       if (currentState.kind === 'short') return (onClose(), q.currency === 'gems' ? router.push('/store') : undefined);
       if (problem) return setErr(problem);
       request = { key: newKey(), userId, body: renameRequest(name, q) };

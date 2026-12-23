@@ -99,7 +99,7 @@ export default function Profile() {
         <Banner
           kind="info"
           text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple 後，換手機也不會遺失，也才能參加排位和儲值。"
-          action={{ label: '去綁定', onPress: () => router.push('/settings') }}
+          action={{ label: '去綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
 

@@ -70,7 +70,7 @@ Unknown columns are rejected. Cells that hold several values separate them with 
 | `locale`                                                           | Default `zh-TW`                                                                                                                                      |
 | `mc_option_1` … `mc_option_4`, `mc_correct`                        | Multiple choice: exactly 4 distinct options, `mc_correct` is 1–4                                                                                     |
 | `text_canonical`, `text_aliases`, `text_negatives`, `text_profile` | Typed answer: canonical answer, accepted aliases, near misses that must be rejected, matcher profile (default `default-v1`)                          |
-| `ranked_eligible`                                                  | `true` only for verified `HUMAN` questions                                                                                                           |
+| `ranked_eligible`                                                  | `true` only for verified `HUMAN` questions; multiple choice only                                                                                     |
 
 A row needs a multiple-choice part, a typed-answer part, or both. When it has both, the correct option should match
 the canonical answer or one of its aliases (warning otherwise).
@@ -102,7 +102,9 @@ the canonical answer or one of its aliases (warning otherwise).
 
 **AI questions live (ADR 0038, Owner 2026-12-19).** While `flags.aiQuestionsLive` is on, the CMS approves the
 `AI_DRAFT` text questions of each finished import itself (reviewer `AI 自動上架`), and the API accepts them in a
-release whose config has the switch on. They are never ranked-eligible; image questions stay drafts. With the switch
+release whose config has the switch on. A sheet never marks them ranked-eligible: typed ones enter ranked
+極限攻防 through their topic's `duel` tag (ADR 0041), multiple choice through `flags.aiQuestionsRanked` (ADR 0039).
+Image questions stay drafts until someone approves the picture's rights. With the switch
 off, the CMS leaves AI questions out of every release and the API refuses them, so one publish removes them from play.
 The paragraph below applies while the switch is off.
 

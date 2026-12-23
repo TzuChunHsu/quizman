@@ -1,4 +1,4 @@
-import { duelTopicOptions } from '../services/duel-topics';
+import { duelPickOptions, duelTopicOptions } from '../services/duel-topics';
 import { countSurvivalGames, storeSurvivalHistory, SurvivalHistoryResultZ } from '../services/survival-history';
 /**
  * Service-to-service routes (plan §06, §09 internal). Every call carries an HMAC signature over
@@ -738,7 +738,7 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, z.strictObject({ releaseId: z.string().min(1).max(64) }));
     const cfg = await releaseConfig(d.sql, req.releaseId);
-    return ok(c, { topics: await duelTopicOptions(d.sql, cfg, req.releaseId, d.now()) });
+    return ok(c, { topics: duelPickOptions(await duelTopicOptions(d.sql, cfg, req.releaseId, d.now()), d.rng) });
   });
 
   // Category Survival: the bank a starting room plays with (server only; see services/category-banks.ts)

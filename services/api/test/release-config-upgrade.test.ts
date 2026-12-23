@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, validateConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { readableReleaseConfig } from '../src/services/config-provider.js';
+import { primeReleaseConfig, releaseConfig } from '../src/services/content.js';
 
 type Loose = Record<string, any>;
 
@@ -37,5 +38,11 @@ describe('reading a release published by an earlier version', () => {
     const c = olderRelease();
     c.rewards.rankedLoss = 'many';
     expect(() => validateConfig(readableReleaseConfig(c))).toThrow(/rankedLoss/);
+  });
+
+  it('is read the same way by rooms and single-player runs, which pin their release', async () => {
+    const sql = (async () => [{ config: olderRelease() }]) as never;
+    expect((await releaseConfig(sql, 'older-room')).rewards.rankedLoss).toBe(21);
+    expect(() => primeReleaseConfig('older-run', olderRelease())).not.toThrow();
   });
 });

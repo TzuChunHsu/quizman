@@ -150,14 +150,14 @@ describe('question origin gate (KI-QB-01)', () => {
     }
   });
 
-  it('never lets a non-HUMAN question be ranked-eligible, not even in dev', async () => {
+  it('never lets an AI question be ranked-eligible while AI questions are off, not even in dev', async () => {
     const { m, id } = withOrigin('AI_DRAFT', true);
     expect(mine((await validateManifest(m, 'warn')).errors, id)).toEqual([
       `question ${id}: origin AI_DRAFT (not written and checked by an editor) can never be ranked-eligible`,
     ]);
   });
 
-  it('ADR 0038: flags.aiQuestionsLive in the release config lets AI questions go live, never ranked', async () => {
+  it('ADR 0038: flags.aiQuestionsLive in the release config lets AI questions go live, placeholders never', async () => {
     const live = (m: M) => {
       const patch = m.config as { flags?: Record<string, unknown> };
       patch.flags = { ...patch.flags, aiQuestionsLive: true };
@@ -169,11 +169,11 @@ describe('question origin gate (KI-QB-01)', () => {
     expect(on.warnings.filter((w) => w.includes('flags.aiQuestionsLive'))).toEqual([
       '1 AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked',
     ]);
-    // still never ranked-eligible, and a placeholder is never allowed
-    const ranked = withOrigin('AI_DRAFT', true);
-    expect(mine((await validateManifest(live(structuredClone(ranked.m)), 'enforce')).errors, ranked.id)).toEqual([
-      `question ${ranked.id}: origin AI_DRAFT (not written and checked by an editor) can never be ranked-eligible`,
-    ]);
+    // a placeholder is never allowed, ranked or not
+    const rankedPh = withOrigin('PLACEHOLDER', true);
+    expect(mine((await validateManifest(live(structuredClone(rankedPh.m)), 'enforce')).errors, rankedPh.id)).toContain(
+      `question ${rankedPh.id}: origin PLACEHOLDER (not written and checked by an editor) can never be ranked-eligible`,
+    );
     const ph = withOrigin('PLACEHOLDER', false);
     expect(mine((await validateManifest(live(structuredClone(ph.m)), 'enforce')).errors, ph.id)).toEqual([
       `question ${ph.id}: origin PLACEHOLDER (not written and checked by an editor) cannot be published`,
@@ -182,22 +182,19 @@ describe('question origin gate (KI-QB-01)', () => {
     expect(mine((await validateManifest(m, 'enforce')).errors, id)).toHaveLength(1);
   });
 
-  it('ADR 0039: AI choice questions may be ranked unless flags.aiQuestionsRanked is off; typed ones never', async () => {
-    const run = async (mode: string, ranked: boolean) => {
+  it('ADR 0039: AI choice questions may be ranked unless flags.aiQuestionsRanked is off; ADR 0041: live typed ones may', async () => {
+    const run = async (mode: string, ranked: boolean, live = true) => {
       const { m, id } = withOrigin('AI_DRAFT', false);
       const q = m.questions.find((x) => x.questionId === id)!;
-      const v = q.variants.find((x) => x.answerMode === mode);
-      if (!v) return null;
+      const v = q.variants.find((x) => x.answerMode === mode)!;
       v.rankedEligible = true;
       const patch = m.config as { flags?: Record<string, unknown> };
-      patch.flags = { ...patch.flags, aiQuestionsLive: true, aiQuestionsRanked: ranked };
+      patch.flags = { ...patch.flags, aiQuestionsLive: live, aiQuestionsRanked: ranked };
       return mine((await validateManifest(m, 'enforce')).errors, id).length;
     };
-    const modes = [await run('MULTIPLE_CHOICE', true), await run('MULTIPLE_CHOICE', false)];
-    if (modes[0] !== null) expect(modes).toEqual([0, 1]);
-    const typed = await run('TEXT_ENTRY', true);
-    if (typed !== null) expect(typed).toBe(1);
-    expect(modes[0] !== null || typed !== null).toBe(true);
+    expect([await run('MULTIPLE_CHOICE', true), await run('MULTIPLE_CHOICE', false)]).toEqual([0, 1]);
+    expect([await run('TEXT_ENTRY', true), await run('TEXT_ENTRY', false)]).toEqual([0, 0]);
+    expect(await run('TEXT_ENTRY', true, false)).toBeGreaterThan(0);
   });
 
   it('an explicit HUMAN origin is the same content as no origin (same version hash)', async () => {

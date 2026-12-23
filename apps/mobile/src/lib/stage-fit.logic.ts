@@ -47,10 +47,54 @@ export function fitText(
   return out!;
 }
 
+/** Largest letters for a question without a picture: the text is the whole question, so it fills the card. */
+export const TEXT_ONLY_MAX = 36;
+
+/**
+ * The narrowest width that keeps the same number of lines, so a wrapped question breaks into lines of similar length
+ * instead of leaving one or two characters alone on the last one. Only for plain CJK text: Latin words wrap whole.
+ */
+export function balancedWidth(text: string, size: number, lines: number, width: number): number {
+  if (lines < 2 || text.includes('\n') || /[A-Za-z]{2}/.test(text)) return width;
+  return Math.min(width, Math.ceil((textEm(text) * size) / lines + size));
+}
+
+export interface PromptFit extends TextFit {
+  /** the prompt with its line breaks */
+  text: string;
+}
+
+/**
+ * Fits a question without a picture. It breaks after its commas and stops when every clause then fits on one line in
+ * letters that are still large, so a name is not split across lines; otherwise it wraps freely.
+ */
+export function fitPrompt(text: string, box: Parameters<typeof fitText>[1]): PromptFit {
+  const free = fitText(text, box);
+  if (free.lines > 1 && !text.includes('\n')) {
+    const clauses = text.replace(/([，。；！？])(?=[^，。；！？」』》）])/g, '$1\n');
+    const count = clauses.split('\n').length;
+    if (count > 1) {
+      for (let size = box.max; size >= Math.max(box.min, 22); size--) {
+        const fit = fitText(clauses, { ...box, max: size, min: size });
+        if (fit.fits && fit.lines === count) return { ...fit, text: clauses };
+      }
+    }
+  }
+  return { ...free, text };
+}
+
+/** Splits a prompt at its blanks (＿＿ or ___), so the gap to fill in can be drawn in its own colour. */
+export function promptParts(text: string): { text: string; blank: boolean }[] {
+  return text
+    .split(/([_＿]+)/)
+    .filter(Boolean)
+    .map((part) => ({ text: part, blank: /^[_＿]+$/.test(part) }));
+}
+
 export interface BattleLayout {
   optionHeight: number;
   option: TextFit;
-  prompt: TextFit;
+  prompt: PromptFit;
   /** the question card, all of it */
   board: number;
   /** the picture inside it; 0 without one */
@@ -91,9 +135,12 @@ export function battleLayout(p: {
     : { size: 20, line: 24, lines: 1, fits: true };
   const board = p.height - gap - count * optionHeight - (count - 1) * OPTION_GAP;
   const promptRoom = p.media ? Math.min(66, Math.max(18, board * 0.34)) : board - BOARD_PAD - CORNER;
+  const room = { width: inner, height: Math.max(18, promptRoom), min: 12, scale };
   const prompt = p.prompt
-    ? fitText(p.prompt, { width: inner, height: Math.max(18, promptRoom), max: p.media ? 20 : 27, min: 12, scale })
-    : { size: 13, line: 0, lines: 0, fits: true };
+    ? p.media
+      ? { ...fitText(p.prompt, { ...room, max: 20 }), text: p.prompt }
+      : fitPrompt(p.prompt, { ...room, max: TEXT_ONLY_MAX })
+    : { size: 13, line: 0, lines: 0, fits: true, text: '' };
   const picture = p.media ? Math.max(48, board - (p.prompt ? prompt.lines * prompt.line + 14 : 0)) : 0;
   return { optionHeight, option, prompt, board, picture };
 }

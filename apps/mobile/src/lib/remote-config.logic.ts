@@ -257,7 +257,7 @@ export function rankedModeLabels(
 /** 極限攻防 rule lines for the ranked page and the friend-room picker. */
 export function quizDuelRuleLines(q: QuizDuelDisplay, ranked = false): string[] {
   return [
-    '看圖作答：說出或打出圖片裡是什麼，講到關鍵字就算對',
+    '看圖或看題目作答：說出或打出答案，講到關鍵字就算對',
     ...(ranked && q.rankedTopicPick
       ? [
           `開始前各選一個主題（${q.topicPickSeconds} 秒內），第一、二局各用一方的主題${q.legs === 3 ? '，1 比 1 時第三局隨機抽主題' : ''}`,
