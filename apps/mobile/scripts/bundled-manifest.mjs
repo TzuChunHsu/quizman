@@ -20,7 +20,8 @@ export const ORIGINS = {
   badges:
     'Owner-provided round 6 production art: achievement frames, emblems, shine and the club crest, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r4: 'Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21',
-  audio: 'Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)',
+  audio:
+    'Original sound effects made for QuizMan; music by Kevin MacLeod (incompetech.com), CC BY 4.0 (docs/AUDIO_ASSET_CATALOG.md)',
   brand: 'QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)',
   'cosmetics-default': 'Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)',
   feedback: 'QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)',

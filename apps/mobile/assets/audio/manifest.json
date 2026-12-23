@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/audio/synth.py",
-  "rights": "Original, synthesised in this repo; no samples or third-party sounds (docs/ASSET_RIGHTS.md)",
+  "rights": "Effects: original, synthesised in this repo. Music: Kevin MacLeod, CC BY 4.0 (docs/ASSET_RIGHTS.md)",
   "sampleRateMaster": 44100,
   "cues": {
     "ui_tap": {
@@ -404,55 +404,73 @@
       "label": "大廳配樂（循環）",
       "kind": "music",
       "file": "bgm_lobby.m4a",
-      "durationMs": 18462,
-      "pcmSha256": "083f5dc29696713e",
-      "bytes": 118051,
-      "fileSha256": "8845914411168254"
+      "durationMs": 73282,
+      "pcmSha256": "eb70f69307c9498f",
+      "bytes": 900810,
+      "fileSha256": "f0cb4d98111aae2e",
+      "title": "Feelin Good",
+      "isrc": "USUAN1100475",
+      "license": "CC BY 4.0"
     },
     "bgm_stage": {
       "label": "對戰配樂（循環）",
       "kind": "music",
       "file": "bgm_stage.m4a",
-      "durationMs": 24615,
-      "pcmSha256": "7c1250d92b704573",
-      "bytes": 191735,
-      "fileSha256": "94205c2f4c1a0945"
+      "durationMs": 48019,
+      "pcmSha256": "69cc7a5bde103889",
+      "bytes": 592024,
+      "fileSha256": "7f5a4f19edd45954",
+      "title": "Hustle",
+      "isrc": "USUAN1100793",
+      "license": "CC BY 4.0"
     },
     "bgm_final": {
       "label": "加倍題配樂（循環）",
       "kind": "music",
       "file": "bgm_final.m4a",
-      "durationMs": 11163,
-      "pcmSha256": "cfdf1699d1a1adbf",
-      "bytes": 86499,
-      "fileSha256": "55eb541f8b003281"
+      "durationMs": 60000,
+      "pcmSha256": "6bd5eb7bee8a8375",
+      "bytes": 743346,
+      "fileSha256": "4e2ddc8588d942cc",
+      "title": "Professor Umlaut",
+      "isrc": "USUAN1600020",
+      "license": "CC BY 4.0"
     },
     "bgm_solo": {
       "label": "單人挑戰配樂（循環）",
       "kind": "music",
       "file": "bgm_solo.m4a",
-      "durationMs": 14328,
-      "pcmSha256": "8056426909717f6a",
-      "bytes": 56178,
-      "fileSha256": "d47a2109b15cd766"
+      "durationMs": 50968,
+      "pcmSha256": "0ee636f6907e1bf1",
+      "bytes": 623889,
+      "fileSha256": "dc6f7ac629dd355f",
+      "title": "Kool Kats",
+      "isrc": "USUAN1100601",
+      "license": "CC BY 4.0"
     },
     "bgm_friends": {
       "label": "好友對戰配樂（循環）",
       "kind": "music",
       "file": "bgm_friends.m4a",
-      "durationMs": 12414,
-      "pcmSha256": "e7e5853b8a3f6058",
-      "bytes": 53636,
-      "fileSha256": "896f0d1595166407"
+      "durationMs": 36920,
+      "pcmSha256": "195e639056a98e0e",
+      "bytes": 457899,
+      "fileSha256": "774d919f3b465f66",
+      "title": "Music to Delight",
+      "isrc": "USUAN1200023",
+      "license": "CC BY 4.0"
     },
     "bgm_results": {
       "label": "結算配樂（循環）",
       "kind": "music",
       "file": "bgm_results.m4a",
-      "durationMs": 8727,
-      "pcmSha256": "83cdd42cd8bddaab",
-      "bytes": 49913,
-      "fileSha256": "a1e96dfaf7ffbba7"
+      "durationMs": 34435,
+      "pcmSha256": "54f761e6d5644af2",
+      "bytes": 422885,
+      "fileSha256": "9ef8995d120db90c",
+      "title": "Happy Alley",
+      "isrc": "USUAN1100482",
+      "license": "CC BY 4.0"
     }
   }
 }
