@@ -230,6 +230,12 @@ describe('極限攻防 display (flags.quizDuel)', () => {
     expect(quizDuelRuleLines(q)[0]).toContain('看圖作答');
     expect(quizDuelRuleLines(q)[1]).toContain('90 秒');
   });
+  it('says that text questions are drawn too only when the release turns them on', () => {
+    const on = mergeQuizDuel({ flags: { quizDuel: true }, quizDuel: { textQuestions: true } });
+    expect(quizDuelRuleLines(on)[0]).toContain('看圖或看文字');
+    const odd = mergeQuizDuel({ flags: { quizDuel: true }, quizDuel: { textQuestions: 'yes' } });
+    expect(odd.textQuestions).toBe(false);
+  });
   it('explains image questions and the ranked topic pick', () => {
     const q = mergeQuizDuel({
       flags: { quizDuel: true },

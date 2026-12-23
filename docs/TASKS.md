@@ -370,3 +370,13 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 - MOB-95 (in review) — Sign-in, navigation, settings, match and reward UI, shop image recovery, room topic validation and question reporting.
 - SOLO-95 (in review) — Ten-question sessions alongside survival. Five questions per stage, three correct answers required for stage income. No survival leaderboard entry.
 - OPS-95 (manual) — Review question reports by question ID and context. Verify the correction and check prior reports before awarding the first eligible linked reporter fifteen gems through official mail. Record the report ID in the approval evidence. No automatic payouts.
+
+## DUEL-TXT — Text questions in 極限攻防 (Owner request 2026-12-22)
+
+[ADR 0041](adr/0041-duel-text-questions.md).
+
+| ID          | Task                                                                                 | Status                       |
+| ----------- | ------------------------------------------------------------------------------------ | ---------------------------- |
+| DUEL-TXT-01 | `quizDuel.textQuestions`: plans, topic picker and ranked readiness draw text prompts | In review                    |
+| DUEL-TXT-02 | Large, evenly wrapped text questions with a gold blank on all match screens          | In review, no native run yet |
+| DUEL-TXT-03 | Owner turns the switch on in the CMS and publishes a release                         | Owner                        |

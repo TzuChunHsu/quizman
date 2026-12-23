@@ -5121,6 +5121,15 @@
       "min": 0,
       "max": 20,
       "default": 8
+    },
+    {
+      "key": "quizDuel.textQuestions",
+      "group": "quizDuel",
+      "groupLabel": "極限攻防（打字排位與兩人好友房）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": false,
+      "help": "極限攻防也抽文字題（填空、問答）。關閉時只抽看圖題。開啟後要發布新版本才生效；排位仍只抽人工審核過、可進排位的打字題。"
     }
   ]
 }

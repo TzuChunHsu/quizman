@@ -37,7 +37,7 @@ export interface PoolFilter {
   difficulty?: Difficulty;
   rankedOnly?: boolean;
   categories?: string[];
-  /** only these prompt types (極限攻防 draws image prompts only) */
+  /** only these prompt types (極限攻防 without quizDuel.textQuestions draws image prompts only) */
   promptTypes?: ('TEXT' | 'IMAGE' | 'IMAGE_TEXT')[];
   /** Serving time (ms). Variants outside their release's validity window are not served (KI-REV-07). */
   at?: number;

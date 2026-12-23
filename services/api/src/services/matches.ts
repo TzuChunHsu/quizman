@@ -40,7 +40,7 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
-import { duelLegs, duelTopicOptions, type DuelLeg } from './duel-topics';
+import { duelLegs, duelPromptTypes, duelTopicOptions, type DuelLeg } from './duel-topics';
 import { DUEL_MIN_PLAN, rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
@@ -780,8 +780,8 @@ export async function createMatchPlan(
       ? rules.questionCount
       : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
-  // 極限攻防 is "name what you see": image prompts only, always (Owner, 2026-12-18 and 2026-12-19)
-  const promptTypes = duel ? (['IMAGE', 'IMAGE_TEXT'] as const) : undefined;
+  // 極限攻防 draws image prompts, and text prompts too once config.quizDuel.textQuestions is on (ADR 0041)
+  const promptTypes = duel ? duelPromptTypes(config) : undefined;
   const selectionStarted = performance.now();
   let telemetry: SelectionTelemetryDelta | undefined;
   let legs: DuelLeg[] | undefined;
@@ -816,7 +816,7 @@ export async function createMatchPlan(
             difficulty: 'MIXED',
             difficultyWeights: config.quizDuel.difficultyWeights,
             minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.topicLegQuestions),
-            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
+            ...(promptTypes ? { promptTypes } : {}),
             excludeQuestionIds: usedQuestions,
             excludeFamilies: usedFamilies,
           });
@@ -851,7 +851,7 @@ export async function createMatchPlan(
         ? {
             difficultyWeights: config.quizDuel.difficultyWeights,
             minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.planQuestions),
-            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
+            ...(promptTypes ? { promptTypes } : {}),
           }
         : {}),
       onSelection: config.flags.longTermExposure

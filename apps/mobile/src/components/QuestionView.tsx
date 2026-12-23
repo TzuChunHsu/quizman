@@ -34,7 +34,7 @@ import { useEquippedSprite } from './cosmetic-scenes';
 import { GOLD, PlaySprite, Pop, useGameplayReduceMotion } from './play-feedback';
 import type { SpeedZone } from '../lib/gameplay-feedback.logic';
 import { playableQuestionLayout, questionPosition, stageTimerPolicy } from '../lib/play-stage.logic';
-import { fitText } from '../lib/stage-fit.logic';
+import { fitPrompt, fitText, TEXT_ONLY_MAX } from '../lib/stage-fit.logic';
 import { AnswerBar } from './answer-bar';
 import { BattleQuestion, QuestionCard, TypedQuestion } from './battle-question';
 import { useStageViewport } from './StageViewport';
@@ -327,14 +327,16 @@ export function QuestionView({
       );
     // the card takes everything above the answer row, above the keyboard too
     const cardHeight = Math.max(90, stage.height - 52 - 9 - 6);
-    const typed = fitText(q.promptText ?? '', {
+    const typedBox = {
       width: stageWidth - 28,
       // one line under a picture that the keyboard has made small
       height: q.media ? (cardHeight < 260 ? 26 : 52) : cardHeight - 46,
-      max: q.media ? 19 : 27,
+      max: q.media ? 19 : TEXT_ONLY_MAX,
       min: 13,
       scale: textScale,
-    });
+    };
+    const words = q.promptText ?? '';
+    const typed = q.media ? { ...fitText(words, typedBox), text: words } : fitPrompt(words, typedBox);
     return (
       <View style={{ flex: 1 }} onLayout={measureWidth}>
         <TypedQuestion
@@ -342,6 +344,7 @@ export function QuestionView({
             <QuestionCard
               {...shared}
               height={cardHeight}
+              width={stageWidth}
               picture={cardHeight - (q.promptText ? typed.lines * typed.line + 16 : 0)}
               prompt={typed}
               live={!reveal}

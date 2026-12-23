@@ -3,8 +3,10 @@
  * duel (total = legs won, so one leg each is a draw; question count = questions shown, above the quiz limit of 30).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { canonicalJson, sha256 } from '@ka/shared';
+import { canonicalJson, resolveConfig, sha256 } from '@ka/shared';
+import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { rankedLiveReady } from '../src/services/ranked-live-health';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -12,7 +14,7 @@ let topicId: string;
 let topicIds: string[];
 beforeAll(async () => {
   h = await setup('quiz_duel');
-  // 極限攻防 draws image prompts only: the typed prompts are image prompts here
+  // without quizDuel.textQuestions 極限攻防 draws image prompts only: the typed prompts are image prompts here
   const r = await publishSynthetic(h, {
     releaseId: 'r-duel-1',
     seq: 1,
@@ -225,5 +227,59 @@ describe('極限攻防', () => {
     const ids = questions.map((q) => q.public.questionId);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(questions.map((q) => q.leg))).toEqual(new Set([0, 1, 2]));
+  });
+});
+
+describe('極限攻防 text questions (config.quizDuel.textQuestions, ADR 0041)', () => {
+  const pickTopics = (releaseId: string) =>
+    signedCall(h, 'POST', '/internal/duel-topics', { releaseId }, SECRETS.serviceSigning);
+  const planRanked = (picked: string) => {
+    const [a, b] = [uid(), uid()];
+    return signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      {
+        matchId: uid(),
+        kind: 'RANKED',
+        answerMode: 'TEXT_ENTRY',
+        userIds: [a, b],
+        mode: 'QUIZ_DUEL',
+        topicPicks: { [a]: picked, [b]: null },
+      },
+      SECRETS.serviceSigning,
+    );
+  };
+
+  it('off: a release of text questions offers no topic and is not live for ranked', async () => {
+    const r = await publishSynthetic(
+      h,
+      { releaseId: 'r-duel-text-off', seq: 2, topics: 3, duelTopics: true },
+      'r-duel-1',
+    );
+    expect((await pickTopics('r-duel-text-off')).body.data.topics).toEqual([]);
+    const cfg = resolveConfig(TEST_CONFIG_LAYER);
+    expect(await rankedLiveReady(h.api, cfg, 'r-duel-text-off', 'TEXT_ENTRY', h.clock.now())).toBe(false);
+    expect((await planRanked(r.manifest.topics[0]!.topicId)).status).not.toBe(201);
+  });
+
+  it('on: ranked topics, readiness and plans use text questions', async () => {
+    const config = { ...TEST_CONFIG_LAYER, quizDuel: { textQuestions: true } };
+    const r = await publishSynthetic(
+      h,
+      { releaseId: 'r-duel-text-on', seq: 3, topics: 3, duelTopics: true, config },
+      'r-duel-text-off',
+    );
+    expect((await pickTopics('r-duel-text-on')).body.data.topics).toHaveLength(3);
+    const cfg = resolveConfig(config);
+    expect(await rankedLiveReady(h.api, cfg, 'r-duel-text-on', 'TEXT_ENTRY', h.clock.now())).toBe(true);
+    const plan = await planRanked(r.manifest.topics[0]!.topicId);
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    const { questions } = plan.body.data as { questions: { public: { promptType: string; media?: unknown } }[] };
+    expect(questions.length).toBeGreaterThanOrEqual(60);
+    for (const q of questions) {
+      expect(q.public.promptType).toBe('TEXT');
+      expect(q.public.media ?? null).toBeNull();
+    }
   });
 });

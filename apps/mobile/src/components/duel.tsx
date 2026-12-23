@@ -5,6 +5,7 @@
  *
  * Image first (Owner, 2026-12-18): the picture takes everything the clocks and the one-row answer box leave, and the
  * page never scrolls. An open keyboard turns the clocks compact and the picture shrinks above it, never under it.
+ * A text question (config.quizDuel.textQuestions) takes the picture's place in letters as large as the card allows.
  */
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
@@ -21,6 +22,7 @@ import {
 import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
 import { QuestionPicture } from './question-picture';
+import { FittedPrompt } from './stage-prompt';
 import { lengthHintText } from '../lib/ime.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT, font, makeThemedStyles, space } from '../theme';
@@ -220,7 +222,11 @@ export function DuelStage(p: DuelStageProps) {
       </View>
 
       <View style={styles.card}>
-        {q?.media ? <QuestionPicture media={q.media} live={view.phase === 'TURN'} /> : <View style={{ flex: 1 }} />}
+        {q?.media ? (
+          <QuestionPicture media={q.media} live={view.phase === 'TURN'} />
+        ) : (
+          <View style={styles.textQuestion}>{q?.promptText ? <FittedPrompt text={q.promptText} /> : null}</View>
+        )}
         <Text style={styles.kicker} numberOfLines={1} allowFontScaling={false}>
           第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `　${topic}` : ''}
         </Text>
@@ -238,11 +244,13 @@ export function DuelStage(p: DuelStageProps) {
             </Text>
           </Pressable>
         ) : null}
-        {q ? (
-          <View style={styles.promptRow}>
-            <Text style={styles.prompt} accessibilityRole="header" numberOfLines={q.media ? 1 : 4} adjustsFontSizeToFit>
-              {q.promptText || '這是什麼？'}
-            </Text>
+        {q && (q.media || hint || wrong > 0) ? (
+          <View style={[styles.promptRow, !q.media && styles.textFoot]}>
+            {q.media ? (
+              <Text style={styles.prompt} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+                {q.promptText || '這是什麼？'}
+              </Text>
+            ) : null}
             {hint ? <Text style={styles.hint}>答案 {hint}</Text> : null}
             {wrong > 0 ? (
               <Text style={[styles.hint, styles.wrong]}>
@@ -352,6 +360,9 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: '#4A6EB0',
       backgroundColor: '#14294F',
     },
+    // clear of the leg label and the skip button on the card's top edge
+    textQuestion: { flex: 1, paddingTop: 46, paddingBottom: 8, paddingHorizontal: 14 },
+    textFoot: { justifyContent: 'center', minHeight: 32 },
     promptRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, minHeight: 38 },
     prompt: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
     hint: { color: '#C9D6EC', fontSize: font.small, fontWeight: '800' },
