@@ -389,6 +389,33 @@ test('a draft version is never sent; a retired version still is', () => {
   assert.equal(retired.cosmeticAssets.length, 1);
 });
 
+test('a row of a type the game no longer has never enters a release', () => {
+  const m = buildManifest(
+    {
+      ...cms(),
+      shopItems: [item(), ...['approved', 'retired'].map((status) => item({ id: status, type: 'home_theme', status }))],
+    },
+    rel1,
+  );
+  assert.deepEqual(
+    m.shopItems.map((s) => s.itemId),
+    [item().id],
+  );
+});
+
+test('a reward that names an item of a removed type keeps its other items', () => {
+  const goal = { id: 'right_10000', status: 'approved', metric: 'correct', target: 10000 };
+  const m = buildManifest(
+    {
+      ...cms(),
+      shopItems: [item({ id: 'home-theme-x', type: 'home_theme', status: 'retired' })],
+      achievements: [{ ...goal, reward_items: ['home-theme-x', 'title-knowledge-king'] }],
+    },
+    rel1,
+  );
+  assert.deepEqual(m.achievements[0].reward.items, ['title-knowledge-king']);
+});
+
 test('retired shop items stay in the release, off sale from the time they were retired (KI-SHOP-04)', () => {
   const m = buildManifest(
     {

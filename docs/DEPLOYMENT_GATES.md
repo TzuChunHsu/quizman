@@ -137,6 +137,13 @@ deploy). Applied through the Supabase connector before that code was merged:
 | Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
 | Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
+### Hosted apply record for 0067 (2026-12-23)
+
+The Owner approved it together with the merge of PR #102. It ran in one transaction that checked the ledger position (64
+rows through 0066) and wrote its own row. Read back: 65 rows, the repository checksum of 0067, forced RLS on
+`content.category_banks`, `SELECT` and `INSERT` for `ka_api` and no `anon` or `authenticated` grant. The table is new, so
+no existing data changed. The API at 9c2d16f reported healthy afterwards.
+
 ### Hosted apply record for 0063-0066 (2026-12-22)
 
 The Owner approved the four migrations. They ran after the API at 1fb579d reported healthy, in order, each in one

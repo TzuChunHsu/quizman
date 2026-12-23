@@ -1,3 +1,5 @@
+import { TUG_PETS } from './cosmetics/tug-pets';
+
 /**
  * Paid cosmetics planned after launch (Owner 2026-12-22: more products, with an art list). Each row is a CMS draft with
  * its launch price, and cannot go on sale before its art version is approved.
@@ -46,3 +48,9 @@ export const PLANNED_ITEMS: readonly (readonly [
   ['emote-pack-animal-cheer', 'emote_pack', '動物啦啦隊', '動物啦啦隊表情包，共 6 張。', 'epic'],
   ['emote-pack-snack-order', 'emote_pack', '夜市點餐', '夜市點餐表情包，共 6 張。', 'common'],
 ];
+
+/** Asset ids of every tug-of-war animal whose picture ships inside the app (apps/mobile/src/lib/tug-pets-art.ts). */
+export const BUNDLED_TUG_PETS: ReadonlySet<string> = new Set([
+  ...TUG_PETS.map(([key]) => `tug_pet-${key}`),
+  ...PLANNED_ITEMS.filter(([, type]) => type === 'tug_pet').map(([id]) => id.replace('tug-pet-', 'tug_pet-')),
+]);
