@@ -1,15 +1,19 @@
 /**
- * Welcome (first launch): the brand lockup and three ways in. Guests play right away (Owner decision 2026-12-11);
- * linking Google, Facebook or Apple keeps progress across phones and is required before buying.
+ * Welcome (first launch): the stage door art, the provider buttons in their own colours (Apple first, iOS only) and
+ * 馬上開玩 at the bottom (Owner, 2026-12-22). Guests play right away (Owner decision 2026-12-11); linking Google, Facebook or Apple keeps progress across phones and is required before buying.
  * No code is asked for here; 推薦邀請碼 is offered once in the lobby after a new player has signed in.
  */
 import { TrialEntry } from '../src/components/TrialEntry';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { StageMark } from '../src/components/StageMark';
+import { PROVIDER_BUTTON, ProviderButton } from '../src/components/ProviderButton';
 import { Banner, Button, Screen } from '../src/components/ui';
+import type { Provider } from '../src/lib/account-link.logic';
+import { linkProviders } from '../src/lib/link-reminder.logic';
 import { errorText } from '../src/lib/api';
 import { useDisplay } from '../src/state/display';
 import { APP_CONFIG } from '../src/lib/config';
@@ -18,44 +22,38 @@ import { nativeAppleAvailable } from '../src/lib/apple-auth';
 import { DISPLAY_FONT, font, radius, space } from '../src/theme';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 
-const doors = require('../assets/stage/arena-main.webp');
+const SIGN_IN_LABEL: Record<Provider, string> = {
+  apple: '使用 Apple 登入',
+  google: '使用 Google 登入',
+  facebook: '使用 Facebook 登入',
+};
 const loginEntry = require('../assets/round2/studio-login-entry.webp');
 
-function WelcomeBackdrop() {
+/** The Owner's stage door art fills the top of the screen and fades into the floor the buttons stand on. */
+function WelcomeBackdrop({ below = 200 }: { below?: number }) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: ink.shell }]}>
-      <Image
-        source={doors}
-        style={[StyleSheet.absoluteFill, { opacity: 0.27 }]}
-        contentFit="cover"
-        accessible={false}
-      />
-    </View>
-  );
-}
-
-function EntryHeading({ local }: { local?: boolean }) {
-  return (
-    <Text accessibilityRole="header" style={styles.entryTitle}>
-      {local ? '測試場入口' : '登入，換手機也能接著玩'}
-    </Text>
-  );
-}
-
-function Lockup() {
-  return (
-    <View style={styles.lockup}>
-      <Image
-        source={loginEntry}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        contentPosition="center"
-        accessible={false}
-      />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.heroScrim]} />
-      <StageMark />
-      <View style={styles.heroGap} />
-      <Text style={styles.tagline}>燈亮了，換你上場。</Text>
+      <View style={[styles.art, { bottom: Math.max(0, below - 44) }]}>
+        <Image
+          source={loginEntry}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition={{ left: '50%', top: '40%' }}
+          accessible={false}
+        />
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id="floor" x1="0" x2="0" y1="0" y2="1">
+              <Stop offset="0" stopColor={ink.shell} stopOpacity={0.55} />
+              <Stop offset="0.24" stopColor={ink.shell} stopOpacity={0} />
+              <Stop offset="0.6" stopColor={ink.shell} stopOpacity={0} />
+              <Stop offset="0.9" stopColor={ink.shell} stopOpacity={0.86} />
+              <Stop offset="1" stopColor={ink.shell} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#floor)" />
+        </Svg>
+      </View>
     </View>
   );
 }
@@ -68,6 +66,8 @@ export default function Welcome() {
   const [password, setPassword] = useState('');
   // config `auth.providers`: which buttons show; display only, Supabase Auth decides which providers work
   const buttons = useDisplay((x) => x.display.auth.providers);
+  // the buttons' height: the art ends where they begin, on every screen size
+  const [below, setBelow] = useState(330);
   const [nativeApple, setNativeApple] = useState(false);
   useEffect(() => {
     let live = true;
@@ -93,10 +93,13 @@ export default function Welcome() {
   if (APP_CONFIG.localLogin) {
     return (
       <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop />}>
-        <Lockup />
+        <StageMark />
+        <View style={styles.stageGap} />
         <TrialEntry />
         <View style={styles.devBox}>
-          <EntryHeading local />
+          <Text accessibilityRole="header" style={styles.lead}>
+            測試場入口
+          </Text>
           {err && <Banner kind="error" text={err} />}
           <TextInput
             accessibilityLabel="電子郵件"
@@ -133,104 +136,70 @@ export default function Welcome() {
       </Screen>
     );
   }
+  const signIn = (provider: Provider) => run(provider, () => signInWithProvider(provider));
+  const providers = linkProviders(Platform.OS, buttons);
   return (
-    <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop />}>
-      <Lockup />
-      <View style={styles.devBox}>
+    <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop below={below} />}>
+      <StageMark />
+      <View style={styles.stageGap} />
+      <View style={styles.actions} onLayout={(e) => setBelow(Math.round(e.nativeEvent.layout.height))}>
         {err && <Banner kind="error" text={err} />}
         <TrialEntry />
-        {buttons.guest && (
+        {providers.length ? <Text style={styles.lead}>登入，換手機也能接著玩</Text> : null}
+        {providers.map((p) =>
+          p === 'apple' && nativeApple ? (
+            // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
+            <AppleAuthentication.AppleAuthenticationButton
+              key={p}
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+              cornerRadius={PROVIDER_BUTTON.radius}
+              style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
+              onPress={signIn(p)}
+            />
+          ) : (
+            <ProviderButton
+              key={p}
+              provider={p}
+              label={SIGN_IN_LABEL[p]}
+              onPress={signIn(p)}
+              disabled={busy !== null}
+              busy={busy === p}
+            />
+          ),
+        )}
+        {buttons.guest && providers.length ? (
+          <View style={styles.or} accessible={false}>
+            <View style={styles.rule} />
+            <Text style={styles.orText}>或</Text>
+            <View style={styles.rule} />
+          </View>
+        ) : null}
+        {buttons.guest ? (
           <Button
             label="馬上開玩"
             hero
+            accessibilityHint="用訪客身分開始，之後可以再綁定帳號"
             onPress={run('guest', signInAsGuest)}
             disabled={busy !== null}
             busy={busy === 'guest'}
           />
-        )}
-        <EntryHeading />
-        {Platform.OS === 'ios' && buttons.apple && nativeApple && (
-          // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-            cornerRadius={radius.md}
-            style={[styles.appleButton, busy !== null && { opacity: 0.5 }]}
-            onPress={run('apple', () => signInWithProvider('apple'))}
-          />
-        )}
-        <View style={styles.providers}>
-          {Platform.OS === 'ios' && buttons.apple && !nativeApple && (
-            <Button
-              kind="secondary"
-              compact
-              label="使用 Apple 登入"
-              onPress={run('apple', () => signInWithProvider('apple'))}
-              disabled={busy !== null}
-              busy={busy === 'apple'}
-              style={styles.appleButton}
-            />
-          )}
-          {buttons.google && (
-            <Button
-              kind="secondary"
-              compact
-              label="使用 Google 登入"
-              onPress={run('google', () => signInWithProvider('google'))}
-              disabled={busy !== null}
-              busy={busy === 'google'}
-              style={styles.appleButton}
-            />
-          )}
-          {buttons.facebook && (
-            <Button
-              kind="secondary"
-              compact
-              label="使用 Facebook 登入"
-              onPress={run('facebook', () => signInWithProvider('facebook'))}
-              disabled={busy !== null}
-              busy={busy === 'facebook'}
-              style={styles.appleButton}
-            />
-          )}
-        </View>
+        ) : null}
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  lockup: {
-    backgroundColor: ink.panel,
-    borderWidth: 1,
-    borderColor: ink.seam,
-    borderRadius: 24,
-    overflow: 'hidden',
-    width: '100%',
-    alignSelf: 'center',
-    maxWidth: 440,
-    flexGrow: 1,
-    minHeight: 260,
-    padding: 16,
-    alignItems: 'center',
-    paddingTop: space.lg,
-    gap: space.xs,
-  },
-  appleButton: { minHeight: 46, width: '100%' },
-  heroGap: { flex: 1 },
-  heroScrim: { backgroundColor: 'rgba(12, 20, 34, 0.2)' },
-  tagline: {
-    color: ink.gold,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.lead,
-    textAlign: 'center',
-    backgroundColor: 'rgba(12, 20, 34, 0.86)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-  },
-  entryTitle: { fontSize: font.body, color: ink.soft, fontFamily: DISPLAY_FONT, textAlign: 'center' },
-  providers: { gap: space.sm },
+  art: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  // the corgi's part of the stage: takes what is left and never closes up on a short phone
+  stageGap: { flexGrow: 1, minHeight: 190 },
+  actions: { gap: 10 },
+  lead: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT, textAlign: 'center', marginBottom: 2 },
+  appleButton: { height: PROVIDER_BUTTON.height, alignSelf: 'stretch' },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
+  orText: { color: ink.soft, fontSize: font.body, fontWeight: '700' },
+  rule: { flex: 1, height: 1, backgroundColor: ink.seam },
   devBox: {
     gap: space.md,
     backgroundColor: ink.panel,

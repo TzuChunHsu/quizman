@@ -203,8 +203,8 @@ Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). S
 | `rewards.rankedChests.bronze.gems` | `4` | integer 1…50 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, ranked.tsx | READ |
 | `rewards.rankedChests.silver.coins` | `200` | integer 1…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, ranked.tsx | READ |
 | `rewards.rankedChests.silver.gems` | `8` | integer 1…50 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, ranked.tsx | READ |
-| `rewards.rankedChests.gold.coins` | `300` | integer 1…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, index.tsx, profile.tsx, shop.tsx +21 | READ |
-| `rewards.rankedChests.gold.gems` | `12` | integer 1…50 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, index.tsx, profile.tsx, shop.tsx +21 | READ |
+| `rewards.rankedChests.gold.coins` | `300` | integer 1…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, index.tsx, profile.tsx, shop.tsx +20 | READ |
+| `rewards.rankedChests.gold.gems` | `12` | integer 1…50 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ranked-track.ts, index.tsx, profile.tsx, shop.tsx +20 | READ |
 | `rewards.rankedChests.repeat.coins` | `60` | integer 1…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ads.ts, sign-in.ts, verifier.ts, ranked-track.ts +2 | READ |
 | `rewards.rankedChests.repeat.gems` | `1` | integer 1…50 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: ads.ts, sign-in.ts, verifier.ts, ranked-track.ts +2 | READ |
 | `rewards.friendMatch` | `5` | integer 0…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
@@ -519,9 +519,9 @@ Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). S
 | `missions.weeklyDesignatedItems` | `["avatar-corgi-commuter","frame-city-night","nameplate-knowl` | array len 0…52 of string /^[a-z0-9_-]{1,64}$/ | ka_config#missions | GameOps/Finance | next request after activation | server: catalog-seed.ts, missions.ts | READ |
 | `missions.weeklyDuplicateCoins` | `300` | integer 0…5000 | ka_config#missions | GameOps/Finance | next request after activation | server: missions.ts | READ |
 | `missions.seed` | `1` | integer 1…1000000 | ka_config#missions | GameOps/Finance | next request after activation | server: synthetic.ts, experience.ts, missions.ts | READ |
-| `auth.providers.apple` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, roots.ts, server-api.ts, sign-in.ts +2 | READ |
-| `auth.providers.google` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, ads.ts, push-auth.ts, welcome.tsx +1 | READ |
-| `auth.providers.facebook` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: welcome.tsx, remote-config.logic.ts | READ |
+| `auth.providers.apple` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, roots.ts, server-api.ts, sign-in.ts +1 | READ |
+| `auth.providers.google` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, ads.ts, push-auth.ts, remote-config.logic.ts | READ |
+| `auth.providers.facebook` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `auth.providers.guest` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: activity.ts, analytics.ts, welcome.tsx, remote-config.logic.ts | READ |
 | `auth.linkReminder.enabled` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: field-help.ts, category-bank.ts, classic.ts, player.ts +20 | READ |
 | `auth.linkReminder.minHoursBetween` | `0` | integer 0…720 | ka_config#auth | Owner | next /v1/config fetch (app start) | app: link-reminder.logic.ts, remote-config.logic.ts, link-reminder.ts | READ |
