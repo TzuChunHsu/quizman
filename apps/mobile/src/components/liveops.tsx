@@ -1,4 +1,5 @@
 import { showPrize } from './RewardChest';
+import { CLUB_BADGE } from '../lib/badge-art';
 import { rewardUnit } from '../lib/rewarded';
 /**
  * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
@@ -397,7 +398,7 @@ export function ClubCard({
       <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
         <LiveOpArt mode="club" />
         <View style={s.stageLabel}>
-          <ResourceIcon kind="gems" size={25} />
+          <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
           <Text style={s.stageKicker}>俱樂部月卡</Text>
         </View>
         <Text style={s.clubText}>
@@ -409,7 +410,7 @@ export function ClubCard({
     <Card style={[s.bento, s.clubStage]}>
       <LiveOpArt mode="club" />
       <View style={s.stageLabel}>
-        <ResourceIcon kind="gems" size={25} />
+        <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
         <Text style={s.stageKicker}>俱樂部月卡</Text>
       </View>
       <Text style={s.clubText}>剩 {c.daysLeft} 天</Text>
@@ -468,6 +469,7 @@ const useStyles = makeThemedStyles((palette) =>
     stageCaption: { color: ink.soft, fontSize: font.caption },
     dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
     clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
+    crest: { width: 32, height: 32 },
     clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
     of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },

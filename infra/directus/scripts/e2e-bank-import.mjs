@@ -11,13 +11,15 @@
 //   3. the same file again adds nothing; a file with one bad row changes nothing.
 import assert from 'node:assert/strict';
 import { spawn, execFile, execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { assetIdOfShopItem } from '../extensions/ka-publish/src/art-pack.js';
+import { variantSpec } from '../extensions/ka-publish/src/cosmetic-assets.js';
 
 const cli = process.env.DIRECTUS_LOCAL_CLI;
 const pgPort = Number(process.env.DIRECTUS_FIXTURE_PG_PORT);
@@ -40,6 +42,7 @@ const KEEP = [
   'ka_topics',
   'ka_question_imports',
   'ka_shop_items',
+  'ka_cosmetic_assets',
   'ka_store_products',
   'ka_achievements',
   'ka_missions',
@@ -71,6 +74,22 @@ const upstream = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
   res.setHeader('content-type', 'application/json');
+  // the API's cosmetic store: the size and shape rules of services/api, without a bucket
+  if (req.url === '/internal/media') {
+    const { dataBase64, type, variant } = JSON.parse(Buffer.concat(parts).toString());
+    const bytes = Buffer.from(dataBase64, 'base64');
+    const spec = variantSpec(type, variant);
+    const vp8x = bytes.toString('latin1', 12, 16) === 'VP8X';
+    const width = vp8x ? 1 + bytes.readUIntLE(24, 3) : spec.width;
+    const height = vp8x ? 1 + bytes.readUIntLE(27, 3) : spec.height;
+    if (bytes.length > spec.budget.maxBytes || width !== spec.width || height !== spec.height) {
+      res.statusCode = 400;
+      const message = `${variant} ${bytes.length} bytes ${width}x${height}`;
+      return res.end(JSON.stringify({ data: null, error: { code: 'VALIDATION_FAILED', message } }));
+    }
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    return res.end(JSON.stringify({ data: { sha256, width, height, bytes: bytes.length }, error: null }));
+  }
   if (req.url !== '/internal/question-drafts/check') {
     res.statusCode = 503;
     return res.end(JSON.stringify({ data: null, error: { code: 'UNAVAILABLE', message: 'not in this rehearsal' } }));
@@ -205,9 +224,9 @@ const bank = official
   ? await readFile(official, 'utf8')
   : [HEADER, ...Array.from({ length: 900 }, (_, i) => row(i))].join('\n');
 
-async function upload(name, text) {
+async function upload(name, text, type = 'text/csv') {
   const form = new FormData();
-  form.append('file', new Blob([text], { type: 'text/csv' }), name);
+  form.append('file', new Blob([text], { type }), name);
   const res = await fetch(`${cms}/files`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },
@@ -344,6 +363,53 @@ try {
   assert.equal(sql(`select status from ka_store_products`), 'approved');
   assert.equal(sql(`select status from ka_achievements`), 'approved');
   assert.match(sql(`select overrides::text from ka_config where "group" = 'flags'`), /"cosmeticAssets":\s*true/);
+  // 造型圖檔包: ART_PACKS=<zip,zip> imports real packs, renders every size and puts the pictures on their shop items
+  for (const pack of (process.env.ART_PACKS ?? '').split(',').filter(Boolean)) {
+    sql(`update directus_users set ka_staff_id = '${randomUUID()}' where ka_staff_id is null`);
+    const zip = await readFile(pack);
+    const importPack = async (extra = {}) => {
+      const row = await ok('POST', '/items/ka_question_imports', {
+        title: '圖檔包',
+        art_zip: await upload('pack.zip', zip, 'application/zip'),
+        ...extra,
+      });
+      for (let i = 0; i < 600; i++) {
+        const now = await ok('GET', `/items/ka_question_imports/${row.id}?fields=status,report`);
+        assert.notEqual(now.status, 'failed', now.report);
+        if (now.status === 'imported') return now.report;
+        await sleep(500);
+      }
+      throw new Error('the pack did not finish');
+    };
+    const before = Number(sql('select count(*) from ka_cosmetic_assets'));
+    console.log(await importPack());
+    const ids = sql(`select string_agg(type || '|' || asset_id, ',') from ka_cosmetic_assets where status = 'draft'`)
+      .split(',')
+      .map((x) => x.split('|'));
+    for (const [type, assetId] of ids) {
+      const back = { emote_pack: 'emote-pack-', vs_banner: 'vs-banner-', victory_animation: 'victory-' };
+      const other = {
+        profile_background: 'profile-bg-',
+        battle_background: 'battle-bg-',
+        answer_effect: 'answer-effect-',
+      };
+      const id = ({ ...back, ...other }[type] ?? `${type}-`) + assetId.slice(type.length + 1);
+      assert.equal(assetIdOfShopItem({ id, type, asset_id: assetId }), assetId);
+      await item(id, type, id);
+    }
+    for (let i = 0; i < 900; i++) {
+      if (sql(`select count(*) from ka_cosmetic_assets where job_status in ('queued','processing')`) === '0') break;
+      await sleep(1000);
+    }
+    const failed = sql(
+      `select string_agg(asset_id || ': ' || process_note, E'\n') from ka_cosmetic_assets where job_status <> 'done'`,
+    );
+    assert.equal(failed, '');
+    assert.match(await importPack({ launch_catalog: true }), new RegExp(`已裝上新圖：${ids.length} 件`));
+    assert.equal(Number(sql(`select count(*) from ka_cosmetic_assets where status = 'approved'`)), before + ids.length);
+    assert.equal(sql(`select count(*) from ka_shop_items where status = 'draft' and asset_version is not null`), '0');
+    console.log(`ok: ${pack.split('/').at(-1)}, ${ids.length} pictures live`);
+  }
   const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
   assert.ok(locked.status >= 400);
   await ok('PATCH', '/items/ka_store_products/quizman.e2e', { bonus_gems: 200, label: '首儲大禮包' });

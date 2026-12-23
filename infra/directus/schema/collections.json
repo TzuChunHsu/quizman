@@ -2372,6 +2372,28 @@
         }
       },
       {
+        "field": "art_zip",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "interface": "file",
+          "special": ["file"],
+          "note": "一次匯入一整包造型圖（zip，裡面要有 manifest.json），只有 Owner 可以用。會建立素材草稿並自動產生各種尺寸；重複上傳同一包不會重複建立",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "造型圖檔包"
+            }
+          ]
+        },
+        "schema": {
+          "foreign_key_table": "directus_files"
+        },
+        "relation": {
+          "on_delete": "SET NULL"
+        }
+      },
+      {
         "field": "launch_catalog",
         "type": "boolean",
         "meta": {
@@ -13814,7 +13836,7 @@
   {
     "collection": "ops_iap_transactions",
     "meta": {
-      "note": "原生購買紀錄（唯讀，每 15 分鐘從遊戲資料庫同步）：App Store 交易的驗證、發放、退款與拒絕。「保留待查」是已確認真實但還沒發放的交易，系統會自動向 Apple 重新查詢；超過一小時或重試用完會標示需要人工確認。目前正式環境仍由 RevenueCat 處理購買，這裡只會有測試或未來原生購買的資料。",
+      "note": "儲值購買紀錄（唯讀，每 15 分鐘從遊戲資料庫同步）：App Store 與 Google Play 交易的驗證、發放、退款與拒絕。「保留待查」是已確認真實但還沒發放的交易：App Store 的會自動重新查詢，Google Play 的三天內沒有發放就由 Google 自動退款。超過一小時或重試用完會標示需要人工確認。",
       "icon": "receipt_long",
       "singleton": false,
       "group": null

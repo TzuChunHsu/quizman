@@ -164,7 +164,7 @@ test('the render plan covers every registry variant and every sticker', () => {
   assert.deepEqual(nameplate.params.transforms[0], ['extract', { left: 0, top: 0, width: 588, height: 240 }]);
   const sprite = renderPlan('answer_effect').find((s) => s.params === null);
   assert.equal(sprite.from, 'sprite');
-  const lossless = renderPlan('emote_pack', [{ id: 'wave', file: 'a' }]).find((s) => s.variant.lossless);
+  const lossless = renderPlan('title').find((s) => s.variant.lossless);
   assert.equal(transformAt(lossless, 58).quality, 100);
   assert.equal(transformAt(renderPlan('avatar')[0], 74).format, 'webp');
 });

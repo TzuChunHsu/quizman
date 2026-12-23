@@ -181,17 +181,15 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
     renderedByClient: true,
     minAppVersion: '0.1.0',
   },
+  // hand-painted stickers: lossless files of them are two to three times over the limits
   emote_pack: {
     type: 'emote_pack',
     master: { width: 512, height: 512, alpha: true },
-    variants: [
-      square('thumb', 256, kb(10, 15, 40), ['list'], true),
-      square('full', 512, kb(40, 60, 150), ['detail'], true),
-    ],
+    variants: [square('thumb', 256, kb(10, 15, 40), ['list']), square('full', 512, kb(40, 60, 150), ['detail'])],
     extraSources: 'stickers',
     stickerVariants: [
-      square('thumb', 128, kb(10, 15, 40), ['detail'], true),
-      square('full', 512, kb(40, 60, 150), ['detail'], true),
+      square('thumb', 128, kb(10, 15, 40), ['detail']),
+      square('full', 512, kb(40, 60, 150), ['detail']),
     ],
     renderedByClient: true,
     minAppVersion: '0.1.0',

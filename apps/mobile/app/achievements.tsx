@@ -348,7 +348,7 @@ export default function AchievementsScreen() {
                     />
                   ) : null}
                   {/* a goal shows what it will look like; only a hidden one stays dark */}
-                  <View style={!open && !hiddenLocked && { opacity: 0.62 }}>
+                  <View style={!open && !hiddenLocked && { opacity: 0.8 }}>
                     <Badge a={hiddenLocked ? a : { ...a, state: 'UNLOCKED' }} size={tier.size} bare />
                   </View>
                 </View>

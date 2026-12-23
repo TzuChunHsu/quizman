@@ -124,33 +124,6 @@ export const WALLET_ICON = {
   },
 };
 
-/** One badge per achievement category, 256×256. */
-export const ACHIEVEMENT_BADGE: Record<string, number> = {
-  NEWCOMER: require('../../assets/ui/achievement/newcomer.webp'),
-  KNOWLEDGE: require('../../assets/ui/achievement/knowledge.webp'),
-  CLASSIC: require('../../assets/ui/achievement/classic.webp'),
-  TOPIC: require('../../assets/ui/achievement/topic.webp'),
-  RANKED: require('../../assets/ui/achievement/ranked.webp'),
-  SOCIAL: require('../../assets/ui/achievement/social.webp'),
-  GROWTH: require('../../assets/ui/achievement/growth.webp'),
-  COLLECTION: require('../../assets/ui/achievement/collection.webp'),
-};
-
-/**
- * The same badges in grayscale for locked achievements, made from the colour files when they are bundled
- * (tools/art/ui_v1.py), because the style filter is not drawn on every platform.
- */
-export const ACHIEVEMENT_BADGE_LOCKED: Record<string, number> = {
-  NEWCOMER: require('../../assets/ui/achievement/newcomer-locked.webp'),
-  KNOWLEDGE: require('../../assets/ui/achievement/knowledge-locked.webp'),
-  CLASSIC: require('../../assets/ui/achievement/classic-locked.webp'),
-  TOPIC: require('../../assets/ui/achievement/topic-locked.webp'),
-  RANKED: require('../../assets/ui/achievement/ranked-locked.webp'),
-  SOCIAL: require('../../assets/ui/achievement/social-locked.webp'),
-  GROWTH: require('../../assets/ui/achievement/growth-locked.webp'),
-  COLLECTION: require('../../assets/ui/achievement/collection-locked.webp'),
-};
-
 /** Chest state from a mission board's chest flags. */
 export function chestState(chest: { claimed: boolean; unlocked: boolean }): ChestState {
   return chest.claimed ? 'opened' : chest.unlocked ? 'ready' : 'locked';

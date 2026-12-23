@@ -25,8 +25,8 @@ const CORGI = require('../../assets/r6/level-up-corgi.webp') as number;
 /** the podium's top edge in the stage picture, and the face of the medal the corgi leans on, as shares of its width and height */
 const PODIUM = 0.79;
 const STAGE_RATIO = 1920 / 1080;
-const CORGI_RATIO = 1031 / 640;
-const MEDAL = { x: 0.5, y: 0.709, size: 0.757 };
+const CORGI_RATIO = 1164 / 640;
+const MEDAL = { x: 0.5, y: 0.726, size: 0.82 };
 
 /** the highest level already celebrated in this session, per player and level */
 const seen = new Set<string>();

@@ -1,6 +1,6 @@
 /**
- * Tug-of-war animals (Owner 2026-12-22: other breeds and species, no recoloured corgis). Each stays a draft until its
- * sprite is delivered (docs/ART_REQUESTS.md). A cat always sits: four cats wait for a redraw for that reason. The corgi everyone starts with is not an item.
+ * Tug-of-war animals (Owner 2026-12-22: other breeds and species, no recoloured corgis). A cat always sits. The corgi
+ * everyone starts with is not an item; eight more animals are in planned-items.ts.
  */
 export const TUG_PETS: readonly (readonly [
   id: string,

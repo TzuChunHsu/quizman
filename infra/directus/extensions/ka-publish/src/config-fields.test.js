@@ -33,17 +33,12 @@ test('the shop and top-up switches carry plain help for the operator, and only t
   const rows = new Map(fieldRows(file).map((r) => [r.key, r]));
   const shop = rows.get('flags.purchases');
   const topUps = rows.get('shop.iap.enabled');
-  const provider = rows.get('shop.iap.provider');
   assert.match(shop.help_text, /商城總開關/);
   assert.match(topUps.help_text, /真錢儲值開關/);
   assert.match(topUps.help_text, /造型館/);
-  assert.match(provider.help_text, /native/);
-  assert.match(provider.help_text, /尚未完成/);
   assert.equal(topUps.kind, 'boolean');
-  assert.equal(provider.kind, 'enum');
-  assert.match(provider.range_text, /revenuecat、native/);
   // money switches are owner-only with two approvals
-  for (const r of [shop, topUps, provider]) assert.equal(r.high_risk, true);
+  for (const r of [shop, topUps]) assert.equal(r.high_risk, true);
   // a key without help gets an empty column, never a made-up text
   assert.equal(rows.get(int.key).help_text ?? null, int.help ?? null);
   // nothing in the editor lets an operator touch Apple verification material. The one exact exception is the
