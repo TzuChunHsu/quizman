@@ -444,3 +444,17 @@ These official inputs update the assumptions for the next projection run. The ba
 The scenarios hold DAU constant. They inherit the older retention assumptions and model existing duplicated release snapshots, not an activated V3 policy or future deduplication. Cold transfer scales with matching variants, calibrated to the selection wire benchmark's packing. That assumption is sensitive to distribution, release reuse, start-cache churn and the 60,000-row admission limit. Content metadata row sizes and physical disk headroom are assumptions. Daily full backups add estimated origin transfer of 65% of combined logical game/CMS allocation per run, and compression affects modeled R2 storage separately. Worker/DO CPU, SQLite rows, public cache hits, monthly readers and cloud compute are estimates.
 
 Organization uncached egress is the first modeled Free constraint across the three workloads when tracking a new deployment over time; the low scenario at 100 DAU starts within modeled quotas. High snapshots also rapidly exceed the game database quota on content growth alone. The model excludes taxes, paid account changes, Cloudflare CMS container compute, provider-specific retries/background maintenance, verified traffic from other projects, and staffing costs. It is a workload sensitivity exercise, not a monthly invoice or a capacity certification.
+
+## 12. 經濟帳本：10 萬名每日活躍玩家（2026-12-23）
+
+本機用 40 萬列實測（含索引）：`economy.ledger` 每列 382 位元組、`economy.play_credit_ledger` 每列 338 位元組。假設每人每天 8 筆柯基幣或汪鑽、5 筆靈感：
+
+| 每日活躍玩家 | 每天新增 | 每月    | 一年   | 一年後的磁碟費（每 GB-月 0.125 美元） |
+| ------------ | -------- | ------- | ------ | ------------------------------------- |
+| 1,000        | 4.7 MB   | 0.14 GB | 1.7 GB | 含在 Pro 的 8 GB 內                   |
+| 10,000       | 47 MB    | 1.4 GB  | 17 GB  | 約每月 1 美元                         |
+| 100,000      | 475 MB   | 14 GB   | 173 GB | 約每月 21 美元                        |
+
+- 寫入量 130 萬列／天，平均每秒 15 列，尖峰估每秒 100 列左右。玩家讀餘額只讀 `economy.wallets` 一列，不掃帳本，所以帳本變大不會讓遊戲變慢；受影響的是備份時間與磁碟。
+- 兩張帳本目前永久保存，只能附加。後台的每日經濟彙總保存 730 天。
+- 建議門檻：帳本合計超過 20 GB 時，把一年以前的非儲值明細折成「每人每月每來源一列」。這會改變「只能附加」的規則，需要 Owner 另外核准；儲值、退款與補償明細不折。

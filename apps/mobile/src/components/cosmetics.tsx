@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { bundledArt } from '../lib/cosmetics-bundled';
+import { TitlePlate } from './title-plate';
 import { APP_COSMETICS, APP_FRAME_OPENING, APP_PLATES } from '../lib/season-art';
 import {
   frameOpening,
@@ -147,32 +148,6 @@ export function CosmeticAvatar({
   );
 }
 
-/**
- * The equipped title's small icon (ASSET-15, first enabled type after the launch three): `icon_small`, bundled first,
- * then the server's art. Nothing when there is neither, so the title text stands alone as before.
- */
-export function CosmeticTitleIcon({
-  slot,
-  cdn,
-  size = 16,
-}: {
-  slot?: EquippedSlot;
-  cdn?: string | null;
-  size?: number;
-}) {
-  if (!slot) return null;
-  const local = bundledArt(
-    slot.assetId,
-    variantsFor('title', 'equipped').map((v) => v.name),
-  );
-  if (local === null && !pickArt('title', 'equipped', slot.art, cdn)) return null;
-  return (
-    <View style={{ width: size, height: size }} accessible={false}>
-      <CosmeticImage type="title" assetId={slot.assetId} art={slot.art} cdn={cdn} use="equipped" />
-    </View>
-  );
-}
-
 /** The three slices of a nameplate as image sources: bundled with the app first, then the server's art. */
 export function plateSlices(
   art: CosmeticArt | undefined,
@@ -264,16 +239,13 @@ export function CosmeticNameplate({
   cdn,
   name,
   title,
-  titleIcon,
   compact,
 }: {
   assetId?: string;
   art?: CosmeticArt;
   cdn?: string | null;
   name: string;
-  title?: string;
-  /** the equipped title's icon (CosmeticTitleIcon), drawn before the title text */
-  titleIcon?: ReactNode;
+  title?: { assetId: string; name: string };
   compact?: boolean;
 }) {
   const height = compact ? 17 : 53;
@@ -310,14 +282,7 @@ export function CosmeticNameplate({
         <Text style={{ color: s.colour, fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
           {name}
         </Text>
-        {!compact && title ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            {titleIcon}
-            <Text style={{ color: s.colour, fontSize: 10 }} numberOfLines={1}>
-              {title}
-            </Text>
-          </View>
-        ) : null}
+        {!compact && title ? <TitlePlate assetId={title.assetId} name={title.name} height={15} /> : null}
       </View>
     </View>
   );

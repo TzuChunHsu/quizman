@@ -67,6 +67,7 @@ export async function createPurchaseIntent(
     environment: StoreEnvironment;
     releaseId: string;
     now: number;
+    products?: GameConfig['shop']['products'];
   },
 ): Promise<PurchaseIntent> {
   const [profile] = await tx<{ is_guest: boolean; deleted_at: Date | null }[]>`
@@ -77,6 +78,15 @@ export async function createPurchaseIntent(
     SELECT 1 FROM content.release_store_skus
     WHERE release_id = ${input.releaseId} AND platform = ${input.platform} AND product_id = ${input.productId} AND visible`;
   if (!sku) throw new ApiError('NOT_FOUND', 'product is not on sale');
+  // a page opened before the purchase still shows the pack; the store must not take the money twice for it
+  const product = input.products?.find((p) => p.productId === input.productId);
+  if (product && product.kind !== 'GEM_PACK' && product.purchaseLimit > 0) {
+    const [n] = await tx<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM economy.store_grants
+      WHERE user_id = ${input.userId} AND product_id = ${input.productId} AND NOT over_limit`;
+    if ((n?.n ?? 0) >= product.purchaseLimit)
+      throw new ApiError('CONFLICT', 'this product is already bought', { reason: 'PURCHASE_LIMIT' });
+  }
   const intentId = newId().toLowerCase();
   const expiresAt = new Date(input.now + INTENT_TTL_MS);
   await tx`

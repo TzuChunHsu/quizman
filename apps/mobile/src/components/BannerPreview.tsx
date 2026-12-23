@@ -4,7 +4,8 @@ import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { VS_STAGE } from '../lib/battle-art';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { SceneBackdrop } from './cosmetic-scenes';
-import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
+import { TitlePlate } from './title-plate';
+import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
 import { Pop } from './play-feedback';
 import { DISPLAY_FONT, font, space } from '../theme';
 
@@ -53,8 +54,7 @@ export function BannerPreview({
               art={outfit?.nameplate?.art}
               cdn={outfit?.cdn}
               name={name}
-              title={outfit?.title?.name}
-              titleIcon={<CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={12} />}
+              title={outfit?.title}
             />
           ) : (
             <View style={styles.identity}>
@@ -62,12 +62,7 @@ export function BannerPreview({
                 {name}
               </Text>
               {outfit?.title?.name ? (
-                <View style={styles.titleRow}>
-                  <CosmeticTitleIcon slot={outfit.title} cdn={outfit.cdn} size={12} />
-                  <Text numberOfLines={1} style={styles.caption}>
-                    {outfit.title.name}
-                  </Text>
-                </View>
+                <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={18} />
               ) : null}
             </View>
           )}

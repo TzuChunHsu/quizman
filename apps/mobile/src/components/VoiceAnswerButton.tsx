@@ -3,16 +3,16 @@
  * recogniser turns speech into text and puts it in the answer box; the player still presses 送出, so a misheard word
  * never costs a wrong-answer penalty by itself. Only 「pass」 and 「跳過」 act at once (Owner 2026-12-22). Once a player answers by voice, the microphone opens by itself on
  * their next turn until they touch the answer box again. The recogniser is the platform's (Apple Speech on iOS, the
- * device's speech service on Android): QuizMan never records, stores or uploads audio. A build without the native
- * module (Expo Go, web) shows no button.
+ * device's speech service on Android): QuizMan never records, stores or uploads audio. The key is always
+ * there; where the device has no recogniser, pressing it says so.
  */
 import { Image } from 'expo-image';
-import { requireOptionalNativeModule } from 'expo';
 import type { ExpoSpeechRecognitionModuleType } from 'expo-speech-recognition/build/ExpoSpeechRecognitionModule.types';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, Pressable, StyleSheet } from 'react-native';
+import { Animated, Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
 import { create } from 'zustand';
 import { isSpokenSkip, spokenAnswer } from '../lib/duel.logic';
+import { loadSpeechModule } from '../lib/speech-module';
 import { useGameplayReduceMotion } from './play-feedback';
 
 const KEY = require('../../assets/r6/mic-key.webp') as number;
@@ -28,7 +28,7 @@ let speech: ExpoSpeechRecognitionModuleType | null | undefined;
 function speechModule(): ExpoSpeechRecognitionModuleType | null {
   if (speech === undefined) {
     try {
-      speech = requireOptionalNativeModule<ExpoSpeechRecognitionModuleType>('ExpoSpeechRecognition');
+      speech = loadSpeechModule();
     } catch {
       speech = null;
     }
@@ -119,7 +119,15 @@ export function VoiceAnswerButton({
 
   const listen = async () => {
     const m = speechModule();
-    if (!m) return;
+    if (!m || !voiceInputAvailable()) {
+      useVoiceMode.getState().set(false);
+      live.current.onNotice(
+        Platform.OS === 'android'
+          ? '這支手機沒有語音辨識服務，請先安裝或開啟「Google 語音辨識」'
+          : '這台裝置現在不能用語音辨識，請用打字',
+      );
+      return;
+    }
     const permission = await m.requestPermissionsAsync();
     if (!permission.granted) {
       useVoiceMode.getState().set(false);
@@ -147,7 +155,6 @@ export function VoiceAnswerButton({
     return () => loop.stop();
   }, [listening, reduce, ring]);
 
-  if (!available) return null;
   return (
     <Pressable
       accessibilityRole="button"

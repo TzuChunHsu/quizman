@@ -20,7 +20,10 @@ describe('mobile navigation shell', () => {
   it('uses only the five real tabs and preserves the originating tab in submenus', () => {
     expect(appTabForSegments(['(tabs)', 'battle'], 'profile')).toBe('battle');
     expect(appTabForSegments(['achievements'], 'profile')).toBe('profile');
-    expect(appTabForSegments(['settings'], undefined)).toBe('index');
+    expect(appTabForSegments(['settings'], undefined)).toBe('profile');
+    expect(appTabForSegments(['wardrobe'], 'index')).toBe('shop');
+    expect(appTabForSegments(['missions'], 'battle')).toBe('battle');
+    expect(appTabForSegments(['(tabs)'], 'profile')).toBe('index');
   });
 
   it('only releases a known and unfinished friend room, never a ranked or stale ticket', () => {

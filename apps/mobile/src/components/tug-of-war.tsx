@@ -38,11 +38,6 @@ export function PetPose({ pet, pose, size, mirror }: { pet: TugPet; pose: number
   );
 }
 
-/** An animal standing ready, for the wardrobe's full look. */
-export function PetPreview({ outfit, size }: { outfit?: EquipmentArt; size: number }) {
-  return <PetPose pet={tugPet(outfit)} pose={0} size={size} />;
-}
-
 export function TugOfWar({
   mine,
   theirs,

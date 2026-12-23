@@ -39,8 +39,8 @@ interface Named {
 }
 
 export function rankedPage(sql: AnySql, seasonId: string, answerMode: Mode, limit: number, offset: number) {
-  return sql<(Named & { rating: number; games: number })[]>`
-    SELECT p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, r.rating, r.games
+  return sql<(Named & { user_id: string; rating: number; games: number })[]>`
+    SELECT p.user_id, p.nickname, p.public_alias, coalesce((p.settings->>'leaderboardAlias')::boolean, false) AS alias, r.rating, r.games
     FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
     WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.games > 0 AND p.deleted_at IS NULL AND NOT p.is_guest
       AND (p.banned_until IS NULL OR p.banned_until < now())

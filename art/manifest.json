@@ -131,7 +131,7 @@
     {
       "id": "avatar-corgi-smile",
       "type": "avatar",
-      "name_zh": "微笑柯基",
+      "name_zh": "微笑薩摩耶",
       "name_en": "Smiling Corgi",
       "series": "basic",
       "rarity": "common",
@@ -175,7 +175,7 @@
     {
       "id": "avatar-corgi-calm",
       "type": "avatar",
-      "name_zh": "冷靜柯基",
+      "name_zh": "冷靜三花貓",
       "name_en": "Calm Corgi",
       "series": "basic",
       "rarity": "common",
@@ -219,7 +219,7 @@
     {
       "id": "avatar-corgi-commuter",
       "type": "avatar",
-      "name_zh": "通勤柯基",
+      "name_zh": "通勤柴犬",
       "name_en": "Commuter Corgi",
       "series": "city",
       "rarity": "rare",
@@ -263,7 +263,7 @@
     {
       "id": "avatar-corgi-coffee",
       "type": "avatar",
-      "name_zh": "咖啡柯基",
+      "name_zh": "咖啡黃金獵犬",
       "name_en": "Coffee Corgi",
       "series": "city",
       "rarity": "rare",
@@ -307,7 +307,7 @@
     {
       "id": "avatar-corgi-suit",
       "type": "avatar",
-      "name_zh": "西裝柯基",
+      "name_zh": "西裝賓士貓",
       "name_en": "Suited Corgi",
       "series": "city",
       "rarity": "epic",
@@ -351,7 +351,7 @@
     {
       "id": "avatar-corgi-boba",
       "type": "avatar",
-      "name_zh": "珍奶柯基",
+      "name_zh": "珍奶橘貓",
       "name_en": "Bubble Tea Corgi",
       "series": "taiwan",
       "rarity": "rare",
@@ -395,7 +395,7 @@
     {
       "id": "avatar-corgi-night-market",
       "type": "avatar",
-      "name_zh": "夜市柯基",
+      "name_zh": "夜市貴賓",
       "name_en": "Night Market Corgi",
       "series": "taiwan",
       "rarity": "rare",
@@ -439,7 +439,7 @@
     {
       "id": "avatar-corgi-scooter",
       "type": "avatar",
-      "name_zh": "機車柯基",
+      "name_zh": "機車法鬥",
       "name_en": "Scooter Corgi",
       "series": "taiwan",
       "rarity": "epic",
@@ -483,7 +483,7 @@
     {
       "id": "avatar-corgi-detective",
       "type": "avatar",
-      "name_zh": "偵探柯基",
+      "name_zh": "偵探摺耳貓",
       "name_en": "Detective Corgi",
       "series": "knowledge",
       "rarity": "rare",
@@ -527,7 +527,7 @@
     {
       "id": "avatar-corgi-scientist",
       "type": "avatar",
-      "name_zh": "科學家柯基",
+      "name_zh": "科學家英短",
       "name_en": "Scientist Corgi",
       "series": "knowledge",
       "rarity": "rare",
@@ -659,7 +659,7 @@
     {
       "id": "avatar-corgi-neon",
       "type": "avatar",
-      "name_zh": "霓虹柯基",
+      "name_zh": "墨鏡哈士奇",
       "name_en": "Neon Corgi",
       "series": "stage",
       "rarity": "epic",
@@ -703,7 +703,7 @@
     {
       "id": "avatar-corgi-champion",
       "type": "avatar",
-      "name_zh": "冠軍柯基",
+      "name_zh": "冠軍黑貓",
       "name_en": "Champion Corgi",
       "series": "stage",
       "rarity": "legendary",
@@ -747,7 +747,7 @@
     {
       "id": "avatar-corgi-space",
       "type": "avatar",
-      "name_zh": "太空柯基",
+      "name_zh": "太空暹羅貓",
       "name_en": "Space Corgi",
       "series": "special",
       "rarity": "epic",
@@ -791,7 +791,7 @@
     {
       "id": "avatar-corgi-pixel",
       "type": "avatar",
-      "name_zh": "像素柯基",
+      "name_zh": "點心臘腸",
       "name_en": "Pixel Corgi",
       "series": "special",
       "rarity": "rare",
@@ -835,7 +835,7 @@
     {
       "id": "avatar-corgi-mono",
       "type": "avatar",
-      "name_zh": "黑白極簡柯基",
+      "name_zh": "芒果冰博美",
       "name_en": "Monochrome Corgi",
       "series": "special",
       "rarity": "epic",
@@ -967,7 +967,7 @@
     {
       "id": "frame-warm-geometric",
       "type": "frame",
-      "name_zh": "暖白幾何",
+      "name_zh": "青銅刻度",
       "name_en": "Warm Geometric",
       "rarity": "rare",
       "desc_zh": "暖白底上的小幾何圖形。",
@@ -1011,7 +1011,7 @@
     {
       "id": "frame-city-night",
       "type": "frame",
-      "name_zh": "都會夜景",
+      "name_zh": "奶油金邊",
       "name_en": "City Night",
       "rarity": "rare",
       "desc_zh": "沿著框長出的夜間天際線。",
@@ -1055,7 +1055,7 @@
     {
       "id": "frame-taipei-streetlight",
       "type": "frame",
-      "name_zh": "台北街燈",
+      "name_zh": "鼠尾草綠",
       "name_en": "Taipei Streetlights",
       "rarity": "rare",
       "desc_zh": "五盞暖黃路燈照著你。",
@@ -1099,7 +1099,7 @@
     {
       "id": "frame-amber-glow",
       "type": "frame",
-      "name_zh": "琥珀微光",
+      "name_zh": "香檳金環",
       "name_en": "Amber Glow",
       "rarity": "rare",
       "desc_zh": "琥珀色的柔和光暈。",
@@ -1143,7 +1143,7 @@
     {
       "id": "frame-spotlight-ring",
       "type": "frame",
-      "name_zh": "聚光之環",
+      "name_zh": "赤陶圓環",
       "name_en": "Spotlight Ring",
       "rarity": "epic",
       "desc_zh": "三盞舞台燈對準你。",
@@ -1187,7 +1187,7 @@
     {
       "id": "frame-electric-pulse",
       "type": "frame",
-      "name_zh": "電光脈衝",
+      "name_zh": "深海藍環",
       "name_en": "Electric Pulse",
       "rarity": "epic",
       "desc_zh": "繞著頭像跳動的脈衝線。",
@@ -1231,7 +1231,7 @@
     {
       "id": "frame-arena-blue",
       "type": "frame",
-      "name_zh": "競技藍光",
+      "name_zh": "胡桃木紋",
       "name_en": "Arena Blue",
       "rarity": "epic",
       "desc_zh": "競技場風格的藍色箭頭環。",
@@ -1275,7 +1275,7 @@
     {
       "id": "frame-midnight-black-gold",
       "type": "frame",
-      "name_zh": "午夜黑金",
+      "name_zh": "拉絲鈦灰",
       "name_en": "Midnight Black and Gold",
       "rarity": "epic",
       "desc_zh": "黑底配裝飾藝術風扇形紋。",
@@ -1319,7 +1319,7 @@
     {
       "id": "frame-geo-neon-corgi",
       "type": "frame",
-      "name_zh": "幾何霓虹柯基",
+      "name_zh": "冰晶之翼",
       "name_en": "Geometric Neon Corgi",
       "rarity": "legendary",
       "desc_zh": "霓虹多邊形加上柯基耳朵。首儲專屬。",
@@ -1363,7 +1363,7 @@
     {
       "id": "frame-glory-crown",
       "type": "frame",
-      "name_zh": "榮耀冠冕",
+      "name_zh": "白瓷多角",
       "name_en": "Crown of Glory",
       "rarity": "legendary",
       "desc_zh": "桂冠與小皇冠。",
@@ -1407,7 +1407,7 @@
     {
       "id": "nameplate-classic-editorial",
       "type": "nameplate",
-      "name_zh": "經典編輯",
+      "name_zh": "藍灰亞麻",
       "name_en": "Classic Editorial",
       "rarity": "common",
       "desc_zh": "雜誌版面般的黑白紅名牌。",
@@ -1482,7 +1482,7 @@
     {
       "id": "nameplate-midnight-stage",
       "type": "nameplate",
-      "name_zh": "午夜舞台",
+      "name_zh": "牛皮紙",
       "name_en": "Midnight Stage",
       "rarity": "epic",
       "desc_zh": "聚光燈與紅幕的舞台名牌。",
@@ -1557,7 +1557,7 @@
     {
       "id": "nameplate-city-nightwalk",
       "type": "nameplate",
-      "name_zh": "都會夜行",
+      "name_zh": "鼠尾草水彩",
       "name_en": "City Night Walk",
       "rarity": "rare",
       "desc_zh": "夜晚亮燈的城市剪影。",
@@ -1632,7 +1632,7 @@
     {
       "id": "nameplate-electric-arena",
       "type": "nameplate",
-      "name_zh": "電光競技",
+      "name_zh": "深海流光",
       "name_en": "Electric Arena",
       "rarity": "epic",
       "desc_zh": "閃電徽章與雙線光條。",
@@ -1707,7 +1707,7 @@
     {
       "id": "nameplate-knowledge-light",
       "type": "nameplate",
-      "name_zh": "知識之光",
+      "name_zh": "赤土筆觸",
       "name_en": "Light of Knowledge",
       "rarity": "rare",
       "desc_zh": "翻開的書，透出光線。",
@@ -1782,7 +1782,7 @@
     {
       "id": "nameplate-taipei-neon",
       "type": "nameplate",
-      "name_zh": "台北霓虹",
+      "name_zh": "墨灰雲煙",
       "name_en": "Taipei Neon",
       "rarity": "epic",
       "desc_zh": "柯基耳朵的霓虹招牌。",
@@ -1857,7 +1857,7 @@
     {
       "id": "nameplate-amber-moment",
       "type": "nameplate",
-      "name_zh": "琥珀時刻",
+      "name_zh": "舊紙捲角",
       "name_en": "Amber Moment",
       "rarity": "rare",
       "desc_zh": "琥珀色的沙漏時刻。",
@@ -1932,7 +1932,7 @@
     {
       "id": "nameplate-star-signal",
       "type": "nameplate",
-      "name_zh": "星際訊號",
+      "name_zh": "丹寧縫線",
       "name_en": "Star Signal",
       "rarity": "epic",
       "desc_zh": "行星與訊號波。",
@@ -2007,7 +2007,7 @@
     {
       "id": "nameplate-streak-breaker",
       "type": "nameplate",
-      "name_zh": "連勝終結",
+      "name_zh": "古銅流風",
       "name_en": "Streak Breaker",
       "rarity": "legendary",
       "desc_zh": "盾牌閃電，終結對手連勝。",
@@ -2082,7 +2082,7 @@
     {
       "id": "nameplate-minimal-mono",
       "type": "nameplate",
-      "name_zh": "極簡黑白",
+      "name_zh": "暮色天際",
       "name_en": "Minimal Mono",
       "rarity": "common",
       "desc_zh": "只用黑與白。",
@@ -3739,7 +3739,7 @@
     {
       "id": "battle-bg-midnight-stage",
       "type": "battle_background",
-      "name_zh": "午夜舞台",
+      "name_zh": "牛皮紙",
       "name_en": "Midnight Stage",
       "rarity": "rare",
       "desc_zh": "三盞聚光燈的暗色主舞台。",

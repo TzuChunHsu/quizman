@@ -16,7 +16,7 @@
  *   economy.store_grants and reversed from that record on refund; over a product's purchase limit only the gems are
  *   granted, and a refunded purchase still counts toward the limit (Owner D2).
  */
-import type { TxSql } from '@ka/db';
+import type { AnySql, TxSql } from '@ka/db';
 import type { GameConfig, StoreProductKind } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { grantClubPass, refundClubPass } from './club';
@@ -189,7 +189,7 @@ async function grantProductExtras(
   let overLimit = false;
   if (product.purchaseLimit > 0) {
     // Owner D2 (2026-12-12): a refunded purchase still uses up the limit, so buy → refund → buy again cannot
-    // collect the extras twice. The refunded frame stays in the inventory; only the gems come with a repeat buy.
+    // collect the extras twice; only the gems come with a repeat buy.
     const [n] = await tx<{ n: number }[]>`
       SELECT count(*)::int AS n FROM economy.store_grants
       WHERE user_id = ${k.userId} AND product_id = ${k.productId} AND NOT over_limit`;
@@ -197,10 +197,25 @@ async function grantProductExtras(
   }
   const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
   let passId: string | null = null;
+  // what this purchase really gave: only these come back on a refund
+  const granted: string[] = [];
+  let { bonusGems, coins } = product;
   if (!overLimit) {
+    for (const itemId of product.itemIds) {
+      const [added] = await tx`
+        INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${k.userId}, ${itemId}, 'PURCHASE')
+        ON CONFLICT DO NOTHING RETURNING item_id`;
+      if (added) granted.push(itemId);
+    }
+    const twice = await ownedItemValue(
+      tx,
+      product.itemIds.filter((id) => !granted.includes(id)),
+    );
+    bonusGems += twice.gems;
+    coins += twice.coins;
     const bonus = { sourceType: 'IAP_BUNDLE', sourceId, transactionGroup: newId() };
-    if (product.bonusGems > 0) await credit(tx, k.userId, 'gems', product.bonusGems, bonus);
-    if (product.coins > 0) await credit(tx, k.userId, 'coins', product.coins, bonus);
+    if (bonusGems > 0) await credit(tx, k.userId, 'gems', bonusGems, bonus);
+    if (coins > 0) await credit(tx, k.userId, 'coins', coins, bonus);
     if (product.credits > 0)
       await grantCredits(
         tx,
@@ -210,24 +225,49 @@ async function grantProductExtras(
         { sourceType: 'IAP_BUNDLE', sourceId, lotSource: 'FREE_GRANT' },
         k.now,
       );
-    for (const itemId of product.itemIds)
-      await tx`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${k.userId}, ${itemId}, 'PURCHASE') ON CONFLICT DO NOTHING`;
     if (product.kind === 'CLUB_PASS')
       passId = (await grantClubPass(tx, k.userId, sourceId, product.passDays, k.now)).passId;
   }
   await tx`
     INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, gems, coins, credits, item_ids, pass_id, over_limit)
     VALUES (${k.platform}, ${k.txId}, ${k.environment}, ${k.userId}, ${k.productId}, ${product.kind},
-            ${overLimit ? 0 : product.bonusGems}, ${overLimit ? 0 : product.coins}, ${overLimit ? 0 : product.credits}, ${overLimit ? [] : product.itemIds}, ${passId}, ${overLimit})`;
+            ${overLimit ? 0 : bonusGems}, ${overLimit ? 0 : coins}, ${overLimit ? 0 : product.credits}, ${granted}, ${passId}, ${overLimit})`;
   return overLimit ? 'over purchase limit: gems only' : undefined;
 }
 
-/** Undo what grantProductExtras gave: bonus 汪鑽 and 柯基幣 back (a shortfall becomes debt), 靈感 back (never below zero), the pass ends, gems claimed from it reversed. */
+/**
+ * What a pack pays for an item its buyer already has (Owner 2026-12-23): the item's price in the shop today. An item
+ * that is never sold on its own is worth nothing here, so the monthly pass does not pay for its cat every month.
+ */
+export async function ownedItemValue(tx: AnySql, itemIds: readonly string[]): Promise<{ gems: number; coins: number }> {
+  const out = { gems: 0, coins: 0 };
+  if (!itemIds.length) return out;
+  for (const r of await tx<{ currency: 'gems' | 'coins'; price: number }[]>`
+    SELECT i.currency, i.price FROM content.release_shop_items i
+    JOIN content.active_release a ON a.release_id = i.release_id
+    WHERE i.item_id = ANY(${[...itemIds]}::text[]) AND i.price > 0 AND i.currency IS NOT NULL AND NOT i.unlock_only
+      AND (i.available_to IS NULL OR i.available_to > now())`)
+    out[r.currency] += Number(r.price);
+  return out;
+}
+
+/**
+ * Undo what grantProductExtras gave: bonus 汪鑽 and 柯基幣 back (a shortfall becomes debt), 靈感 back (never below zero),
+ * the looks this purchase added taken off and out of the wardrobe (Owner 2026-12-23, replacing D2's "stay"), the pass
+ * ends, gems claimed from it reversed.
+ */
 async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: GrantKey): Promise<void> {
   const [g] = await tx<
-    { gems: number; coins: number; credits: number; pass_id: string | null; reversed_at: Date | null }[]
+    {
+      gems: number;
+      coins: number;
+      credits: number;
+      item_ids: string[];
+      pass_id: string | null;
+      reversed_at: Date | null;
+    }[]
   >`
-    SELECT gems, coins, credits, pass_id, reversed_at FROM economy.store_grants
+    SELECT gems, coins, credits, item_ids, pass_id, reversed_at FROM economy.store_grants
     WHERE platform = ${k.platform} AND store_transaction_id = ${k.txId} AND environment = ${k.environment} FOR UPDATE`;
   if (!g || g.reversed_at) return;
   const sourceId = `${k.platform}:${k.environment}:${k.txId}`;
@@ -243,6 +283,11 @@ async function reverseProductExtras(tx: TxSql, cfg: GameConfig | undefined, k: G
       });
   if (g.credits > 0 && cfg)
     await clawbackCredits(tx, k.userId, policyFrom(cfg), { sourceType: 'IAP_BUNDLE', sourceId }, k.now);
+  if (g.item_ids.length) {
+    await tx`DELETE FROM economy.equipment WHERE user_id = ${k.userId} AND item_id = ANY(${g.item_ids}::text[])`;
+    await tx`DELETE FROM economy.inventory
+             WHERE user_id = ${k.userId} AND item_id = ANY(${g.item_ids}::text[]) AND source = 'PURCHASE'`;
+  }
   if (g.pass_id) {
     await refundClubPass(tx, g.pass_id, k.now);
     const daily = await tx<{ currency: 'gems' | 'coins'; total: string }[]>`

@@ -22,7 +22,7 @@ export const contentHash = (manifest) => sha256(canonicalJson({ ...manifest, app
  * cosmetic art summary (cosmetic-assets.js artPreview) or undefined when the release has none; art that changes for
  * players who own the item makes the release high-risk (ASSET-11, docs/COSMETIC_ASSETS.md §10.4).
  */
-export function releasePreview(manifest, changed, art) {
+export function releasePreview(manifest, changed, art, tooLong = 0) {
   const counts = {};
   for (const [k, v] of Object.entries(manifest ?? {})) if (Array.isArray(v)) counts[k] = v.length;
   const risky = changed.filter((g) => HIGH_RISK.includes(g));
@@ -30,6 +30,7 @@ export function releasePreview(manifest, changed, art) {
   const highRisk = risky.length > 0 || artHighRisk;
   return {
     counts,
+    ...(tooLong ? { questionsTooLong: tooLong } : {}),
     changedGroups: changed,
     highRiskGroups: risky,
     highRisk,

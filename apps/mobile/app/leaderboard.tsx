@@ -8,11 +8,14 @@ import { ArenaArtShade, ArenaBackdrop, arenaInk } from '../src/components/arena-
 import { Image } from 'expo-image';
 import { Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { PlayerBanner, PlayerFace } from '../src/components/player-card';
 import { RankBadge } from '../src/components/rank-badge';
+import { useCosmeticEquipment, useOpponentOutfits } from '../src/lib/cosmetics';
+import type { PlayerLooks } from '../src/lib/cosmetics.logic';
 import {
   myRankPath,
-  myRankText,
   myRankUpdatedText,
+  placeLabel,
   rankTierLabel,
   type MyRankEntry,
 } from '../src/lib/leaderboard.logic';
@@ -27,6 +30,8 @@ interface Entry {
   name: string;
   rating?: number;
   tier?: string;
+  /** what the player wears; the top rows only, never for a player under an alias */
+  looks?: PlayerLooks;
 }
 
 export default function Leaderboard() {
@@ -55,6 +60,13 @@ export default function Leaderboard() {
   const rest = entries.filter((e) => !top.includes(e));
 
   const labels = rankedModeLabels(baseLabels, quizDuel);
+  // the board never names a user id, so the place on it is the key
+  const worn = useOpponentOutfits(
+    entries.filter((e) => e.looks).map((e) => ({ userId: String(e.rank), looks: e.looks })),
+    undefined,
+  );
+  const outfit = useCosmeticEquipment();
+  const own = mine.data?.entry;
   return (
     <Screen scroll={false} backdrop={<ArenaBackdrop />}>
       <FlatList
@@ -80,25 +92,26 @@ export default function Leaderboard() {
               <Text style={styles.seasonNote}>積分榜</Text>
             </View>
 
-            {mine.data && (
-              <View
-                style={styles.mine}
-                accessible
-                accessibilityLabel={[myRankText('ranked', mine.data.entry), myRankUpdatedText(mine.data.entry)]
-                  .filter(Boolean)
-                  .join('，')}
-              >
-                <View style={styles.mineBody}>
-                  <Text style={styles.mineText}>
-                    {myRankText('ranked', mine.data.entry)}
-                    {mine.data.entry?.topPct ? ` · 約前 ${mine.data.entry.topPct}%` : ''}
-                  </Text>
-                  {myRankUpdatedText(mine.data.entry) && (
-                    <Text style={styles.mineNote}>{myRankUpdatedText(mine.data.entry)}</Text>
-                  )}
+            {mine.data ? (
+              own ? (
+                <View style={styles.placeRow}>
+                  <Place rank={own.rank} floor={own.rankFloor} />
+                  <PlayerBanner
+                    nickname={me?.nickname ?? '你'}
+                    outfit={outfit.data}
+                    side="red"
+                    faceSize={48}
+                    style={{ flex: 1, minHeight: 72, borderColor: '#FFE27A' }}
+                    note={own.topPct ? `約前 ${own.topPct}%` : (myRankUpdatedText(own) ?? '你在這裡')}
+                    right={<Text style={styles.value}>{own.rating}</Text>}
+                  />
                 </View>
-              </View>
-            )}
+              ) : (
+                <View style={styles.mine}>
+                  <Text style={styles.mineText}>打一場排位，你的名字就會出現在這裡</Text>
+                </View>
+              )
+            ) : null}
 
             {q.isLoading ? (
               <View style={styles.stateRow} accessibilityLiveRegion="polite">
@@ -130,62 +143,101 @@ export default function Leaderboard() {
               </View>
             ) : (
               <View style={styles.podium} accessibilityLabel="前三名">
-                {[1, 0, 2].map((i) => {
-                  const e = top[i];
-                  const h = i === 0 ? 96 : i === 1 ? 72 : 56;
-                  if (!e)
+                <Image source={SHOWCASE} style={styles.showcase} contentFit="cover" accessible={false} />
+                <View style={styles.niches}>
+                  {[1, 0, 2].map((i) => {
+                    const e = top[i];
+                    const first = i === 0;
                     return (
-                      <View key={i} style={styles.step}>
-                        <Text style={styles.stepName}>虛位以待</Text>
-                        <View style={[styles.block, { height: h, backgroundColor: '#22365A' }]} />
+                      <View
+                        key={i}
+                        style={[styles.niche, first && { marginBottom: 18 }]}
+                        accessible
+                        accessibilityLabel={
+                          e ? `第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}` : `第 ${i + 1} 名還沒有人`
+                        }
+                      >
+                        <View
+                          style={[styles.medal, { backgroundColor: MEDALS[i]!.face, borderColor: MEDALS[i]!.edge }]}
+                        >
+                          <Text allowFontScaling={false} style={styles.medalText}>
+                            {i + 1}
+                          </Text>
+                        </View>
+                        {e ? (
+                          <>
+                            <PlayerFace outfit={worn.get(String(e.rank))} size={first ? 84 : 64} />
+                            <View style={styles.crest}>
+                              <RankBadge tier={e.tier} size={first ? 34 : 28} />
+                            </View>
+                          </>
+                        ) : (
+                          <Text style={styles.vacant}>？</Text>
+                        )}
                       </View>
                     );
-                  return (
-                    <View
-                      key={i}
-                      style={styles.step}
-                      accessible
-                      accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
-                    >
-                      <RankBadge tier={e.tier} size={40} />
-                      <Text style={styles.stepName} numberOfLines={1}>
-                        {e.name}
-                      </Text>
-                      <Text style={styles.stepValue}>{value(e)}</Text>
-                      {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
-                      <View
-                        style={[styles.block, { height: h, backgroundColor: [score.gold, '#C5C9D0', '#D5AC8A'][i] }]}
-                      >
-                        <Text style={styles.blockRank}>{e.rank}</Text>
+                  })}
+                </View>
+                <View style={styles.plates}>
+                  {[1, 0, 2].map((i) => {
+                    const e = top[i];
+                    return (
+                      <View key={i} style={[styles.plate, i === 0 && styles.plateFirst]}>
+                        <Text style={[styles.plateName, i === 0 && { color: '#3E2100' }]} numberOfLines={1}>
+                          {e?.name ?? '虛位以待'}
+                        </Text>
+                        <Text style={[styles.plateValue, i === 0 && { color: '#3E2100' }]}>{e ? value(e) : '—'}</Text>
                       </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
               </View>
             )}
           </View>
         }
-        renderItem={({ item: e, index }) => (
+        renderItem={({ item: e }) => (
           <View
-            style={[styles.row, index % 2 === 1 && styles.altRow]}
+            style={styles.placeRow}
             accessible
             accessibilityLabel={`第 ${e.rank} 名 ${e.name} ${value(e)} ${sub(e)}`}
           >
-            <Text style={styles.rank}>{e.rank}</Text>
-            <RankBadge tier={e.tier} size={28} />
-            <View style={styles.player}>
-              <Text style={styles.name} numberOfLines={1}>
-                {e.name}
-              </Text>
-              {sub(e) ? <Text style={styles.sub}>{sub(e)}</Text> : null}
-            </View>
-            <Text style={styles.value}>{value(e)}</Text>
+            <Place rank={e.rank} />
+            <PlayerBanner
+              nickname={e.name}
+              outfit={worn.get(String(e.rank))}
+              faceSize={40}
+              style={{ flex: 1, minHeight: 60 }}
+              right={
+                <View style={styles.right}>
+                  <RankBadge tier={e.tier} size={34} />
+                  <Text style={styles.value}>{value(e)}</Text>
+                </View>
+              }
+            />
           </View>
         )}
       />
     </Screen>
   );
 }
+
+/** The place itself, large enough to read while scrolling. */
+function Place({ rank, floor }: { rank: number; floor?: boolean }) {
+  return (
+    <View style={styles.place}>
+      <Text style={styles.placeText} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit>
+        {placeLabel(rank, floor)}
+      </Text>
+    </View>
+  );
+}
+
+const SHOWCASE = require('../assets/p0/profile-achievement-showcase.webp') as number;
+const MEDALS = [
+  { face: '#FFC93C', edge: '#FFF1C2' },
+  { face: '#D5DEEC', edge: '#FFFFFF' },
+  { face: '#E0A070', edge: '#FFD9BC' },
+];
 
 const score = {
   surface: ink.panel,
@@ -206,14 +258,12 @@ const styles = StyleSheet.create({
   seasonNote: { color: score.muted, fontSize: font.small, fontWeight: '700' },
   mine: {
     backgroundColor: score.inset,
-    borderLeftWidth: 3,
-    borderLeftColor: score.gold,
-    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: score.gold,
+    borderRadius: 16,
     padding: 11,
   },
-  mineBody: { gap: 3 },
   mineText: { color: score.text, fontSize: font.body, fontWeight: '800' },
-  mineNote: { color: score.muted, fontSize: font.small },
   stateRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -243,34 +293,67 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: score.inset,
   },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 7, paddingTop: 4 },
-  step: { flex: 1, alignItems: 'center', gap: 3 },
-  stepName: { color: score.text, fontSize: font.small, fontWeight: '800', maxWidth: '100%' },
-  stepValue: { color: score.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  block: {
-    alignSelf: 'stretch',
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
-    alignItems: 'center',
-    paddingTop: 4,
-    marginTop: 3,
-  },
-  blockRank: { color: score.ink, fontFamily: DISPLAY_FONT, fontSize: font.display - 6 },
-  row: {
+  podium: { borderRadius: 22, overflow: 'hidden', borderWidth: 2, borderColor: '#5B86D6', backgroundColor: '#101D36' },
+  showcase: { width: '100%', aspectRatio: 2 },
+  niches: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    aspectRatio: 2,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 56,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-    backgroundColor: score.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: score.line,
+    alignItems: 'flex-end',
   },
-  altRow: { backgroundColor: score.inset },
-  rank: { minWidth: 32, color: score.muted, fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-  player: { flex: 1, gap: 2 },
-  name: { color: score.text, fontSize: font.body, fontWeight: '800' },
-  value: { color: score.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, fontVariant: ['tabular-nums'] },
-  sub: { color: score.muted, fontSize: font.caption },
+  // the three plinths of the painting stand at 80% of its height
+  niche: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '9%' },
+  medal: {
+    position: 'absolute',
+    top: -6,
+    left: '14%',
+    zIndex: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  medalText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22 },
+  plates: { flexDirection: 'row', gap: 6, padding: 8 },
+  plate: {
+    flex: 1,
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    backgroundColor: '#28477F',
+  },
+  plateFirst: { backgroundColor: '#FFC93C' },
+  plateName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, maxWidth: '100%' },
+  plateValue: {
+    color: '#FFE27A',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 20,
+    lineHeight: 26,
+    fontVariant: ['tabular-nums'],
+  },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  place: { width: 44, alignItems: 'center' },
+  placeText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  crest: { position: 'absolute', right: '14%', bottom: '14%' },
+  vacant: { color: '#6E86AF', fontFamily: DISPLAY_FONT, fontSize: 36, lineHeight: 64 },
+  // its own dark ground: some name plates are nearly white
+  value: {
+    minWidth: 58,
+    textAlign: 'center',
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(9,18,34,0.72)',
+    color: score.gold,
+    fontFamily: DISPLAY_FONT,
+    fontSize: font.lead,
+    fontVariant: ['tabular-nums'],
+  },
 });

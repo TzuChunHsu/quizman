@@ -1,7 +1,7 @@
 /**
  * The question while it is being played: one page that never scrolls. lib/stage-fit.logic.ts divides the free height
  * between the question card and the answers and picks letter sizes that keep every answer whole. The reveal colours
- * the same keys in place, so nothing moves; what the answer means is told after the match (match-recap.tsx).
+ * the same keys in place, so nothing moves; what the answer means is told afterwards (match-recap.tsx).
  */
 import type { ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -44,7 +44,7 @@ export function QuestionCard({
   /** typed questions: give this one up */
   onSkip?: () => void;
 }) {
-  const caption = q.media ? height - picture : 0;
+  const judged = graded === true || graded === false;
   return (
     <View style={[s.board, { height }, accent ? { borderColor: accent } : null]}>
       {q.media ? <QuestionPicture media={q.media} height={picture} live={live} /> : null}
@@ -53,12 +53,17 @@ export function QuestionCard({
           <StagePrompt fit={prompt} width={width - 28} balance={!q.media} />
         </View>
       ) : null}
-      <View style={s.corner} pointerEvents="none">
+      {/* the verdict takes the number's corner, so it never lies on the words or the picture */}
+      <Pop
+        event={judged ? `${q.questionId}:${graded}` : undefined}
+        style={[s.corner, judged && { backgroundColor: graded ? '#1E8A4C' : '#B7331F' }]}
+      >
         <Text style={s.position} allowFontScaling={false}>
           {position}
         </Text>
-      </View>
-      <View style={s.meta} pointerEvents="none">
+        {judged ? <GradeMark ok={graded} size={22} /> : null}
+      </Pop>
+      <View style={s.meta} pointerEvents="box-none">
         {streak ? (
           <Text style={s.fever} allowFontScaling={false}>
             連對 {streak} 題
@@ -69,25 +74,20 @@ export function QuestionCard({
             {q.categoryLabel}
           </Text>
         ) : null}
+        {onSkip ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="跳過這題"
+            hitSlop={12}
+            onPress={onSkip}
+            style={({ pressed }) => [s.skip, pressed && { opacity: 0.7 }]}
+          >
+            <Text allowFontScaling={false} style={s.skipText}>
+              跳過
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
-      {onSkip ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="跳過這題"
-          hitSlop={10}
-          onPress={onSkip}
-          style={({ pressed }) => [s.skip, { bottom: caption + 8 }, pressed && { opacity: 0.7 }]}
-        >
-          <Text allowFontScaling={false} style={s.skipText}>
-            跳過
-          </Text>
-        </Pressable>
-      ) : null}
-      {graded === true || graded === false ? (
-        <Pop event={`${q.questionId}:${graded}`} style={[s.grade, { bottom: caption + 8 }]}>
-          <GradeMark ok={graded} size={38} />
-        </Pop>
-      ) : null}
     </View>
   );
 }
@@ -249,12 +249,15 @@ const s = StyleSheet.create({
     backgroundColor: '#14294F',
   },
   promptBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  promptAlone: { paddingTop: 22 },
+  promptAlone: { paddingTop: 32 },
   caption: { backgroundColor: '#14294F' },
   corner: {
     position: 'absolute',
     left: 0,
     top: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderBottomRightRadius: 14,
@@ -283,15 +286,12 @@ const s = StyleSheet.create({
     borderRadius: 9,
     overflow: 'hidden',
   },
-  grade: { position: 'absolute', left: 10 },
   skip: {
-    position: 'absolute',
-    left: 8,
-    minHeight: 34,
+    minHeight: 28,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    borderRadius: 17,
-    backgroundColor: '#0D182BD9',
+    borderRadius: 14,
+    backgroundColor: '#3D5C96',
   },
   skipText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14 },
   options: { gap: OPTION_GAP },

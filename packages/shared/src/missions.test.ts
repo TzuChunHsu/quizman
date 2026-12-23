@@ -4,6 +4,7 @@ import {
   dailyPeriodKey,
   dealMissions,
   missionCounts,
+  missionDoable,
   seededRandom,
   weeklyPeriodKey,
   type MissionDef,
@@ -81,5 +82,22 @@ describe('period keys', () => {
   it('separates daily and weekly boards', () => {
     expect(dailyPeriodKey('2027-01-06')).toBe('D:2027-01-06');
     expect(weeklyPeriodKey('2027-W01')).toBe('W:2027-W01');
+  });
+});
+
+describe('missionDoable', () => {
+  const world = (over: Partial<{ provider: string; survival: boolean; ranked: boolean }> = {}) => ({
+    global: { modeEnabled: { CLASSIC: true, TOPIC: true, ROOM: true, RANKED: over.ranked ?? true } },
+    flags: { rewardedAds: true, categorySurvival: over.survival ?? true },
+    shop: { ads: { provider: over.provider ?? 'admob' } },
+  });
+  it('drops what ads, a closed mode or a closed game would make impossible', () => {
+    expect(missionDoable({ metric: 'rewardedAds', scope: 'ANY' }, world())).toBe(true);
+    expect(missionDoable({ metric: 'rewardedAds', scope: 'ANY' }, world({ provider: 'none' }))).toBe(false);
+    expect(missionDoable({ metric: 'freeRevives', scope: 'ANY' }, world({ provider: 'none' }))).toBe(false);
+    expect(missionDoable({ metric: 'survivalGames', scope: 'ANY' }, world({ survival: false }))).toBe(false);
+    expect(missionDoable({ metric: 'rankedWins', scope: 'ANY' }, world({ ranked: false }))).toBe(false);
+    expect(missionDoable({ metric: 'games', scope: 'RANKED' }, world({ ranked: false }))).toBe(false);
+    expect(missionDoable({ metric: 'games', scope: 'ANY' }, world({ ranked: false, provider: 'none' }))).toBe(true);
   });
 });

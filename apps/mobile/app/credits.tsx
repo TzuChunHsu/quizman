@@ -1,24 +1,28 @@
 /**
  * Play credits (靈感): free slots that refill on the server's schedule, the reserve from exchanges or
  * compensation, the countdown to the next free one, and the exchange offers. Every number comes from
- * GET /v1/credits; an exchange is quoted first and confirmed with an idempotency key.
+ * GET /v1/credits; an exchange takes several at once: it is quoted first and confirmed with an idempotency key.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { CostLine, Sheet } from '../src/components/game';
+import { Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
-import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
+import { Banner, TransientNotice, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey, serverClock } from '../src/lib/api';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../src/lib/errors.logic';
-import { inspirationState } from '../src/lib/inspiration.logic';
+import { exchangeRoom, inspirationState, quickPicks } from '../src/lib/inspiration.logic';
+import { cue } from '../src/lib/feedback';
+import { tapFeedback } from '../src/lib/tap';
 import { formatDuration } from '../src/lib/clock.logic';
 import type { Credits } from '../src/lib/types';
 import { pollInterval } from '../src/lib/settings.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+
+type Offer = NonNullable<Credits['exchangeOffers']>[number];
 
 /** a 1 s clock for the countdown; the numbers themselves still come from the server */
 function useTick(active: boolean) {
@@ -45,15 +49,14 @@ export default function CreditsScreen() {
     refetchInterval: pollInterval(lowData, 30_000),
   });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{
-    quoteId: string;
-    price: number;
-    currency: 'coins' | 'gems';
-    credits: number;
-    remainingToday: number;
+  const [busy, setBusy] = useState(false);
+  /** the offer being taken, how many times, and the request it was sent with */
+  const [pick, setPick] = useState<{
+    offer: Offer;
+    quantity: number;
+    quoteId?: string;
     key: string;
-    /** the last confirm got no definite answer; confirming again reuses `key` */
+    /** the last confirm got no definite answer; confirming again reuses `quoteId` and `key` */
     unsure?: boolean;
   } | null>(null);
   const c = q.data;
@@ -68,50 +71,45 @@ export default function CreditsScreen() {
     return () => clearTimeout(timer);
   }, [nextAt, refetch]);
 
-  const quote = async (offerId: string) => {
-    setBusy(offerId);
+  const exchange = async () => {
+    if (!pick || busy) return;
+    const { offer, quantity } = pick;
+    setBusy(true);
     setMsg(null);
     try {
-      const r = await api<{
-        quoteId: string;
-        price: number;
-        currency: 'coins' | 'gems';
-        credits: number;
-        remainingToday: number;
-      }>('/v1/credits/exchange-quotes', { method: 'POST', body: { offerId } });
-      setConfirm({ ...r, key: newKey() });
-    } catch (e) {
-      setMsg({ kind: 'error', text: errorText(e) });
-    } finally {
-      setBusy(null);
-    }
-  };
-  const exchange = async () => {
-    if (!confirm) return;
-    setBusy('confirm');
-    try {
-      await api('/v1/credits/exchanges', {
-        method: 'POST',
-        body: { quoteId: confirm.quoteId },
-        idempotencyKey: confirm.key,
-      });
-      setConfirm(null);
-      setMsg({ kind: 'success', text: `換到 ${confirm.credits} 個${pc}，放進備用。` });
+      let quoteId = pick.quoteId;
+      if (!quoteId) {
+        const quote = await api<{ quoteId: string; price: number }>('/v1/credits/exchange-quotes', {
+          method: 'POST',
+          body: { offerId: offer.id, quantity },
+        });
+        if (quote.price !== offer.price * quantity) {
+          setMsg({ kind: 'error', text: '價格剛剛更新了，請再看一次。' });
+          setPick(null);
+          await q.refetch();
+          return;
+        }
+        quoteId = quote.quoteId;
+        setPick({ ...pick, quoteId });
+      }
+      await api('/v1/credits/exchanges', { method: 'POST', body: { quoteId }, idempotencyKey: pick.key });
+      setPick(null);
+      cue('coin');
+      setMsg({ kind: 'success', text: `換到 ${offer.credits * quantity} 點${pc}，放進備用。` });
       await qc.invalidateQueries();
     } catch (e) {
       if (e instanceof ApiError && purchaseOutcomeUnknown(e.code, e.status, e.details)) {
         // keep the quote and its Idempotency-Key: confirming again replays the same exchange, never a second charge
-        setConfirm((c) => (c ? { ...c, unsure: true } : c));
+        setPick((x) => (x ? { ...x, unsure: true } : x));
         return;
       }
       setMsg({
         kind: 'error',
-        text:
-          e instanceof ApiError && e.code === 'INSUFFICIENT_FUNDS' ? `${names[confirm.currency]}不足` : errorText(e),
+        text: e instanceof ApiError && e.code === 'INSUFFICIENT_FUNDS' ? `${names[offer.currency]}不足` : errorText(e),
       });
-      setConfirm(null);
+      setPick(null);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -137,7 +135,7 @@ export default function CreditsScreen() {
         : recovery.status === 'recovering'
           ? '構思中'
           : '等待回復';
-  const balance = confirm && me?.wallet ? me.wallet[confirm.currency] : undefined;
+  const most = pick ? exchangeRoom(pick.offer, c, me?.wallet?.[pick.offer.currency]) : 0;
 
   return (
     <Screen>
@@ -194,17 +192,17 @@ export default function CreditsScreen() {
           {c.exchangeOffers.map((o) => (
             <Pressable
               key={o.id}
-              onPress={() => void quote(o.id)}
-              disabled={busy !== null}
+              onPress={() => setPick({ offer: o, quantity: 1, key: newKey() })}
+              disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={`用 ${o.price} 個${names[o.currency]}換 ${o.credits} 個${pc}，每天最多 ${o.perDay} 次`}
+              accessibilityLabel={`用 ${o.price} 個${names[o.currency]}換 ${o.credits} 個${pc}，今天還能換 ${o.leftToday ?? o.perDay} 次`}
               style={({ pressed }) => [styles.offer, pressed && styles.offerPressed]}
             >
               <View style={styles.offerSide}>
                 <Text style={styles.offerNum}>
                   {o.credits} 點{pc}
                 </Text>
-                <Text style={styles.offerNote}>每日最多 {o.perDay} 次</Text>
+                <Text style={styles.offerNote}>今天還能換 {o.leftToday ?? o.perDay} 次</Text>
               </View>
               <View style={styles.offerPrice}>
                 <ResourceIcon kind={o.currency} size={20} />
@@ -218,28 +216,92 @@ export default function CreditsScreen() {
         </View>
       )}
 
-      <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title={`換${pc}`}>
-        {confirm && (
+      <Sheet visible={!!pick} onClose={() => (busy ? undefined : setPick(null))} title={`換${pc}`}>
+        {pick && (
           <>
-            <Body>
-              換到 {confirm.credits} 個{pc}，今天還能換 {confirm.remainingToday} 次。
-            </Body>
-            <CostLine kind={confirm.currency} label={names[confirm.currency]} cost={confirm.price} />
-            {confirm.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
-            {balance !== undefined && balance < confirm.price && !confirm.unsure ? (
-              <Banner kind="error" text={names[confirm.currency] + '不足'} />
-            ) : (
+            <View style={styles.pickRow}>
+              <Step
+                label="－"
+                hint="少換一次"
+                disabled={busy || !!pick.quoteId || pick.quantity <= 1}
+                onPress={() => setPick({ ...pick, quantity: pick.quantity - 1 })}
+              />
+              <View style={styles.pickCount}>
+                <ResourceIcon kind="play_credit" size={44} />
+                <Text style={styles.pickNumber}>×{pick.quantity * pick.offer.credits}</Text>
+              </View>
+              <Step
+                label="＋"
+                hint="多換一次"
+                disabled={busy || !!pick.quoteId || pick.quantity >= most}
+                onPress={() => setPick({ ...pick, quantity: pick.quantity + 1 })}
+              />
+            </View>
+            <View style={styles.quick}>
+              {quickPicks(most).map((n) => (
+                <Pressable
+                  key={n}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: pick.quantity === n }}
+                  disabled={busy || !!pick.quoteId}
+                  onPress={() => setPick({ ...pick, quantity: n })}
+                  style={[styles.quickKey, pick.quantity === n && styles.quickOn]}
+                >
+                  <Text style={[styles.quickText, pick.quantity === n && { color: '#3E2100' }]}>
+                    {n === most ? `最多 ${n}` : n}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {pick.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
+            {most > 0 || pick.unsure ? (
               <Button
-                label={confirm.unsure ? '確認兌換狀態' : '確認兌換'}
-                busy={busy === 'confirm'}
+                label={pick.unsure ? '確認兌換狀態' : '換'}
+                busy={busy}
                 onPress={() => void exchange()}
+                accessibilityHint={`用 ${pick.offer.price * pick.quantity} ${names[pick.offer.currency]}`}
+                detail={
+                  <View style={styles.offerPrice}>
+                    <ResourceIcon kind={pick.offer.currency} size={24} />
+                    <Text style={styles.payText}>{(pick.offer.price * pick.quantity).toLocaleString('zh-TW')}</Text>
+                  </View>
+                }
+              />
+            ) : (
+              <Banner
+                kind="warn"
+                text={
+                  (pick.offer.leftToday ?? pick.offer.perDay) < 1
+                    ? '今天換完了，明天再來。'
+                    : c.reserve + pick.offer.credits > c.reserveCap
+                      ? `備用${pc}滿了，先玩幾局。`
+                      : `${names[pick.offer.currency]}不足`
+                }
               />
             )}
-            <Button label="先不要" kind="quiet" onPress={() => setConfirm(null)} />
+            <Text style={styles.offerNote}>
+              備用 {c.reserve} / {c.reserveCap}，今天還能換 {pick.offer.leftToday ?? pick.offer.perDay} 次
+            </Text>
           </>
         )}
       </Sheet>
     </Screen>
+  );
+}
+
+function Step({ label, hint, disabled, onPress }: { label: string; hint: string; disabled: boolean; onPress(): void }) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={hint}
+      disabled={disabled}
+      onPressIn={tapFeedback}
+      onPress={onPress}
+      style={({ pressed }) => [styles.step, (disabled || pressed) && { opacity: disabled ? 0.35 : 0.8 }]}
+    >
+      <Text style={styles.stepText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -279,6 +341,41 @@ const useStyles = makeThemedStyles((palette) =>
       padding: space.md,
     },
     reserveTitle: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    pickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    pickCount: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    pickNumber: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 40,
+      lineHeight: 50,
+      fontVariant: ['tabular-nums'],
+    },
+    step: {
+      width: 60,
+      height: 60,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#FFC93C',
+      borderBottomWidth: 4,
+      borderBottomColor: '#C98200',
+    },
+    stepText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 36 },
+    quick: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+    quickKey: {
+      minHeight: 44,
+      minWidth: 64,
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: '#5B86D6',
+      backgroundColor: '#28477F',
+    },
+    quickOn: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
+    quickText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17 },
+    payText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 22, fontVariant: ['tabular-nums'] },
     offers: { gap: space.sm },
     offer: {
       flexDirection: 'row',

@@ -36,6 +36,14 @@ before release (NEW-UI-01, E06, G05). "Owner to confirm" blocks store submission
 Delivered by the Owner for this project and stored in the CMS, not in git: 44 legendary frames, 10 answer effects, 8
 victory animations, 7 battle and 9 profile backgrounds, 8 VS banners and 7 emote packs.
 
+## Pre-launch pass (2026-12-23)
+
+From the Owner's art folder, bundled with the app: 41 title badges (`07_title_badge`, `family_title.zip`) in
+`apps/mobile/assets/titles/`, and in `apps/mobile/assets/topics/` the 15 topic covers (`08_topic_cover`) and 16:9 crops
+of the round 6 battle and profile backgrounds. The 200 avatars and 200 frames of `Phase_2_Production_Assets` were
+re-cut (no new drawing): the avatars to their own coloured disc, the frames cleaned and brought to a round, centred
+opening. They are delivered as CMS import packs, not in git.
+
 ## Regenerating the brand sizes
 
 ```sh

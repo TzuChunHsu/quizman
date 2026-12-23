@@ -405,7 +405,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.gems.330'`;
   });
 
-  it('starter pack: buy → refund → buy again grants gems only, the frame stays and the pack stays sold out (D2)', async () => {
+  it('starter pack: buy → refund → buy again grants gems only, the looks go back and the pack stays sold out', async () => {
     const { id, tok } = await player();
     await buy(id, 'quizman.starter.icebreaker', 'st-r1');
     const rf = await rc({
@@ -417,6 +417,8 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     });
     expect(rf.status).toBe('PROCESSED');
     expect((await wallet(tok)).gems).toBe(0);
+    const left = await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND source = 'PURCHASE'`;
+    expect(left).toEqual([]);
     // the refunded pack is still sold out on the store page
     const shop = await call(h, 'GET', '/v1/shop', { token: tok });
     const ids = JSON.stringify(shop.body.data);
@@ -434,7 +436,41 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     ]);
     const inv =
       await h.admin`SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id = 'frame-geo-neon-corgi'`;
-    expect(inv.length).toBe(1);
+    expect(inv.length).toBe(0);
+  });
+
+  it('a pack pays the shop price for an animal its buyer has, and a refund takes back only what it gave', async () => {
+    for (const platform of ['app_store', 'play_store'])
+      await h.admin`INSERT INTO content.store_sku_history (platform, product_id, gems, first_release)
+                    VALUES (${platform}, 'quizman.pack.pals', 600, 'r-live-1') ON CONFLICT DO NOTHING`;
+    const [{ release_id: rel } = { release_id: '' }] = await h.admin<{ release_id: string }[]>`
+      SELECT release_id FROM content.active_release WHERE id = 1`;
+    await h.admin`INSERT INTO content.release_store_skus (release_id, platform, product_id, gems, visible)
+                  VALUES (${rel}, 'app_store', 'quizman.pack.pals', 600, true) ON CONFLICT DO NOTHING`;
+    await h.admin`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, rarity, currency, price, asset_id)
+                  VALUES (${rel}, 'tug-pet-samoyed', 'tug_pet', '薩摩耶', 'epic', 'gems', 300, 'tug_pet-samoyed'),
+                         (${rel}, 'tug-pet-cat-calico', 'tug_pet', '三花貓', 'epic', 'gems', 300, 'tug_pet-cat-calico')`;
+    const { id, tok } = await player();
+    await h.admin`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${id}, 'tug-pet-samoyed', 'REWARD')`;
+    const shop = await call(h, 'GET', '/v1/shop', { token: tok });
+    const pack = (shop.body.data.gemPacks as { product_id: string; extras: { items: unknown[] } }[]).find(
+      (p) => p.product_id === 'quizman.pack.pals',
+    );
+    expect(pack?.extras.items).toMatchObject([
+      { itemId: 'tug-pet-samoyed', owned: true, pays: { currency: 'gems', amount: 300 } },
+      { itemId: 'tug-pet-cat-calico' },
+    ]);
+    await buy(id, 'quizman.pack.pals', 'pals-1');
+    expect((await wallet(tok)).gems).toBe(900);
+    await h.admin`INSERT INTO economy.equipment (user_id, slot, item_id) VALUES (${id}, 'tug_pet', 'tug-pet-cat-calico')`;
+    await rc({ id: 'ev-pals-1', type: 'REFUND' as const, userId: id, productId: 'quizman.pack.pals', txId: 'pals-1' });
+    expect((await wallet(tok)).gems).toBe(0);
+    const inv = await h.admin<{ item_id: string }[]>`
+      SELECT item_id FROM economy.inventory WHERE user_id = ${id} AND item_id LIKE 'tug-pet-%'`;
+    expect(inv.map((x) => x.item_id)).toEqual(['tug-pet-samoyed']);
+    expect((await h.admin`SELECT 1 FROM economy.equipment WHERE user_id = ${id}`).length).toBe(0);
+    await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.pack.pals'`;
+    await h.admin`DELETE FROM content.release_shop_items WHERE release_id = ${rel} AND item_id LIKE 'tug-pet-%'`;
   });
 });
 

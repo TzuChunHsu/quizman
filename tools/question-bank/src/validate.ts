@@ -75,6 +75,19 @@ export interface Issue {
   message: string;
 }
 
+/** The length standard (ADR 0043), the same numbers as question-length.js in the CMS extension, which applies it. */
+export const QUESTION_LENGTH = { prompt: 70, option: 20, total: 120 } as const;
+const LENGTH_RULE = `at most ${QUESTION_LENGTH.prompt} characters in the prompt, ${QUESTION_LENGTH.option} in an option and ${QUESTION_LENGTH.total} together`;
+export function readable(prompt: string, options: readonly string[] = []): boolean {
+  const size = (text: string) => [...text].length;
+  const sizes = options.map(size);
+  return (
+    size(prompt) <= QUESTION_LENGTH.prompt &&
+    sizes.every((n) => n <= QUESTION_LENGTH.option) &&
+    size(prompt) + sizes.reduce((a, b) => a + b, 0) <= QUESTION_LENGTH.total
+  );
+}
+
 const norm = (s: string) => normalizeAnswer(s, PROFILES['default-v1']!).replace(/\s+/g, '');
 function bigrams(s: string): Set<string> {
   const n = norm(s);
@@ -137,6 +150,8 @@ export function validateBank(
       });
     if (q.promptType === 'TEXT' && q.media)
       issues.push({ key: q.key, level: 'error', message: 'TEXT prompt must not carry media; use IMAGE_TEXT' });
+    if (!readable(q.prompt, q.mc?.options) && !(q.text && readable(q.prompt)))
+      issues.push({ key: q.key, level: 'warning', message: `TOO LONG: ${LENGTH_RULE}; it is never published` });
     const verified = !!q.verifiedAt && !!q.reviewer;
     if (q.rankedEligible && !verified)
       issues.push({ key: q.key, level: 'error', message: 'rankedEligible requires verifiedAt and reviewer' });

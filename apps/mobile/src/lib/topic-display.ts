@@ -20,6 +20,7 @@ const names = new Map<string, Round2TopicArt>([
   ['科學', 'science'],
   ['科學冷知識', 'science'],
   ['自然科學', 'science'],
+  ['元素與分子', 'science'],
   ['生活常識', 'daily-life'],
 ]);
 // Content-addressed v1 variants (art/manifest.json). Never displace unrelated CMS art.
@@ -55,4 +56,84 @@ export function round2TopicArt(topic: { slug?: string; name: string }): Round2To
 export function usesLegacyTopicArt(key: Round2TopicArt, url: string): boolean {
   const file = url.split(/[?#]/, 1)[0]?.split('/').pop() ?? '';
   return legacyHashes[key].some((hash) => file === `${hash}.webp`);
+}
+
+export type TopicCoverName =
+  | 'animals'
+  | 'arena'
+  | 'arts'
+  | 'books'
+  | 'brands'
+  | 'constellation'
+  | 'daily-life'
+  | 'entertainment'
+  | 'geography'
+  | 'history'
+  | 'language'
+  | 'meadow'
+  | 'music'
+  | 'neon-alley'
+  | 'night-market'
+  | 'old-street'
+  | 'peaks'
+  | 'science'
+  | 'seaside'
+  | 'skyline'
+  | 'sports'
+  | 'star-lane'
+  | 'sunrise'
+  | 'taiwan-food'
+  | 'tea-hills'
+  | 'technology'
+  | 'temple'
+  | 'trivia';
+
+/** Which bundled painting stands in for a topic without a cover of its own (topic-covers.ts has the pictures). */
+const BY_NAME: Record<TopicCoverName, string> = {
+  animals: '野性演化 動物辨識',
+  arena: '電玩史詩',
+  arts: '造物設計 鎮館之寶 藝術',
+  books: '經典與典故',
+  brands: '消費心機 品牌',
+  constellation: '行星脈動',
+  'daily-life': '茶咖鑑賞',
+  entertainment: '銀幕經典 影視娛樂',
+  geography: '世界版圖 疆界奇聞 地理 世界地理',
+  history: '歷史轉捩點 失落古文明 歷史',
+  language: '生活英語 語言文字',
+  meadow: '動漫殿堂',
+  music: '華語金曲 音樂',
+  'neon-alley': '世界潮流',
+  'night-market': '環球餐桌',
+  'old-street': '時代風雲錄',
+  peaks: '地球之最',
+  science: '物理法則 人體解密',
+  seaside: '旅人實戰',
+  skyline: '全球名城',
+  sports: '棒球戰情室 籃壇風雲 綠茵足壇 五環戰史 體壇全紀錄 運動',
+  'star-lane': '深空宇宙',
+  sunrise: '山川萬象',
+  'taiwan-food': '舌尖科學 台灣美食 美食飲品',
+  'tea-hills': '台灣地景',
+  technology: '手機硬科技 網際演進 AI前線 發明里程碑 數位攻略 科技',
+  temple: '台灣史話',
+  trivia: '反直覺常識 冷知識',
+};
+const NAMES = new Map(
+  Object.entries(BY_NAME).flatMap(([cover, list]) => list.split(' ').map((n) => [n, cover as TopicCoverName] as const)),
+);
+const BY_CATEGORY: Record<string, TopicCoverName> = {
+  FOOD: 'taiwan-food',
+  LIFE: 'daily-life',
+  GEOGRAPHY: 'geography',
+  SCIENCE: 'science',
+  HISTORY_CULTURE: 'history',
+  ENTERTAINMENT: 'entertainment',
+  SPORTS: 'sports',
+  TECHNOLOGY: 'technology',
+};
+
+export function topicCoverName(topic: { name: string; category?: string | null }): TopicCoverName {
+  const name = topic.name.replaceAll('臺', '台').replace(/[\s？?]/g, '');
+  return NAMES.get(name) ?? BY_CATEGORY[(topic.category ?? '').toUpperCase()] ?? 'trivia';
 }

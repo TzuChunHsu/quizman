@@ -968,8 +968,28 @@ export async function getRun(sql: Sql, ctx: SoloCtx, userId: string, runId: stri
       const p = await planRow(tx, run.run_id, run.question_index);
       question = await publicQuestion(tx, cfg, p as never, ctx.media, ctx.now);
     }
-    return { run: runDto(cfg, run), question, settlement: storedSettlement(run) };
+    return {
+      run: runDto(cfg, run),
+      question,
+      settlement: storedSettlement(run),
+      last: run.state === 'REVEAL' ? await lastAnswered(tx, cfg, ctx, run) : null,
+    };
   });
+}
+
+/** The question a REVEAL belongs to, so an app that is reopened (or let the clock run out) still shows it. */
+async function lastAnswered(tx: TxSql, cfg: GameConfig, ctx: SoloCtx, run: RunRow) {
+  const [a] = await tx<{ question_index: number; is_correct: boolean; option_id: string | null }[]>`
+    SELECT question_index, is_correct, option_id FROM game.solo_answers
+    WHERE run_id = ${run.run_id} ORDER BY question_index DESC LIMIT 1`;
+  const p = a && (await planRow(tx, run.run_id, a.question_index));
+  if (!p?.opened_at) return null;
+  return {
+    question: await publicQuestion(tx, cfg, p as never, ctx.media, ctx.now),
+    reveal: await revealFor(tx, p.variant_id),
+    correct: a!.is_correct,
+    optionId: a!.option_id,
+  };
 }
 
 /** The stored reward breakdown of a finished run, so a reload shows the same report card (KI-REV-06). */

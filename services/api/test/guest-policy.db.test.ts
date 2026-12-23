@@ -182,7 +182,7 @@ describe('guest policy C: real Classic', () => {
     const refused = async (method: string, path: string, body: unknown) =>
       (await call(h, method, path, { token: tok, body })).body.error?.code;
     expect(await refused('POST', '/v1/shop/quotes', { itemId: 'title_scholar' })).toBe('GUEST_NOT_ALLOWED');
-    expect(await refused('POST', '/v1/credits/exchange-quotes', { offerId: 'credit-gems-10' })).toBe(
+    expect(await refused('POST', '/v1/credits/exchange-quotes', { offerId: 'credit-gems-5' })).toBe(
       'GUEST_NOT_ALLOWED',
     );
     expect(await refused('POST', '/v1/matchmaking/tickets', { answerMode: 'MULTIPLE_CHOICE' })).toBe(

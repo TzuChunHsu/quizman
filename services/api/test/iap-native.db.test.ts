@@ -5,6 +5,7 @@
  */
 import type { AppleTransaction, AppleVerifier, AppleVerifyOutcome } from '../src/services/apple/verifier';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG } from '@ka/shared';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { newId } from '../src/lib/ids';
 import { recordAppleTransaction } from '../src/services/iap-apple';
@@ -133,6 +134,28 @@ describe('purchase intents', () => {
     const [row] = await h.admin<{ user_id: string; environment: string }[]>`
       SELECT user_id, environment FROM economy.iap_purchase_intents WHERE intent_id = ${intent.intentId}`;
     expect(row).toEqual({ user_id: a.id, environment: 'SANDBOX' });
+
+    // a limited pack already bought: the store is never opened for it, even from a page loaded earlier
+    await h.admin`INSERT INTO economy.store_grants (platform, store_transaction_id, environment, user_id, product_id, kind, gems, coins, credits, item_ids, over_limit)
+                  VALUES ('app_store', 'limit-1', 'SANDBOX', ${a.id}, 'gems_60', 'BUNDLE', 0, 0, 0, '{}', false)`;
+    const limited = {
+      ...DEFAULT_CONFIG.shop.products.find((p) => p.kind === 'BUNDLE')!,
+      productId: 'gems_60',
+      purchaseLimit: 1,
+    };
+    await expect(
+      h.api.begin((tx) =>
+        createPurchaseIntent(tx, {
+          userId: a.id,
+          platform: 'app_store',
+          productId: 'gems_60',
+          environment: 'SANDBOX',
+          releaseId: RELEASE,
+          now: h.clock.now(),
+          products: [limited],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'PURCHASE_LIMIT' } });
 
     const g = await player(true);
     await expect(intentFor(g.id)).rejects.toMatchObject({ code: 'GUEST_NOT_ALLOWED' });

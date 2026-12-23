@@ -437,6 +437,22 @@ export async function planTopic(
   }
 }
 
+/** A topic with this tag is played on its own page only: its questions are too specialised for the general run. */
+export const NOT_CLASSIC_TAG = 'not-classic';
+const classicTopicsOf = new Map<string, string[] | null>();
+
+/** Topics classic draws from, or null for the whole pool when no topic opts out. A release never changes, so it is kept. */
+async function classicTopics(sql: AnySql, releaseId: string): Promise<string[] | null> {
+  const known = classicTopicsOf.get(releaseId);
+  if (known !== undefined) return known;
+  const rows = await sql<{ topic_id: string; out: boolean }[]>`
+    SELECT topic_id, ${NOT_CLASSIC_TAG} = ANY(tags) AS out FROM content.release_topics WHERE release_id = ${releaseId}`;
+  const list = rows.some((r) => r.out) ? rows.filter((r) => !r.out).map((r) => r.topic_id) : null;
+  if (classicTopicsOf.size > 20) classicTopicsOf.clear();
+  classicTopicsOf.set(releaseId, list);
+  return list;
+}
+
 /**
  * Classic: one level at a time from the general pool, using the stage quota, category cap and
  * no-3-in-a-row ordering. Approved adjacent-difficulty fallback only (recorded). Returns null when exhausted.
@@ -469,6 +485,7 @@ export async function planClassicLevel(
     region: cfg.global.regions[0]!,
   };
   if (cfg.rewards.classicV2) filter.topicIds = [cfg.rewards.classicV2.topicId];
+  else filter.topicIds = (await classicTopics(sql, p.releaseId)) ?? undefined;
   const base = stageForLevel(cfg.classic, p.level).quota;
   const rules = {
     count: cfg.classic.questionsPerLevel,

@@ -12,7 +12,7 @@
  *
  * Rewards: only while the campaign is ACTIVE, only through published USER_LIST reward mail with budgets (the invitee
  * mail and the milestone mails the approved campaign names), only to linked accounts, and at most once per
- * (campaign, player, reward key) by a database unique key. Gems are refused. The mail claim pays through the wallet and
+ * (campaign, player, reward key) by a database unique key. 汪鑽 need their own budget. The mail claim pays through the wallet and
  * credit services and enforces the mail's budget, so a referral never creates value outside the existing paths.
  *
  * Anti-abuse: bind attempts are rate limited; an inviter who binds more than campaign.review_binds_per_day players in
@@ -33,6 +33,7 @@ import { newId } from '../lib/ids';
 import { rateLimit } from '../lib/ratelimit';
 import type { ProfileRow } from './profiles';
 
+import { activeReleaseId, describeItems } from './reward-grant';
 import { ensureFriendCode } from './social';
 
 const DAY = 86_400_000;
@@ -179,17 +180,13 @@ async function collectProgress(tx: TxSql, cfg: GameConfig, b: Binding, c: Campai
   return p ?? { games: 0, days: 0 };
 }
 
-/** A reward mail must be a live published USER_LIST campaign without gems; null otherwise. */
+/** A reward mail must be a live published USER_LIST campaign. */
 async function rewardMailOk(tx: AnySql, mailId: string, now: number): Promise<boolean> {
-  const [m] = await tx<{ status: string; audience: string; gems: number; expires_at: Date | null }[]>`
-    SELECT status, audience, gems, expires_at
+  const [m] = await tx<{ status: string; audience: string; expires_at: Date | null }[]>`
+    SELECT status, audience, expires_at
     FROM game.mail_campaigns c WHERE campaign_id = ${mailId}::uuid`;
   return (
-    !!m &&
-    m.status === 'PUBLISHED' &&
-    m.audience === 'USER_LIST' &&
-    m.gems === 0 &&
-    (!m.expires_at || m.expires_at.getTime() > now)
+    !!m && m.status === 'PUBLISHED' && m.audience === 'USER_LIST' && (!m.expires_at || m.expires_at.getTime() > now)
   );
 }
 
@@ -280,6 +277,22 @@ export async function evaluate(sql: Sql, cfg: GameConfig, inviteeId: string, now
   });
 }
 
+/** What each reward mail of the campaign holds, so the page can show the prize instead of only its number. */
+async function rewardContents(sql: Sql, c: Campaign) {
+  const ids = [c.invitee_mail_campaign, ...c.milestones.map((m) => m.mailCampaignId)].filter((x) => x !== null);
+  const mails = await sql<{ campaign_id: string; coins: number; credits: number; gems: number; items: string[] }[]>`
+    SELECT campaign_id, coins, credits, gems, items FROM game.mail_campaigns WHERE campaign_id = ANY(${ids}::uuid[])`;
+  const wanted = [...new Set(mails.flatMap((m) => m.items))];
+  const releaseId = wanted.length ? await activeReleaseId(sql) : null;
+  const named = new Map((releaseId ? await describeItems(sql, releaseId, wanted) : []).map((i) => [i.itemId, i]));
+  return new Map(
+    mails.map((m) => [
+      m.campaign_id,
+      { coins: m.coins, credits: m.credits, gems: m.gems, items: m.items.flatMap((id) => named.get(id) ?? []) },
+    ]),
+  );
+}
+
 /** What the activity page shows. Evaluates the caller's own binding and milestones first (lazy, idempotent). */
 export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number) {
   const code = await ensureFriendCode(sql, p.user_id);
@@ -291,8 +304,8 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
     SELECT pr.nickname, b.status, b.bound_at FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.inviter_id
     WHERE b.invitee_id = ${p.user_id}`;
   const invitees = c
-    ? await sql<{ nickname: string; status: string; bound_at: Date; games: number; days: number }[]>`
-        SELECT CASE WHEN pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname, b.status, b.bound_at,
+    ? await sql<{ nickname: string; status: string; bound_at: Date; linked: boolean; games: number; days: number }[]>`
+        SELECT CASE WHEN pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname, b.status, b.bound_at, NOT pr.is_guest AS linked,
                (SELECT count(*)::int FROM game.referral_progress g WHERE g.invitee_id = b.invitee_id) AS games,
                (SELECT count(DISTINCT day_key)::int FROM game.referral_progress g WHERE g.invitee_id = b.invitee_id) AS days
         FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.invitee_id
@@ -304,6 +317,7 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
     ? await sql<{ reward_key: string; created_at: Date }[]>`
         SELECT reward_key, created_at FROM game.referral_rewards WHERE campaign_id = ${c.campaign_id} AND user_id = ${p.user_id}`
     : [];
+  const prizes = c ? await rewardContents(sql, c) : null;
   return {
     code,
     display: formatFriendCode(code),
@@ -319,8 +333,10 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
           qualify: { games: c.qualify_min_games, days: c.qualify_min_days, windowDays: c.qualify_window_days },
           maxRewardedInvites: c.max_rewarded_invites,
           inviteeReward: !!c.invitee_mail_campaign,
+          inviteePrize: prizes?.get(c.invitee_mail_campaign ?? '') ?? null,
           milestones: c.milestones.map((m) => ({
             count: m.count,
+            prize: prizes?.get(m.mailCampaignId) ?? null,
             reached: Math.min(qualified, c.max_rewarded_invites) >= m.count,
             granted: rewards.some((r) => r.reward_key === `MILESTONE:${m.count}`),
           })),
@@ -332,6 +348,7 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
       nickname: i.nickname,
       status: i.status,
       boundAt: i.bound_at.toISOString(),
+      linked: i.linked,
       games: i.games,
       days: i.days,
     })),
@@ -401,10 +418,15 @@ interface MailSummary {
   title: string;
   coins: number;
   credits: number;
+  gems: number;
   items: number;
   budgetCoins: number | null;
   budgetCredits: number | null;
+  budgetGems: number | null;
 }
+
+const rewardLine = (m: MailSummary) =>
+  `${m.coins} coins, ${m.credits} credits, ${m.gems} gems, ${m.items} items (budget coins ${m.budgetCoins ?? '-'}, credits ${m.budgetCredits ?? '-'}, gems ${m.budgetGems ?? '-'})`;
 
 /** Check a reward mail for activation and describe it for the approver. */
 async function rewardMailFacts(sql: AnySql, mailId: string, now: number): Promise<MailSummary> {
@@ -420,12 +442,14 @@ async function rewardMailFacts(sql: AnySql, mailId: string, now: number): Promis
       items: number;
       budget_coins: string | null;
       budget_credits: string | null;
+      budget_gems: string | null;
       expires_at: Date | null;
     }[]
   >`
     SELECT title, kind, status, audience, coins, credits, gems,
            jsonb_array_length(items)::int AS items,
-           budget_coins::text AS budget_coins, budget_credits::text AS budget_credits, expires_at
+           budget_coins::text AS budget_coins, budget_credits::text AS budget_credits,
+           budget_gems::text AS budget_gems, expires_at
     FROM game.mail_campaigns c WHERE campaign_id = ${mailId}::uuid`;
   const bad = (why: string) => {
     throw new ApiError('VALIDATION_FAILED', `reward mail ${mailId} ${why}`);
@@ -434,19 +458,21 @@ async function rewardMailFacts(sql: AnySql, mailId: string, now: number): Promis
   if (m!.status !== 'PUBLISHED') bad('is not published');
   if (m!.audience !== 'USER_LIST') bad('must use the USER_LIST audience');
   if (m!.kind !== 'EVENT_REWARD') bad('must be an EVENT_REWARD mail');
-  if (m!.gems > 0) bad('carries 汪鑽, which a referral reward may not');
-  if (m!.coins === 0 && m!.credits === 0 && m!.items === 0) bad('has no reward');
+  if (m!.coins === 0 && m!.credits === 0 && m!.gems === 0 && m!.items === 0) bad('has no reward');
   if (m!.coins > 0 && m!.budget_coins === null) bad('needs a coin budget');
   if (m!.credits > 0 && m!.budget_credits === null) bad('needs a credit budget');
+  if (m!.gems > 0 && m!.budget_gems === null) bad('needs a 汪鑽 budget');
   if (m!.expires_at && m!.expires_at.getTime() <= now) bad('has expired');
   return {
     campaignId: mailId,
     title: m!.title,
     coins: m!.coins,
     credits: m!.credits,
+    gems: m!.gems,
     items: m!.items,
     budgetCoins: m!.budget_coins === null ? null : Number(m!.budget_coins),
     budgetCredits: m!.budget_credits === null ? null : Number(m!.budget_credits),
+    budgetGems: m!.budget_gems === null ? null : Number(m!.budget_gems),
   };
 }
 
@@ -471,12 +497,11 @@ export async function activationFacts(sql: AnySql, campaignId: string, now: numb
   if (c.invitee_mail_campaign) {
     const m = await rewardMailFacts(sql, c.invitee_mail_campaign, now);
     facts.inviteeMail = m.campaignId;
-    facts.inviteeReward = `${m.coins} coins, ${m.credits} credits, ${m.items} items (budget coins ${m.budgetCoins ?? '-'}, credits ${m.budgetCredits ?? '-'})`;
+    facts.inviteeReward = rewardLine(m);
   }
   for (const ms of milestones) {
     const m = await rewardMailFacts(sql, ms.mailCampaignId, now);
-    facts[`milestone${ms.count}`] =
-      `${m.coins} coins, ${m.credits} credits, ${m.items} items (budget coins ${m.budgetCoins ?? '-'}, credits ${m.budgetCredits ?? '-'})`;
+    facts[`milestone${ms.count}`] = rewardLine(m);
   }
   return facts;
 }

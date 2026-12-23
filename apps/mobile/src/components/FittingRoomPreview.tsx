@@ -10,10 +10,11 @@ import { fittingScene, type FittingState } from '../lib/fitting-room';
 import { DISPLAY_FONT } from '../theme';
 import { BannerPreview } from './BannerPreview';
 import { SceneBackdrop } from './cosmetic-scenes';
-import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
+import { TitlePlate } from './title-plate';
+import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
 import { Icon } from './icons';
 import { PlayerBanner } from './player-card';
-import { PetPreview, TugOfWar } from './tug-of-war';
+import { PetStage, PetStill } from './pet-stage';
 import { PlaySprite, useGameplayReduceMotion } from './play-feedback';
 
 export const fittingColors = {
@@ -81,14 +82,7 @@ export function FittingRoomPreview({
       {scene === 'tug' ? (
         <View style={styles.tug}>
           <SceneBackdrop uri={fittingStage} scrim={0.3} />
-          <TugOfWar
-            mine={300}
-            theirs={260}
-            label={`${itemName ?? '柯基'}的拔河預覽`}
-            heave
-            height={SHORT ? 112 : 148}
-            outfit={outfit}
-          />
+          <PetStage outfit={outfit} height={SHORT ? 124 : 186} label={itemName} bare />
         </View>
       ) : scene === 'versus' ? (
         <BannerPreview
@@ -186,7 +180,7 @@ export function FittingRoomPreview({
               <PlayerBanner nickname={name} outfit={outfit} faceSize={80} style={styles.tag} />
               {scene === 'identity' && !SHORT ? (
                 <View style={styles.pet} pointerEvents="none">
-                  <PetPreview outfit={outfit} size={92} />
+                  <PetStill outfit={outfit} size={92} />
                 </View>
               ) : null}
             </>
@@ -227,27 +221,13 @@ function Identity({
         }
       />
       {hasNameplate(plate?.art, outfit?.cdn, plate?.assetId) ? (
-        <CosmeticNameplate
-          assetId={plate?.assetId}
-          art={plate?.art}
-          cdn={outfit?.cdn}
-          name={name}
-          title={title?.name}
-          titleIcon={<CosmeticTitleIcon slot={title} cdn={outfit?.cdn} size={12} />}
-        />
+        <CosmeticNameplate assetId={plate?.assetId} art={plate?.art} cdn={outfit?.cdn} name={name} title={title} />
       ) : (
         <View style={styles.namePlate}>
           <Text style={styles.person} numberOfLines={1}>
             {name}
           </Text>
-          {title?.name && (
-            <View style={styles.titleRow}>
-              <CosmeticTitleIcon slot={title} cdn={outfit?.cdn} size={14} />
-              <Text style={styles.caption} numberOfLines={1}>
-                {title.name}
-              </Text>
-            </View>
-          )}
+          {title?.name && <TitlePlate assetId={title.assetId} name={title.name} height={18} />}
         </View>
       )}
     </View>

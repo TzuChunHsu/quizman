@@ -9,10 +9,10 @@ import { matches, plan, type TrialQuestion, type TrialCategory } from '../lib/tr
 
 const data: { questions: TrialQuestion[]; categories: TrialCategory[] } = require('../lib/trial-data.json');
 const covers = [
-  require('../../assets/topics/topic-trivia.thumb.webp'),
-  require('../../assets/topics/topic-daily-life.thumb.webp'),
-  require('../../assets/topics/topic-entertainment.thumb.webp'),
-  require('../../assets/topics/topic-language.thumb.webp'),
+  require('../../assets/topics/trivia.webp'),
+  require('../../assets/topics/daily-life.webp'),
+  require('../../assets/topics/entertainment.webp'),
+  require('../../assets/topics/language.webp'),
 ];
 const topics = ['綜合挑戰', '生活常識', '生活英語', '語言文字'];
 export function TrialEntry() {

@@ -3,7 +3,7 @@
  * player routes, the signed CMS routes and the admin request/approval path:
  * - a code binds only after preview and confirmation, inside the late-entry window, once, never to yourself, never
  *   backwards or in a circle, and never makes the two players friends;
- * - activation runs the stored draft with reward mails the server checked (published, USER_LIST, budgets, no 汪鑽),
+ * - activation runs the stored draft with reward mails the server checked (published, USER_LIST, budgets),
  *   needs two other people, and refuses an edited draft;
  * - qualification counts server-settled games on distinct Taipei days, waits for a linked account, pays each reward
  *   exactly once (also under concurrency) through the official mailbox, caps milestones, and sends bursts of binds
@@ -80,14 +80,14 @@ async function run(action: string, targetId: string) {
 }
 
 /** A published USER_LIST reward mail with a budget (as mail_publish would leave it). */
-async function rewardMail(o: { coins?: number; gems?: number; published?: boolean } = {}) {
+async function rewardMail(o: { coins?: number; gems?: number; gemBudget?: number | null; published?: boolean } = {}) {
   const id = randomUUID();
   await h.admin`
     INSERT INTO game.mail_campaigns (campaign_id, kind, title, body, coins, credits, gems, audience, status,
       created_by, publish_request, published_at, budget_coins, budget_gems)
     VALUES (${id}, 'EVENT_REWARD', '邀請獎勵', '謝謝你邀請朋友', ${o.coins ?? 100}, 0, ${o.gems ?? 0}, 'USER_LIST',
       ${o.published === false ? 'DRAFT' : 'PUBLISHED'}, 'test', ${o.published === false ? null : 'req'},
-      ${o.published === false ? null : new Date()}, 100000, ${o.gems ? 1000 : null})`;
+      ${o.published === false ? null : new Date()}, 100000, ${o.gems ? (o.gemBudget === undefined ? 1000 : o.gemBudget) : null})`;
   return id;
 }
 
@@ -182,9 +182,9 @@ describe('binding rules (no campaign yet)', () => {
 });
 
 describe('campaign activation', () => {
-  it('refuses reward mails that are not published, carry 汪鑽 or lack a budget', async () => {
+  it('refuses reward mails that are not published or lack a budget for their 汪鑽', async () => {
     const unpublished = await rewardMail({ published: false });
-    const gems = await rewardMail({ gems: 10 });
+    const gems = await rewardMail({ gems: 10, gemBudget: null });
     for (const mail of [unpublished, gems]) {
       const id = randomUUID();
       expect((await draft({ campaignId: id, inviteeMailCampaign: mail })).status).toBe(200);
@@ -194,7 +194,7 @@ describe('campaign activation', () => {
   });
 
   it('runs the stored draft after two approvals and refuses an edited one', async () => {
-    const inviteeMail = await rewardMail({ coins: 200 });
+    const inviteeMail = await rewardMail({ coins: 200, gems: 10 });
     const m1 = await rewardMail({ coins: 300 });
     const m3 = await rewardMail({ coins: 500 });
     const id = randomUUID();
@@ -293,6 +293,7 @@ describe('qualification and rewards', () => {
     const s = await status(inviter);
     expect(s).toMatchObject({ invited: 1, qualified: 1 });
     expect(s.campaign.milestones[0]).toMatchObject({ count: 1, reached: true, granted: true });
+    expect(s.campaign.milestones[0].prize.coins + s.campaign.milestones[0].prize.credits).toBeGreaterThan(0);
     // the reward rows are append-only
     await expect(h.admin`DELETE FROM game.referral_rewards WHERE user_id = ${me.id}`).rejects.toThrow();
   });

@@ -20,8 +20,8 @@ fully operable by a single Owner from the CMS.
 3. **Referral binding is explicit and final.** Preview names the inviter; bind needs `confirm: true` and an
    Idempotency-Key; self, reverse pairs and cycles are refused; the window is the first 7 days after joining.
 4. **Qualification is computed by the server** from settled games on distinct Taipei days, for linked accounts only.
-5. **Rewards are mails, not direct grants.** Each reward names a published mail campaign with its own budget and no
-   汪鑽; a unique reward row per campaign, player and key makes double payment impossible; payment still goes through
+5. **Rewards are mails, not direct grants.** Each reward names a published mail campaign with its own budget
+   (汪鑽 allowed since 2026-12-23, only with a 汪鑽 budget); a unique reward row per campaign, player and key makes double payment impossible; payment still goes through
    the existing mail claim and wallet.
 6. **Velocity review.** Above a per-campaign daily binding count, qualifications wait for an operator decision.
 7. **Admin flow.** Activation needs two approvals (protected confirmation in Single Operator Mode); suspend and end are

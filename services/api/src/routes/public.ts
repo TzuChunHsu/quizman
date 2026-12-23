@@ -13,6 +13,7 @@ import { loadActiveConfig } from '../services/config-provider';
 import { rulesetId } from '../services/content';
 import { classicPage, rankedPage } from '../services/leaderboards';
 import { activeSeason } from '../services/settlement';
+import { BOARD_LOOKS_ROWS, boardLooks } from '../services/ticket-looks';
 
 /** Former answer-archive prefix in the media bucket (docs/DATA_RETENTION_POLICY.md, archive cleanup). */
 const ARCHIVE_PREFIX = 'archive/';
@@ -101,18 +102,29 @@ export function publicRoutes() {
   r.get('/v1/leaderboards/ranked', async (c) => {
     const d = c.get('deps');
     const now = d.now();
-    const { config: cfg } = await loadActiveConfig(d.sql, now);
+    const active = await loadActiveConfig(d.sql, now);
+    const cfg = active.config;
     const q = query(c, BoardQ.extend({ top: z.literal('100').optional() }));
     const season = await activeSeason(d.sql, now);
     if (!season) return ok(c, { seasonId: null, entries: [] });
     const size = q.top && !q.page ? 100 : cfg.leaderboard.pageSize;
     const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
     const gm = cfg.tiers.thresholds[5];
+    // the top of the board shows each player's look; one who plays under an alias stays unrecognisable
+    const looks = q.page
+      ? null
+      : await boardLooks(
+          d.sql,
+          active,
+          rows.slice(0, BOARD_LOOKS_ROWS).flatMap((row) => (row.alias ? [] : [row.user_id])),
+        );
     const entries = rows.map((row, i) => {
+      const worn = looks?.get(row.user_id);
       const rank = q.page * size + i + 1;
       return {
         rank,
         name: row.alias ? row.public_alias : row.nickname,
+        ...(worn && { looks: worn }),
         rating: row.rating,
         games: row.games,
         tier: tierFor(

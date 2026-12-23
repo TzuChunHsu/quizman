@@ -8,10 +8,11 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
-import { CorgiArt, ProgressDots } from '../src/components/campus';
-import { QuestionView } from '../src/components/QuestionView';
+import { CorgiArt } from '../src/components/campus';
+import { QuestionCountdown, QuestionView } from '../src/components/QuestionView';
+import { StageViewport } from '../src/components/StageViewport';
 import { Certificate } from '../src/components/results';
-import { Banner, Button, Screen } from '../src/components/ui';
+import { Button, Screen } from '../src/components/ui';
 import { judgeStep, TUTORIAL_LIMIT_MS, TUTORIAL_STEPS, type TutorialStep } from '../src/lib/tutorial.logic';
 import type { PublicQuestion, Reveal } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
@@ -44,7 +45,10 @@ function toQuestion(step: TutorialStep, index: number, opensAt: number): PublicQ
 function toReveal(step: TutorialStep): Reveal {
   return {
     correctOptionId: step.kind === 'choice' ? step.correctId : null,
-    officialAnswer: step.kind === 'text' ? (step.accepted[0] ?? null) : null,
+    officialAnswer:
+      step.kind === 'text'
+        ? (step.accepted[0] ?? null)
+        : (step.options.find((o) => o.id === step.correctId)?.text ?? null),
     explanation: step.explanation,
     source: { text: '考考你遊戲規則', url: null },
   };
@@ -103,6 +107,48 @@ export default function Tutorial() {
       />
     ) : undefined;
 
+  if (step && question)
+    return (
+      <Screen scroll={false} edges={['bottom']}>
+        <Stack.Screen options={{ title: '新手教學' }} />
+        <StageViewport
+          fixed
+          pageKey={step.id}
+          keyboardHud={<QuestionCountdown question={question} />}
+          hud={
+            <>
+              <View style={styles.tip} accessibilityRole="text">
+                <CorgiArt pose="tutorialPointing" size={56} />
+                <Text style={styles.tipText} accessibilityLiveRegion="polite">
+                  {result
+                    ? result.timeUp
+                      ? '時間到！練習不會扣分，正式挑戰會算答錯。'
+                      : step.explanation
+                    : step.lesson}
+                </Text>
+              </View>
+              <View style={result ? { opacity: 0 } : null}>
+                <QuestionCountdown question={question} />
+              </View>
+            </>
+          }
+          footer={<View style={styles.foot}>{result ? footer : null}</View>}
+        >
+          <QuestionView
+            key={step.id}
+            total={n}
+            question={question}
+            locked={!!result}
+            reveal={result ? toReveal(step) : null}
+            myOptionId={result?.optionId ?? null}
+            graded={result ? result.correct : null}
+            onAnswerOption={(id) => answer({ optionId: id })}
+            onAnswerText={(text, pass) => answer(pass ? { text: '' } : { text })}
+          />
+        </StageViewport>
+      </Screen>
+    );
+
   return (
     <Screen footer={footer}>
       <Stack.Screen options={{ title: '新手教學' }} />
@@ -112,44 +158,18 @@ export default function Tutorial() {
             <CorgiArt pose="tutorialWelcome" size={140} />
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
-              先試試選擇題和打字快答，答完就能看解析。練習不花{credit}
+              先試試選擇題和打字快答。練習不花{credit}
               、不計戰績、不發獎勵，隨時可以略過或再看一次。
             </Text>
           </View>
           <View style={styles.steps}>
-            {['點選項就送出', '答錯會圈出正解和解析', '打字可用注音、拼音、手寫'].map((t, i) => (
+            {['點選項就送出', '答完馬上看到正解', '打字題也可以用說的'].map((t, i) => (
               <View key={t} style={styles.stepRow}>
                 <Text style={styles.stepNo}>{i + 1}</Text>
                 <Text style={styles.stepText}>{t}</Text>
               </View>
             ))}
           </View>
-        </>
-      )}
-
-      {step && question && (
-        <>
-          <View style={styles.strip}>
-            <Text style={styles.stripText}>
-              練習 {index + 1} / {n}
-            </Text>
-            <ProgressDots total={n} current={index} />
-          </View>
-          <View style={styles.tip} accessibilityRole="text">
-            <CorgiArt pose="tutorialPointing" size={56} />
-            <Text style={styles.tipText}>{step.lesson}</Text>
-          </View>
-          {result?.timeUp && <Banner kind="warn" text="時間到！練習不會扣分；正式挑戰超時會算答錯。" />}
-          <QuestionView
-            key={step.id}
-            question={question}
-            locked={!!result}
-            reveal={result ? toReveal(step) : null}
-            myOptionId={result?.optionId ?? null}
-            graded={result ? result.correct : null}
-            onAnswerOption={(id) => answer({ optionId: id })}
-            onAnswerText={(text, pass) => answer(pass ? { text: '' } : { text })}
-          />
         </>
       )}
 
@@ -204,16 +224,7 @@ const useStyles = makeThemedStyles((palette) =>
       overflow: 'hidden',
     },
     stepText: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
-    strip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: palette.navyFill,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    stripText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    foot: { minHeight: 58, justifyContent: 'center' },
     tip: {
       flexDirection: 'row',
       alignItems: 'center',

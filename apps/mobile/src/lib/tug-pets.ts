@@ -31,8 +31,8 @@ export function tugPit(matchKey: string): number {
 
 const CORGI = require('../../assets/battle/tug/corgi.webp') as number;
 const CORGI_RIVAL = require('../../assets/battle/tug/rival.webp') as number;
-/** one still pose, for tiles */
-export const PET_STILL_CORGI = require('../../assets/battle/tug/corgi-still.webp') as number;
+/** the corgi at ease, for tiles and the wardrobe: animals hold the rope only in a match (Owner 2026-12-23) */
+export const PET_STILL_CORGI = require('../../assets/ui/corgi/classic-ready.webp') as number;
 
 export type GripPoint = { x: number; y: number };
 const CORGI_GRIP: readonly GripPoint[] = [

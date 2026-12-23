@@ -37,13 +37,9 @@ describe('launch catalog', () => {
   it('uses unique IDs', () => expect(new Set(catalog.items.map((i) => i.id)).size).toBe(catalog.items.length));
   it.each(catalog.items)('verifies $id originals and delivery sizes', (item) => {
     checked(item.master);
-    for (const [variant, file] of Object.entries(item.files)) {
+    for (const file of Object.values(item.files)) {
       const bytes = checked(file);
       expect(size(bytes), file.path).toEqual([file.width, file.height]);
-      if (item.type === 'topic_cover' && variant === 'thumb') {
-        const local = readFileSync(resolve(root, 'apps/mobile/assets/topics', item.id + '.thumb.webp'));
-        expect(local.equals(bytes)).toBe(true);
-      }
     }
   });
 });

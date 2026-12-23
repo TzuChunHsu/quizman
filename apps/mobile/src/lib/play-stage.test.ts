@@ -1,10 +1,9 @@
-import { keepFinalTopicReveal } from './play-stage.logic';
 import { describe, expect, it, vi } from 'vitest';
 import {
   canRefundUnopenedTopic,
   shouldConfirmTopicExit,
   finishAfterReconcile,
-  playableQuestionLayout,
+  keepFinalReveal,
   questionPosition,
   stageTimerPolicy,
 } from './play-stage.logic';
@@ -36,25 +35,6 @@ describe('the playable stage', () => {
     expect(questionPosition(8, undefined, 10)).toBe('第 9 / 10 題');
   });
 
-  it('budgets the real keyboard-constrained viewport without forcing columns for long answer text', () => {
-    const stage = { height: 286, width: 314, fontScale: 1, answerLengths: [2, 4, 12, 3] };
-    expect(playableQuestionLayout(stage)).toMatchObject({ twoColumns: true, tight: true });
-    expect(playableQuestionLayout({ ...stage, answerLengths: [2, 40, 2, 2] }).twoColumns).toBe(false);
-    expect(playableQuestionLayout({ ...stage, fontScale: 1.8 }).twoColumns).toBe(false);
-    expect(playableQuestionLayout({ ...stage, height: 550 }).twoColumns).toBe(false);
-    expect(playableQuestionLayout({ ...stage, answerLengths: [] }).boardMinimum).toBeLessThan(120);
-  });
-
-  it('reserves two lines and the full row gaps before allocating space to the board', () => {
-    const stage = { height: 640, width: 346, fontScale: 1, answerLengths: [3, 4, 6, 10] };
-    const full = playableQuestionLayout(stage);
-    expect(full.sheetMinimum).toBe(4 * (23 * 2 + 24 + 5) + 3 * 10 + 8);
-    expect(playableQuestionLayout({ ...stage, fontScale: 1.3 }).sheetMinimum).toBeGreaterThan(full.sheetMinimum);
-    const compact = playableQuestionLayout({ ...stage, height: 340, media: { width: 320, height: 180 } });
-    expect(compact.twoColumns).toBe(true);
-    expect(compact.sheetMinimum).toBe(52 * 2 + 10 + 8);
-  });
-
   it('finishes using one newly reconciled revision if the deadline expired during confirmation', async () => {
     const stale = new Error('stale revision');
     const snapshot = vi.fn().mockResolvedValue({ revision: 4 });
@@ -75,8 +55,8 @@ describe('the playable stage', () => {
   });
 });
 
-it('keeps a freshly settled final topic answer on stage until the reveal is acknowledged', () => {
-  expect(keepFinalTopicReveal('TOPIC', 'FINISHED', true)).toBe(true);
-  expect(keepFinalTopicReveal('TOPIC', 'FINISHED', false)).toBe(false);
-  expect(keepFinalTopicReveal('CLASSIC', 'FINISHED', true)).toBe(false);
+it('keeps the last answer on stage until it is acknowledged, in every solo mode', () => {
+  expect(keepFinalReveal('FINISHED', true)).toBe(true);
+  expect(keepFinalReveal('FINISHED', false)).toBe(false);
+  expect(keepFinalReveal('REVEAL', true)).toBe(false);
 });

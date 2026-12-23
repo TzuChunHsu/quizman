@@ -11,6 +11,9 @@ export interface StoreItem {
   name: string;
   assetId: string;
   art?: CosmeticArt | null;
+  /** the buyer has it already; `pays` is what the pack gives instead */
+  owned?: boolean;
+  pays?: { currency: 'gems' | 'coins'; amount: number } | null;
 }
 export interface GemPackRow {
   platform: string;
@@ -30,6 +33,8 @@ export interface GemPackRow {
     items?: StoreItem[];
     cdn?: string;
     passDays: number;
+    /** 0 = no limit */
+    purchaseLimit?: number;
   } | null;
 }
 

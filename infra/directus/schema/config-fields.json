@@ -2541,11 +2541,11 @@
           "perDay": 5
         },
         {
-          "id": "credit-gems-10",
+          "id": "credit-gems-5",
           "currency": "gems",
-          "price": 10,
+          "price": 5,
           "credits": 1,
-          "perDay": 10
+          "perDay": 30
         }
       ]
     },
@@ -2577,7 +2577,7 @@
       "kind": "integer",
       "min": 10,
       "max": 1000,
-      "default": 60
+      "default": 30
     },
     {
       "key": "pool.minPerTierFactor",
@@ -5014,7 +5014,7 @@
       "kind": "integer",
       "min": 0,
       "max": 10000,
-      "default": 2000
+      "default": 3600
     },
     {
       "key": "quizDuel.handoffMs",

@@ -120,58 +120,58 @@ Manifest version `2026.12.12-1`: 196 items, 6697.7 kB of rendered files (1698.8 
 
 ### Avatars (18)
 
-| ID                          | Name                            | Rarity / unlock / status | Files                                     | Size    |
-| --------------------------- | ------------------------------- | ------------------------ | ----------------------------------------- | ------- |
-| `avatar-corgi-classic`      | 經典柯基 / Classic Corgi        | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 43.3 kB |
-| `avatar-corgi-smile`        | 微笑柯基 / Smiling Corgi        | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 41.4 kB |
-| `avatar-corgi-calm`         | 冷靜柯基 / Calm Corgi           | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 41.2 kB |
-| `avatar-corgi-commuter`     | 通勤柯基 / Commuter Corgi       | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 46.3 kB |
-| `avatar-corgi-coffee`       | 咖啡柯基 / Coffee Corgi         | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 35.8 kB |
-| `avatar-corgi-suit`         | 西裝柯基 / Suited Corgi         | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 29.2 kB |
-| `avatar-corgi-boba`         | 珍奶柯基 / Bubble Tea Corgi     | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 40.9 kB |
-| `avatar-corgi-night-market` | 夜市柯基 / Night Market Corgi   | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 46.5 kB |
-| `avatar-corgi-scooter`      | 機車柯基 / Scooter Corgi        | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 43.8 kB |
-| `avatar-corgi-detective`    | 偵探柯基 / Detective Corgi      | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 35.9 kB |
-| `avatar-corgi-scientist`    | 科學家柯基 / Scientist Corgi    | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 39.7 kB |
-| `avatar-corgi-bookstore`    | 書店柯基 / Bookshop Corgi       | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 41.1 kB |
-| `avatar-corgi-host`         | 主持人柯基 / Host Corgi         | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 42.7 kB |
-| `avatar-corgi-neon`         | 霓虹柯基 / Neon Corgi           | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 69.0 kB |
-| `avatar-corgi-champion`     | 冠軍柯基 / Champion Corgi       | legendary                | full 1024×1024, thumb 256×256, icon 96×96 | 47.5 kB |
-| `avatar-corgi-space`        | 太空柯基 / Space Corgi          | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 52.5 kB |
-| `avatar-corgi-pixel`        | 像素柯基 / Pixel Corgi          | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 10.1 kB |
-| `avatar-corgi-mono`         | 黑白極簡柯基 / Monochrome Corgi | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 34.6 kB |
+| ID                          | Name                          | Rarity / unlock / status | Files                                     | Size    |
+| --------------------------- | ----------------------------- | ------------------------ | ----------------------------------------- | ------- |
+| `avatar-corgi-classic`      | 經典柯基 / Classic Corgi      | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 43.3 kB |
+| `avatar-corgi-smile`        | 微笑薩摩耶 / Smiling Corgi    | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 41.4 kB |
+| `avatar-corgi-calm`         | 冷靜三花貓 / Calm Corgi       | common                   | full 1024×1024, thumb 256×256, icon 96×96 | 41.2 kB |
+| `avatar-corgi-commuter`     | 通勤柴犬 / Commuter Corgi     | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 46.3 kB |
+| `avatar-corgi-coffee`       | 咖啡黃金獵犬 / Coffee Corgi   | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 35.8 kB |
+| `avatar-corgi-suit`         | 西裝賓士貓 / Suited Corgi     | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 29.2 kB |
+| `avatar-corgi-boba`         | 珍奶橘貓 / Bubble Tea Corgi   | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 40.9 kB |
+| `avatar-corgi-night-market` | 夜市貴賓 / Night Market Corgi | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 46.5 kB |
+| `avatar-corgi-scooter`      | 機車法鬥 / Scooter Corgi      | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 43.8 kB |
+| `avatar-corgi-detective`    | 偵探摺耳貓 / Detective Corgi  | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 35.9 kB |
+| `avatar-corgi-scientist`    | 科學家英短 / Scientist Corgi  | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 39.7 kB |
+| `avatar-corgi-bookstore`    | 書店柯基 / Bookshop Corgi     | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 41.1 kB |
+| `avatar-corgi-host`         | 主持人柯基 / Host Corgi       | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 42.7 kB |
+| `avatar-corgi-neon`         | 墨鏡哈士奇 / Neon Corgi       | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 69.0 kB |
+| `avatar-corgi-champion`     | 冠軍黑貓 / Champion Corgi     | legendary                | full 1024×1024, thumb 256×256, icon 96×96 | 47.5 kB |
+| `avatar-corgi-space`        | 太空暹羅貓 / Space Corgi      | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 52.5 kB |
+| `avatar-corgi-pixel`        | 點心臘腸 / Pixel Corgi        | rare                     | full 1024×1024, thumb 256×256, icon 96×96 | 10.1 kB |
+| `avatar-corgi-mono`         | 芒果冰博美 / Monochrome Corgi | epic                     | full 1024×1024, thumb 256×256, icon 96×96 | 34.6 kB |
 
 ### Avatar frames (12)
 
-| ID                          | Name                                | Rarity / unlock / status                      | Files                                     | Size    |
-| --------------------------- | ----------------------------------- | --------------------------------------------- | ----------------------------------------- | ------- |
-| `frame-classic-silver`      | 經典銀環 / Classic Silver Ring      | common                                        | full 1024×1024, thumb 256×256, icon 96×96 | 47.7 kB |
-| `frame-matte-black`         | 霧黑圓環 / Matte Black Ring         | common                                        | full 1024×1024, thumb 256×256, icon 96×96 | 26.4 kB |
-| `frame-warm-geometric`      | 暖白幾何 / Warm Geometric           | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 34.5 kB |
-| `frame-city-night`          | 都會夜景 / City Night               | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 39.2 kB |
-| `frame-taipei-streetlight`  | 台北街燈 / Taipei Streetlights      | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 55.5 kB |
-| `frame-amber-glow`          | 琥珀微光 / Amber Glow               | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 93.4 kB |
-| `frame-spotlight-ring`      | 聚光之環 / Spotlight Ring           | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 46.2 kB |
-| `frame-electric-pulse`      | 電光脈衝 / Electric Pulse           | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 64.4 kB |
-| `frame-arena-blue`          | 競技藍光 / Arena Blue               | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 67.9 kB |
-| `frame-midnight-black-gold` | 午夜黑金 / Midnight Black and Gold  | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 77.8 kB |
-| `frame-geo-neon-corgi`      | 幾何霓虹柯基 / Geometric Neon Corgi | legendary; first top-up exclusive, never sold | full 1024×1024, thumb 256×256, icon 96×96 | 77.5 kB |
-| `frame-glory-crown`         | 榮耀冠冕 / Crown of Glory           | legendary                                     | full 1024×1024, thumb 256×256, icon 96×96 | 63.4 kB |
+| ID                          | Name                               | Rarity / unlock / status                      | Files                                     | Size    |
+| --------------------------- | ---------------------------------- | --------------------------------------------- | ----------------------------------------- | ------- |
+| `frame-classic-silver`      | 經典銀環 / Classic Silver Ring     | common                                        | full 1024×1024, thumb 256×256, icon 96×96 | 47.7 kB |
+| `frame-matte-black`         | 霧黑圓環 / Matte Black Ring        | common                                        | full 1024×1024, thumb 256×256, icon 96×96 | 26.4 kB |
+| `frame-warm-geometric`      | 青銅刻度 / Warm Geometric          | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 34.5 kB |
+| `frame-city-night`          | 奶油金邊 / City Night              | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 39.2 kB |
+| `frame-taipei-streetlight`  | 鼠尾草綠 / Taipei Streetlights     | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 55.5 kB |
+| `frame-amber-glow`          | 香檳金環 / Amber Glow              | rare                                          | full 1024×1024, thumb 256×256, icon 96×96 | 93.4 kB |
+| `frame-spotlight-ring`      | 赤陶圓環 / Spotlight Ring          | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 46.2 kB |
+| `frame-electric-pulse`      | 深海藍環 / Electric Pulse          | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 64.4 kB |
+| `frame-arena-blue`          | 胡桃木紋 / Arena Blue              | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 67.9 kB |
+| `frame-midnight-black-gold` | 拉絲鈦灰 / Midnight Black and Gold | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 77.8 kB |
+| `frame-geo-neon-corgi`      | 冰晶之翼 / Geometric Neon Corgi    | legendary; first top-up exclusive, never sold | full 1024×1024, thumb 256×256, icon 96×96 | 77.5 kB |
+| `frame-glory-crown`         | 白瓷多角 / Crown of Glory          | legendary                                     | full 1024×1024, thumb 256×256, icon 96×96 | 63.4 kB |
 
 ### Nameplates (10)
 
 | ID                            | Name                          | Rarity / unlock / status | Files                                                                   | Size    |
 | ----------------------------- | ----------------------------- | ------------------------ | ----------------------------------------------------------------------- | ------- |
-| `nameplate-classic-editorial` | 經典編輯 / Classic Editorial  | common                   | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 14.7 kB |
-| `nameplate-midnight-stage`    | 午夜舞台 / Midnight Stage     | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 66.3 kB |
-| `nameplate-city-nightwalk`    | 都會夜行 / City Night Walk    | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 26.5 kB |
-| `nameplate-electric-arena`    | 電光競技 / Electric Arena     | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 39.2 kB |
-| `nameplate-knowledge-light`   | 知識之光 / Light of Knowledge | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 34.2 kB |
-| `nameplate-taipei-neon`       | 台北霓虹 / Taipei Neon        | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 29.6 kB |
-| `nameplate-amber-moment`      | 琥珀時刻 / Amber Moment       | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 35.6 kB |
-| `nameplate-star-signal`       | 星際訊號 / Star Signal        | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 37.3 kB |
-| `nameplate-streak-breaker`    | 連勝終結 / Streak Breaker     | legendary                | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 29.5 kB |
-| `nameplate-minimal-mono`      | 極簡黑白 / Minimal Mono       | common                   | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 20.0 kB |
+| `nameplate-classic-editorial` | 藍灰亞麻 / Classic Editorial  | common                   | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 14.7 kB |
+| `nameplate-midnight-stage`    | 牛皮紙 / Midnight Stage       | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 66.3 kB |
+| `nameplate-city-nightwalk`    | 鼠尾草水彩 / City Night Walk  | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 26.5 kB |
+| `nameplate-electric-arena`    | 深海流光 / Electric Arena     | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 39.2 kB |
+| `nameplate-knowledge-light`   | 赤土筆觸 / Light of Knowledge | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 34.2 kB |
+| `nameplate-taipei-neon`       | 墨灰雲煙 / Taipei Neon        | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 29.6 kB |
+| `nameplate-amber-moment`      | 舊紙捲角 / Amber Moment       | rare                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 35.6 kB |
+| `nameplate-star-signal`       | 丹寧縫線 / Star Signal        | epic                     | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 37.3 kB |
+| `nameplate-streak-breaker`    | 古銅流風 / Streak Breaker     | legendary                | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 29.5 kB |
+| `nameplate-minimal-mono`      | 暮色天際 / Minimal Mono       | common                   | slice_left 280×240, slice_mid 8×240, slice_right 160×240, full 1200×240 | 20.0 kB |
 
 ### Titles (12)
 

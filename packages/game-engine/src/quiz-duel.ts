@@ -18,6 +18,9 @@
  */
 import { shuffled, type Rng } from './rng';
 
+/** After the coin of the deciding leg lies still, how long both players look at it before the clocks run. */
+export const COIN_REVEAL_MS = 2000;
+
 export interface DuelRules {
   initialMs: number;
   wrongPenaltyMs: number;
@@ -342,7 +345,8 @@ function endLeg(
     }
   }
   s.wrongOnCurrent = 0;
-  s.phaseEndsAt = now + Math.max(s.rules.legBreakMs, deciding ? (s.rules.coinFlipMs ?? 0) : 0);
+  s.phaseEndsAt =
+    now + Math.max(s.rules.legBreakMs, deciding && s.rules.coinFlipMs ? s.rules.coinFlipMs + COIN_REVEAL_MS : 0);
   s.rev++;
   events.push({ type: 'LEG_BREAK', nextLeg: s.leg, first: s.active, resumesAt: s.phaseEndsAt });
   return { state: s, events };

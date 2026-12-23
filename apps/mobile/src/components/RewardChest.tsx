@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { create } from 'zustand';
-import { CORGI_POSE } from '../lib/brand-art';
+import { CORGI_POSE, RANK_UP_BURST } from '../lib/brand-art';
 import { cue } from '../lib/feedback';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { prizeCaption } from '../lib/prize.logic';
@@ -232,7 +232,7 @@ export function RewardChest() {
             <View style={{ height: size, alignItems: 'center', justifyContent: 'center' }}>
               {quiet || !opened ? null : (
                 <Animated.Image
-                  source={require('../../assets/p0/achievement-unlock-burst.webp')}
+                  source={RANK_UP_BURST}
                   style={{
                     position: 'absolute',
                     width: size * 1.5,

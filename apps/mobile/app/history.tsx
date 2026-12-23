@@ -22,6 +22,7 @@ import {
   type RankedSeasonView,
 } from '../src/lib/history.logic';
 import { rankProgressText } from '../src/lib/experience';
+import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
@@ -29,6 +30,9 @@ import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src
 export default function History() {
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
+  const quizDuel = useDisplay((x) => x.display.quizDuel);
+  // a ranked typed season is 極限攻防, which every other ranked page calls it
+  const rankedLabels = rankedModeLabels(labels, quizDuel);
   const lowData = useSession((state) => !!state.settings.lowDataMode);
   const [tab, setTab] = useState<HistoryTab>('SOLO');
   const topics = useQuery({
@@ -68,7 +72,7 @@ export default function History() {
             <View key={`${s.seasonId}:${s.answerMode}`} style={styles.season}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.seasonName}>
-                  {s.seasonName}・{labels[s.answerMode]}
+                  {s.seasonName}・{rankedLabels[s.answerMode]}
                 </Text>
                 <Text style={styles.seasonLine}>{rankedLine(s)}</Text>
                 {s.current && s.progress ? <Text style={styles.seasonLine}>{rankProgressText(s.progress)}</Text> : null}
@@ -182,7 +186,7 @@ const useStyles = makeThemedStyles((palette) =>
     entry: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2, paddingRight: space.md },
     rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
     when: {
-      width: 84,
+      width: 96,
       paddingLeft: space.md,
       color: palette.buzzerDeep,
       fontSize: font.caption,

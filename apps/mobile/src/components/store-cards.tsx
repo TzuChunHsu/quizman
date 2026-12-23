@@ -13,6 +13,7 @@ import { useDisplay } from '../state/display';
 import { DISPLAY_FONT } from '../theme';
 import { CosmeticImage } from './cosmetics';
 import { ResourceIcon } from './icons';
+import { TitlePlate } from './title-plate';
 import { Button } from './ui';
 
 /** The seven pictures drawn for the 汪鑽 packs (art folder 11_shop_visual): the bigger the pack, the richer the pile. */
@@ -89,9 +90,16 @@ function Stage({ row, tone }: { row: GemPackRow; tone: Tone }) {
 
 function Thing({ item, cdn }: { item: StoreItem; cdn?: string }) {
   const art = ['avatar', 'frame', 'tug_pet', 'nameplate'].includes(item.type);
+  const title = item.type === 'title';
   return (
-    <View style={s.thing} accessible accessibilityLabel={item.name}>
-      <View style={[s.thingArt, item.type === 'nameplate' && { width: 84, height: 40, marginVertical: 6 }]}>
+    <View style={[s.thing, title && { flexBasis: '100%' }]} accessible accessibilityLabel={item.name}>
+      <View
+        style={[
+          s.thingArt,
+          item.type === 'nameplate' && { width: 84, height: 40, marginVertical: 6 },
+          title && { width: 260 },
+        ]}
+      >
         {art ? (
           <CosmeticImage
             type={item.type as 'avatar' | 'frame' | 'tug_pet' | 'nameplate'}
@@ -100,9 +108,7 @@ function Thing({ item, cdn }: { item: StoreItem; cdn?: string }) {
             cdn={cdn}
           />
         ) : (
-          <Text style={s.titleTag} numberOfLines={2}>
-            {item.name}
-          </Text>
+          <TitlePlate assetId={item.assetId} name={item.name} height={30} />
         )}
       </View>
       <Text style={s.thingName} numberOfLines={1}>
@@ -159,6 +165,16 @@ export function PackCard({
             <Thing key={i.itemId} item={i} cdn={x.cdn} />
           ))}
         </View>
+        {(x.items ?? []).some((i) => i.owned) ? (
+          <Text style={s.have}>
+            {(x.items ?? [])
+              .filter((i) => i.owned)
+              .map((i) =>
+                i.pays ? `${i.name}已經有了，改給 ${n(i.pays.amount)} ${names[i.pays.currency]}` : `${i.name}已經有了`,
+              )
+              .join('\n')}
+          </Text>
+        ) : null}
         <Button
           label={price || '買下'}
           accessibilityHint={`買${x.label}`}
@@ -174,12 +190,15 @@ export function PackCard({
 export function ClubPassCard({
   row,
   perks,
+  tickets,
   price,
   disabled,
   busy,
   onBuy,
 }: BuyProps & {
   perks: { dailyGems: number; dailyCoins: number; sparksCapBonus: number; adFreeTicketsPerDay: number };
+  /** ads run in this build, so a ticket to skip them is worth something */
+  tickets: boolean;
 }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const x = row.extras!;
@@ -222,7 +241,8 @@ export function ClubPassCard({
           {total.coins ? `、${n(total.coins)} ${names.coins}` : ''}
         </Text>
         <Text style={s.perks}>
-          {names.play_credit}上限多 {perks.sparksCapBonus} 點、每天 {perks.adFreeTicketsPerDay} 張免廣告券、俱樂部徽章
+          {names.play_credit}上限多 {perks.sparksCapBonus} 點
+          {tickets ? `、每天 ${perks.adFreeTicketsPerDay} 張免廣告券` : ''}、俱樂部徽章
         </Text>
         <Button
           label={price || '買下'}
@@ -321,11 +341,21 @@ const s = StyleSheet.create({
   body: { padding: 14, gap: 10 },
   name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 27, lineHeight: 34 },
   note: { color: '#FFEBC9', fontWeight: '800', fontSize: 15, lineHeight: 21, marginTop: -6 },
+  have: {
+    color: '#3E2100',
+    backgroundColor: '#FFE9A8',
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '800',
+  },
   things: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   thing: {
     flexGrow: 1,
     flexBasis: 84,
-    maxWidth: 120,
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 4,
@@ -334,19 +364,6 @@ const s = StyleSheet.create({
   },
   thingArt: { width: 56, height: 52, alignItems: 'center', justifyContent: 'center' },
   thingName: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, lineHeight: 20 },
-  titleTag: {
-    color: '#4A2300',
-    backgroundColor: '#FFD98A',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 13,
-    lineHeight: 17,
-    textAlign: 'center',
-    paddingHorizontal: 5,
-    paddingVertical: 4,
-    borderRadius: 9,
-    overflow: 'hidden',
-    width: 68,
-  },
   amount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 22 },
   split: { flexDirection: 'row', gap: 8 },
   half: {

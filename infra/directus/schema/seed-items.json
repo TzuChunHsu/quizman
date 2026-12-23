@@ -6,7 +6,7 @@
       "item": {
         "id": "frame-geo-neon-corgi",
         "type": "frame",
-        "name": "幾何霓虹柯基",
+        "name": "冰晶之翼",
         "description": "破冰首儲包附贈的頭像框，不單獨販售。核准前請確認美術素材與授權（docs/ASSET_RIGHTS.md）。",
         "rarity": "epic",
         "currency": "gems",
@@ -38,7 +38,7 @@
       "item": {
         "id": "avatar-corgi-smile",
         "type": "avatar",
-        "name": "微笑柯基",
+        "name": "微笑薩摩耶",
         "description": "笑到眼睛瞇成一條線。",
         "rarity": "common",
         "asset_id": "avatar-corgi-smile",
@@ -57,7 +57,7 @@
       "item": {
         "id": "avatar-corgi-calm",
         "type": "avatar",
-        "name": "冷靜柯基",
+        "name": "冷靜三花貓",
         "description": "先喝口茶，答案自然就來。",
         "rarity": "common",
         "asset_id": "avatar-corgi-calm",
@@ -76,7 +76,7 @@
       "item": {
         "id": "avatar-corgi-commuter",
         "type": "avatar",
-        "name": "通勤柯基",
+        "name": "通勤柴犬",
         "description": "耳機一戴，捷運上也能刷題。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-commuter",
@@ -96,7 +96,7 @@
       "item": {
         "id": "avatar-corgi-coffee",
         "type": "avatar",
-        "name": "咖啡柯基",
+        "name": "咖啡黃金獵犬",
         "description": "第一杯咖啡下肚才開機。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-coffee",
@@ -116,7 +116,7 @@
       "item": {
         "id": "avatar-corgi-suit",
         "type": "avatar",
-        "name": "西裝柯基",
+        "name": "西裝賓士貓",
         "description": "上班西裝筆挺，下班照樣搶答。",
         "rarity": "epic",
         "asset_id": "avatar-corgi-suit",
@@ -136,7 +136,7 @@
       "item": {
         "id": "avatar-corgi-boba",
         "type": "avatar",
-        "name": "珍奶柯基",
+        "name": "珍奶橘貓",
         "description": "半糖少冰，珍珠加倍。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-boba",
@@ -156,7 +156,7 @@
       "item": {
         "id": "avatar-corgi-night-market",
         "type": "avatar",
-        "name": "夜市柯基",
+        "name": "夜市貴賓",
         "description": "一手香腸，一手搶答鈴。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-night-market",
@@ -176,7 +176,7 @@
       "item": {
         "id": "avatar-corgi-scooter",
         "type": "avatar",
-        "name": "機車柯基",
+        "name": "機車法鬥",
         "description": "安全帽戴好，出發去答題。",
         "rarity": "epic",
         "asset_id": "avatar-corgi-scooter",
@@ -196,7 +196,7 @@
       "item": {
         "id": "avatar-corgi-detective",
         "type": "avatar",
-        "name": "偵探柯基",
+        "name": "偵探摺耳貓",
         "description": "線索都在題目裡。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-detective",
@@ -216,7 +216,7 @@
       "item": {
         "id": "avatar-corgi-scientist",
         "type": "avatar",
-        "name": "科學家柯基",
+        "name": "科學家英短",
         "description": "假設、實驗、答對。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-scientist",
@@ -276,7 +276,7 @@
       "item": {
         "id": "avatar-corgi-neon",
         "type": "avatar",
-        "name": "霓虹柯基",
+        "name": "墨鏡哈士奇",
         "description": "在霓虹燈下發光。",
         "rarity": "epic",
         "asset_id": "avatar-corgi-neon",
@@ -296,7 +296,7 @@
       "item": {
         "id": "avatar-corgi-champion",
         "type": "avatar",
-        "name": "冠軍柯基",
+        "name": "冠軍黑貓",
         "description": "獎盃與獎牌都到手。",
         "rarity": "legendary",
         "asset_id": "avatar-corgi-champion",
@@ -313,7 +313,7 @@
       "item": {
         "id": "avatar-corgi-space",
         "type": "avatar",
-        "name": "太空柯基",
+        "name": "太空暹羅貓",
         "description": "在軌道上也要答題。",
         "rarity": "epic",
         "asset_id": "avatar-corgi-space",
@@ -333,7 +333,7 @@
       "item": {
         "id": "avatar-corgi-pixel",
         "type": "avatar",
-        "name": "像素柯基",
+        "name": "點心臘腸",
         "description": "32 × 32 的復古柯基。",
         "rarity": "rare",
         "asset_id": "avatar-corgi-pixel",
@@ -353,7 +353,7 @@
       "item": {
         "id": "avatar-corgi-mono",
         "type": "avatar",
-        "name": "黑白極簡柯基",
+        "name": "芒果冰博美",
         "description": "一半白、一半黑的線條柯基。",
         "rarity": "epic",
         "asset_id": "avatar-corgi-mono",
@@ -408,7 +408,7 @@
       "item": {
         "id": "frame-warm-geometric",
         "type": "frame",
-        "name": "暖白幾何",
+        "name": "青銅刻度",
         "description": "暖白底上的小幾何圖形。",
         "rarity": "rare",
         "asset_id": "frame-warm-geometric",
@@ -428,7 +428,7 @@
       "item": {
         "id": "frame-city-night",
         "type": "frame",
-        "name": "都會夜景",
+        "name": "奶油金邊",
         "description": "沿著框長出的夜間天際線。",
         "rarity": "rare",
         "asset_id": "frame-city-night",
@@ -448,7 +448,7 @@
       "item": {
         "id": "frame-taipei-streetlight",
         "type": "frame",
-        "name": "台北街燈",
+        "name": "鼠尾草綠",
         "description": "五盞暖黃路燈照著你。",
         "rarity": "rare",
         "asset_id": "frame-taipei-streetlight",
@@ -468,7 +468,7 @@
       "item": {
         "id": "frame-amber-glow",
         "type": "frame",
-        "name": "琥珀微光",
+        "name": "香檳金環",
         "description": "琥珀色的柔和光暈。",
         "rarity": "rare",
         "asset_id": "frame-amber-glow",
@@ -488,7 +488,7 @@
       "item": {
         "id": "frame-spotlight-ring",
         "type": "frame",
-        "name": "聚光之環",
+        "name": "赤陶圓環",
         "description": "三盞舞台燈對準你。",
         "rarity": "epic",
         "asset_id": "frame-spotlight-ring",
@@ -508,7 +508,7 @@
       "item": {
         "id": "frame-electric-pulse",
         "type": "frame",
-        "name": "電光脈衝",
+        "name": "深海藍環",
         "description": "繞著頭像跳動的脈衝線。",
         "rarity": "epic",
         "asset_id": "frame-electric-pulse",
@@ -528,7 +528,7 @@
       "item": {
         "id": "frame-arena-blue",
         "type": "frame",
-        "name": "競技藍光",
+        "name": "胡桃木紋",
         "description": "競技場風格的藍色箭頭環。",
         "rarity": "epic",
         "asset_id": "frame-arena-blue",
@@ -548,7 +548,7 @@
       "item": {
         "id": "frame-midnight-black-gold",
         "type": "frame",
-        "name": "午夜黑金",
+        "name": "拉絲鈦灰",
         "description": "黑底配裝飾藝術風扇形紋。",
         "rarity": "epic",
         "asset_id": "frame-midnight-black-gold",
@@ -568,7 +568,7 @@
       "item": {
         "id": "frame-glory-crown",
         "type": "frame",
-        "name": "榮耀冠冕",
+        "name": "白瓷多角",
         "description": "桂冠與小皇冠。",
         "rarity": "legendary",
         "asset_id": "frame-glory-crown",
@@ -585,7 +585,7 @@
       "item": {
         "id": "nameplate-classic-editorial",
         "type": "nameplate",
-        "name": "經典編輯",
+        "name": "藍灰亞麻",
         "description": "雜誌版面般的黑白紅名牌。",
         "rarity": "common",
         "asset_id": "nameplate-classic-editorial",
@@ -601,7 +601,7 @@
       "item": {
         "id": "nameplate-midnight-stage",
         "type": "nameplate",
-        "name": "午夜舞台",
+        "name": "牛皮紙",
         "description": "聚光燈與紅幕的舞台名牌。",
         "rarity": "epic",
         "asset_id": "nameplate-midnight-stage",
@@ -621,7 +621,7 @@
       "item": {
         "id": "nameplate-city-nightwalk",
         "type": "nameplate",
-        "name": "都會夜行",
+        "name": "鼠尾草水彩",
         "description": "夜晚亮燈的城市剪影。",
         "rarity": "rare",
         "asset_id": "nameplate-city-nightwalk",
@@ -641,7 +641,7 @@
       "item": {
         "id": "nameplate-electric-arena",
         "type": "nameplate",
-        "name": "電光競技",
+        "name": "深海流光",
         "description": "閃電徽章與雙線光條。",
         "rarity": "epic",
         "asset_id": "nameplate-electric-arena",
@@ -661,7 +661,7 @@
       "item": {
         "id": "nameplate-knowledge-light",
         "type": "nameplate",
-        "name": "知識之光",
+        "name": "赤土筆觸",
         "description": "翻開的書，透出光線。",
         "rarity": "rare",
         "asset_id": "nameplate-knowledge-light",
@@ -681,7 +681,7 @@
       "item": {
         "id": "nameplate-taipei-neon",
         "type": "nameplate",
-        "name": "台北霓虹",
+        "name": "墨灰雲煙",
         "description": "柯基耳朵的霓虹招牌。",
         "rarity": "epic",
         "asset_id": "nameplate-taipei-neon",
@@ -701,7 +701,7 @@
       "item": {
         "id": "nameplate-amber-moment",
         "type": "nameplate",
-        "name": "琥珀時刻",
+        "name": "舊紙捲角",
         "description": "琥珀色的沙漏時刻。",
         "rarity": "rare",
         "asset_id": "nameplate-amber-moment",
@@ -721,7 +721,7 @@
       "item": {
         "id": "nameplate-star-signal",
         "type": "nameplate",
-        "name": "星際訊號",
+        "name": "丹寧縫線",
         "description": "行星與訊號波。",
         "rarity": "epic",
         "asset_id": "nameplate-star-signal",
@@ -741,7 +741,7 @@
       "item": {
         "id": "nameplate-streak-breaker",
         "type": "nameplate",
-        "name": "連勝終結",
+        "name": "古銅流風",
         "description": "盾牌閃電，終結對手連勝。",
         "rarity": "legendary",
         "asset_id": "nameplate-streak-breaker",
@@ -758,7 +758,7 @@
       "item": {
         "id": "nameplate-minimal-mono",
         "type": "nameplate",
-        "name": "極簡黑白",
+        "name": "暮色天際",
         "description": "只用黑與白。",
         "rarity": "common",
         "asset_id": "nameplate-minimal-mono",
@@ -1048,7 +1048,7 @@
       "item": {
         "id": "battle-bg-midnight-stage",
         "type": "battle_background",
-        "name": "午夜舞台",
+        "name": "牛皮紙",
         "description": "三盞聚光燈的暗色主舞台。",
         "rarity": "rare",
         "asset_id": "battle-bg-midnight-stage",

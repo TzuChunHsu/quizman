@@ -362,6 +362,8 @@ export class RoomDO implements DurableObject {
           return await this.apply((cfg, s) => core.pickDuelTopic(cfg, s, userId, msg.payload.topicId, now));
         case 'CS_REMATCH':
           return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
+        case 'ROOM_NEXT':
+          return await this.apply((_cfg, s) => core.announceNextRoom(s, userId, msg.payload.code));
         case 'LEAVE':
           await this.apply((cfg, s) => core.leave(cfg, s, userId, now));
           ws.close(1000, 'left');

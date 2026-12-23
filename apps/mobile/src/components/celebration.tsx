@@ -8,6 +8,7 @@ import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
 import { AchievementBadge } from './AchievementBadge';
+import { RANK_UP_BURST } from '../lib/brand-art';
 import { useGameplayReduceMotion } from './play-feedback';
 import { LevelUpMoment } from './level-up';
 import { useSession } from '../state/session';
@@ -22,12 +23,7 @@ function UnlockStage({ a }: { a: AchievementView }) {
   return (
     <View style={styles.stage}>
       {displayed && (
-        <Image
-          source={require('../../assets/p0/achievement-unlock-burst.webp')}
-          style={StyleSheet.absoluteFill}
-          contentFit="contain"
-          accessible={false}
-        />
+        <Image source={RANK_UP_BURST} style={StyleSheet.absoluteFill} contentFit="contain" accessible={false} />
       )}
       <AchievementBadge a={a} size={112} onDisplay={() => setDisplayed(true)} />
     </View>

@@ -52,16 +52,9 @@ export function myRankPath(kind: BoardKind, mode: Mode): string {
 /** The line under the classic board that says what counts. */
 export const PURE_NOTE = '經典榜只收沒有復活過的紀錄（PURE）。用過汪鑽或廣告復活的局，只算進你的個人紀錄。';
 
-/** "你的名次：第 12 名・1050 分" or "你還沒有上榜". */
-export function myRankText(kind: BoardKind, entry: MyRankEntry | null | undefined): string {
-  if (!entry) return kind === 'ranked' ? '你本季還沒有上榜' : '你還沒有上榜';
-  const value = kind === 'ranked' ? `${entry.rating} 分` : `${entry.score} 分・${entry.levels} 關`;
-  const rank = entry.rank.toLocaleString('zh-TW');
-  const place = entry.rankFloor
-    ? `前 ${(entry.rank - 1).toLocaleString('zh-TW')} 名之外`
-    : `${entry.rankRealtime === false ? '約' : ''}第 ${rank} 名`;
-  return `你的名次：${place}・${value}`;
-}
+/** The numeral on a row; a floor says "more than", never an exact place. */
+export const placeLabel = (rank: number, floor = false) =>
+  floor ? `${(rank - 1).toLocaleString('zh-TW')}+` : rank.toLocaleString('zh-TW');
 
 /** "名次更新於 14:05" for a place taken from a snapshot (below the top 1,000), null for a live place. */
 export function myRankUpdatedText(entry: MyRankEntry | null | undefined): string | null {

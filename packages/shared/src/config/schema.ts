@@ -1066,7 +1066,7 @@ export const QuizDuelSchema = z
     /** Maximum legs. Three enables best of three. */
     legs: int(1, 3),
     deciderSeconds: int(10, 600).default(30),
-    coinFlipMs: int(0, 10000).default(2000),
+    coinFlipMs: int(0, 10000).default(3600),
     /** paused hand-over between turns (question loading and animation never cost time) */
     handoffMs: int(0, 5_000),
     /** paused break between legs */
@@ -1390,13 +1390,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     entryCost: { CLASSIC: 1, TOPIC: 1, DAILY: 1, ROOM: 0, RANKED: 0, TUTORIAL: 0 },
     exchangeOffers: [
       { id: 'credit-coins-100', currency: 'coins', price: 100, credits: 1, perDay: 5 },
-      { id: 'credit-gems-10', currency: 'gems', price: 10, credits: 1, perDay: 10 },
+      { id: 'credit-gems-5', currency: 'gems', price: 5, credits: 1, perDay: 30 },
     ],
   },
   pool: {
     recentGlobal: 50,
     recentPerTopic: 30,
-    minPerTierFloor: 60,
+    minPerTierFloor: 30,
     minPerTierFactor: 3,
     classicCategoryCap: 2,
     classicMaxConsecutive: 2,
@@ -1643,7 +1643,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     maxWrongPerQuestion: 3,
     legs: 3,
     deciderSeconds: 30,
-    coinFlipMs: 2000,
+    coinFlipMs: 3600,
     handoffMs: 1_500,
     legBreakMs: 4_000,
     planQuestions: 60,

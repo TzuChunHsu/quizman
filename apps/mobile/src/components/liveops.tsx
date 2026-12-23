@@ -402,7 +402,9 @@ export function ClubCard({
           <Text style={s.stageKicker}>俱樂部月卡</Text>
         </View>
         <Text style={s.clubText}>
-          每日 {names.gems}・提高{names.credits}上限・免廣告券
+          {`每天領${names.gems}`}
+          {'\n'}
+          {names.credits}上限變多
         </Text>
       </Card>
     );
@@ -442,9 +444,11 @@ export function ClubCard({
           />
         )}
       </Pop>
-      <Text style={s.stageCaption}>
-        免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張
-      </Text>
+      {liveops.ads && liveops.ads.provider !== 'none' ? (
+        <Text style={s.stageCaption}>
+          免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -468,7 +472,8 @@ const useStyles = makeThemedStyles((palette) =>
     stageCopy: { color: ink.soft },
     stageCaption: { color: ink.soft, fontSize: font.caption },
     dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
-    clubText: { color: ink.soft, fontSize: font.small, lineHeight: 20, flexShrink: 1 },
+    // the corgi holds the pass on the right half
+    clubText: { color: '#FFFFFF', fontSize: font.body, lineHeight: 23, fontWeight: '800', maxWidth: '55%' },
     crest: { width: 32, height: 32 },
     clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
     big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },

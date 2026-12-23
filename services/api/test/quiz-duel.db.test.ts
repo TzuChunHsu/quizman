@@ -47,6 +47,16 @@ describe('極限攻防', () => {
     expect(tampered.body.error?.code).toBe('VALIDATION_FAILED');
   });
 
+  it('refuses a topic outside the 極限攻防 bank', async () => {
+    await h.admin`UPDATE content.release_topics SET tags = array_remove(tags, 'duel') WHERE topic_id = ${topicIds[2]!}`;
+    const plain = await call(h, 'POST', '/v1/rooms', {
+      token: await token(h, uid()),
+      body: { mode: 'QUIZ_DUEL', topicIds: [topicIds[2]] },
+    });
+    expect(plain.body.error?.code).toBe('VALIDATION_FAILED');
+    await h.admin`UPDATE content.release_topics SET tags = array_append(tags, 'duel') WHERE topic_id = ${topicIds[2]!}`;
+  });
+
   it('plans a duel from config.quizDuel and settles legs won, with a draw on equal legs', async () => {
     const [a, b] = [uid(), uid()];
     const matchId = uid();

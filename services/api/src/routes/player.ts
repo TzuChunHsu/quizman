@@ -3,7 +3,7 @@
  * Mutations that change value are idempotent (Idempotency-Key header) and commit together with their stored response.
  * Consumers: config.global (maintenance / min client), config.flags, config.topic, config.user, config.credits.
  */
-import { matchReview } from '../services/match-review';
+import { matchReview, soloReview } from '../services/match-review';
 import { Hono, type Context } from 'hono';
 import {
   AnswerSubmissionZ,
@@ -52,7 +52,14 @@ import { networkKey, rateLimit } from '../lib/ratelimit';
 import { loadActiveConfig } from '../services/config-provider';
 import { storeProductLive } from '../services/store-settlement';
 import { rulesetId } from '../services/content';
-import { claimPending, creditProjection, exchangeQuote, executeExchange, policyFrom } from '../services/credits';
+import {
+  claimPending,
+  creditProjection,
+  exchangeQuote,
+  executeExchange,
+  policyFrom,
+  withLeftToday,
+} from '../services/credits';
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
 import {
@@ -503,6 +510,14 @@ export function playerRoutes() {
     return ok(c, { questions: await matchReview(d.sql, d.media, c.get('user').userId, matchId, d.now()) });
   });
 
+  // the same for a finished solo run; its plan and answers are kept 7 days
+  r.get('/me/runs/:runId/review', async (c) => {
+    const d = c.get('deps');
+    return ok(c, {
+      questions: await soloReview(d.sql, d.media, c.get('user').userId, runIdParam(c), d.now()),
+    });
+  });
+
   r.get('/me/stats', async (c) => {
     const d = c.get('deps');
     const { releaseId } = await loadActiveConfig(d.sql, d.now());
@@ -912,7 +927,12 @@ export function playerRoutes() {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
       // guests see the 柯基幣 offers only (guest policy rule 2, 2026-12-11)
       exchangeOffers: config.flags.creditExchange
-        ? config.credits.exchangeOffers.filter((o) => !guest || o.currency === 'coins')
+        ? await withLeftToday(
+            d.sql,
+            c.get('user').userId,
+            rewardDay(now, config.global.rewardTimezone),
+            config.credits.exchangeOffers.filter((o) => !guest || o.currency === 'coins'),
+          )
         : [],
     });
   });
@@ -934,6 +954,7 @@ export function playerRoutes() {
         req.offerId,
         now,
         c.get('profile').is_guest,
+        req.quantity,
       ),
       201,
     );
@@ -1078,11 +1099,37 @@ export function playerRoutes() {
       const extraIds = [...new Set(cfg.shop.products.flatMap((p) => p.itemIds))];
       const catalogued = new Map(
         (extraIds.length
-          ? await d.sql<{ item_id: string; item_type: string; name: string; asset_id: string }[]>`
-              SELECT item_id, item_type, name, asset_id FROM content.release_shop_items
-              WHERE release_id = ${active.releaseId} AND item_id = ANY(${extraIds}::text[])`
+          ? await d.sql<
+              {
+                item_id: string;
+                item_type: string;
+                name: string;
+                asset_id: string;
+                owned: boolean;
+                currency: 'gems' | 'coins' | null;
+                price: number | null;
+              }[]
+            >`
+              SELECT i.item_id, i.item_type, i.name, i.asset_id, v.item_id IS NOT NULL AS owned,
+                CASE WHEN i.unlock_only OR i.available_to <= now() THEN NULL ELSE i.currency END AS currency, i.price
+              FROM content.release_shop_items i
+              LEFT JOIN economy.inventory v ON v.item_id = i.item_id AND v.user_id = ${c.get('user').userId}
+              WHERE i.release_id = ${active.releaseId} AND i.item_id = ANY(${extraIds}::text[])`
           : []
-        ).map((r) => [r.item_id, { itemId: r.item_id, type: r.item_type, name: r.name, assetId: r.asset_id }]),
+        ).map((r) => [
+          r.item_id,
+          {
+            itemId: r.item_id,
+            type: r.item_type,
+            name: r.name,
+            assetId: r.asset_id,
+            // the buyer sees this before paying: an item they have pays its shop price instead
+            ...(r.owned && {
+              owned: true,
+              pays: r.currency && r.price ? { currency: r.currency, amount: Number(r.price) } : null,
+            }),
+          },
+        ]),
       );
       const scope = artScope(cfg, c.req.header('X-Client-Version'));
       const art = await itemArt(d.sql, active.releaseId, [...catalogued.keys()], ['list'], { scope, now });
@@ -1115,6 +1162,7 @@ export function playerRoutes() {
                   ...(art.size ? { cdn: scope.cdn } : {}),
                   items: spent ? [] : product.itemIds.map((id) => ({ ...catalogued.get(id)!, art: art.get(id) })),
                   passDays: product.passDays,
+                  purchaseLimit: product.purchaseLimit,
                 }
               : null,
           },
@@ -1163,6 +1211,7 @@ export function playerRoutes() {
         environment: d.storeEnvironment,
         releaseId: active.releaseId,
         now,
+        products: active.config.shop.products,
       }),
     }));
   });

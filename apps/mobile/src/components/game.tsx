@@ -21,7 +21,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, CosmeticNameplate, CosmeticTitleIcon, hasNameplate } from './cosmetics';
+import { TitlePlate } from './title-plate';
+import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { ProgressBar } from './campus';
@@ -339,8 +340,7 @@ export function StudentId({
               assetId={outfit?.nameplate?.assetId}
               art={outfit?.nameplate?.art}
               cdn={outfit?.cdn}
-              title={outfit?.title?.name}
-              titleIcon={<CosmeticTitleIcon slot={outfit?.title} cdn={outfit?.cdn} size={12} />}
+              title={outfit?.title}
             />
           ) : (
             <>
@@ -348,9 +348,7 @@ export function StudentId({
                 {name}
               </Display>
               {outfit?.title?.name ? (
-                <Text style={styles.embroideryDark} numberOfLines={1}>
-                  {outfit.title.name}
-                </Text>
+                <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={20} />
               ) : null}
             </>
           )}
