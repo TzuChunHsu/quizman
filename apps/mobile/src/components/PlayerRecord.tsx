@@ -22,11 +22,10 @@ import {
   type StatsView,
 } from '../lib/record.logic';
 import { showcaseItems } from '../lib/achievements.logic';
-import { legendBadges } from '../lib/legend-badges';
-import { ACHIEVEMENT_BADGE, ACHIEVEMENT_BADGE_LOCKED } from '../lib/brand-art';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { AchievementBadge } from './AchievementBadge';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Icon } from './icons';
@@ -323,14 +322,6 @@ export const Badge = memo(function Badge({
   const palette = usePalette();
   const styles = useStyles();
   const on = a.state === 'UNLOCKED';
-  const RARITY_COLOR: Record<AchievementView['rarity'], string> = {
-    common: palette.navy,
-    rare: '#2563A6',
-    epic: '#A13E6C',
-    legendary: palette.gold,
-  };
-  const legend = legendBadges[a.id];
-  const rim = RARITY_COLOR[a.rarity];
   const title = a.hidden && !on ? '隱藏成就' : a.title;
   const progress = a.progress && !on ? `${a.progress.value}/${a.progress.target}` : null;
   return (
@@ -339,48 +330,7 @@ export const Badge = memo(function Badge({
       accessible={!bare}
       accessibilityLabel={`${title}，${RARITY_LABEL[a.rarity]}，${on ? '已解鎖' : progress ? `進度 ${progress}` : '未解鎖'}`}
     >
-      <View
-        style={[
-          styles.badgeDisc,
-          { width: size, height: size, borderRadius: size / 2, borderColor: on ? rim : palette.line },
-          on ? { backgroundColor: 'transparent', borderWidth: 0 } : styles.badgeOff,
-        ]}
-      >
-        {a.hidden && !on ? (
-          <Image
-            source={ACHIEVEMENT_BADGE_LOCKED.KNOWLEDGE}
-            contentFit="contain"
-            accessible={false}
-            style={[{ width: size * 0.8, height: size * 0.8 }, styles.badgeArtLocked]}
-          />
-        ) : legend ? (
-          <Image
-            source={on ? legend.on : legend.off}
-            contentFit="contain"
-            accessible={false}
-            style={{ width: size, height: size, opacity: on ? 1 : 0.5 }}
-          />
-        ) : ACHIEVEMENT_BADGE[a.category] ? (
-          // one badge per category; a locked achievement shows the same badge in grayscale
-          <Image
-            source={
-              on
-                ? ACHIEVEMENT_BADGE[a.category]
-                : (ACHIEVEMENT_BADGE_LOCKED[a.category] ?? ACHIEVEMENT_BADGE[a.category])
-            }
-            style={[{ width: size * 0.86, height: size * 0.86 }, !on && styles.badgeArtLocked]}
-            contentFit="contain"
-            accessible={false}
-          />
-        ) : (
-          <Image
-            source={on ? ACHIEVEMENT_BADGE.KNOWLEDGE : ACHIEVEMENT_BADGE_LOCKED.KNOWLEDGE}
-            contentFit="contain"
-            accessible={false}
-            style={[{ width: size * 0.8, height: size * 0.8 }, !on && styles.badgeArtLocked]}
-          />
-        )}
-      </View>
+      <AchievementBadge a={a} size={size} locked={!on} secret={a.hidden && !on} />
       {bare ? null : (
         <Text style={[styles.badgeTitle, !on && { color: palette.inkSoft }]} numberOfLines={2}>
           {title}
@@ -487,10 +437,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     boardNote: { color: ink.gold, fontSize: font.small, fontWeight: '700' },
     badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
-    badge: { flex: 1, alignItems: 'center', gap: 4 },
-    badgeDisc: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
-    badgeOff: { borderWidth: 0, backgroundColor: 'transparent', borderStyle: 'dashed' },
-    badgeArtLocked: { opacity: 0.6 },
+    badge: { flex: 1, alignItems: 'center', gap: 8 },
     badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },

@@ -22,7 +22,7 @@
 | 5   | 在測試庫試跑遷移 0027–0035                | 1、2 之後                | 免費（Supabase Free）           |
 | 6   | Cloudflare 流量保護（與 Songla 共用額度） | 開放測試之前             | 免費方案內的規則與通知          |
 | 7   | 決定 Bundle ID、邀請網域、隱私與條款網址  | 建置正式版之前           | 網域費用依你的註冊商            |
-| 8   | AdMob、RevenueCat、兩家商店的帳號與商品   | 封閉測試之前             | Apple 年費、Google 一次性註冊費 |
+| 8   | AdMob、兩家商店的帳號與商品               | 封閉測試之前             | Apple 年費、Google 一次性註冊費 |
 | 9   | Google、Facebook、Apple 登入憑證          | 封閉測試之前             | 免費                            |
 | 10  | 核准 `frame-geo-neon-corgi` 素材與權利    | 開賣首儲包之前           | 免費                            |
 | 11  | 兩部實機測試                              | 8、9 完成後              | 免費（沙盒，不實際扣款）        |
@@ -96,13 +96,13 @@
 - **風險**：Bundle ID 上架後不能改。法律文件內容由你負責。
 - **費用**：網域依你的註冊商；其他免費。
 
-### 8. AdMob、RevenueCat、兩家商店的帳號與商品
+### 8. AdMob、兩家商店的帳號與商品
 
-- **步驟**：照 [STORE_LAUNCH_PREP.md](STORE_LAUNCH_PREP.md) 第 2 節與 [ADS_AND_IAP_INTEGRATION_STATUS.md](ADS_AND_IAP_INTEGRATION_STATUS.md)：建立 AdMob App 與獎勵廣告單元並設定伺服器驗證回呼；建立 RevenueCat 專案與 webhook 密鑰；在兩家商店建立 7 個商品（首儲包為消耗型，月卡在 Apple 是非續訂型訂閱），價格與 CMS 一致。密鑰放進 Cloudflare Secrets，不要貼到聊天。
+- **步驟**：照 [STORE_LAUNCH_PREP.md](STORE_LAUNCH_PREP.md) 第 2 節與 [ADS_AND_IAP_INTEGRATION_STATUS.md](ADS_AND_IAP_INTEGRATION_STATUS.md)：建立 AdMob App 與獎勵廣告單元並設定伺服器驗證回呼；照 [STORE_PURCHASE_SETUP.md](STORE_PURCHASE_SETUP.md) 設定兩家商店的金鑰與通知；在兩家商店建立 13 個商品（首儲包為消耗型，月卡在 Apple 是非續訂型訂閱），價格與 CMS 一致。密鑰放進 Cloudflare Secrets，不要貼到聊天。
 - **預期結果**：CMS 的商品、商店商品 ID 與價格三方一致；App 顯示商品而不是「尚未開放」。
 - **驗證**：用沙盒帳號在 11 驗證。
 - **風險**：價格或商品 ID 不一致時，伺服器會拒絕發放（設計如此），玩家會看到購買失敗。
-- **費用**：Apple Developer 年費、Google Play 一次性註冊費（以官方頁面為準）；AdMob、RevenueCat 起始方案免費。
+- **費用**：Apple Developer 年費、Google Play 一次性註冊費（以官方頁面為準）；AdMob 免費。
 
 ### 9. Google、Facebook、Apple 登入憑證
 
@@ -190,7 +190,7 @@
 - [ ] 用兩部實機測 iOS 和 Android 的訪客綁定、登入、跨日、斷線重連、好友房、排位、題目切換、重送與超時。核對 D1–D5，尤其退款後首儲資格與好友房有效局。另依 [ADR 0009](adr/0009-rtt-fairness-gate.md) 處理 600 ms 公平性門檻。在決策前保留原本標準。
 - [ ] 逐頁檢查深淺色熱切換、大字體、小螢幕、減少動態效果、語音輔助、倒數與連對。驗證四種成績圖卡都能透過分享選單開啟，沒有玩家資訊或房號。檢查失敗時的文字分享。
 - [ ] 依 [廣告與內購設定](ADS_AND_IAP_INTEGRATION_STATUS.md) 建置原生測試版。只用測試裝置與沙盒。驗證拒絕同意、取消、無填充、逾時、重放、跨玩家、錯誤單元、月卡免廣告和延遲回呼。禁止只憑裝置事件發獎。
-- [ ] 兩家商店、RevenueCat、CMS 對齊七項商品及平台價格。建立並核對 frame-geo-neon-corgi 的素材權利及發放。測購買、取消、重送、延遲入帳、退款、重開 App 與訪客禁購。未通過前維持關閉。
+- [ ] 兩家商店、CMS 對齊 13 項商品及平台價格。建立並核對 frame-geo-neon-corgi 的素材權利及發放。測購買、取消、重送、延遲入帳、退款、重開 App 與訪客禁購。未通過前維持關閉。
 - [ ] 量測測試環境下的實際延遲、冷啟動、快取未命中、尖峰併發、資料庫流量和費用。每題數字不包含建局。保留 15 個靜態設定缺口的逐項追蹤。
 
 ### 上線前

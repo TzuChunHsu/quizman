@@ -8,7 +8,6 @@ SUPABASE_JWT_SECRET=local-dev-hs256-secret-at-least-32-chars!!
 PUBLISH_SIGNING_SECRET=local-publish-secret
 SERVICE_SIGNING_SECRET=local-service-secret
 TICKET_SECRET=local-ticket-secret
-REVENUECAT_WEBHOOK_AUTH=local-revenuecat-auth
 MEDIA_SIGNING_SECRET=local-media-secret
 PUBLIC_API_URL=http://127.0.0.1:8787
 REALTIME_PUBLIC_URL=ws://127.0.0.1:8788

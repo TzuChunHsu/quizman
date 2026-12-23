@@ -5,6 +5,7 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ARENA_MAIN } from '../lib/battle-art';
+import { CLUB_BADGE } from '../lib/badge-art';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import { cue } from '../lib/feedback';
 import { gemsNow, passTotal, type GemPackRow, type StoreItem } from '../lib/store.logic';
@@ -189,7 +190,10 @@ export function ClubPassCard({
       <Stage row={row} tone="club" />
       <Text style={[s.flag, { backgroundColor: t.flag, color: t.flagText }]}>{x.passDays} 天</Text>
       <View style={s.body}>
-        <Text style={s.name}>{x.label}</Text>
+        <View style={s.crestRow}>
+          <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
+          <Text style={s.name}>{x.label}</Text>
+        </View>
         {x.note ? <Text style={s.note}>{x.note}</Text> : null}
         <View style={s.split}>
           <View style={s.half}>
@@ -298,6 +302,8 @@ const s = StyleSheet.create({
   card: { borderRadius: 24, borderWidth: 3, overflow: 'hidden' },
   stage: { height: 156, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   burst: { position: 'absolute', width: 300, height: 300, top: -70, opacity: 0.55 },
+  crestRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  crest: { width: 38, height: 38 },
   clubGlow: { position: 'absolute', width: 210, height: 210, left: -32, top: 14, opacity: 0.9 },
   pets: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginBottom: 6 },
   cover: { width: 176, height: 184 },

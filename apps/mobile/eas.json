@@ -27,12 +27,6 @@
       "env": { "QUIZMAN_STORE_BUILD": "1" },
       "environment": "production",
       "autoIncrement": true
-    },
-    "native-iap": {
-      "distribution": "store",
-      "env": { "QUIZMAN_STORE_BUILD": "1", "QUIZMAN_NATIVE_IAP": "1" },
-      "environment": "production",
-      "autoIncrement": true
     }
   }
 }

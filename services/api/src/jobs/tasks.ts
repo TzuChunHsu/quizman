@@ -8,6 +8,7 @@ import {
   reconcileHeld,
   reconcileHeldDue,
   sweepNotificationHistory,
+  sweepVoidedPurchases,
   type IapJobDeps,
 } from './iap-reconcile';
 import type { Sql, TxSql } from '@ka/db';
@@ -478,15 +479,15 @@ export async function runScheduled(
     // friends and referrals (migration 0059): retention, code backfill while either
     // feature is on, and the bounded referral qualification pass
     ['social', () => socialTick(sql, now)],
-    // IAP-06: held native purchases every 5 minutes, Apple's notification history hourly (iap-reconcile.ts)
+    // IAP-06: held native purchases every 5 minutes, Apple's notification history and Google's voided purchases hourly (iap-reconcile.ts)
     ...(opts.iap && reconcileHeldDue(now)
       ? ([['iapReconcile', () => reconcileHeld(sql, opts.iap!, now, log)]] as [string, () => Promise<unknown>][])
       : []),
     ...(opts.iap && historyDue(now)
-      ? ([['iapHistory', () => sweepNotificationHistory(sql, opts.iap!, now, log)]] as [
-          string,
-          () => Promise<unknown>,
-        ][])
+      ? ([
+          ['iapHistory', () => sweepNotificationHistory(sql, opts.iap!, now, log)],
+          ['iapVoided', () => sweepVoidedPurchases(sql, opts.iap!, now, log)],
+        ] as [string, () => Promise<unknown>][])
       : []),
     // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
     ...(analyticsDue(now)

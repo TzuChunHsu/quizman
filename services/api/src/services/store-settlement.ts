@@ -1,7 +1,7 @@
 /**
  * Provider-neutral store settlement (ADR 0031, task IAP-02). The only code that grants or reverses a store purchase.
  *
- * Every provider adapter (RevenueCat webhooks in ./iap.ts, the Apple native path in ./iap-apple.ts) parses and
+ * Every store adapter (App Store in ./iap-apple.ts, Google Play in ./iap-google.ts, both through ./iap-ledger.ts) parses and
  * verifies its own input, then calls {@link settlePurchase} or {@link settleRefund} inside a database transaction.
  * The rules live here once:
  * - Gems come from the append-only SKU history; old purchases keep their mapping when a release changes prices.

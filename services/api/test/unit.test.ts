@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { syntheticManifest } from '../src/dev/synthetic';
 import { ConfigError, depsFromEnv } from '../src/env';
 import { webpInfo } from '../src/lib/webp';
-import { verifyWebhookAuth } from '../src/services/iap';
 import { validateRoomSettings } from '../src/services/matches';
 import { validateNickname } from '../src/services/profiles';
 import { isPlaceholderContent, questionContentHash, validateManifest } from '../src/services/releases';
@@ -17,7 +16,6 @@ const base = {
   PUBLISH_SIGNING_SECRET: 'a',
   SERVICE_SIGNING_SECRET: 'b',
   TICKET_SECRET: 'c',
-  REVENUECAT_WEBHOOK_AUTH: 'd',
 };
 
 describe('nickname', () => {
@@ -55,14 +53,6 @@ describe('room settings (config.room)', () => {
   });
 });
 
-describe('webhook auth', () => {
-  it('constant-time compares the shared header', async () => {
-    expect(await verifyWebhookAuth('Bearer x', 'Bearer x')).toBe(true);
-    expect(await verifyWebhookAuth('Bearer y', 'Bearer x')).toBe(false);
-    expect(await verifyWebhookAuth(undefined, 'Bearer x')).toBe(false);
-  });
-});
-
 describe('environment guards', () => {
   it('production refuses HS256 test auth, short secrets and sandbox store events', () => {
     expect(() => depsFromEnv({ ...base, ENVIRONMENT: 'production', SUPABASE_JWT_SECRET: 's' })).toThrow(ConfigError);
@@ -78,7 +68,6 @@ describe('environment guards', () => {
         PUBLISH_SIGNING_SECRET: long,
         SERVICE_SIGNING_SECRET: long,
         TICKET_SECRET: long,
-        REVENUECAT_WEBHOOK_AUTH: long,
       }),
     ).toThrow(/PRODUCTION store/);
   });
@@ -103,7 +92,6 @@ describe('environment guards', () => {
       PUBLISH_SIGNING_SECRET: long,
       SERVICE_SIGNING_SECRET: long,
       TICKET_SECRET: long,
-      REVENUECAT_WEBHOOK_AUTH: long,
     });
     expect(s.poolGate).toBe('enforce');
     void d.sql.end();

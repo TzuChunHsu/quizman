@@ -2958,19 +2958,6 @@
       "help": "真錢儲值開關（App Store／Google Play 的汪鑽與禮包）。關閉後只停止新的儲值，造型館用柯基幣或汪鑽購買不受影響。商城總開關（flags.purchases）也必須開啟才會開放儲值。已付款的交易仍會照常入帳、退款仍會處理。"
     },
     {
-      "key": "shop.iap.provider",
-      "group": "shop",
-      "groupLabel": "商城報價",
-      "highRisk": true,
-      "kind": "enum",
-      "choices": [
-        "revenuecat",
-        "native"
-      ],
-      "default": "revenuecat",
-      "help": "儲值的付款通道。revenuecat：目前使用中的通道。native：自建的 App Store／Google Play 驗證，尚未完成，發布時會被擋下，選了也不會開放儲值。切換通道不會重複發放已購買的內容。"
-    },
-    {
       "key": "shop.clubPass.dailyGems",
       "group": "shop",
       "groupLabel": "商城報價",

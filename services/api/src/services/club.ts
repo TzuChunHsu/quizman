@@ -1,8 +1,8 @@
 /**
  * QuizMan 俱樂部月卡 (club pass), 每週補給 (weekly supply) and 每日場次獎勵 (daily plays), 2026Q4 economy rework.
  *
- * Club pass: NT$120 store product, 30 days, does NOT auto-renew. Bought through the store only (RevenueCat → iap.ts
- * calls grantClubPass); a second purchase extends from the current end. While active: 12 汪鑽 a day (claimed), 靈感
+ * Club pass: store product, 30 days, does NOT auto-renew. Bought through the store only (store-settlement.ts
+ * calls grantClubPass); a second purchase extends from the current end. While active: 汪鑽 and 柯基幣 every day (claimed), 靈感
  * natural cap +5 (credits.effectivePolicy), 3 ad-free tickets a day (ads.ts), and a club badge from the pass status.
  *
  * Every grant writes a unique ledger source, so a retried request never pays twice.

@@ -4,24 +4,20 @@ import { Image } from 'expo-image';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { ACHIEVEMENT_BADGE } from '../lib/brand-art';
-import { legendBadges } from '../lib/legend-badges';
 import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
+import { AchievementBadge } from './AchievementBadge';
 import { useGameplayReduceMotion } from './play-feedback';
 import { LevelUpMoment } from './level-up';
 import { useSession } from '../state/session';
 import { ResultAction } from './ResultActions';
 
-function authoredArt(a: AchievementView): number | undefined {
-  if (Object.prototype.hasOwnProperty.call(legendBadges, a.id)) return legendBadges[a.id]?.on;
-  if (Object.prototype.hasOwnProperty.call(ACHIEVEMENT_BADGE, a.category)) return ACHIEVEMENT_BADGE[a.category];
-  return undefined;
-}
+/** Several at once: the hardest one takes the stage. */
+const RANK = ['common', 'rare', 'epic', 'legendary'];
 
 /** The badge's own pixels are the first thing shown; reveal the decorative surround only after display. */
-function UnlockStage({ source }: { source?: number }) {
+function UnlockStage({ a }: { a: AchievementView }) {
   const [displayed, setDisplayed] = useState(false);
   return (
     <View style={styles.stage}>
@@ -33,15 +29,7 @@ function UnlockStage({ source }: { source?: number }) {
           accessible={false}
         />
       )}
-      {source !== undefined && (
-        <Image
-          source={source}
-          style={styles.badge}
-          onDisplay={() => setDisplayed(true)}
-          contentFit="contain"
-          accessible={false}
-        />
-      )}
+      <AchievementBadge a={a} size={112} onDisplay={() => setDisplayed(true)} />
     </View>
   );
 }
@@ -59,10 +47,13 @@ export function Celebration({ ids }: { ids: string[] }) {
     enabled: !closed && achievements.length > 0,
   });
   const unlocked = data.data?.achievements.filter((a) => achievements.includes(a.id) && a.state === 'UNLOCKED') ?? [];
-  const art = unlocked.map(authoredArt).find((source) => source !== undefined);
+  const best = unlocked.reduce<AchievementView | undefined>(
+    (top, a) => (!top || RANK.indexOf(a.rarity) > RANK.indexOf(top.rarity) ? a : top),
+    undefined,
+  );
   const close = () => setClosed(true);
   if (closed || !ids.length) return <LevelUpMoment user={user} />;
-  if (achievements.length > 0 && !art && data.isFetching) return null;
+  if (achievements.length > 0 && !best && data.isFetching) return null;
   return (
     <Modal transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
       <View style={styles.scrim}>
@@ -75,7 +66,7 @@ export function Celebration({ ids }: { ids: string[] }) {
           <Text accessibilityRole="header" style={styles.title}>
             {achievements.length ? '解鎖成就' : '達成里程碑'}
           </Text>
-          {art !== undefined && <UnlockStage key={art} source={art} />}
+          {best && <UnlockStage key={best.id} a={best} />}
           {unlocked.length > 0 && <Text style={styles.label}>{unlocked.map((a) => a.title).join('、')}</Text>}
           {ids.length > achievements.length && (
             <Text style={styles.label}>達成 {ids.length - achievements.length} 個里程碑</Text>
@@ -119,7 +110,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     overflow: 'hidden',
   },
-  badge: { width: 104, height: 104 },
   level: {
     color: stageChrome.ink,
     fontWeight: '800',

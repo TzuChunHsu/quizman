@@ -33,7 +33,7 @@ Write-DevEnv 'api.env' @{
     DATABASE_URL = "postgres://ka_api:$($s.gameApiPassword)@$db"; JWT_ISSUER = "$api/auth/v1"
     SUPABASE_JWT_SECRET = $s.jwtSecret; PUBLISH_SIGNING_SECRET = $s.publishSecret
     SERVICE_SIGNING_SECRET = $s.serviceSecret; TICKET_SECRET = $s.ticketSecret
-    REVENUECAT_WEBHOOK_AUTH = $s.webhookSecret; MEDIA_SIGNING_SECRET = $s.mediaSecret
+    MEDIA_SIGNING_SECRET = $s.mediaSecret
     PUBLIC_API_URL = "http://$($deviceHost):$($s.apiPort)"
     DEV_MEDIA_DIR = $mediaDir; DEV_COSMETIC_DIR = $cosmeticDir
     REALTIME_PUBLIC_URL = "ws://$($deviceHost):$($s.realtimePort)"

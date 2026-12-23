@@ -1,4 +1,4 @@
-"""Prepares one tug-of-war animal for the app (docs/ART_REQUESTS.md, part D).
+"""Prepares one tug-of-war animal for the app.
 
     python3 tools/cosmetics/tug_sprite.py <sprite.png|webp> <out-dir> <name>
 

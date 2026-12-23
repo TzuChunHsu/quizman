@@ -69,3 +69,55 @@ export function checkSurvivalDraft(row, previous) {
     if (keys.has(norm(r.value))) throw Error('答案與排除清單衝突');
   return row;
 }
+
+/**
+ * A zip of category files (`<id>.json`, content/category-bank/FORMAT.md) as the next draft revision of each category.
+ * `latest` maps a category id to its newest saved row. A category whose answers and rules did not change is left alone.
+ * Whatever a file claims about review or publication is dropped: an import is always an unreviewed draft.
+ */
+export function survivalPackRows(files, latest) {
+  const rows = [];
+  const problems = [];
+  let same = 0;
+  for (const [name, bytes] of files) {
+    let bank;
+    try {
+      bank = JSON.parse(bytes.toString('utf8'));
+    } catch {
+      problems.push(`${name}：不是可以讀的 JSON`);
+      continue;
+    }
+    const previous = latest.get(bank.id);
+    bank = {
+      ...bank,
+      review: { status: 'UNREVIEWED', reviewer: null, reviewedAt: null },
+      publishStatus: 'DRAFT',
+      enabled: false,
+      version: (previous?.bank.version ?? 0) + 1,
+    };
+    if (previous && content(previous.bank) === content(bank)) {
+      same++;
+      continue;
+    }
+    const revision = (previous?.revision ?? 0) + 1;
+    const highest = Math.max(0, ...(bank.answers ?? []).map((a) => Number(String(a.id).split('.')[1]) || 0));
+    const row = {
+      stamp: `${bank.id}:${revision}`,
+      slug: bank.id,
+      name: bank.nameZhTW,
+      revision,
+      total: bank.answers?.length ?? 0,
+      bank,
+      sequence: Math.max(previous?.sequence ?? 0, highest),
+    };
+    try {
+      rows.push(checkSurvivalDraft(row, previous));
+    } catch (e) {
+      problems.push(`${name}：${e.message}`);
+    }
+  }
+  return { rows, problems, same };
+}
+
+const content = (b) =>
+  JSON.stringify([b.nameZhTW, b.boundaryZhTW, b.difficulty, b.answers, b.confusables ?? [], b.banned ?? []]);

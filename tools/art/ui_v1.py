@@ -49,9 +49,6 @@ for state in ('locked', 'ready', 'opened'):
 for name, short in (('icon_wallet_corgi_coin', 'coin'), ('icon_wallet_woof_diamond', 'gem')):
     for px in (128, 48):
         CORGI[f'{name}@{px}'] = (f'ui/wallet/{short}-{px}.webp', px)
-ACHIEVEMENTS = ['newcomer', 'knowledge', 'classic', 'topic', 'ranked', 'social', 'growth', 'collection']
-for cat in ACHIEVEMENTS:
-    CORGI[f'ach_cat_{cat}'] = (f'ui/achievement/{cat}.webp', 256)
 
 
 def index(root: pathlib.Path):
@@ -92,9 +89,6 @@ def main() -> int:
         out = OUT / dest
         out.parent.mkdir(parents=True, exist_ok=True)
         im.save(out, 'WEBP', quality=90, method=6)
-        if dest.startswith('ui/achievement/'):
-            gray = Image.merge('RGBA', (*[im.convert('L')] * 3, im.getchannel('A')))
-            gray.save(out.with_name(out.stem + '-locked.webp'), 'WEBP', quality=90, method=6)
     for p in problems:
         print(p)
     print(f'{len(CORGI) - sum(p.startswith("missing") for p in problems)} of {len(CORGI)} assets bundled')

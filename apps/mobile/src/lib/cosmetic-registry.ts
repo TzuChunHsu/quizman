@@ -282,7 +282,6 @@ export const COSMETIC_TYPE_DATA = {
         width: 256,
         height: 256,
         derive: 'resize',
-        lossless: true,
         budget: {
           targetBytes: 10000,
           warnBytes: 15000,
@@ -295,7 +294,6 @@ export const COSMETIC_TYPE_DATA = {
         width: 512,
         height: 512,
         derive: 'resize',
-        lossless: true,
         budget: {
           targetBytes: 40000,
           warnBytes: 60000,
@@ -311,7 +309,6 @@ export const COSMETIC_TYPE_DATA = {
         width: 128,
         height: 128,
         derive: 'resize',
-        lossless: true,
         budget: {
           targetBytes: 10000,
           warnBytes: 15000,
@@ -324,7 +321,6 @@ export const COSMETIC_TYPE_DATA = {
         width: 512,
         height: 512,
         derive: 'resize',
-        lossless: true,
         budget: {
           targetBytes: 40000,
           warnBytes: 60000,

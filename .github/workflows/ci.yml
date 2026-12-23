@@ -137,8 +137,6 @@ jobs:
           EXPO_OFFLINE: '1'
       - run: npx tsc --noEmit
       - run: npx vitest run
-      - name: Native StoreKit stays out of every build but the native-iap profile (ADR 0032)
-        run: node --test scripts/native-iap-linking.test.mjs
 
   security:
     runs-on: ubuntu-24.04

@@ -12,7 +12,8 @@ import { AppStoreServerApiError } from '../src/services/apple/server-api';
 import type { AppleEnvironment, AppleVerifier, AppleVerifyOutcome } from '../src/services/apple/verifier';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { backoffMs, reconcileHeld, sweepNotificationHistory, type IapJobDeps } from '../src/jobs/iap-reconcile';
-import { checkAppTransaction, createPurchaseIntent, recordAppleTransaction } from '../src/services/iap-apple';
+import { checkAppTransaction, recordAppleTransaction } from '../src/services/iap-apple';
+import { createPurchaseIntent } from '../src/services/iap-ledger';
 import { handleAppleNotification } from '../src/services/iap-notifications';
 import { SECRETS, call, idemKey, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
@@ -54,7 +55,7 @@ beforeAll(async () => {
       appleSandboxVerifier: sandbox,
     },
   });
-  const config = { ...TEST_CONFIG_LAYER, shop: { iap: { enabled: true, provider: 'revenuecat' } } };
+  const config = { ...TEST_CONFIG_LAYER, shop: { iap: { enabled: true } } };
   await publishSynthetic(h, { releaseId: RELEASE, seq: 1, config: config as never });
   await h.admin`INSERT INTO ops.staff (user_id, role) VALUES (${owner}, 'OWNER'), (${ops}, 'OPS')`;
 }, 60_000);
@@ -281,11 +282,6 @@ describe('IAP-03 AppTransaction check', () => {
     await expect(checkAppTransaction(h.api, v, fake({ verdict: 'REJECTED' }), a.id)).rejects.toMatchObject({
       code: 'SIGNATURE_INVALID',
     });
-    const res = await call(h, 'POST', '/v1/iap/app-transaction', {
-      token: a.tok,
-      body: { signedAppTransaction: signed },
-    });
-    expect(res.body.error?.code).toBe('FEATURE_UNAVAILABLE'); // provider is RevenueCat
   });
 });
 

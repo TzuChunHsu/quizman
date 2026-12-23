@@ -1,6 +1,6 @@
 /**
  * Paid cosmetics planned after launch (Owner 2026-12-22: more products, with an art list). Each row is a CMS draft with
- * its launch price, and cannot go on sale before its art version is approved (docs/ART_REQUESTS.md, part C).
+ * its launch price, and cannot go on sale before its art version is approved.
  */
 export type PlannedType =
   | 'tug_pet'

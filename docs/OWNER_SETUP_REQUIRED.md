@@ -172,13 +172,12 @@ Workers & Pages → **Create** → **Start with Hello World** → Worker name �
 
 `quizman-api`：
 
-| 名稱                      | 值                                                              |
-| ------------------------- | --------------------------------------------------------------- |
-| `PUBLISH_SIGNING_SECRET`  | 新的隨機值（CMS 的 `KA_PUBLISH_SIGNING_SECRET` 要與它相同）     |
-| `SERVICE_SIGNING_SECRET`  | 新的隨機值（realtime 要與它相同）                               |
-| `TICKET_SECRET`           | 新的隨機值（realtime 要與它相同）                               |
-| `REVENUECAT_WEBHOOK_AUTH` | 新的隨機值（之後 RevenueCat webhook 的 Authorization 填同一個） |
-| `MEDIA_SIGNING_SECRET`    | 新的隨機值                                                      |
+| 名稱                     | 值                                                          |
+| ------------------------ | ----------------------------------------------------------- |
+| `PUBLISH_SIGNING_SECRET` | 新的隨機值（CMS 的 `KA_PUBLISH_SIGNING_SECRET` 要與它相同） |
+| `SERVICE_SIGNING_SECRET` | 新的隨機值（realtime 要與它相同）                           |
+| `TICKET_SECRET`          | 新的隨機值（realtime 要與它相同）                           |
+| `MEDIA_SIGNING_SECRET`   | 新的隨機值                                                  |
 
 `quizman-realtime`：`SERVICE_SIGNING_SECRET`、`TICKET_SECRET`，**與 API 的相同**。
 
@@ -532,7 +531,7 @@ R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、
 | 2   | Supabase                                    | 登入、遊戲資料庫                                                             | `quizman-staging`、`quizman-cms` 已建立 | —                  |
 | 3   | Cloudflare                                  | API、即時對戰、邀請頁、媒體、CMS                                             | B1–B5 已完成；C 待做                    | —                  |
 | 4   | Directus 授權                               | Directus 12 沒有金鑰時只允許 25 個資料表、3 個使用者，且不允許限制欄位的權限 | 申請 Open Innovation Grant（C0）        | CMS 第一次啟動     |
-| 5   | RevenueCat                                  | App 內購與退款 webhook                                                       | 未見證據                                | IAP sandbox 測試   |
+| 5   | 兩家商店的購買驗證                          | App 內購與退款通知                                                           | 照 STORE_PURCHASE_SETUP.md              | IAP sandbox 測試   |
 | 6   | Apple Developer Program + App Store Connect | iOS 建置、內購、Sign in with Apple、Universal Links                          | 未見證據                                | iOS 實機、上架     |
 | 7   | Google Play Console                         | Android 上架、內購、App Links                                                | 未見證據                                | Android 上架       |
 | 8   | Expo EAS                                    | 雲端建置 App                                                                 | D 部分待做                              | 實機測試           |
@@ -542,12 +541,9 @@ R2 → **Create bucket** → 名稱 `quizman-backups`、Location Asia-Pacific、
 | 12  | 監控、客服信箱、條款與隱私頁                | 錯誤追蹤、客服、刪帳                                                         | 未見證據                                | Beta 前            |
 | 13  | 實機、測試者、題庫審核、合法素材            | 實機測試與正式題庫                                                           | 未見證據                                | 實機、正式題庫     |
 
-### RevenueCat
+### 儲值
 
-1. 建立專案，連接 App Store Connect 與 Google Play；依 `docs/ECONOMY.md` 建立商品（價格需 Owner 核准）。
-2. Webhook 指向 `https://quizman-api.xuzijun0201.workers.dev/webhooks/revenuecat`，Authorization 填 B3 的
-   `REVENUECAT_WEBHOOK_AUTH`。
-3. App 的公開 SDK key：`EXPO_PUBLIC_RC_APPLE_KEY`、`EXPO_PUBLIC_RC_GOOGLE_KEY`（加到 D 的 preview 環境）。
+照 [STORE_PURCHASE_SETUP.md](STORE_PURCHASE_SETUP.md)。
 
 ### Apple、Google
 

@@ -140,14 +140,12 @@ test('全部上架 gives the imported rows their names and new prices, and leave
   assert.equal(by['frame-old'], undefined);
 });
 
-test('the bundled art list names every animal the app ships, except the cats that wait for a redraw', () => {
-  const src = readFileSync(
-    new URL('../../../../../packages/shared/src/cosmetics/tug-pets.ts', import.meta.url),
-    'utf8',
-  );
-  const pets = [...src.matchAll(/\['([\w-]+)', '/g)].map((m) => `tug_pet-${m[1]}`);
+test('the bundled art list names every animal the app ships', () => {
+  const read = (f) => readFileSync(new URL(`../../../../../packages/shared/src/${f}`, import.meta.url), 'utf8');
+  const pets = [...read('cosmetics/tug-pets.ts').matchAll(/\['([\w-]+)', '/g)].map((m) => m[1]);
+  const planned = [...read('planned-items.ts').matchAll(/\['tug-pet-([\w-]+)', '/g)].map((m) => m[1]);
   assert.deepEqual(
     BUNDLED_ART.filter((a) => a.startsWith('tug_pet-')),
-    pets.filter((a) => !/cat-(tuxedo|ragdoll|siamese|sphynx)$/.test(a)),
+    [...pets, ...planned].map((k) => `tug_pet-${k}`),
   );
 });

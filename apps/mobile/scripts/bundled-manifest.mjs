@@ -17,13 +17,15 @@ export const ORIGINS = {
   icons: 'Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r5: 'Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r6: 'Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)',
+  badges:
+    'Owner-provided round 6 production art: achievement frames, emblems, shine and the club crest, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r4: 'Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21',
   audio: 'Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)',
   brand: 'QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)',
   'cosmetics-default': 'Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)',
   feedback: 'QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)',
   battle:
-    'QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22); 26 tug-of-war animals, grounds, ribbon and dust from the batch 6 Drive delivery (2026-12-22)',
+    'QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22); 34 tug-of-war animals, grounds, ribbon and dust from the batch 6 and round 6 Drive deliveries (2026-12-22)',
   loading:
     'QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)',
   stage:

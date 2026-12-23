@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: mobile app, API Worker, realtime DOs, game DB, Directus CMS, invite Worker, RevenueCat webhook. Method: list
+Scope: mobile app, API Worker, realtime DOs, game DB, Directus CMS, invite Worker, store webhooks. Method: list
 assets and trust boundaries, then each threat with its control and the test that proves it. Status column:
 **tested** = automated test in this repo; **designed** = implemented but proof needs a deployed environment or a human.
 
@@ -14,7 +14,7 @@ player PII (auth identity, nickname, reports); admin powers; signing secrets; co
 1. App ↔ API / realtime (the internet; the client is untrusted).
 2. Realtime DO ↔ API (service HMAC key).
 3. CMS ↔ API (publish HMAC key; the CMS has no DB access).
-4. RevenueCat ↔ API (webhook auth header).
+4. App Store and Google Play ↔ API (Apple-signed payloads; Google-signed push tokens, and every purchase read back from Google).
 5. API ↔ DB (`ka_api` role; RLS for Supabase client roles).
 
 ## Threats and controls
@@ -37,7 +37,7 @@ player PII (auth identity, nickname, reports); admin powers; signing secrets; co
 | 14  | WS abuse (oversized frames, spam, emote flood)              | 8 KiB limit and strict schemas in `room-do.ts`; emote cooldown and cap                                                                                                                                                        | emote rules tested (`room-core.test`); frame-size check not yet tested (needs a DO test harness)                      |
 | 15  | Rating manipulation (win trading, rematch farming)          | Rematch reward limit, matchmaking avoids immediate rematch, valid-answer ratio                                                                                                                                                | tested in part (`matchmaker-core.test`); abuse analytics designed                                                     |
 | 16  | Predictable randomness                                      | Web Crypto + rejection sampling; `Math.random` not used in formal logic                                                                                                                                                       | tested (`topic-xp.test` covers the CSPRNG helpers); code review                                                       |
-| 17  | Secrets in repo or app bundle                               | gitleaks in CI; only the Supabase anon key and RevenueCat public keys in the app                                                                                                                                              | tested (CI job, local scan clean)                                                                                     |
+| 17  | Secrets in repo or app bundle                               | gitleaks in CI; only the Supabase anon key in the app                                                                                                                                                                         | tested (CI job, local scan clean)                                                                                     |
 | 18  | Vulnerable dependencies                                     | OSV-Scanner in CI, pinned versions, Dependabot                                                                                                                                                                                | tested (scan clean except 2 accepted build-time issues)                                                               |
 | 19  | Text-matching bypass (homoglyphs, invisible characters)     | NFKC normalisation, invisible-character removal, explicit negatives                                                                                                                                                           | tested (`matcher.test`)                                                                                               |
 | 20  | Account deletion leaves PII in the CMS                      | TOMBSTONE projection; deletion job; de-identified ledgers kept                                                                                                                                                                | tested (`ops.db` projection/tombstone)                                                                                |

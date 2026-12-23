@@ -6,7 +6,6 @@ export const SMOKE_SECRETS = {
     PUBLISH_SIGNING_SECRET: secret('p'),
     SERVICE_SIGNING_SECRET: secret('s'),
     TICKET_SECRET: secret('t'),
-    REVENUECAT_WEBHOOK_AUTH: secret('r'),
     MEDIA_SIGNING_SECRET: secret('m'),
   },
   'services/realtime': { SERVICE_SIGNING_SECRET: secret('s'), TICKET_SECRET: secret('t') },

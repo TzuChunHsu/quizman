@@ -37,7 +37,7 @@ banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory ani
 pack frame and is not sold alone.
 
 Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 首儲大禮包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /
-600 / 1,250 / 2,700. They are sold only after the store, RevenueCat and `ka_store_skus` mappings are verified.
+600 / 1,250 / 2,700. They are sold only after both stores and `ka_store_skus` mappings are verified.
 
 ## Announcements (seeded as CMS drafts)
 

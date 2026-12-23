@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSurvivalDraft } from './survival-draft.js';
+import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
 import { draftRow, appendAnswers, nextAnswerId } from '../../ka-candidate-review/src/bank-core.js';
 const base = {
   schemaVersion: 1,
@@ -44,4 +44,22 @@ test('the approved export needs a saved human-reviewed draft and matches the pri
   assert.throws(() => approvedBank({ ...saved, license: 'TBD' }, 'ZJ', '2026-12-18'), /授權/);
   assert.throws(() => approvedBank({ ...sample, origin: 'HUMAN', license: 'CC0' }, 'ZJ', '2026-12-18'), /儲存/);
   assert.throws(() => approvedBank(saved, ' ', '2026-12-18'), /核准者/);
+});
+
+test('a pack stores every category as the next unreviewed draft and skips what did not change', () => {
+  const { bank } = draftRow(sample, 1);
+  const file = (b) => new Map([['fruit.json', Buffer.from(JSON.stringify(b))]]);
+  const claimed = { ...bank, enabled: true, publishStatus: 'PUBLISHED', review: { status: 'APPROVED', reviewer: 'x' } };
+  const first = survivalPackRows(file(claimed), new Map());
+  assert.deepEqual(first.problems, []);
+  assert.equal(first.rows[0].stamp, 'fruit:1');
+  assert.deepEqual([first.rows[0].bank.enabled, first.rows[0].bank.review.status], [false, 'UNREVIEWED']);
+  const latest = new Map([['fruit', first.rows[0]]]);
+  assert.deepEqual(survivalPackRows(file(claimed), latest), { rows: [], problems: [], same: 1 });
+  const more = { ...bank, answers: [...bank.answers, { id: 'fruit.0003', canonical: '芒果' }] };
+  const second = survivalPackRows(file(more), latest);
+  assert.deepEqual([second.rows[0].stamp, second.rows[0].bank.version], ['fruit:2', 2]);
+  const clash = { ...bank, answers: [...bank.answers, { id: 'fruit.0003', canonical: '菠蘿' }] };
+  assert.match(survivalPackRows(file(clash), new Map()).problems[0], /fruit\.json：答案重複/);
+  assert.match(survivalPackRows(new Map([['x.json', Buffer.from('{')]]), new Map()).problems[0], /x\.json/);
 });

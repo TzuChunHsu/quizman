@@ -108,16 +108,10 @@ import * as ads from '../services/ads';
 
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
-import {
-  acceptedEnvironments,
-  checkAppTransaction,
-  createPurchaseIntent,
-  nativePurchasesOpen,
-  settleAppleTransaction,
-  verifierFor,
-  verifyAppleTransaction,
-} from '../services/iap-apple';
-import { cosmeticPurchasesOpen, topUpsOpen } from '../services/iap-provider';
+import { acceptedEnvironments, checkAppTransaction, verifierFor, verifyAppleTransaction } from '../services/iap-apple';
+import { recordGooglePurchase } from '../services/iap-google';
+import { createPurchaseIntent, settleStoreTransaction } from '../services/iap-ledger';
+import { cosmeticPurchasesOpen, storeReady, topUpsOpen } from '../services/iap-provider';
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
 export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
@@ -1068,6 +1062,7 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
+    const platform = c.req.header('X-Client-Platform')?.toLowerCase() === 'android' ? 'play_store' : 'app_store';
     const skus =
       await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
     // 2026Q4 store page: mark the recommended pack and attach 破冰首儲包 / 月卡 extras; a sold-out starter pack is hidden
@@ -1129,12 +1124,8 @@ export function playerRoutes() {
                     WHERE release_id = ${active.releaseId} AND (starts_at IS NULL OR starts_at <= ${new Date(now)}) AND (ends_at IS NULL OR ends_at > ${new Date(now)})`
       : [];
     return ok(c, {
-      // store top-ups (儲值與禮包): also closed while the selected store provider is unavailable (ADR 0030)
-      purchasesEnabled: topUpsOpen(active.config),
-      // Which store path the app uses for top-ups (IAP-05). 'native' only when nativePurchasesOpen, which release
-      // validation keeps closed while NATIVE_IAP_AVAILABLE is false; the app falls back to closed when it lacks the
-      // native module. Never a price, balance or grant decision.
-      storeProvider: !topUpsOpen(active.config) ? null : nativePurchasesOpen(active.config) ? 'native' : 'revenuecat',
+      // store top-ups (儲值與禮包): open only where this deployment can verify the player's store (ADR 0040)
+      purchasesEnabled: topUpsOpen(active.config) && storeReady(d, platform),
       items:
         c.req.query('includeItems') === 'false'
           ? []
@@ -1145,39 +1136,19 @@ export function playerRoutes() {
     });
   });
 
-  // Read-only POST keeps store references out of request URLs and access logs. A foreign reference
-  // looks identical to a pending delivery. Only the authenticated webhook can change the status.
-  r.post('/shop/delivery', async (c) => {
-    const d = c.get('deps');
-    const input = await body(
-      c,
-      z.strictObject({
-        platform: z.enum(['app_store', 'play_store']),
-        transactionId: z.string().min(1).max(128),
-        productId: z.string().min(1).max(128),
-      }),
-    );
-    const userId = c.get('user').userId;
-    if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
-    await rateLimit(d.sql, userId, 'shop.delivery', 40, 60000, d.now());
-    const [row] = await d.sql`SELECT status FROM economy.store_transactions WHERE platform=${input.platform}
-      AND store_transaction_id=${input.transactionId} AND environment=${d.storeEnvironment}
-      AND user_id=${userId} AND product_id=${input.productId}`;
-    return ok(c, { status: row?.status ?? 'PENDING' });
-  });
-  // ---------------------------------------------------------------- native store purchases (ADR 0031)
-  // Closed in every deployed build: nativePurchasesOpen needs shop.iap.provider 'native', which release validation
-  // refuses while NATIVE_IAP_AVAILABLE is false. RevenueCat purchases never use these routes.
+  // ---------------------------------------------------------------- store purchases (ADR 0031, ADR 0040)
+  // A new purchase starts here, so this is where the shop switches apply. What was already paid is settled below
+  // whatever the switches say.
   r.post('/iap/intents', async (c) => {
     const d = c.get('deps');
     const req = await body(
       c,
-      z.strictObject({ platform: z.literal('app_store'), productId: z.string().min(1).max(128) }),
+      z.strictObject({ platform: z.enum(['app_store', 'play_store']), productId: z.string().min(1).max(128) }),
     );
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
-    if (!nativePurchasesOpen(active.config))
-      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    if (!topUpsOpen(active.config) || !storeReady(d, req.platform))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'store purchases are not available');
     if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
     const userId = c.get('user').userId;
     await rateLimit(d.sql, userId, 'iap.intent', 20, 60000, now);
@@ -1194,38 +1165,42 @@ export function playerRoutes() {
     }));
   });
 
-  // The app sends Apple's signed transaction after StoreKit reports success, and finishes the StoreKit transaction
-  // only after a definite answer (GRANTED, REFUNDED, REJECTED or OTHER_ACCOUNT). The grant is unique per store
-  // transaction, so a fresh Idempotency-Key per attempt is safe; a held (VERIFIED) answer can be retried later.
+  // The app sends the store's evidence after a purchase (Apple's signed transaction, Google's purchase token) and
+  // finishes the store transaction only after a definite answer (GRANTED, REFUNDED, REJECTED or OTHER_ACCOUNT). The
+  // grant is unique per store transaction, so a fresh Idempotency-Key per attempt is safe; a held (VERIFIED) or unpaid
+  // (PENDING) answer can be retried later.
   r.post('/iap/transactions', async (c) => {
     const d = c.get('deps');
     const req = await body(
       c,
-      z.strictObject({ platform: z.literal('app_store'), signedTransaction: z.string().min(1).max(16384) }),
+      z.discriminatedUnion('platform', [
+        z.strictObject({ platform: z.literal('app_store'), signedTransaction: z.string().min(1).max(16384) }),
+        z.strictObject({ platform: z.literal('play_store'), purchaseToken: z.string().min(1).max(4096) }),
+      ]),
     );
     const now = d.now();
-    const active = await loadActiveConfig(d.sql, now, { fresh: true });
-    const verifiers = { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null };
-    const verifier = verifierFor(verifiers, req.signedTransaction);
-    if (!nativePurchasesOpen(active.config) || !verifier)
-      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
+    if (!storeReady(d, req.platform)) throw new ApiError('FEATURE_UNAVAILABLE', 'store purchases are not available');
     if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'link before buying');
     const userId = c.get('user').userId;
     idempotencyKey(c);
     await rateLimit(d.sql, userId, 'iap.transaction', 30, 60000, now);
+    const settle = { callerUserId: userId, now, config, storeEnvironment: d.storeEnvironment };
+    if (req.platform === 'play_store')
+      return ok(
+        c,
+        (await recordGooglePurchase(d.sql, d.playApi!, req.purchaseToken, { ...settle, source: 'client' }, d.log)) ?? {
+          status: 'PENDING',
+        },
+      );
+    const verifiers = { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null };
     const verified = await verifyAppleTransaction(
-      verifier,
+      verifierFor(verifiers, req.signedTransaction)!,
       req.signedTransaction,
       acceptedEnvironments(d.storeEnvironment, verifiers),
     );
     return idem(c, 'iap.transaction', req, async (tx) => ({
-      body: await settleAppleTransaction(tx, verified, {
-        source: 'client',
-        callerUserId: userId,
-        now,
-        config: active.config,
-        storeEnvironment: d.storeEnvironment,
-      }),
+      body: await settleStoreTransaction(tx, verified, { ...settle, source: 'client' }),
     }));
   });
 
@@ -1235,11 +1210,9 @@ export function playerRoutes() {
     const d = c.get('deps');
     const req = await body(c, z.strictObject({ signedAppTransaction: z.string().min(1).max(16384) }));
     const now = d.now();
-    const active = await loadActiveConfig(d.sql, now, { fresh: true });
     const verifiers = { primary: d.appleVerifier ?? null, sandbox: d.appleSandboxVerifier ?? null };
     const verifier = verifierFor(verifiers, req.signedAppTransaction);
-    if (!nativePurchasesOpen(active.config) || !verifier?.verifyAppTransaction)
-      throw new ApiError('FEATURE_UNAVAILABLE', 'native store purchases are not available');
+    if (!verifier?.verifyAppTransaction) throw new ApiError('FEATURE_UNAVAILABLE', 'store purchases are not available');
     const userId = c.get('user').userId;
     await rateLimit(d.sql, userId, 'iap.app_transaction', 10, 60000, now);
     return ok(c, await checkAppTransaction(d.sql, verifier, req.signedAppTransaction, userId));

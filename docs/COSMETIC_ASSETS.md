@@ -32,6 +32,11 @@ follow the Owner's specification v2 (2026-12-17), so code comments that cite a s
    owner counts), items going on or off sale, total bytes, and items of types the app cannot draw yet (§10.4). A swap
    on an owned item makes the release high-risk (§10.4).
 
+**Many pictures at once:** open **題目匯入**, upload one zip in 「圖檔包或逛三園題庫包」 and save. The zip holds `manifest.json`
+(`{ rights_ref, items: [{ asset_id, type, name, source, extras?: [{ id, file }], render? }] }`) and the WebP or PNG masters
+it names. Every item becomes a draft version and is rendered by the queue; the same zip again adds nothing. When the queue is
+done, tick 「全部商品與玩法上架」: finished versions are approved and put on their shop items (`src/art-pack.js`).
+
 ## 4. Type registry
 
 One source of truth: `packages/shared/src/cosmetics/registry-data.ts`. It lists the 11 types, master sizes, the WebP

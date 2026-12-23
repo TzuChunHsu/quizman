@@ -82,7 +82,7 @@ api_up() {
       DATABASE_URL="postgres://ka_api:$(setting API_DB_PASSWORD)@127.0.0.1:$DB_PORT/knowledge_arena" \
       JWT_ISSUER="http://127.0.0.1:$API_PORT/auth/v1" SUPABASE_JWT_SECRET="$(setting JWT_SECRET)" \
       PUBLISH_SIGNING_SECRET="$(setting PUBLISH_SECRET)" SERVICE_SIGNING_SECRET="$(setting SERVICE_SECRET)" \
-      TICKET_SECRET="$(setting TICKET_SECRET)" REVENUECAT_WEBHOOK_AUTH="$(setting WEBHOOK_SECRET)" \
+      TICKET_SECRET="$(setting TICKET_SECRET)" \
       MEDIA_SIGNING_SECRET="$(setting MEDIA_SECRET)" PUBLIC_API_URL="http://127.0.0.1:$API_PORT" DEV_MEDIA_DIR="$STATE/media" DEV_COSMETIC_DIR="$STATE/cosmetics" \
       REALTIME_PUBLIC_URL="ws://127.0.0.1:$RT_PORT" REALTIME_INTERNAL_URL="http://127.0.0.1:$RT_PORT" \
       DEV_WEB_ORIGIN="http://127.0.0.1:$WEB_PORT" nohup node --import tsx src/node-server.ts >"$STATE/api.log" 2>&1 &

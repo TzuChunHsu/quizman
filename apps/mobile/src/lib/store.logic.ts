@@ -56,3 +56,6 @@ export function sortStore(rows: readonly GemPackRow[], platform: string) {
     packs: mine.filter((r) => kind(r) === 'GEM_PACK').sort((a, b) => a.gems - b.gems),
   };
 }
+
+/** What a store delivery changes: refetched after a purchase, a refund or a recovery. */
+export const STORE_QUERY_KEYS = ['shop', 'me', 'credits', 'liveops', 'inventory'] as const;

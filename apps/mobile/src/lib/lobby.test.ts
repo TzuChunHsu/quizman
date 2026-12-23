@@ -69,7 +69,7 @@ describe('P0 lobby', () => {
       bytes: number;
     }[];
     const p0 = files.filter((f) => f.path.startsWith('p0/'));
-    expect(p0).toHaveLength(28);
+    expect(p0).toHaveLength(20);
     expect(p0.filter((f) => f.path.includes('/mode-'))).toHaveLength(5);
     for (const f of p0) {
       const b = readFileSync(join(base, f.path));

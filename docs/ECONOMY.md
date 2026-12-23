@@ -9,7 +9,7 @@ Numbers are the defaults in `packages/shared/src/config/schema.ts`; every key is
 | Balance      | Earned from                                                                     | Spent on                                    | Notes                                                                                                                                                                                                                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Coins        | play rewards, chests, milestones                                                | shop items, play-credit exchange            | not purchasable                                                                                                                                                                                                                                                                                         |
-| Gems         | in-app purchase (RevenueCat consumables)                                        | revive, premium items, play-credit exchange | refund debt applies                                                                                                                                                                                                                                                                                     |
+| Gems         | in-app purchase (store consumables)                                             | revive, premium items, play-credit exchange | refund debt applies                                                                                                                                                                                                                                                                                     |
 | Play credits | 20 at start, regen 1 / 30 min up to 10, +3 per level up, rewards, exchange, ads | entry to Classic/Topic/Daily (1 each)       | Ranked and Tutorial cost 0; friend rooms cost 0 unless `flags.roomSharedEntry` is on, when one player covers one Topic entry for the whole room (see "Friend-room shared entry"); earned/exchanged credits go to a separate reserve (max 50); `credit-v2` since 2026Q4 (v1 was 5 free, 1/h, reserve 20) |
 
 All amounts are integers. Every change is one `economy.ledger` row (append-only, unique
@@ -53,18 +53,14 @@ Server-side price per item and `price_version`. Flow: quote (60 s TTL) → purch
 returns `PRICE_CHANGED`; an expired quote `QUOTE_EXPIRED`; owned items `ALREADY_OWNED`. Purchase = ledger debit +
 inventory row in one transaction; equip validates ownership. Guests cannot buy.
 
-## In-app purchases (RevenueCat)
+## In-app purchases (ADR 0040)
 
-- Consumable gem packs only; gems are our own balance (RevenueCat virtual currency is not used). `app_user_id` is the
-  game user id; guests cannot purchase (Owner decision 2026-12-11): the app asks a guest to link Google, Facebook or
-  Apple first, and the webhook grants nothing to a guest account (`IGNORED`, kept in the inbox for support).
-- Webhook auth is compared in constant time; events are stored in `economy.store_event_inbox` before acknowledging.
-  Environment must match `STORE_ENVIRONMENT` (sandbox events are ignored in production).
-- Grant: `INITIAL_PURCHASE` / `NON_RENEWING_PURCHASE` → gems from `content.store_sku_history`, unique per store
-  transaction id (duplicates are no-ops).
-- Refund: `CANCELLATION` (customer support / refund) or `REFUND` → `reverseWithDebt`: take what is left, record the rest
-  as debt. Incoming gems first repay debt; **any outstanding debt blocks paid spending**. The ledger is never
-  rewritten; `economy.refund_adjustments` keeps the link.
+- One-time products only; gems are our own balance. Guests cannot buy (Owner decision 2026-12-11): the app asks a guest to
+  link Google, Facebook or Apple first, and the API refuses a guest account.
+- The API verifies every purchase with Apple or Google and accepts test purchases only where `STORE_ENVIRONMENT` allows it.
+- Grant: gems from `content.store_sku_history` plus the product's extras, unique per store transaction id.
+- Refund: `reverseWithDebt` takes what is left and records the rest as debt. Incoming gems first repay debt; **any
+  outstanding debt blocks paid spending**. The ledger is never rewritten; `economy.refund_adjustments` keeps the link.
 
 ## Redemption codes
 
