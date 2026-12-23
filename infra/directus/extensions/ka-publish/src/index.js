@@ -1402,18 +1402,23 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
     // the creator: only an Owner confirmation in SINGLE_OWNER mode, for exactly the reviewed content
     const { mode, role } = await modeOf(await staffIdOf(context.accountability));
+    const base = { release: rel, mode, role, phrase: payload.confirm_phrase, now: Date.now() };
+    // The authenticator code comes first: putting a 10,000-question release together takes over a minute, and the code
+    // lives 30 seconds. Everything that can be told without the content is refused before the code is used up.
+    const early = releaseConfirmProblem({ ...base, currentHash: rel.review_hash, otpVerified: true });
+    if (early) throw refuse(early);
+    const otpVerified = rel.solo_preview?.highRisk ? await checkOtp(context, otp) : false;
+    const reauthAt = otpVerified ? new Date().toISOString() : null;
+    if (rel.solo_preview?.highRisk && !otpVerified)
+      throw refuse(releaseConfirmProblem({ ...base, currentHash: rel.review_hash, otpVerified }));
     const { manifest } = await releaseContent(rel, []);
     const currentHash = contentHash(manifest);
-    const base = { release: rel, mode, role, phrase: payload.confirm_phrase, currentHash, now: Date.now() };
-    const first = releaseConfirmProblem({ ...base, otpVerified: true });
-    if (first) throw refuse(first);
-    const otpVerified = rel.solo_preview?.highRisk ? await checkOtp(context, otp) : false;
-    const problem = releaseConfirmProblem({ ...base, otpVerified });
+    const problem = releaseConfirmProblem({ ...base, currentHash, otpVerified });
     if (problem) throw refuse(problem);
     pending.set(`approval:${user}:${rel.id}`, {
       kind: 'OWNER_CONFIRM',
       confirmed_hash: currentHash,
-      reauth_at: otpVerified ? new Date().toISOString() : null,
+      reauth_at: reauthAt,
     });
     return payload;
   });
