@@ -7,6 +7,7 @@ import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-pro
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
+import { listDefaults, missingListDefaults, MATCH_ROWS_KEPT } from './list-defaults.js';
 import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
@@ -235,6 +236,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         })
         // menu folders and zh-TW names last, on their own: a failure here never blocks tables or access
         .then(() => setupNavigation())
+        .then(() => setupLists())
         .catch((e) => logger.error(`ka-publish navigation setup failed: ${e?.message ?? e}`));
     }, 1_000).unref?.();
   });
@@ -956,6 +958,19 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.info(`ka-publish navigation ${describeNavigationOp(o)}`);
     }
     logger.info(`ka-publish navigation: ${ops.length} changes applied`);
+  }
+
+  // the columns a list shows before anyone has arranged it (src/list-defaults.js); an arrangement is never replaced
+  async function setupLists() {
+    const presets = new services.PresetsService({ schema: await getSchema() });
+    const shared = await presets.readByQuery({
+      limit: -1,
+      fields: ['collection', 'bookmark'],
+      filter: { user: { _null: true }, role: { _null: true } },
+    });
+    const missing = missingListDefaults(shared);
+    for (const collection of missing) await presets.createOne(listDefaults(collection));
+    if (missing.length) logger.info(`ka-publish lists: default columns set for ${missing.join(', ')}`);
   }
 
   async function setupAccess() {
@@ -2440,6 +2455,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       after = r.data.nextCursor;
     }
+    // one row per match would grow for ever; the game database keeps the record, the CMS only the recent ones
+    const [oldest] = await database('ops_matches')
+      .orderBy('cursor', 'desc')
+      .offset(MATCH_ROWS_KEPT)
+      .limit(1)
+      .pluck('cursor');
+    if (oldest) await database('ops_matches').where('cursor', '<=', oldest).delete();
     // work rows for the question reports that have none yet; also catches one a failed read left behind
     const open = await database('ops_reports as r')
       .leftJoin(`${REPORTS_COLLECTION} as q`, database.raw('q.id::text = r.id'))

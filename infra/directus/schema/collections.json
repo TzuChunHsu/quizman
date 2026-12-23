@@ -608,7 +608,8 @@
           ],
           "sort": 20,
           "width": "full",
-          "group": null
+          "group": null,
+          "hidden": true
         },
         "schema": null
       },
@@ -670,7 +671,8 @@
           "sort": 8,
           "width": "half",
           "group": "grp_advanced",
-          "readonly": true
+          "readonly": true,
+          "hidden": true
         },
         "schema": {
           "default_value": 1
@@ -791,7 +793,8 @@
           ],
           "sort": 6,
           "width": "half",
-          "group": "grp_advanced"
+          "group": "grp_advanced",
+          "hidden": true
         },
         "schema": {
           "default_value": "zh-TW"
@@ -810,7 +813,8 @@
           ],
           "sort": 7,
           "width": "half",
-          "group": "grp_advanced"
+          "group": "grp_advanced",
+          "hidden": true
         },
         "schema": {
           "default_value": "TW"
@@ -1044,7 +1048,8 @@
           ],
           "sort": 1,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "hidden": true
         },
         "schema": {}
       },
@@ -1082,7 +1087,8 @@
               }
             ],
             "format": false
-          }
+          },
+          "hidden": true
         },
         "schema": {}
       },
@@ -1136,7 +1142,8 @@
               }
             ],
             "format": false
-          }
+          },
+          "hidden": true
         },
         "schema": {}
       },
@@ -1154,7 +1161,8 @@
           ],
           "sort": 4,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "hidden": true
         },
         "schema": {}
       },
@@ -1172,7 +1180,8 @@
           ],
           "sort": 5,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "hidden": true
         },
         "schema": {}
       },
@@ -1190,7 +1199,8 @@
           ],
           "sort": 6,
           "width": "half",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "hidden": true
         },
         "schema": {}
       },
@@ -1212,7 +1222,8 @@
           ],
           "sort": 7,
           "width": "full",
-          "group": "grp_classic"
+          "group": "grp_classic",
+          "hidden": true
         },
         "schema": {}
       },
@@ -2830,7 +2841,8 @@
               "language": "zh-TW",
               "translation": "儲存路徑"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -2846,7 +2858,8 @@
               "language": "zh-TW",
               "translation": "檔案雜湊值（SHA-256）"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -2862,7 +2875,8 @@
               "language": "zh-TW",
               "translation": "原始檔雜湊值"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -2878,7 +2892,8 @@
               "language": "zh-TW",
               "translation": "檔案格式"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -2926,7 +2941,8 @@
               "language": "zh-TW",
               "translation": "檔案大小（位元組）"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3922,7 +3938,8 @@
               "language": "zh-TW",
               "translation": "主題設定清單"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -9109,7 +9126,8 @@
               "language": "zh-TW",
               "translation": "已標記刪除"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": false
@@ -9125,7 +9143,8 @@
               "language": "zh-TW",
               "translation": "同步游標"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       }
@@ -9184,7 +9203,8 @@
               "language": "zh-TW",
               "translation": "已標記刪除"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": false
@@ -9200,7 +9220,8 @@
               "language": "zh-TW",
               "translation": "同步游標"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       }
@@ -9259,7 +9280,8 @@
               "language": "zh-TW",
               "translation": "已標記刪除"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": false
@@ -9275,7 +9297,8 @@
               "language": "zh-TW",
               "translation": "同步游標"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       }
@@ -9645,7 +9668,8 @@
               "language": "zh-TW",
               "translation": "已標記刪除"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": false
@@ -9661,7 +9685,8 @@
               "language": "zh-TW",
               "translation": "同步游標"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       }
