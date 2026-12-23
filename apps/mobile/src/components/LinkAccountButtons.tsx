@@ -7,6 +7,7 @@ import { linkProviders } from '../lib/link-reminder.logic';
 import { linkProvider, switchToExistingAccount } from '../lib/supabase';
 import { useDisplay } from '../state/display';
 import { space } from '../theme';
+import { ProviderButton } from './ProviderButton';
 import { Banner, Body, Button, Title } from './ui';
 
 const LABEL = { apple: '綁定 Apple', google: '綁定 Google', facebook: '綁定 Facebook' } as const;
@@ -104,11 +105,11 @@ export function LinkAccountButtons({ onLinked }: { onLinked?: () => void }) {
   return (
     <>
       {err && <Banner kind="error" text={err} />}
-      {linkProviders(Platform.OS, buttons).map((p, i) => (
-        <Button
+      {linkProviders(Platform.OS, buttons).map((p) => (
+        <ProviderButton
           key={p}
+          provider={p}
           label={LABEL[p]}
-          kind={i === 0 ? 'primary' : 'secondary'}
           disabled={busy !== null}
           busy={busy === p}
           onPress={() => void link(p)}
