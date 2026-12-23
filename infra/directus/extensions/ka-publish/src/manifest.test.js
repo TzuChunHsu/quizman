@@ -11,6 +11,7 @@ import {
   originProblem,
   releasableQuestions,
   signRequest,
+  tooLongQuestions,
 } from './manifest.js';
 
 const Q = '11111111-1111-4111-8111-111111111111';
@@ -464,4 +465,28 @@ test('classic pool ignores manual membership and rejects niche and unreviewed fa
     c.questions[0] = { ...q, ...patch };
     assert.equal(list().length, 0);
   }
+});
+
+test('a question over the length standard stays out of the release and is counted for the preview', () => {
+  const long = cms();
+  long.prompts[0].text = '題'.repeat(71);
+  assert.equal(buildManifest(long, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions.length, 0);
+  assert.equal(tooLongQuestions(long), 1);
+  assert.equal(tooLongQuestions(cms()), 0);
+  // typed answers have no options to read, so only the choice version goes
+  const mixed = cms();
+  mixed.options[0].text = '山'.repeat(21);
+  mixed.variants.push({
+    id: 'v2',
+    question: Q,
+    prompt: 'p1',
+    answer_mode: 'TEXT_ENTRY',
+    difficulty: 'EASY',
+    canonical: '玉山',
+  });
+  const [q] = buildManifest(mixed, { release_id: 'r', seq: 1, approvals: [], now: 0 }).questions;
+  assert.deepEqual(
+    q.variants.map((v) => v.answerMode),
+    ['TEXT_ENTRY'],
+  );
 });

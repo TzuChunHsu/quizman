@@ -130,6 +130,8 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
         ended_at: Date;
         total: number;
         correct: number;
+        question_count: number;
+        duel: boolean;
         rank: number;
         outcome: string | null;
         abandoned: boolean;
@@ -139,12 +141,15 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
         players: number;
       }[]
     >`
-      SELECT m.match_id, m.kind, m.answer_mode, m.season_id, m.status, m.ended_at, mp.total, mp.correct, mp.rank,
+      SELECT m.match_id, m.kind, m.answer_mode, m.season_id, m.status, m.ended_at, mp.total, mp.correct, m.question_count,
+             -- 極限攻防 counts legs (at most three) where a quiz counts points; ranked typed play is always 極限攻防
+             (m.answer_mode = 'TEXT_ENTRY' AND (m.kind = 'RANKED' OR (SELECT max(o.total) FROM game.match_players o
+                WHERE o.match_id = m.match_id) BETWEEN 1 AND 3)) AS duel,
+             mp.rank,
              mp.outcome, mp.abandoned, mp.coins_awarded,
              mp.rating_delta, mp.rating_after,
              (SELECT count(*)::int FROM game.match_players o WHERE o.match_id = m.match_id) AS players
       FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
-      
       WHERE mp.user_id = ${userId}
         ${matchKind ? sql`AND m.kind = ${matchKind}` : sql``}
         ${q.answerMode ? sql`AND m.answer_mode = ${q.answerMode}` : sql``}

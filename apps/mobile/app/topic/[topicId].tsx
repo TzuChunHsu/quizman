@@ -5,11 +5,12 @@
  * scoring unchanged).
  */
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CostLine, Sheet } from '../../src/components/game';
-import { Icon, ResourceIcon } from '../../src/components/icons';
+import { GradeMark, Icon, ResourceIcon, StarMark } from '../../src/components/icons';
+import { tapFeedback } from '../../src/lib/tap';
 import { CoverArt, TOPIC_STAGE as stage, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
 import { activeRunOf, errorText, newKey } from '../../src/lib/api';
@@ -21,15 +22,13 @@ import {
   masteredModes,
   modeFormats,
   playableModes,
-  playersText,
   starsOf,
-  topicCategoryLabel,
 } from '../../src/lib/topics.logic';
 import type { AnswerMode, Difficulty } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useTopicCatalog } from '../../src/lib/use-topic-catalog';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, usePalette, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, font, usePalette, space } from '../../src/theme';
 
 export default function TopicScreen() {
   const palette = usePalette();
@@ -88,7 +87,6 @@ export default function TopicScreen() {
   const tier = tiers.find((x) => x.difficulty === difficulty) ?? null;
   const { stars, max } = starsOf(topic);
   const mastered = masteredModes(topic);
-  const players = playersText(topic);
   const formats = [...new Set(modeFormats(topic).find((m) => m.answerMode === am)?.formats ?? [])];
   const description = publicTopicDescription(topic.description);
   const label = `${topic.name}・${disp.ui.answerModeLabels[am]}・${difficulty ? DIFF_LABEL[difficulty] : ''}`;
@@ -145,20 +143,21 @@ export default function TopicScreen() {
       <View style={styles.hero}>
         <CoverArt topic={topic} size="cover" lowData={lowData} />
         <View style={styles.heroTitle}>
-          <Text style={styles.category}>{topicCategoryLabel(topic.category)}</Text>
-          <Display size={font.display} color={stage.ink} header>
+          <Text style={styles.name} accessibilityRole="header">
             {topic.name}
-          </Display>
-          {description && <Body style={styles.description}>{description}</Body>}
+          </Text>
+          <View style={styles.starRow} accessible accessibilityLabel={`已拿 ${stars} 顆星，共 ${max} 顆`}>
+            <StarMark on size={22} />
+            <Text style={styles.starCount}>
+              {stars} / {max}
+            </Text>
+          </View>
         </View>
       </View>
       <View style={styles.body}>
-        <View style={styles.facts}>
-          <Fact icon="star" text={`${stars} / ${max} 星`} />
-          <Fact icon="book" text={`每場 ${count} 題`} />
-          {mastered.length ? <Fact icon="medal" text={`精通 ${mastered.length} 種`} /> : null}
-          {players ? <Fact icon="users" text={players} /> : null}
-        </View>
+        <Text style={styles.description}>
+          {[description, mastered.length ? `精通 ${mastered.length} 種` : null].filter(Boolean).join('　')}
+        </Text>
 
         {!isAvailable(topic) && <Banner kind="warn" text="這個主題的題庫還在準備中，題目夠了就會開放。" />}
         {err && (
@@ -169,11 +168,6 @@ export default function TopicScreen() {
           />
         )}
 
-        {modes.length > 0 && (
-          <Text accessibilityRole="header" style={styles.stationLabel}>
-            作答方式
-          </Text>
-        )}
         {modes.length > 0 && (
           <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="作答方式">
             {modes.map((m) => {
@@ -205,60 +199,47 @@ export default function TopicScreen() {
           </View>
         )}
 
-        {formats.length > 0 && <Text style={styles.formatText}>{formats.join('・')}</Text>}
-        {tiers.length > 0 && (
-          <Text accessibilityRole="header" style={styles.stationLabel}>
-            挑戰難度
-          </Text>
-        )}
-        <View style={{ gap: space.sm }} accessibilityRole="radiogroup" accessibilityLabel="難度">
-          {tiers.map((x, idx) => {
+        <View style={styles.tiers} accessibilityRole="radiogroup" accessibilityLabel="難度">
+          {tiers.map((x) => {
             const on = x.difficulty === difficulty;
-            const r = x.rewards;
             return (
               <Pressable
                 key={x.difficulty}
                 disabled={!x.available || !!busy}
+                onPressIn={tapFeedback}
                 onPress={() => setDifficulty(x.difficulty)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on, disabled: !x.available || !!busy }}
                 accessibilityLabel={`${DIFF_LABEL[x.difficulty]}，${x.stars} 顆星，${x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '還沒挑戰過'}${x.available ? '' : '，題庫準備中'}`}
-                style={[styles.tier, on && styles.tierOn, !x.available && styles.tierDisabled]}
+                style={[
+                  styles.tier,
+                  { backgroundColor: TIER_BACK[x.difficulty] },
+                  on && styles.tierOn,
+                  !x.available && { opacity: 0.45 },
+                ]}
               >
-                <View style={[styles.ticketIndex, on && styles.ticketIndexOn]}>
-                  {on ? (
-                    <Icon name="check" size={18} color={stage.brass} />
-                  ) : (
-                    <Text style={styles.ticketNumber}>{String(idx + 1).padStart(2, '0')}</Text>
-                  )}
+                <Text style={styles.tierName}>{DIFF_LABEL[x.difficulty]}</Text>
+                <View style={{ flexDirection: 'row' }}>
+                  {[0, 1, 2].map((i) => (
+                    <StarMark key={i} on={i < x.stars} size={26} />
+                  ))}
                 </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={styles.tierHead}>
-                    <Text style={styles.tierName}>{DIFF_LABEL[x.difficulty]}</Text>
-                    <Text style={styles.stars} accessibilityLabel={`${x.stars} 顆星，滿分 3`}>
-                      {Array.from({ length: 3 }, (_, i) => (i < x.stars ? '★' : '☆')).join('')}
-                    </Text>
-                  </View>
-                  <Text style={styles.best}>
-                    {!x.available ? '題庫準備中' : x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '等你首戰'}
-                  </Text>
-                  {r && x.available ? (
-                    <View style={styles.rewards}>
-                      <Reward label="首次通關" coins={r.firstClearCoins} done={r.firstClearClaimed} />
-                      {r.secondCoins ? (
-                        <Reward label="首次二星" coins={r.secondCoins} done={!!r.secondClaimed} />
-                      ) : null}
-                      {r.repeats ? (
-                        <Text style={styles.rewardText}>速度寶箱 銅／銀／金 ＋{r.repeats.slice(1).join('／')} 幣</Text>
-                      ) : null}
-                      <Reward label="首次三星" coins={r.firstThreeStarCoins} done={r.firstThreeStarClaimed} />
-                    </View>
-                  ) : null}
-                </View>
+                <Text style={styles.best}>
+                  {!x.available ? '準備中' : x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '等你首戰'}
+                </Text>
               </Pressable>
             );
           })}
         </View>
+
+        {tier?.rewards && tier.available ? (
+          <View style={styles.prizes}>
+            <Prize stars={1} coins={tier.rewards.firstClearCoins} done={tier.rewards.firstClearClaimed} />
+            <Prize stars={2} coins={tier.rewards.secondCoins ?? 0} done={!!tier.rewards.secondClaimed} />
+            <Prize stars={3} coins={tier.rewards.firstThreeStarCoins} done={tier.rewards.firstThreeStarClaimed} />
+          </View>
+        ) : null}
+        <Text style={styles.formatText}>{[`每場 ${count} 題`, ...formats].join('，')}</Text>
       </View>
 
       <Sheet visible={!!pending} onClose={() => setPending(null)} title="確認開始">
@@ -283,46 +264,72 @@ export default function TopicScreen() {
   );
 }
 
-function Fact({ icon, text }: { icon: 'star' | 'medal' | 'users' | 'book'; text: string }) {
-  return (
-    <View style={styles.fact}>
-      <Icon name={icon} size={16} color={stage.brass} />
-      <Text style={styles.factText}>{text}</Text>
-    </View>
-  );
-}
+const TIER_BACK: Record<Difficulty, string> = { EASY: '#1F6B4A', NORMAL: '#2B5FB8', HARD: '#8E2F4F' };
 
-function Reward({ label, coins, done }: { label: string; coins: number; done: boolean }) {
+/** What the first one, two and three stars of this difficulty pay. */
+function Prize({ stars, coins, done }: { stars: number; coins: number; done: boolean }) {
   if (coins <= 0) return null;
   return (
-    <View style={[styles.reward, done && styles.rewardDone]}>
-      <ResourceIcon kind="coins" size={14} />
-      <Text style={[styles.rewardText, done && { color: stage.secondary }]}>
-        {done ? `${label} 已領` : `${label} +${coins}`}
-      </Text>
+    <View
+      style={[styles.prize, done && { opacity: 0.55 }]}
+      accessible
+      accessibilityLabel={`${stars} 星 ${coins} 幣${done ? '，已領' : ''}`}
+    >
+      <View style={{ flexDirection: 'row' }}>
+        {Array.from({ length: stars }, (_, i) => (
+          <StarMark key={i} on size={17} />
+        ))}
+      </View>
+      {done ? (
+        <GradeMark ok size={26} />
+      ) : (
+        <View style={styles.prizePay}>
+          <ResourceIcon kind="coins" size={24} />
+          <Text style={styles.prizeText}>{coins}</Text>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: stage.panel, borderBottomWidth: 1, borderColor: stage.edge },
-  heroTitle: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
-  body: { paddingHorizontal: space.lg, gap: space.md },
-  category: { color: stage.cyan, fontSize: font.small, fontWeight: '900' },
-  description: { color: stage.secondary },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  fact: {
+  hero: { overflow: 'hidden' },
+  heroTitle: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 34,
-    paddingHorizontal: 9,
-    borderBottomWidth: 1,
-    borderColor: stage.edge,
+    gap: 10,
+    paddingHorizontal: space.lg,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(9, 17, 33, 0.78)',
   },
-  factText: { color: stage.ink, fontSize: font.small, fontWeight: '700' },
-  stationLabel: { color: stage.brass, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  formatText: { color: stage.secondary, fontSize: font.small },
+  name: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 32, lineHeight: 42 },
+  starRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  starCount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, fontVariant: ['tabular-nums'] },
+  body: { paddingHorizontal: space.lg, gap: 14, paddingTop: 12 },
+  description: { color: '#D5E0F2', fontSize: 16, lineHeight: 24, fontWeight: '700' },
+  tiers: { flexDirection: 'row', gap: 8 },
+  tier: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
+  tierOn: { borderColor: '#FFC93C', transform: [{ translateY: -3 }] },
+  tierName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29 },
+  best: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  prizes: { flexDirection: 'row', gap: 8 },
+  prize: { flex: 1, alignItems: 'center', gap: 5, paddingVertical: 10, borderRadius: 16, backgroundColor: '#1F3866' },
+  prizePay: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  prizeText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, fontVariant: ['tabular-nums'] },
+  formatText: { color: '#B9CAE6', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   tabs: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   tab: {
     flex: 1,
@@ -333,79 +340,16 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minHeight: 52,
     minWidth: 110,
-    borderRadius: radius.md,
+    borderRadius: 20,
     paddingHorizontal: space.sm,
-    paddingTop: 58,
+    paddingTop: 88,
     paddingBottom: space.sm,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderBottomWidth: 3,
-    borderColor: stage.edge,
-    backgroundColor: stage.panel,
+    borderWidth: 3,
+    borderColor: 'transparent',
+    backgroundColor: '#1F3866',
   },
-  modeArt: { position: 'absolute', top: 0, left: 0, right: 0, height: 48 },
-  tabOn: { backgroundColor: stage.selected, borderColor: stage.brass },
+  modeArt: { position: 'absolute', top: 0, left: 0, right: 0, height: 80 },
+  tabOn: { borderColor: '#FFC93C' },
   tabText: { fontFamily: DISPLAY_FONT, color: stage.ink, fontSize: font.body, flexShrink: 1 },
-  tier: {
-    flexDirection: 'row',
-    gap: space.sm,
-    alignItems: 'flex-start',
-    backgroundColor: stage.panel,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: stage.edge,
-    borderLeftWidth: 4,
-    padding: space.md,
-  },
-  tierOn: { borderLeftColor: stage.brass, backgroundColor: stage.selected },
-  tierDisabled: { backgroundColor: stage.floor },
-  ticketIndex: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: stage.floor,
-    borderWidth: 1,
-    borderColor: stage.edge,
-  },
-  ticketIndexOn: { borderColor: stage.brass },
-  ticketNumber: { color: stage.cyan, fontSize: font.small, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-  tierHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.xs,
-    flexWrap: 'wrap',
-  },
-  tierName: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: stage.ink },
-  stars: { color: stage.brass, fontSize: font.body, letterSpacing: 2, fontWeight: '900' },
-  best: { fontSize: font.small, color: stage.secondary },
-  rewards: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  reward: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: stage.floor,
-    borderRadius: radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-  },
-  rewardDone: { backgroundColor: stage.panel },
-  rewardText: { color: stage.brass, fontSize: font.caption, fontWeight: '800', flexShrink: 1 },
-  startDeck: {
-    minHeight: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: space.md,
-    backgroundColor: stage.button,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    borderColor: stage.buttonEdge,
-    paddingHorizontal: space.md,
-  },
-  startPressed: { transform: [{ translateY: 2 }] },
-  startDisabled: { backgroundColor: stage.selected, borderColor: stage.edge, borderBottomColor: stage.floor },
-  startText: { color: stage.buttonText, fontSize: font.lead, fontFamily: DISPLAY_FONT, flexShrink: 1 },
 });

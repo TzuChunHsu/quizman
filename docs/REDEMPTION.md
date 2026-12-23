@@ -1,5 +1,9 @@
 # Custom redemption codes — implemented, activation gated
 
+**Update (Owner 2026-12-23):** the Owner opened codes for launch. Two things switch them on: the `REDEMPTION_HMAC_KEYS`
+secret on the API Worker (set by the Owner only) and a release with `flags.customRedeem` on. Until both are there the page
+answers 「這個功能還沒開放」 and nothing is paid.
+
 **Status (2026-12-18):** implemented and tested; **not active anywhere.** `flags.customRedeem` is `false` in every
 release and no `REDEMPTION_HMAC_KEYS` secret exists in any environment. Migrations `0048` and `0053` (gems) are applied
 to the hosted game database. Owner decisions of 2026-12-18: iOS is served too (`flags.customRedeemIos`, default on),

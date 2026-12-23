@@ -252,6 +252,8 @@ export interface RoomState {
   duel?: DuelState;
   /** ranked 極限攻防 topic pick while the room waits for the plan */
   topicPick?: DuelTopicPick;
+  /** an ended friend room: the code of the room its host opened next */
+  nextCode?: string;
 }
 
 /** Why a held shared entry is given back (sent to the API, which refunds the payer once). */
@@ -553,7 +555,16 @@ export function snapshotFor(s: RoomState, userId: string, now = Date.now()) {
     ...(s.topicPick && !s.plan && s.players[userId] ? { duelTopics: topicPickView(s, userId, now) } : {}),
     ...(s.plan?.legs ? { duelLegs: s.plan.legs } : {}),
     ...(s.endStatus ? { result: resultPayload(s) } : {}),
+    ...(s.nextCode ? { nextCode: s.nextCode } : {}),
   };
+}
+
+/** 回到房間: the host of an ended friend room tells the others where the next room is. Joining stays with the API. */
+export function announceNextRoom(s: RoomState, userId: string, code: string): Step {
+  if (s.kind !== 'ROOM' || (s.phase !== 'FINISHED' && s.phase !== 'ABORTED'))
+    throw new RoomError('INVALID_STATE', 'the game is still running');
+  if (userId !== s.hostId) throw new RoomError('FORBIDDEN', 'only the host opens the next room');
+  return step({ ...s, nextCode: code }, [{ to: 'all', type: 'ROOM_NEXT', payload: { code } }]);
 }
 
 function revealPayload(s: RoomState, q: PlanQuestion) {

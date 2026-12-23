@@ -62,6 +62,8 @@ export const ClientMessageZ = z.discriminatedUnion('type', [
   // ranked 極限攻防: the topic of the player's own leg (ADR 0037)
   env('DUEL_PICK_TOPIC', z.strictObject({ topicId: z.string().uuid() })),
   env('RESUME', z.strictObject({ lastSeq: z.number().int().min(0) })),
+  // after a friend room ended: the host opened the next room for the same people
+  env('ROOM_NEXT', z.strictObject({ code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/) })),
   env('LEAVE', z.strictObject({})),
   env('EMOTE', z.strictObject({ emoteId: z.enum(EMOTE_IDS) })),
   // probe: echo of a server nonce from QUEUE_STATUS, so the queue can time the round trip itself (ADR 0025)
@@ -95,6 +97,8 @@ export type ServerMessageType =
   | 'MATCH_FOUND'
   | 'LOBBY'
   | 'ROOM_CLOSED'
+  /** the host of an ended friend room opened its next room (回到房間) */
+  | 'ROOM_NEXT'
   /** Category Survival: full public game view on join/resync (never the answer bank) */
   | 'CS_UPDATE'
   /** Category Survival V2 (G02): compact delta events without resending full Answer Wall */

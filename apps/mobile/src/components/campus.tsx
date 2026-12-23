@@ -26,7 +26,7 @@ import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } 
 import { Icon, ResourceIcon, StarMark, type ResourceKind } from './icons';
 import { Button, Display } from './ui';
 import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
-import { TopicProgressRunner } from './TopicAnswerBeat';
+import { TopicProgressRunner } from './topic-progress';
 
 const mascot = require('../../assets/brand/mascot-256.png');
 

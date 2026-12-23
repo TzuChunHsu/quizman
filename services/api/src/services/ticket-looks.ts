@@ -31,6 +31,26 @@ export async function ticketLooks(
   }
 }
 
+/** Rows of a ranking that show what the player wears: 16 players × 4 slots is what one looks request resolves. */
+export const BOARD_LOOKS_ROWS = 16;
+
+/** What several players wear on a public list (avatar, frame, name plate, title), by user id. */
+export async function boardLooks(
+  sql: AnySql,
+  active: { config: GameConfig; releaseId: string },
+  userIds: readonly string[],
+): Promise<Map<string, PlayerLooks>> {
+  const out = new Map<string, PlayerLooks>();
+  if (!active.config.flags.opponentCosmetics || !userIds.length) return out;
+  const rows = await sql<{ user_id: string; slot: string; item_id: string }[]>`
+    SELECT e.user_id, e.slot, e.item_id
+    FROM economy.equipment e
+    JOIN content.release_shop_items i ON i.item_id = e.item_id AND i.item_type = e.slot AND i.release_id = ${active.releaseId}
+    WHERE e.user_id = ANY(${[...userIds]}::uuid[]) AND e.slot IN ('avatar', 'frame', 'nameplate', 'title')`;
+  for (const row of rows) out.set(row.user_id, { ...out.get(row.user_id), [row.slot]: row.item_id });
+  return out;
+}
+
 /** Most item ids one request may resolve: 12 players × 5 slots, rounded up. */
 export const LOOKS_MAX_ITEMS = 64;
 

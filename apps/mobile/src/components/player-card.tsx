@@ -18,11 +18,12 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font } from '../theme';
-import { CosmeticAvatar, CosmeticTitleIcon, PlateFill } from './cosmetics';
+import { CosmeticAvatar, PlateFill } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
 import { RankBadge } from './rank-badge';
 import { RankPlaceBadge } from './rating-change';
+import { TitlePlate } from './title-plate';
 import { Button } from './ui';
 
 export interface PublicPlayer {
@@ -85,18 +86,11 @@ export const SEAT_COLOURS: readonly { back: string; edge: string }[] = [
 export const seatColour = (order: readonly string[], id: string) =>
   SEAT_COLOURS[Math.max(0, order.indexOf(id)) % SEAT_COLOURS.length]!;
 
-/** The title a player wears, on its own little plaque so it reads as an award on any nameplate. */
+/** The title a player wears (title-plate.tsx). */
 export function TitleChip({ outfit, small }: { outfit?: EquipmentArt; small?: boolean }) {
   const title = outfit?.title;
   if (!title?.name) return null;
-  return (
-    <View style={[styles.titleChip, small && styles.titleChipSmall]}>
-      <CosmeticTitleIcon slot={title} cdn={outfit?.cdn} size={small ? 12 : 15} />
-      <Text style={[styles.title, small && { fontSize: 11, lineHeight: 14 }]} numberOfLines={1}>
-        {title.name}
-      </Text>
-    </View>
-  );
+  return <TitlePlate assetId={title.assetId} name={title.name} height={small ? 17 : 21} />;
 }
 
 export function PlayerFace({ outfit, size }: { outfit?: EquipmentArt; size: number }) {
@@ -371,21 +365,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
-  titleChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E5C483',
-    backgroundColor: 'rgba(24, 16, 6, 0.72)',
-  },
-  titleChipSmall: { paddingHorizontal: 5, paddingVertical: 0, borderRadius: 6 },
-  title: { color: '#FFE3A6', fontWeight: '800', fontSize: font.small, flexShrink: 1 },
   note: { color: '#E3ECFA', fontWeight: '700', fontSize: font.small },
   badges: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   badge: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },

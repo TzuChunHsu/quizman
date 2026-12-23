@@ -3,6 +3,7 @@
  * public view from DUEL_UPDATE / SNAPSHOT and draws it. Clocks arrive "as of clocksAt": the active clock keeps
  * running from turnStartedAt, so the running deadline is turnStartedAt + clock.
  */
+import { COIN_REVEAL_MS } from './duel-motion.logic';
 import type { PublicQuestion } from './types';
 
 export type DuelPhase = 'HANDOFF' | 'TURN' | 'LEG_BREAK' | 'SETTLED';
@@ -80,7 +81,10 @@ export function parseDuelView(raw: unknown): DuelView | null {
     legWinners: Array.isArray(d.legWinners) ? d.legWinners.map((w) => (typeof w === 'string' ? w : null)) : [],
     legsWon,
     rules: {
-      legBreakMs: Math.max(num(rules.legBreakMs), num(rules.coinFlipMs)),
+      legBreakMs: Math.max(
+        num(rules.legBreakMs),
+        d.coin && num(rules.coinFlipMs) ? num(rules.coinFlipMs) + COIN_REVEAL_MS : 0,
+      ),
       initialMs: num(rules.initialMs, 60_000),
       wrongPenaltyMs: num(rules.wrongPenaltyMs),
       skipPenaltyMs: num(rules.skipPenaltyMs),

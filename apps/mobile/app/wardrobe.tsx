@@ -30,6 +30,7 @@ import {
   type WardrobeItem,
 } from '../src/lib/experience';
 import { AVATAR_DEFAULT } from '../src/lib/brand-art';
+import { TitlePlate } from '../src/components/title-plate';
 import { PET_STILL_CORGI } from '../src/lib/tug-pets';
 import { DISPLAY_FONT } from '../src/theme';
 import { cue } from '../src/lib/feedback';
@@ -409,7 +410,9 @@ function FittingTile({
       onPress={onPress}
     >
       <View style={[styles.art, locked && { opacity: 0.6 }]}>
-        {art && isArtType(art.type) ? (
+        {art?.type === 'title' ? (
+          <TitlePlate assetId={art.assetId} name={art.name} height={18} maxWidth={104} />
+        ) : art && isArtType(art.type) ? (
           <CosmeticImage
             type={art.type}
             assetId={art.assetId}

@@ -3,7 +3,7 @@
  * Consumer of config.credits. All math is in @ka/game-engine/credits (pure); this module locks rows,
  * persists state, and writes the play-credit ledger + lots in the SAME transaction.
  */
-import type { Sql, TxSql } from '@ka/db';
+import type { AnySql, Sql, TxSql } from '@ka/db';
 import {
   InsufficientCreditError,
   accrue,
@@ -396,6 +396,22 @@ export async function creditProjection(sql: Sql, userId: string, policy: CreditP
 
 // ---------------- exchange (coins/gems → reserve) ----------------
 
+/** The exchange offers with how often each can still be taken today. */
+export async function withLeftToday<T extends { id: string; perDay: number }>(
+  sql: AnySql,
+  userId: string,
+  day: string,
+  offers: readonly T[],
+): Promise<(T & { leftToday: number })[]> {
+  const rows = offers.length
+    ? await sql<{ counter: string; value: number }[]>`
+        SELECT counter, value FROM economy.daily_counters
+        WHERE user_id = ${userId} AND day_key = ${day} AND counter = ANY(${offers.map((o) => `exchange:${o.id}`)}::text[])`
+    : [];
+  const used = new Map(rows.map((r) => [r.counter, Number(r.value)]));
+  return offers.map((o) => ({ ...o, leftToday: Math.max(0, o.perDay - (used.get(`exchange:${o.id}`) ?? 0)) }));
+}
+
 export async function exchangeQuote(
   sql: Sql,
   cfg: GameConfig,
@@ -404,6 +420,7 @@ export async function exchangeQuote(
   offerId: string,
   now: number,
   guest = false,
+  quantity = 1,
 ) {
   const offer = cfg.credits.exchangeOffers.find((o) => o.id === offerId);
   if (!offer) throw new ApiError('NOT_FOUND', 'offer not found');
@@ -414,7 +431,7 @@ export async function exchangeQuote(
   const expiresAt = new Date(now + cfg.shop.quoteTtlMs);
   await sql`
     INSERT INTO economy.credit_exchange_quotes (quote_id, user_id, offer_id, currency, price, credits, config_hash, expires_at)
-    VALUES (${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price}, ${offer.credits}, ${configHash}, ${expiresAt})`;
+    VALUES (${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price * quantity}, ${offer.credits * quantity}, ${configHash}, ${expiresAt})`;
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const [used] = await sql<
     { value: number }[]
@@ -423,8 +440,9 @@ export async function exchangeQuote(
     quoteId,
     offerId: offer.id,
     currency: offer.currency,
-    price: offer.price,
-    credits: offer.credits,
+    quantity,
+    price: offer.price * quantity,
+    credits: offer.credits * quantity,
     expiresAt: expiresAt.toISOString(),
     remainingToday: Math.max(0, offer.perDay - (used?.value ?? 0)),
   };
@@ -447,37 +465,38 @@ export async function executeExchange(tx: TxSql, cfg: GameConfig, userId: string
   if (q.used_at) throw new ApiError('CONFLICT', 'quote already used');
   if (q.expires_at.getTime() < now) throw new ApiError('QUOTE_EXPIRED', 'quote expired');
   const offer = cfg.credits.exchangeOffers.find((o) => o.id === q.offer_id);
-  if (!offer || offer.price !== q.price || offer.currency !== q.currency || offer.credits !== q.credits)
+  const quantity = offer ? q.credits / offer.credits : 0;
+  if (!offer || offer.currency !== q.currency || !Number.isInteger(quantity) || offer.price * quantity !== q.price)
     throw new ApiError('PRICE_CHANGED', 'offer changed; request a new quote');
   const policy = await effectivePolicy(tx, userId, policyFrom(cfg), now);
   const dk = dayKey(now, cfg.global.rewardTimezone);
   const used = await readCounter(tx, userId, dk, `exchange:${offer.id}`);
-  if (used + 1 > offer.perDay) throw new ApiError('DAILY_LIMIT', 'daily exchange limit reached');
+  if (used + quantity > offer.perDay) throw new ApiError('DAILY_LIMIT', 'daily exchange limit reached');
   // lock order: wallet (currency) → credit state
   const exchangeId = newId();
-  await debit(tx, userId, offer.currency, offer.price, {
+  await debit(tx, userId, offer.currency, q.price, {
     sourceType: 'CREDIT_EXCHANGE',
     sourceId: quoteId,
     transactionGroup: exchangeId,
     dayKey: dk,
   });
   const s = await lockAndAccrue(tx, userId, policy, now);
-  if (!canAddReserve(policy, s, offer.credits)) throw new ApiError('RESERVE_CAP', 'reserve is full');
-  const next = { ...s, reserveBalance: s.reserveBalance + offer.credits };
+  if (!canAddReserve(policy, s, q.credits)) throw new ApiError('RESERVE_CAP', 'reserve is full');
+  const next = { ...s, reserveBalance: s.reserveBalance + q.credits };
   await persist(tx, userId, next, policy);
-  await addLot(tx, userId, offer.currency === 'coins' ? 'STICKER_EXCHANGE' : 'GEM_EXCHANGE', quoteId, offer.credits);
+  await addLot(tx, userId, offer.currency === 'coins' ? 'STICKER_EXCHANGE' : 'GEM_EXCHANGE', quoteId, q.credits);
   await writeLedger(tx, userId, {
     sourceType: 'CREDIT_EXCHANGE',
     sourceId: quoteId,
     freeDelta: 0,
-    reserveDelta: offer.credits,
+    reserveDelta: q.credits,
     after: next,
     policy,
     group: exchangeId,
   });
-  await addCounter(tx, userId, dk, `exchange:${offer.id}`, 1);
+  await addCounter(tx, userId, dk, `exchange:${offer.id}`, quantity);
   await tx`UPDATE economy.credit_exchange_quotes SET used_at = ${new Date(now)} WHERE quote_id = ${quoteId}`;
-  await tx`INSERT INTO economy.credit_exchanges (exchange_id, quote_id, user_id, offer_id, currency, price, credits, day_key) VALUES (${exchangeId}, ${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${offer.price}, ${offer.credits}, ${dk})`;
+  await tx`INSERT INTO economy.credit_exchanges (exchange_id, quote_id, user_id, offer_id, currency, price, credits, day_key) VALUES (${exchangeId}, ${quoteId}, ${userId}, ${offer.id}, ${offer.currency}, ${q.price}, ${q.credits}, ${dk})`;
   return { exchangeId, free: next.freeBalance, reserve: next.reserveBalance };
 }
 

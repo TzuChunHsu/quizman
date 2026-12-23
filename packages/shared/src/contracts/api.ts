@@ -101,7 +101,11 @@ export const ReviveReqZ = z.strictObject({
 export const FinishReqZ = z.strictObject({ expectedRevision: z.number().int().min(0) });
 
 // ---------- credits ----------
-export const CreditQuoteReqZ = z.strictObject({ offerId: z.string().min(3).max(40) });
+export const CreditQuoteReqZ = z.strictObject({
+  offerId: z.string().min(3).max(40),
+  /** how many times the offer at once (Owner 2026-12-23); every one counts toward the daily limit */
+  quantity: z.number().int().min(1).max(100).default(1),
+});
 export const CreditExchangeReqZ = z.strictObject({ quoteId: uuid });
 
 // ---------- shop ----------

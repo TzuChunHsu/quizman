@@ -95,7 +95,14 @@ export interface Credits {
   nextEntryAt: string | null;
   fullAt: string | null;
   serverNow: string;
-  exchangeOffers?: { id: string; currency: 'coins' | 'gems'; price: number; credits: number; perDay: number }[];
+  exchangeOffers?: {
+    id: string;
+    currency: 'coins' | 'gems';
+    price: number;
+    credits: number;
+    perDay: number;
+    leftToday?: number;
+  }[];
 }
 
 export interface Me {

@@ -199,6 +199,28 @@ describe('store settlement negatives (B14)', () => {
   });
 });
 
+describe('several credits at once', () => {
+  it('charges and grants the whole quantity, counts each one toward the day and refuses more than is left', async () => {
+    const userId = uid();
+    const tok = await token(h, userId);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await grantCoins(userId, 1_000);
+    const quote = (quantity: number) =>
+      call(h, 'POST', '/v1/credits/exchange-quotes', { token: tok, body: { offerId: 'credit-coins-100', quantity } });
+    const take = (quoteId: string) =>
+      call(h, 'POST', '/v1/credits/exchanges', { token: tok, body: { quoteId }, idem: idemKey('ex') });
+    const q = await quote(4);
+    expect(q.body.data).toMatchObject({ quantity: 4, price: 400, credits: 4, remainingToday: 5 });
+    expect((await take(q.body.data.quoteId)).status).toBe(200);
+    const view = await call(h, 'GET', '/v1/credits', { token: tok });
+    expect(view.body.data.reserve).toBe(4);
+    expect(view.body.data.exchangeOffers.find((o: { id: string }) => o.id === 'credit-coins-100').leftToday).toBe(1);
+    expect((await take((await quote(2)).body.data.quoteId)).body.error?.code).toBe('DAILY_LIMIT');
+    expect((await quote(0)).body.error?.code).toBe('VALIDATION_FAILED');
+    await ledgerInvariant();
+  });
+});
+
 describe('concurrency', () => {
   it('100 concurrent exchanges respect the daily cap (5) and never overdraw', async () => {
     const userId = uid();

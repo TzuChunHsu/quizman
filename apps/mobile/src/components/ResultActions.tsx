@@ -10,6 +10,7 @@ export function ResultAction({
   onPress,
   primary = false,
   busy = false,
+  disabled = false,
   detail,
   accessibilityHint,
 }: {
@@ -17,6 +18,7 @@ export function ResultAction({
   onPress: () => void;
   primary?: boolean;
   busy?: boolean;
+  disabled?: boolean;
   detail?: ReactNode;
   accessibilityHint?: string;
 }) {
@@ -28,6 +30,7 @@ export function ResultAction({
       kind={primary ? 'primary' : 'secondary'}
       compact={!primary}
       busy={busy}
+      disabled={disabled}
       detail={detail}
       accessibilityHint={accessibilityHint}
       style={inRow ? s.rowAction : undefined}

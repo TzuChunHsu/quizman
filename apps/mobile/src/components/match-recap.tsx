@@ -1,7 +1,8 @@
 /**
- * 復盤 (Owner 2026-12-22): a match explains nothing while it is played; afterwards every question can be turned over
+ * 復盤 (Owner 2026-12-22): a game explains nothing while it is played; afterwards every question can be turned over
  * like a deck of cards. The number row shows at a glance what went wrong, each card gives the answer, what I chose and
- * who got it, and the explanation is a sheet of paper the corgi leans on. Data: GET /v1/me/matches/:id/review.
+ * who got it, and the explanation is a sheet of paper the corgi leans on. Data: GET /v1/me/matches/:id/review and
+ * GET /v1/me/runs/:id/review.
  */
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -11,7 +12,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
 import { ARENA_MAIN } from '../lib/battle-art';
 import { cue } from '../lib/feedback';
-import { recapInvite, recapPages, type RecapPage, type ReviewQuestion } from '../lib/match-recap.logic';
+import {
+  recapInvite,
+  recapPages,
+  runRecapPages,
+  type RecapPage,
+  type ReviewQuestion,
+  type RunReviewQuestion,
+} from '../lib/match-recap.logic';
 import { DISPLAY_FONT } from '../theme';
 import { GradeMark } from './icons';
 import { ReportSheet, type ReportTarget } from './QuestionReport';
@@ -66,7 +74,6 @@ export function MatchRecap({
   rivalName?: string;
   picks: ReadonlyMap<number, string | null>;
 }) {
-  const [open, setOpen] = useState(false);
   // the review exists once settlement has committed, a moment after the result is shown
   const review = useQuery({
     queryKey: ['match-review', matchId],
@@ -80,6 +87,35 @@ export function MatchRecap({
     () => recapPages(review.data ?? [], { mine, theirs, picks }),
     [mine, picks, review.data, theirs],
   );
+  return <RecapEntry pages={pages} rivalName={rivalName} contextId={matchId} />;
+}
+
+/** The same deck for a finished solo run. */
+export function RunRecap({ runId }: { runId: string }) {
+  const review = useQuery({
+    queryKey: ['run-review', runId],
+    queryFn: ({ signal }) =>
+      api<{ questions: RunReviewQuestion[] }>(`/v1/me/runs/${runId}/review`, { signal }).then((r) => r.questions),
+    staleTime: 10 * 60_000,
+  });
+  const pages = useMemo(() => runRecapPages(review.data ?? []), [review.data]);
+  return <RecapEntry pages={pages} contextId={runId} />;
+}
+
+/** Opens the deck; draws nothing until there is something to look back on. */
+export function RecapEntry({
+  pages,
+  rivalName,
+  contextId,
+  reportable = true,
+}: {
+  pages: readonly RecapPage[];
+  rivalName?: string;
+  contextId?: string;
+  reportable?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const mine = pages.every((p) => p.mine !== null) ? pages.map((p) => !!p.mine) : null;
   if (!pages.length) return null;
   return (
     <>
@@ -99,8 +135,14 @@ export function MatchRecap({
         </View>
         <Text style={s.entryGo}>打開</Text>
       </Pressable>
-      {open && matchId ? (
-        <RecapDeck pages={pages} rivalName={rivalName} matchId={matchId} onClose={() => setOpen(false)} />
+      {open && contextId ? (
+        <RecapDeck
+          pages={pages}
+          rivalName={rivalName}
+          matchId={contextId}
+          reportable={reportable}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   );
@@ -110,11 +152,13 @@ export function RecapDeck({
   pages: all,
   rivalName,
   matchId,
+  reportable = true,
   onClose,
 }: {
   pages: readonly RecapPage[];
   rivalName?: string;
   matchId: string;
+  reportable?: boolean;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -206,7 +250,7 @@ export function RecapDeck({
                   page={p}
                   rivalName={rivalName}
                   reported={reported.includes(p.questionId)}
-                  onReport={() => setReporting(p)}
+                  onReport={reportable ? () => setReporting(p) : undefined}
                 />
               ) : null}
             </View>
@@ -247,7 +291,7 @@ function RecapCard({
   page: RecapPage;
   rivalName?: string;
   reported: boolean;
-  onReport: () => void;
+  onReport?: () => void;
 }) {
   const given = p.picked ?? (p.blank ? '沒有作答' : null);
   // short answers sit side by side, so the explanation starts higher up
@@ -301,15 +345,17 @@ function RecapCard({
             {p.explanation}
           </Text>
           {p.source.text ? <Text style={s.source}>資料來源：{p.source.text}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            disabled={reported}
-            hitSlop={8}
-            onPress={onReport}
-            style={({ pressed }) => [s.report, pressed && { opacity: 0.6 }]}
-          >
-            <Text style={s.reportText}>{reported ? '已收到你的回報' : '這題有錯？回報領汪鑽'}</Text>
-          </Pressable>
+          {onReport ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={reported}
+              hitSlop={8}
+              onPress={onReport}
+              style={({ pressed }) => [s.report, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={s.reportText}>{reported ? '已收到你的回報' : '這題有錯？回報領汪鑽'}</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </ScrollView>

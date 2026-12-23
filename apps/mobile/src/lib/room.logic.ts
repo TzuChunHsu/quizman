@@ -3,7 +3,8 @@
  * keep the form from offering choices the server would refuse.
  */
 
-import { topicCategoryLabel } from './topics.logic';
+import { playableModes, topicCategoryLabel, type Topic } from './topics.logic';
+import type { AnswerMode } from './types';
 
 /** Room codes use A–Z and 2–9 without I, O, 0 and 1 (JoinRoomReqZ). Typing is upper-cased and filtered. */
 export function normalizeRoomCode(input: string): string {
@@ -38,4 +39,41 @@ export function searchRoomTopics<T extends { name: string; category?: string | n
     const text = `${fold(t.name)} ${fold(t.category ? topicCategoryLabel(t.category) : '')}`;
     return words.every((w) => text.includes(w));
   });
+}
+
+/** The tag of a topic that belongs to 極限攻防's own bank (services/api duel-topics.ts). */
+export const DUEL_TOPIC_TAG = 'duel';
+
+/** Topics a host may choose: 極限攻防 takes only its own bank; other rooms take any topic with the answer mode. */
+export function roomTopics<T extends Topic>(topics: readonly T[], mode: AnswerMode | 'DUEL'): T[] {
+  const typed = mode === 'DUEL' ? 'TEXT_ENTRY' : mode;
+  return topics.filter(
+    (t) =>
+      (mode !== 'DUEL' || t.tags.includes(DUEL_TOPIC_TAG)) &&
+      (t.supportedAnswerModes ?? playableModes(t)).includes(typed),
+  );
+}
+
+/** The settings of a finished room as the body of POST /v1/rooms, for 回到房間. */
+export function roomSettingsRequest(s: {
+  mode?: string;
+  topicIds?: string[];
+  maxPlayers?: number;
+  survival?: object;
+  [key: string]: unknown;
+}) {
+  if (s.mode === 'CATEGORY_SURVIVAL' && s.survival) return { mode: s.mode, maxPlayers: s.maxPlayers, ...s.survival };
+  if (s.mode === 'QUIZ_DUEL') return { mode: s.mode, topicIds: s.topicIds };
+  const keys = [
+    'answerMode',
+    'topicIds',
+    'difficulty',
+    'questionCount',
+    'timeLimitMs',
+    'maxPlayers',
+    'comboClimax',
+    'speedEnabled',
+    'pressureTrial',
+  ];
+  return Object.fromEntries(keys.filter((k) => s[k] !== undefined).map((k) => [k, s[k]]));
 }

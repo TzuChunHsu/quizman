@@ -40,7 +40,7 @@ import { publicQuestion, releaseConfig, type MediaSigner } from './content';
 import { loadVariantKey } from './judge';
 import { prefetchVariants } from './variant-cache';
 import { planMatch } from './plans';
-import { duelLegs, duelTopicOptions, type DuelLeg } from './duel-topics';
+import { DUEL_TOPIC_TAG, duelLegs, duelTopicOptions, type DuelLeg } from './duel-topics';
 import { DUEL_MIN_PLAN, rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
 import { activeSeason, ensureRating } from './settlement';
@@ -192,11 +192,14 @@ export async function createRoom(
         ? validateDuelSettings(cfg, input)
         : validateQuizSettings(cfg, input);
   // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
-  const topics = await sql<{ topic_id: string; answer_modes: string[] }[]>`
-    SELECT topic_id, answer_modes FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
+  const topics = await sql<{ topic_id: string; answer_modes: string[]; tags: string[] | null }[]>`
+    SELECT topic_id, answer_modes, tags FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
   if (topics.length !== settings.topicIds.length || topics.some((t) => !t.answer_modes.includes(settings.answerMode))) {
     throw new ApiError('VALIDATION_FAILED', 'one or more topics are unavailable for this answer mode');
   }
+  // 極限攻防 plays its own bank in friend rooms too, as in ranked (ADR 0037, ADR 0043)
+  if (input.mode === 'QUIZ_DUEL' && topics.some((t) => !(t.tags ?? []).includes(DUEL_TOPIC_TAG)))
+    throw new ApiError('VALIDATION_FAILED', 'one or more topics are not 極限攻防 topics');
   const roomId = newId();
   const inviteToken = randomHex(16);
   const inviteHash = await sha256(inviteToken);

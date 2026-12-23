@@ -20,8 +20,12 @@ export interface MatchRow {
   season_id: string | null;
   status: string;
   ended_at: string;
+  /** points; legs won in 極限攻防 */
   total: number;
   correct: number;
+  /** older servers leave these two out */
+  question_count?: number;
+  duel?: boolean;
   rank: number;
   outcome: 'WIN' | 'LOSS' | 'DRAW' | null;
   abandoned: boolean;
@@ -91,7 +95,7 @@ export function runResult(r: RunRow): string {
 
 export function matchTitle(m: MatchRow | SurvivalHistoryRow, labels: Record<AnswerMode, string>): string {
   if (m.kind === 'CATEGORY_SURVIVAL') return `逛三園・${m.players} 人`;
-  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${labels[m.answer_mode]}・${m.players} 人`;
+  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${m.duel ? '極限攻防' : labels[m.answer_mode]}・${m.players} 人`;
 }
 
 export function matchResult(m: MatchRow | SurvivalHistoryRow): string {
@@ -103,7 +107,8 @@ export function matchResult(m: MatchRow | SurvivalHistoryRow): string {
   if (m.abandoned) parts.push('中途離開');
   else if (m.outcome) parts.push(OUTCOME[m.outcome]);
   else parts.push(`第 ${m.rank} 名`);
-  parts.push(`答對 ${m.correct}/${m.total}`);
+  if (m.duel) parts.push(`贏 ${m.total} 局`);
+  else parts.push(m.question_count ? `答對 ${m.correct}/${m.question_count}` : `答對 ${m.correct} 題`);
   if (m.rating_delta !== null) parts.push(`積分 ${m.rating_delta >= 0 ? '+' : ''}${m.rating_delta}`);
   return parts.join('・');
 }

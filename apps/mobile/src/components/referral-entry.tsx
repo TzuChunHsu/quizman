@@ -12,6 +12,13 @@ import { DISPLAY_FONT, font } from '../theme';
 import { Dialog } from './game';
 import { Banner, Body, Button } from './ui';
 
+export interface ReferralPrize {
+  coins: number;
+  credits: number;
+  gems?: number;
+  items: { itemId: string; name: string; type: string }[];
+}
+
 export interface ReferralStatus {
   code: string;
   display: string;
@@ -26,11 +33,12 @@ export interface ReferralStatus {
     qualify: { games: number; days: number; windowDays: number };
     maxRewardedInvites: number;
     inviteeReward: boolean;
-    milestones: { count: number; reached: boolean; granted: boolean }[];
+    inviteePrize?: ReferralPrize | null;
+    milestones: { count: number; reached: boolean; granted: boolean; prize?: ReferralPrize | null }[];
   } | null;
   invited: number;
   qualified: number;
-  records: { nickname: string; status: string; boundAt: string; games: number; days: number }[];
+  records: { nickname: string; status: string; boundAt: string; linked?: boolean; games: number; days: number }[];
   myInviter: {
     nickname: string;
     status: string;

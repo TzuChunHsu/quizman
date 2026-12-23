@@ -2,7 +2,7 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 /**
  * Topic cards and covers (NEW-TOPIC-03). A topic shows its own picture, managed in Directus (ka_topics.cover →
  * ka_media, published with the release). Offline or low-data clients can use bundled launch thumbnails.
- * Unknown topics retain a stable station sign when their art is unavailable.
+ * A topic without a picture of its own shows a bundled painting.
  */
 import { useState } from 'react';
 import { Image } from 'expo-image';
@@ -11,7 +11,6 @@ import {
   masteredModes,
   modeFormats,
   playersText,
-  signFor,
   starsOf,
   topicCategoryLabel,
   isAvailable,
@@ -19,9 +18,10 @@ import {
   type Topic,
   MODE_SHORT,
 } from '../lib/topics.logic';
+import { topicCover } from '../lib/topic-covers';
 import { round2TopicArt, usesLegacyTopicArt, type Round2TopicArt } from '../lib/topic-display';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lines, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
 
 // A dark stage surface isolates user text from unpredictable saturation in topic cover art.
@@ -93,21 +93,6 @@ const stageNotice = StyleSheet.create({
   actionLabel: { color: TOPIC_STAGE.brass, fontSize: font.body, fontWeight: '800' },
 });
 
-const localCovers = new Map<string, number>([
-  ['生活英語', require('../../assets/topics/topic-language.thumb.webp')],
-  ['地理', require('../../assets/topics/topic-geography.thumb.webp')],
-  ['歷史', require('../../assets/topics/topic-history.thumb.webp')],
-  ['影視娛樂', require('../../assets/topics/topic-entertainment.thumb.webp')],
-  ['音樂', require('../../assets/topics/topic-music.thumb.webp')],
-  ['運動', require('../../assets/topics/topic-sports.thumb.webp')],
-  ['科技', require('../../assets/topics/topic-technology.thumb.webp')],
-  ['品牌', require('../../assets/topics/topic-brands.thumb.webp')],
-  ['冷知識', require('../../assets/topics/topic-trivia.thumb.webp')],
-  ['語言文字', require('../../assets/topics/topic-language.thumb.webp')],
-  ['藝術', require('../../assets/topics/topic-arts.thumb.webp')],
-  ['動物辨識', require('../../assets/topics/topic-animals.thumb.webp')],
-  ['世界地理', require('../../assets/topics/topic-geography.thumb.webp')],
-]);
 const round2Covers: Record<Round2TopicArt, { cover: number; thumb: number }> = {
   'taiwan-food': {
     cover: require('../../assets/round2/topic-taiwan-food.webp'),
@@ -126,9 +111,8 @@ const round2Covers: Record<Round2TopicArt, { cover: number; thumb: number }> = {
     thumb: require('../../assets/round2/topic-daily-life-thumb.webp'),
   },
 };
-const LINE_COLOURS = [lines.red, lines.blue, lines.green, lines.orange, lines.brown, lines.purple];
 
-/** 16:9 cover: the topic's picture, or the drawn station sign. */
+/** 16:9 cover: the topic's own picture, or the bundled one for its name or category (topic-covers.ts). */
 export function CoverArt({
   topic,
   size,
@@ -142,46 +126,22 @@ export function CoverArt({
 }) {
   const styles = useStyles();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const [failedLocal, setFailedLocal] = useState<number | null>(null);
   const img = lowData ? null : size === 'cover' ? (topic.coverImage ?? topic.thumbnail) : topic.thumbnail;
   const refreshed = round2TopicArt(topic);
   const remote = img && img.url !== failedUrl && !(refreshed && usesLegacyTopicArt(refreshed, img.url)) ? img : null;
-  const local = refreshed
-    ? round2Covers[refreshed][lowData ? 'thumb' : size]
-    : localCovers.get(topic.name.trim().replaceAll('臺', '台'));
-  const sign = signFor(topic.topicId, topic.category);
-  const colour = LINE_COLOURS[sign.line]!;
-  if (remote || (local != null && failedLocal !== local))
-    return (
-      <View style={[styles.frame, style]}>
-        <Image
-          source={remote ? { uri: remote.url } : local}
-          recyclingKey={remote?.url ?? String(local)}
-          cachePolicy="memory-disk"
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          accessible={!!remote?.alt}
-          accessibilityLabel={remote?.alt || undefined}
-          onError={() => {
-            if (remote) setFailedUrl(remote.url);
-            else if (local != null) setFailedLocal(local);
-          }}
-        />
-      </View>
-    );
+  const local = refreshed ? round2Covers[refreshed][lowData ? 'thumb' : size] : topicCover(topic);
   return (
-    <View style={[styles.frame, { backgroundColor: colour }, style]} accessible={false}>
-      <View style={styles.signRail} />
-      <View style={[styles.signCode, size === 'cover' && styles.signCodeBig]}>
-        <Text style={[styles.signCodeText, { color: colour }, size === 'cover' && { fontSize: font.title }]}>
-          {sign.code}
-        </Text>
-      </View>
-      {size === 'cover' ? (
-        <Text style={styles.signName} numberOfLines={1}>
-          {topic.name}
-        </Text>
-      ) : null}
+    <View style={[styles.frame, style]}>
+      <Image
+        source={remote ? { uri: remote.url } : local}
+        recyclingKey={remote?.url ?? String(local)}
+        cachePolicy="memory-disk"
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        accessible={!!remote?.alt}
+        accessibilityLabel={remote?.alt || undefined}
+        onError={() => remote && setFailedUrl(remote.url)}
+      />
     </View>
   );
 }
@@ -291,32 +251,6 @@ export function TopicCard({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     frame: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: palette.wainscot, justifyContent: 'center' },
-    signRail: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: '22%',
-      height: 6,
-      backgroundColor: 'rgba(255,255,255,0.55)',
-    },
-    signCode: {
-      alignSelf: 'center',
-      backgroundColor: palette.plaster,
-      borderRadius: radius.md,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-    },
-    signCodeBig: { paddingHorizontal: 16, paddingVertical: 8 },
-    signCodeText: { fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 1 },
-    signName: {
-      position: 'absolute',
-      left: space.lg,
-      bottom: space.md,
-      right: space.lg,
-      color: palette.white,
-      fontFamily: DISPLAY_FONT,
-      fontSize: font.lead,
-    },
     card: {
       backgroundColor: palette.plaster,
       borderRadius: radius.tile,

@@ -48,7 +48,7 @@ Status: implemented behind `flags.friends` and `flags.referrals` (both default *
   binding, play `qualify_min_games` (default 3) settled games on `qualify_min_days` (default 2) different Taipei days.
   Games come from settled solo runs and room or ranked matches; the client never reports progress.
 - **Rewards.** Rewards are mails: the invitee reward and milestone rewards (counts such as 1/3/5/10/20/50) each name a
-  published `USER_LIST` `EVENT_REWARD` mail campaign with budgets and no 汪鑽. A reward row is unique per campaign,
+  published `USER_LIST` `EVENT_REWARD` mail campaign with budgets; 汪鑽 need a `budget_gems` (Owner 2026-12-23). A reward row is unique per campaign,
   player and reward key (append-only), so a reward can be granted at most once. Milestones count at most
   `max_rewarded_invites` qualified invites. The mail claim pays through `wallet.ts` / `credits.ts`.
 - **Anti-abuse.** An inviter whose bindings exceed `review_binds_per_day` in a day has new qualifications held in

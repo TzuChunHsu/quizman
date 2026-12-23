@@ -68,6 +68,16 @@ export function missionState(m: MissionView): string {
   return `${m.progress.toLocaleString('zh-TW')} / ${m.target.toLocaleString('zh-TW')}`;
 }
 
+/** Where a mission is played. */
+export function missionRoute(m: Pick<MissionView, 'metric' | 'scope'>): string {
+  if (m.metric === 'survivalGames') return '/room?game=SURVIVAL';
+  if (m.metric === 'roomGames' || m.scope === 'ROOM') return '/room';
+  if (m.metric === 'rankedWins' || m.metric === 'streakBreaks' || m.scope === 'RANKED') return '/ranked';
+  if (m.metric === 'topicStars' || m.scope === 'TOPIC') return '/topics';
+  if (m.metric === 'rewardedAds') return '/shop';
+  return '/classic';
+}
+
 /** Missions first by "can claim now", then unfinished, then claimed, keeping the server order inside each. */
 export function sortMissions(list: MissionView[]): MissionView[] {
   const rank = (m: MissionView) => (m.claimable ? 0 : m.claimed ? 2 : 1);

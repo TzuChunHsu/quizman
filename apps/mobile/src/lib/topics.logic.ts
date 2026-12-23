@@ -207,25 +207,3 @@ export function sortTopics(topics: Topic[], key: SortKey): Topic[] {
     .sort((a, b) => Number(isAvailable(b.t)) - Number(isAvailable(a.t)) || cmp[key](a.t, b.t) || a.i - b.i)
     .map((x) => x.t);
 }
-
-/**
- * The drawn cover used when a topic has no picture (or it failed to load, or 省流量模式 is on): a station sign with a
- * line colour and a code like 「G07」, stable per topic, so topics without art still look different from each other.
- */
-export function signFor(topicId: string, category: string): { line: number; code: string } {
-  let h = 2166136261;
-  for (const ch of topicId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  const letter =
-    (
-      {
-        life: 'L',
-        geography: 'G',
-        science: 'S',
-        history_culture: 'H',
-        entertainment: 'E',
-        sports: 'P',
-        technology: 'T',
-      } as Record<string, string>
-    )[category] ?? 'Q';
-  return { line: h % 6, code: `${letter}${String((h % 29) + 1).padStart(2, '0')}` };
-}

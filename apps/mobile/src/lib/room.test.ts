@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isRoomCode, normalizeRoomCode, playerSteps, secondsText, searchRoomTopics } from './room.logic';
+import {
+  isRoomCode,
+  normalizeRoomCode,
+  playerSteps,
+  roomSettingsRequest,
+  roomTopics,
+  secondsText,
+  searchRoomTopics,
+} from './room.logic';
 
 describe('friend-room form', () => {
   it('upper-cases room codes and drops characters the server never issues', () => {
@@ -35,5 +43,34 @@ describe('searchRoomTopics', () => {
   it('needs every word, and an empty search lists everything', () => {
     expect(searchRoomTopics(topics, '台灣 地理')).toEqual([]);
     expect(searchRoomTopics(topics, '  ')).toHaveLength(3);
+  });
+});
+
+describe('極限攻防 rooms and 回到房間', () => {
+  const topic = (id: string, tags: string[], modes: string[]) =>
+    ({ topicId: id, tags, supportedAnswerModes: modes }) as never;
+  it('offers only the duel bank for 極限攻防', () => {
+    const all = [topic('a', [], ['MULTIPLE_CHOICE', 'TEXT_ENTRY']), topic('b', ['duel'], ['TEXT_ENTRY'])];
+    expect(roomTopics(all, 'DUEL').map((t: { topicId: string }) => t.topicId)).toEqual(['b']);
+    expect(roomTopics(all, 'TEXT_ENTRY')).toHaveLength(2);
+    expect(roomTopics(all, 'MULTIPLE_CHOICE')).toHaveLength(1);
+  });
+  it('reopens a room with what the server accepts for its game', () => {
+    expect(roomSettingsRequest({ mode: 'QUIZ_DUEL', topicIds: ['t'], maxPlayers: 2, timeLimitMs: 60_000 })).toEqual({
+      mode: 'QUIZ_DUEL',
+      topicIds: ['t'],
+    });
+    expect(roomSettingsRequest({ mode: 'CATEGORY_SURVIVAL', maxPlayers: 4, survival: { turnSeconds: 10 } })).toEqual({
+      mode: 'CATEGORY_SURVIVAL',
+      maxPlayers: 4,
+      turnSeconds: 10,
+    });
+    expect(roomSettingsRequest({ answerMode: 'MULTIPLE_CHOICE', topicIds: ['t'], questionCount: 10, junk: 1 })).toEqual(
+      {
+        answerMode: 'MULTIPLE_CHOICE',
+        topicIds: ['t'],
+        questionCount: 10,
+      },
+    );
   });
 });

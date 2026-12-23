@@ -2,6 +2,7 @@ import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig }
 import { buildCategoryIndex, seededRng, type CategoryBank } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
+  announceNextRoom,
   answer,
   claimEntry,
   createRoomState,
@@ -713,6 +714,17 @@ describe('friend room shared entry (Owner policy P3)', () => {
     expect(loaded.state.entry!.status).toBe('COMMITTED');
     // leaving a started match forfeits but never refunds the room entry
     expect(leave(entryCfg, loaded.state, B, 10).effects.some((e) => e.kind === 'ENTRY_RELEASE')).toBe(false);
+  });
+
+  it('回到房間: only the host of an ended friend room points everyone to the next room', () => {
+    const open = lobby();
+    expect(() => announceNextRoom(open, A, 'ABC234')).toThrow(/still running/);
+    const ended: RoomState = { ...open, phase: 'FINISHED' };
+    expect(() => announceNextRoom(ended, B, 'ABC234')).toThrow(/only the host/);
+    expect(() => announceNextRoom({ ...ended, kind: 'RANKED' }, A, 'ABC234')).toThrow(RoomError);
+    const told = announceNextRoom(ended, A, 'ABC234');
+    expect(told.out).toEqual([{ to: 'all', type: 'ROOM_NEXT', payload: { code: 'ABC234' } }]);
+    expect(snapshotFor(told.state, B)).toMatchObject({ nextCode: 'ABC234' });
   });
 
   it('a refused reservation reopens the entry and tells only the claimant', () => {

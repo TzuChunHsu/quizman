@@ -49,7 +49,8 @@ import {
   shortfall,
 } from '../../src/lib/shop-sections.logic';
 import { Image } from 'expo-image';
-import { TugOfWar } from '../../src/components/tug-of-war';
+import { petOutfit, PetStage } from '../../src/components/pet-stage';
+import { TitlePlate } from '../../src/components/title-plate';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../../src/theme';
@@ -492,30 +493,27 @@ export default function ShopScreen() {
       <Sheet visible={!!preview && !confirm} onClose={() => setPreview(null)} title={preview?.name ?? '試穿'}>
         {preview && (
           <>
+            <View style={styles.kindRow}>
+              <Text style={styles.kind}>{TYPES[preview.type]?.label ?? '造型'}</Text>
+              <Text
+                style={[
+                  styles.kind,
+                  { backgroundColor: (PEDESTAL[preview.rarity.toLowerCase()] ?? PEDESTAL.common!).back },
+                ]}
+              >
+                {RARITY[preview.rarity.toLowerCase()]?.label ?? '一般'}
+              </Text>
+            </View>
             <View style={styles.tryOn}>
               {preview.type === 'tug_pet' ? (
-                <View style={{ width: '100%' }}>
-                  <TugOfWar
-                    mine={300}
-                    theirs={260}
-                    label={`${preview.name}的拔河預覽`}
-                    heave
-                    height={132}
-                    outfit={{
-                      cdn: previewCdn ?? outfit.data?.cdn,
-                      ...(preview.assetId && {
-                        tug_pet: { assetId: preview.assetId, name: preview.name, art: tapped ?? preview.art },
-                      }),
-                    }}
-                  />
-                </View>
+                <PetStage outfit={petOutfit(preview, tapped, previewCdn ?? outfit.data?.cdn)} height={176} />
               ) : preview.type === 'nameplate' ? (
                 <>
                   <CosmeticNameplate
                     art={tapped}
                     cdn={previewCdn}
                     name={me?.nickname ?? '玩家'}
-                    title={outfit.data?.title?.name}
+                    title={outfit.data?.title}
                   />
                   {!hasNameplate(tapped, previewCdn) && <Text style={styles.itemName}>{me?.nickname}</Text>}
                 </>
@@ -565,22 +563,9 @@ export default function ShopScreen() {
                     />
                   </Pop>
                 </View>
-              ) : preview.type === 'title' &&
-                (preview.assetId || tapped) &&
-                (pickArt('title', 'detail', tapped ?? preview.art, previewCdn) ||
-                  bundledArt(preview.assetId, ['icon'])) ? (
-                // ASSET-15: the title's own icon (detail size) with its name under it
-                <View style={{ alignItems: 'center', gap: space.xs }}>
-                  <View style={{ width: 96, height: 96 }}>
-                    <CosmeticImage
-                      type="title"
-                      assetId={preview.assetId}
-                      art={tapped ?? preview.art}
-                      cdn={previewCdn}
-                      use="detail"
-                    />
-                  </View>
-                  <Text style={styles.itemName}>{preview.name}</Text>
+              ) : preview.type === 'title' ? (
+                <View style={{ paddingVertical: space.md }}>
+                  <TitlePlate assetId={preview.assetId ?? undefined} name={preview.name} height={46} />
                 </View>
               ) : preview.type === 'profile_background' || preview.type === 'battle_background' ? (
                 // combined try-on: the background behind the player's current avatar
@@ -685,6 +670,16 @@ export default function ShopScreen() {
               <Body muted small>
                 {acquisitionText(preview.acquisition)}
               </Body>
+            ) : null}
+            {!preview.owned && preview.acquisition?.includes('STARTER_PACK') ? (
+              <Button
+                label="看儲值與禮包"
+                kind="secondary"
+                onPress={() => {
+                  setPreview(null);
+                  router.push('/store');
+                }}
+              />
             ) : null}
             {preview.owned && !preview.isDefault ? <Tag text="已擁有" tone="green" /> : null}
             {preview.owned ? (
@@ -853,7 +848,9 @@ function ItemCard({
       <View style={styles.pedestal}>
         <View style={[styles.preview, item.type === 'avatar' && styles.avatarPreview]}>
           <ShelfFallback type={item.type} />
-          {isArtType(item.type) ? (
+          {item.type === 'title' ? (
+            <TitlePlate assetId={item.assetId ?? undefined} name={item.name} height={26} />
+          ) : isArtType(item.type) ? (
             <CosmeticImage
               missing={item.type === 'frame' ? undefined : <Text style={styles.noArt}>{item.name}</Text>}
               type={item.type}
@@ -866,6 +863,7 @@ function ItemCard({
             <Text style={styles.noArt}>{item.name}</Text>
           )}
         </View>
+        <Text style={styles.cardKind}>{TYPES[item.type]?.label ?? ''}</Text>
         {state.kind === 'price' && state.originalPrice ? (
           <Text style={styles.sale} accessibilityLabel={`今日折扣百分之 ${state.pct}，原價 ${state.originalPrice}`}>
             -{state.pct}%
@@ -959,6 +957,30 @@ const useStyles = makeThemedStyles((palette) =>
     pedestal: { height: 124, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 10 },
     preview: { height: '100%', width: '88%', alignItems: 'center', justifyContent: 'center' },
     noArt: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
+    cardKind: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      color: '#FFFFFF',
+      backgroundColor: 'rgba(6, 12, 24, 0.6)',
+      fontSize: 12,
+      fontWeight: '800',
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderBottomRightRadius: 11,
+      overflow: 'hidden',
+    },
+    kindRow: { flexDirection: 'row', gap: 6, marginTop: -4 },
+    kind: {
+      color: '#FFFFFF',
+      backgroundColor: '#3D5C96',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 14,
+      paddingHorizontal: 11,
+      paddingVertical: 3,
+      borderRadius: 10,
+      overflow: 'hidden',
+    },
     sale: {
       position: 'absolute',
       top: 8,

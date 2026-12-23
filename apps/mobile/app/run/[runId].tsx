@@ -1,4 +1,4 @@
-import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
+import { RunRecap } from '../../src/components/match-recap';
 import { showPrize } from '../../src/components/RewardChest';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
 import { rewardUnit } from '../../src/lib/rewarded';
@@ -37,12 +37,12 @@ import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { TopicAnswerBeat, TopicScoreToast } from '../../src/components/TopicAnswerBeat';
+import { TopicScoreToast } from '../../src/components/topic-progress';
 import { StageViewport } from '../../src/components/StageViewport';
 import {
   canRefundUnopenedTopic,
   finishAfterReconcile,
-  keepFinalTopicReveal,
+  keepFinalReveal,
   shouldConfirmTopicExit,
 } from '../../src/lib/play-stage.logic';
 import { harderTier, starTargets } from '../../src/lib/gameplay-feedback.logic';
@@ -107,7 +107,6 @@ function RunScreen({ runId }: { runId: string }) {
   const battleBg = useEquippedScene('battle_background');
   const [run, setRun] = useState<RunDto | null>(null);
   const [question, setQuestion] = useState<PublicQuestion | null>(null);
-  const seen = useReportQuestions(runId, question);
   const chestShown = useRef(false);
   const [readyForBadges, setReadyForBadges] = useState(false);
   const [result, setResult] = useState<AnswerResult | null>(null);
@@ -136,6 +135,15 @@ function RunScreen({ runId }: { runId: string }) {
     setLeaving(true);
   });
   const [timeUp, setTimeUp] = useState(false);
+  // the answer that cost the last life is seen for a moment before the revive offer covers it
+  const [reviveReady, setReviveReady] = useState(false);
+  const offered = run?.state === 'REVIVE_OFFER';
+  useEffect(() => {
+    setReviveReady(false);
+    if (!offered) return;
+    const t = setTimeout(() => setReviveReady(true), 1900);
+    return () => clearTimeout(t);
+  }, [offered]);
   const [again, setAgain] = useState<{ quote: EntryQuote | null; err: string | null; key: string } | null>(null);
   const [challenge, setChallenge] = useState<{ quote: EntryQuote; key: string } | null>(null);
   const [resultProfile, setResultProfile] = useState<Me | null>(null);
@@ -159,13 +167,20 @@ function RunScreen({ runId }: { runId: string }) {
     setLoadElapsedMs(0);
     setLoadErr(null);
     try {
-      const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
-        `/v1/solo/runs/${runId}`,
-        { signal: request.signal },
-      );
+      const r = await api<{
+        run: RunDto;
+        question: PublicQuestion | null;
+        settlement?: Settlement | null;
+        last?: { question: PublicQuestion; reveal: Reveal; correct: boolean; optionId: string | null } | null;
+      }>(`/v1/solo/runs/${runId}`, { signal: request.signal });
       if (request.signal.aborted) return;
       setRun(r.run);
-      setQuestion(r.question);
+      setQuestion(r.last?.question ?? r.question);
+      // reopened during a reveal, or the clock ran out: the same question with its answer, not an empty page
+      if (r.last) {
+        setMyOption(r.last.optionId);
+        setResult({ correct: r.last.correct, reveal: r.last.reveal, run: r.run, events: [], settlement: null });
+      }
       // a reload of a finished run shows the same reward breakdown as the last answer did (KI-REV-06)
       if (r.settlement) {
         setSettlement(r.settlement);
@@ -187,7 +202,7 @@ function RunScreen({ runId }: { runId: string }) {
     return () => timers.forEach(clearTimeout);
   }, [loadErr, loadStartedAt, run]);
   const complete = run?.state === 'FINISHED';
-  const finalReveal = keepFinalTopicReveal(run?.mode, run?.state, !!question && !!result);
+  const finalReveal = keepFinalReveal(run?.state, !!question && !!result);
   const summaryVisible = complete && !finalReveal;
 
   const won =
@@ -563,6 +578,7 @@ function RunScreen({ runId }: { runId: string }) {
       ? [{ at: total * checkpoint, label: '寶箱' }]
       : [];
   const advancedLevel = result?.events.some((e) => e.type === 'LEVEL_CLEARED');
+  const good = result?.events.map((e) => eventText(disp, e)).find(Boolean);
   const finished = summaryVisible || run.state === 'CANCELLED';
   const canAdvance = run.state === 'NEXT_READY' || run.state === 'REVEAL';
 
@@ -591,18 +607,15 @@ function RunScreen({ runId }: { runId: string }) {
     });
   if (settlement?.xp) rewards.push({ label: '經驗值', value: `+${settlement.xp} XP` });
 
-  const topicBeat = !!run.topic && !!question && !!result && !finished;
+  const reviveWaits = offered && !!result && !reviveReady;
+  const onStage = !finished && !!question && (run.state === 'QUESTION_OPEN' || !!result) && (!offered || reviveWaits);
   // during a reveal the index still belongs to the question on screen
   const shownNumber = Math.min(total, question && result ? (question.questionIndex % total) + 1 : current + 1);
   const progressMeter = !finished ? (
     <View style={{ gap: 6 }}>
       <View style={styles.strip}>
         <Text style={styles.where} numberOfLines={1}>
-          {ten
-            ? `第 ${shownNumber} 題`
-            : run.classic
-              ? `第 ${run.classic.level} 關`
-              : `答對 ${run.topic?.correct ?? 0}`}
+          {ten ? `答對 ${run.correct}` : run.classic ? `第 ${run.classic.level} 關` : `答對 ${run.topic?.correct ?? 0}`}
         </Text>
         {run.classic && !ten ? <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} /> : null}
         <View style={{ flex: 1 }} />
@@ -613,20 +626,6 @@ function RunScreen({ runId }: { runId: string }) {
           </Text>
         </Pop>
       </View>
-      <ChargeProgress
-        runner={!!run.topic}
-        value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
-        total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
-        marks={
-          ten
-            ? [
-                { at: 5, label: '獎勵' },
-                { at: 10, label: '獎勵' },
-              ]
-            : marks
-        }
-        label={ten ? '答題進度' : run.topic ? '星級進度' : '下一個寶箱'}
-      />
       {run.topic && !finished && chests.length > 0 && (
         <View style={{ flexDirection: 'row', gap: 5 }}>
           {chests.map((threshold, i) => {
@@ -673,28 +672,45 @@ function RunScreen({ runId }: { runId: string }) {
           })}
         </View>
       )}
-      {topicBeat && gain > 0 && <TopicScoreToast key={question?.questionId} gain={gain} />}
+      {run.topic && result && gain > 0 && <TopicScoreToast key={question?.questionId} gain={gain} />}
     </View>
   ) : null;
 
-  const footer = finalReveal ? (
-    <ResultAction
-      primary
-      label="看對局回顧"
-      onPress={() => {
-        setGain(0);
-        setResult(null);
-      }}
-    />
-  ) : topicBeat && canAdvance ? (
-    <ResultAction primary label="下一題" onPress={start} busy={busy} />
-  ) : canAdvance ? (
-    <Button
-      label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel && !ten ? '前往下一關' : '下一題'}
-      onPress={start}
-      busy={busy || stamp}
-    />
-  ) : undefined;
+  // the foot of the page keeps one height, so the answers stay where they are when the button appears
+  const footer = (
+    <View style={styles.foot}>
+      {finalReveal ? (
+        <Button
+          label="看結算"
+          onPress={() => {
+            setGain(0);
+            setResult(null);
+          }}
+        />
+      ) : canAdvance ? (
+        <Button
+          label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel && !ten ? '前往下一關' : '下一題'}
+          onPress={start}
+          busy={busy || stamp}
+        />
+      ) : run.state === 'QUESTION_OPEN' ? (
+        <ChargeProgress
+          runner={!!run.topic}
+          value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
+          total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
+          marks={
+            ten
+              ? [
+                  { at: 5, label: '獎勵' },
+                  { at: 10, label: '獎勵' },
+                ]
+              : marks
+          }
+          label={ten ? '答題進度' : run.topic ? '星級進度' : '下一個寶箱'}
+        />
+      ) : null}
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -739,9 +755,9 @@ function RunScreen({ runId }: { runId: string }) {
         }
       >
         <StageViewport
-          pageKey={question ? `${question.questionId}:${topicBeat ? 'answer' : 'question'}` : undefined}
-          footer={finished ? undefined : footer}
-          fixed={topicBeat || (run.state === 'QUESTION_OPEN' && !!question && !result)}
+          pageKey={question?.questionId}
+          footer={finished || (offered && !reviveWaits) ? undefined : footer}
+          fixed={onStage}
           keyboardHud={question ? <QuestionCountdown question={question} /> : null}
           hud={
             <>
@@ -754,12 +770,36 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 </View>
               ) : null}
-              {run.state === 'QUESTION_OPEN' && question ? <QuestionCountdown question={question} /> : null}
+              {onStage && question ? (
+                <View>
+                  {/* keeps its place after the answer; the points land on it */}
+                  <View style={result ? { opacity: 0 } : null}>
+                    <QuestionCountdown question={question} />
+                  </View>
+                  {result && run.classic?.lastPoints?.total ? (
+                    <View style={styles.burst} pointerEvents="none">
+                      <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
+                    </View>
+                  ) : result && timeUp ? (
+                    <View style={styles.burst} pointerEvents="none">
+                      <Text style={styles.timeUp}>時間到，這題算答錯</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              {good ? <RunToast key={`${question?.questionId}`} text={good} /> : null}
             </>
           }
         >
           {err && <Banner kind="error" text={err} />}
 
+          {!onStage && !finished && canAdvance && run.questionIndex > 0 && (
+            <View style={styles.ready}>
+              <CorgiArt pose="classicReady" size={128} />
+              <Text style={styles.readyTitle}>歡迎回來</Text>
+              <Text style={styles.readyBody}>目前 {run.score} 分，按「下一題」接著玩。</Text>
+            </View>
+          )}
           {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
             <View style={styles.ready}>
               <CorgiArt pose="classicReady" size={128} />
@@ -768,17 +808,26 @@ function RunScreen({ runId }: { runId: string }) {
             </View>
           )}
 
-          {run.state === 'QUESTION_OPEN' && question && (
+          {onStage && question && (
             <QuestionView
               key={question.questionId}
-              timerPinned
               streak={comboCount}
               total={total}
-              position={Math.min(total, current + 1)}
-              stageHeight={166}
+              position={shownNumber}
               question={question}
               locked={busy || !!result}
-              reveal={result?.reveal ?? null}
+              reveal={
+                result
+                  ? {
+                      ...result.reveal,
+                      officialAnswer:
+                        result.reveal.officialAnswer ??
+                        question.options?.find((o) => o.id === result.reveal.correctOptionId)?.text ??
+                        null,
+                    }
+                  : null
+              }
+              graded={result ? result.correct : null}
               myOptionId={myOption}
               onAnswerOption={(id) => {
                 setMyOption(id);
@@ -789,7 +838,7 @@ function RunScreen({ runId }: { runId: string }) {
               }
             />
           )}
-          {run.state === 'REVIVE_OFFER' && run.revive && (
+          {offered && !reviveWaits && run.revive && (
             <ReviveSheet
               run={run}
               names={names}
@@ -811,48 +860,6 @@ function RunScreen({ runId }: { runId: string }) {
               onFinish={() => void finish()}
             />
           )}
-
-          {topicBeat && result && question && (
-            <TopicAnswerBeat
-              correct={result.correct}
-              question={question}
-              selectedOptionId={myOption}
-              reveal={{
-                ...result.reveal,
-                officialAnswer:
-                  result.reveal.officialAnswer ??
-                  question.options?.find((item) => item.id === result.reveal.correctOptionId)?.text ??
-                  null,
-              }}
-            />
-          )}
-          {!run.topic && result && question && !finished && (
-            <>
-              {run.classic?.lastPoints?.total ? (
-                <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
-              ) : null}
-              <QuestionView
-                streak={comboCount}
-                total={total}
-                position={Math.min(total, run.classic ? (question.questionIndex % total) + 1 : current)}
-                stageHeight={166}
-                answerCorrect={result.correct}
-                question={question}
-                locked
-                reveal={result.reveal}
-                myOptionId={myOption}
-                graded={disp.ui.examStamp ? result.correct : null}
-                onAnswerOption={() => undefined}
-                onAnswerText={() => undefined}
-              />
-
-              {result.events.map((e, i) => {
-                const text = eventText(disp, e);
-                return text ? <Banner key={i} kind="success" text={text} /> : null;
-              })}
-            </>
-          )}
-          {run.state === 'REVEAL' && !result && timeUp && <Banner kind="error" text="時間到，這題算答錯" />}
 
           {summaryVisible && readyForBadges && settlement && (
             <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} />
@@ -906,6 +913,7 @@ function RunScreen({ runId }: { runId: string }) {
               emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
             >
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
+              <RunRecap runId={runId} />
 
               <ProgressHook
                 liveops={liveops.data}
@@ -997,7 +1005,6 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 </ResultActionRow>
               </ResultActionDeck>
-              <QuestionReport context={runId} seen={seen} />
             </Certificate>
           )}
         </StageViewport>
@@ -1085,6 +1092,24 @@ function ReviveSheet({
   );
 }
 
+/** A level or a chest reached: over the head of the page for a moment, so the question under it does not move. */
+function RunToast({ text }: { text: string }) {
+  const styles = useStyles();
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setOn(false), 2800);
+    return () => clearTimeout(t);
+  }, []);
+  if (!on) return null;
+  return (
+    <Pop event={text} style={styles.toast}>
+      <Text style={styles.toastText} accessibilityLiveRegion="polite">
+        {text}
+      </Text>
+    </Pop>
+  );
+}
+
 function ProgressHook({
   liveops,
   profile,
@@ -1150,6 +1175,33 @@ const useStyles = makeThemedStyles((palette) =>
     where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.lead },
     score: { fontFamily: DISPLAY_FONT, color: '#FFD84D', fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] },
     scoreUnit: { fontSize: font.small, color: '#FFE9A3' },
+    foot: { minHeight: 58, justifyContent: 'center' },
+    burst: { position: 'absolute', left: 0, right: 0, top: -14, alignItems: 'center', zIndex: 5 },
+    timeUp: {
+      marginTop: 10,
+      color: palette.white,
+      backgroundColor: '#B7331F',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 5,
+      borderRadius: 14,
+      overflow: 'hidden',
+    },
+    toast: {
+      position: 'absolute',
+      left: 0,
+      right: 52,
+      top: 0,
+      zIndex: 6,
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 16,
+      backgroundColor: '#FFC93C',
+    },
+    toastText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 16, textAlign: 'center' },
     ready: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, paddingVertical: space.xl },
     readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
     readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },

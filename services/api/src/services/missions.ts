@@ -22,6 +22,7 @@ import {
   dealMissions,
   isoWeekKey,
   missionCounts,
+  missionDoable,
   nextLocalMidnight,
   nextLocalMonday,
   previousDayKey,
@@ -30,6 +31,7 @@ import {
   weeklyPeriodKey,
   type BoardMission,
   type GameConfig,
+  type MissionDef,
   type MissionEvent,
   type MissionPeriod,
   type RewardPaid,
@@ -118,18 +120,10 @@ async function ensureBoards(
     ['DAILY', p.daily, cfg.missions.dailyCount],
     ['WEEKLY', p.weekly, cfg.missions.weeklyCount],
   ] as const) {
-    const candidates = pool.filter((m) => m.period === period && (m.guests || !user.isGuest));
+    const candidates = pool.filter((m) => m.period === period && (m.guests || !user.isGuest) && missionDoable(m, cfg));
     if (!candidates.length) continue;
     const dealt = dealMissions(candidates, count, seededRandom(await seedOf(user.userId, key, cfg.missions.seed)));
-    const missions: BoardMission[] = dealt.map((m) => ({
-      missionId: m.missionId,
-      title: m.title,
-      description: m.description,
-      metric: m.metric,
-      scope: m.scope,
-      target: m.target,
-      reward: m.reward,
-    }));
+    const missions = dealt.map(onBoard);
     const chest: Chest =
       period === 'DAILY'
         ? { reward: cfg.missions.dailyChest }
@@ -143,8 +137,54 @@ async function ensureBoards(
         INSERT INTO game.mission_progress (user_id, period_key, mission_id)
         SELECT ${user.userId}::uuid, ${key}, unnest(${missions.map((m) => m.missionId)}::text[])
         ON CONFLICT DO NOTHING`;
+    else await replaceImpossible(tx, cfg, user.userId, key, candidates);
   }
   return p;
+}
+
+const onBoard = (m: MissionDef): BoardMission => ({
+  missionId: m.missionId,
+  title: m.title,
+  description: m.description,
+  metric: m.metric,
+  scope: m.scope,
+  target: m.target,
+  reward: m.reward,
+});
+
+/**
+ * A board dealt before something was switched off (ads, 逛三園, ranked) can hold a mission nobody can finish, and its
+ * chest would never open. Such a mission, if it was not completed, gives way to one that can be played.
+ */
+async function replaceImpossible(
+  tx: TxSql,
+  cfg: GameConfig,
+  userId: string,
+  periodKey: string,
+  candidates: readonly MissionDef[],
+) {
+  const read = (lock: boolean) => tx<{ missions: BoardMission[]; done: string[] }[]>`
+    SELECT b.missions, coalesce((SELECT array_agg(p.mission_id) FROM game.mission_progress p
+        WHERE p.user_id = b.user_id AND p.period_key = b.period_key AND p.completed_at IS NOT NULL), '{}') AS done
+    FROM game.mission_boards b WHERE b.user_id = ${userId} AND b.period_key = ${periodKey}
+    ${lock ? tx`FOR UPDATE OF b` : tx``}`;
+  const stuck = (b: { missions: BoardMission[]; done: string[] } | undefined) =>
+    (b?.missions ?? []).filter((m) => !missionDoable(m, cfg) && !b!.done.includes(m.missionId));
+  if (!stuck((await read(false))[0]).length) return;
+  const [board] = await read(true);
+  const gone = stuck(board);
+  if (!board || !gone.length) return;
+  const kept = board.missions.filter((m) => !gone.includes(m));
+  const free = candidates.filter((c) => !kept.some((m) => m.metric === c.metric && m.scope === c.scope));
+  const extra = dealMissions(free, gone.length, seededRandom(await seedOf(userId, periodKey, cfg.missions.seed + 1)));
+  const missions = [...kept, ...extra.map(onBoard)];
+  await tx`UPDATE game.mission_boards SET missions = ${tx.json(missions as never)}
+           WHERE user_id = ${userId} AND period_key = ${periodKey}`;
+  if (extra.length)
+    await tx`
+      INSERT INTO game.mission_progress (user_id, period_key, mission_id)
+      SELECT ${userId}::uuid, ${periodKey}, unnest(${extra.map((m) => m.missionId)}::text[])
+      ON CONFLICT DO NOTHING`;
 }
 
 async function isGuest(tx: AnySql, userId: string): Promise<boolean> {

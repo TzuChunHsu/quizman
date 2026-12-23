@@ -194,11 +194,28 @@ describe('solo classic', () => {
     });
     expect(late.body.data.correct).toBe(false);
     expect(late.body.data.run.classic.lives).toBe(2);
+    // reopening the app during the reveal gives the question and its answer back
+    const again = await call(h, 'GET', `/v1/solo/runs/${run.runId}`, { token: tok });
+    expect(again.body.data.last).toMatchObject({
+      question: { questionId: q.questionId },
+      reveal: { correctOptionId: 'a' },
+      correct: false,
+      optionId: null,
+    });
+    // nothing is explained while the run goes on
+    const early = await call(h, 'GET', `/v1/me/runs/${run.runId}/review`, { token: tok });
+    expect(early.body.data.questions).toEqual([]);
     await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
       token: tok,
       body: { expectedRevision: late.body.data.run.revision },
       idem: idemKey('fin'),
     });
+    const review = await call(h, 'GET', `/v1/me/runs/${run.runId}/review`, { token: tok });
+    expect(review.body.data.questions).toMatchObject([
+      { questionIndex: 0, questionId: q.questionId, correctOptionId: 'a', mine: false, optionId: null },
+    ]);
+    const other = await call(h, 'GET', `/v1/me/runs/${run.runId}/review`, { token: await token(h, uid()) });
+    expect(other.body.data.questions).toEqual([]);
   });
 
   it('cancel before the first reveal refunds the credit exactly once', async () => {

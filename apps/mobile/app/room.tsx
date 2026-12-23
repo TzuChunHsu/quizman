@@ -2,6 +2,7 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
+import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
@@ -10,8 +11,15 @@ import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText } from '../src/lib/api';
-import { playableModes, type TopicCatalog } from '../src/lib/topics.logic';
-import { isRoomCode, normalizeRoomCode, playerSteps, searchRoomTopics, secondsText } from '../src/lib/room.logic';
+import { type TopicCatalog } from '../src/lib/topics.logic';
+import {
+  isRoomCode,
+  normalizeRoomCode,
+  playerSteps,
+  roomTopics,
+  searchRoomTopics,
+  secondsText,
+} from '../src/lib/room.logic';
 import {
   outcomeHint,
   outcomeLabel,
@@ -88,9 +96,9 @@ export default function Room() {
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [topicQuery, setTopicQuery] = useState('');
   const [pickedIds, setTopicIds] = useState<string[]>([]);
-  const eligible = (topics.data?.topics ?? []).filter((t) =>
-    (t.supportedAnswerModes ?? playableModes(t)).includes(duelRoom ? 'TEXT_ENTRY' : mode),
-  );
+  const eligible = roomTopics(topics.data?.topics ?? [], duelRoom ? 'DUEL' : mode);
+  // 極限攻防 has its own question bank (topics tagged duel); until it is published the room cannot open
+  const duelWaiting = duelRoom && !topics.isLoading && !topics.error && !eligible.length;
   const found = searchRoomTopics(eligible, topicQuery).filter((t) => !pickedIds.includes(t.topicId));
   const topicIds = pickedIds.filter((id) => eligible.some((t) => t.topicId === id));
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
@@ -191,7 +199,15 @@ export default function Room() {
       footer={
         <Button
           label={
-            survival ? '開逛三園房' : topicIds.length === 0 ? '先選至少一個主題' : duelRoom ? '開極限攻防房' : '開房'
+            survival
+              ? '開逛三園房'
+              : duelWaiting
+                ? '題庫準備中'
+                : topicIds.length === 0
+                  ? '先選至少一個主題'
+                  : duelRoom
+                    ? '開極限攻防房'
+                    : '開房'
           }
           busy={busy === 'create'}
           disabled={
@@ -390,57 +406,73 @@ export default function Room() {
             </View>
           )}
 
-          <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
-            出題範圍
-          </SectionTitle>
-          <View style={styles.search}>
-            <TextInput
-              value={topicQuery}
-              onChangeText={setTopicQuery}
-              placeholder="搜尋主題"
-              placeholderTextColor={palette.inkSoft}
-              accessibilityLabel="搜尋主題"
-              autoCorrect={false}
-              returnKeyType="search"
-              style={styles.searchInput}
-            />
-            {topicQuery ? (
-              <Button label="清除" kind="quiet" onPress={() => setTopicQuery('')} style={{ alignSelf: 'center' }} />
-            ) : null}
-          </View>
-          {topicIds.length ? (
-            <View style={styles.chips} accessibilityLabel="已選主題">
-              {topicIds.map((id) => (
-                <Chip
-                  key={id}
-                  label={`${eligible.find((t) => t.topicId === id)?.name ?? id}　✕`}
-                  selected
-                  onPress={() => setTopicIds(topicIds.filter((x) => x !== id))}
-                />
-              ))}
+          {duelWaiting ? (
+            <View style={styles.waiting}>
+              <Image
+                source={require('../assets/p0/mode-duel.webp')}
+                style={styles.waitingArt}
+                contentFit="cover"
+                contentPosition={{ left: '50%', top: '25%' }}
+                accessible={false}
+              />
+              <Text style={styles.waitingTitle}>專用題庫準備中</Text>
+              <Text style={styles.waitingText}>極限攻防用的是自己的圖片題和文字題，題庫上線後這裡就會開放。</Text>
             </View>
-          ) : null}
-          <Body muted small>
-            {topics.isLoading
-              ? '正在載入主題…'
-              : eligible.length
-                ? found.length
-                  ? '點一下加入，可以混合多個主題。'
-                  : `找不到「${topicQuery.trim()}」，換個字試試。`
-                : '目前沒有支援這種作答方式的主題，請切換模式。'}
-          </Body>
-          <View style={styles.chips}>
-            {found.map((t) => {
-              return (
-                <Chip
-                  key={t.topicId}
-                  label={t.name}
-                  selected={false}
-                  onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
+          ) : (
+            <>
+              <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
+                出題範圍
+              </SectionTitle>
+              <View style={styles.search}>
+                <TextInput
+                  value={topicQuery}
+                  onChangeText={setTopicQuery}
+                  placeholder="搜尋主題"
+                  placeholderTextColor={palette.inkSoft}
+                  accessibilityLabel="搜尋主題"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  style={styles.searchInput}
                 />
-              );
-            })}
-          </View>
+                {topicQuery ? (
+                  <Button label="清除" kind="quiet" onPress={() => setTopicQuery('')} style={{ alignSelf: 'center' }} />
+                ) : null}
+              </View>
+              {topicIds.length ? (
+                <View style={styles.chips} accessibilityLabel="已選主題">
+                  {topicIds.map((id) => (
+                    <Chip
+                      key={id}
+                      label={`${eligible.find((t) => t.topicId === id)?.name ?? id}　✕`}
+                      selected
+                      onPress={() => setTopicIds(topicIds.filter((x) => x !== id))}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              <Body muted small>
+                {topics.isLoading
+                  ? '正在載入主題…'
+                  : eligible.length
+                    ? found.length
+                      ? '點一下加入，可以混合多個主題。'
+                      : `找不到「${topicQuery.trim()}」，換個字試試。`
+                    : '目前沒有支援這種作答方式的主題，請切換模式。'}
+              </Body>
+              <View style={styles.chips}>
+                {found.map((t) => {
+                  return (
+                    <Chip
+                      key={t.topicId}
+                      label={t.name}
+                      selected={false}
+                      onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
+                    />
+                  );
+                })}
+              </View>
+            </>
+          )}
           {topics.error ? <Banner kind="error" text={errorText(topics.error)} /> : null}
         </>
       )}
@@ -455,6 +487,29 @@ export async function shareInvite(code: string, url: string) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+    waiting: {
+      overflow: 'hidden',
+      borderRadius: 20,
+      borderWidth: 2,
+      borderColor: '#8A4A3C',
+      backgroundColor: '#1B2A45',
+    },
+    waitingArt: { width: '100%', height: 170 },
+    waitingTitle: {
+      color: '#FFE27A',
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.title,
+      textAlign: 'center',
+      paddingTop: 12,
+    },
+    waitingText: {
+      color: '#DCE8FF',
+      fontSize: font.body,
+      textAlign: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 4,
+      paddingBottom: 16,
+    },
     code: {
       flex: 1,
       minWidth: 0,

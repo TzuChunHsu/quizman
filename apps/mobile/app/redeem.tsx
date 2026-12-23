@@ -126,7 +126,7 @@ export default function RedeemScreen() {
         />
       )}
       <Body muted small>
-        輸入活動或合作夥伴提供的兌換碼。獎勵由伺服器確認後直接放進你的帳號，每組兌換碼的使用次數有限。
+        輸入活動送的兌換碼，獎勵馬上放進你的帳號。
       </Body>
       <View style={styles.row}>
         <TextInput

@@ -214,7 +214,15 @@ export default function Ranked() {
           <Button
             hero
             label={
-              open ? '登場配對' : scheduled && availability?.[mode] === undefined ? '確認開放狀態中' : '目前不開放'
+              open
+                ? '登場配對'
+                : !scheduled
+                  ? '目前不開放'
+                  : availability?.[mode] === undefined
+                    ? '確認開放狀態中'
+                    : duelRules
+                      ? '題庫準備中'
+                      : '目前不開放'
             }
             onPress={join}
             busy={busy}

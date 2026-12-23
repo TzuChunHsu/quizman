@@ -30,8 +30,23 @@ export function showAppTabs(segments: readonly string[], blocked: boolean): bool
   return segments.length > 0 && !blocked && !IMMERSIVE_ROUTES.has(segments[0] ?? '');
 }
 
+/** Pages above the tabs belong to one of them, however they were opened; the rest keep the tab they came from. */
+const HOME_OF: Readonly<Record<string, AppTabName>> = {
+  wardrobe: 'shop',
+  settings: 'profile',
+  history: 'profile',
+  achievements: 'profile',
+  friends: 'profile',
+  referral: 'profile',
+  redeem: 'profile',
+  'profile-edit': 'profile',
+  leaderboard: 'battle',
+};
+
 export function appTabForSegments(segments: readonly string[], previousTab: string | undefined): AppTabName {
-  const name = segments[0] === '(tabs)' ? segments[1] : previousTab;
+  const first = segments[0] ?? '';
+  // the first tab's own path is empty: ['(tabs)']
+  const name = first === '(tabs)' ? (segments[1] ?? 'index') : (HOME_OF[first] ?? previousTab);
   return APP_TABS.find((tab) => tab.name === name)?.name ?? 'index';
 }
 

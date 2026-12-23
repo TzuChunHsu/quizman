@@ -284,10 +284,10 @@
           "required": false,
           "interface": "tags",
           "options": {
-            "presets": ["duel"],
+            "presets": ["duel", "not-classic"],
             "allowCustom": true
           },
-          "note": "加上 duel：這個主題會出現在極限攻防排位的選主題清單。條件：勾選打字作答，而且主題裡至少有 20 個不同答案、已核准的打字題，看圖或文字都可以（建議 40 個以上）。不用再逐題勾選可進排位。",
+          "note": "加上 duel：這個主題會出現在極限攻防排位的選主題清單。條件：勾選打字作答，而且主題裡至少有 20 個不同答案、已核准的打字題，看圖或文字都可以（建議 40 個以上）。不用再逐題勾選可進排位。加上 not-classic：太專業的主題，題目只在主題挑戰出現，經典闖關不會抽到。",
           "translations": [
             {
               "language": "zh-TW",
@@ -7594,7 +7594,7 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "note": "被邀請者達成後收到的獎勵信（官方信箱 ka_mail_campaigns 的 ID）：必須已發布、對象為指定名單（USER_LIST）、有預算、不含汪鑽；留空＝被邀請者沒有獎勵",
+          "note": "被邀請者達成後收到的獎勵信（官方信箱 ka_mail_campaigns 的 ID）：必須已發布、對象為指定名單（USER_LIST）、有預算（含汪鑽時也要填汪鑽預算）；留空＝被邀請者沒有獎勵",
           "translations": [
             {
               "language": "zh-TW",

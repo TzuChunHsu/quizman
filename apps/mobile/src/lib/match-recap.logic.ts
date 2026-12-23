@@ -45,6 +45,20 @@ export function recapPages(
   });
 }
 
+/** A solo run's review already says what I did (GET /v1/me/runs/:id/review). */
+export interface RunReviewQuestion extends ReviewQuestion {
+  mine: boolean;
+  optionId: string | null;
+  typed: string | null;
+}
+
+export function runRecapPages(questions: readonly RunReviewQuestion[]): RecapPage[] {
+  return questions.map(({ optionId, typed, ...q }) => {
+    const picked = q.mine ? null : (q.options.find((o) => o.id === optionId)?.text ?? (typed?.trim() || null));
+    return { ...q, theirs: null, picked, blank: !q.mine && !picked };
+  });
+}
+
 /** The line that invites into the recap. */
 export function recapInvite(mine: readonly boolean[] | null | undefined): string {
   if (!mine?.length) return '每一題的答案和解析都在這裡';

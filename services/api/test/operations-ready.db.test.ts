@@ -273,6 +273,22 @@ describe('missions', () => {
     expect(frame).toBeTruthy();
   });
 
+  it('replaces a dealt mission that can no longer be finished, so the chest can open', async () => {
+    const id = uid();
+    const tok = await token(h, id);
+    await call(h, 'GET', '/v1/me/missions', { token: tok });
+    const stuck = { ...mission('old-ad', 'DAILY', { coins: 5 }), metric: 'rewardedAds' };
+    await h.admin`UPDATE game.mission_boards SET missions = ${h.admin.json([stuck] as never)}
+                  WHERE user_id = ${id} AND period_key LIKE 'D:%'`;
+    const view = await call(h, 'GET', '/v1/me/missions', { token: tok });
+    const daily = view.body.data.daily.missions as { missionId: string; metric: string; progress: number }[];
+    expect(daily).toHaveLength(1);
+    expect(daily[0]).toMatchObject({ metric: 'games', progress: 0 });
+    // a second look changes nothing
+    const again = await call(h, 'GET', '/v1/me/missions', { token: tok });
+    expect(again.body.data.daily.missions).toEqual(daily);
+  });
+
   it('pays a guest 柯基幣 but never 汪鑽', async () => {
     const g = await player(true);
     const weekly = (await call(h, 'GET', '/v1/me/missions', { token: g.tok })).body.data.weekly;

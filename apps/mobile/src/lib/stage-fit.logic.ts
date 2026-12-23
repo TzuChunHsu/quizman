@@ -106,7 +106,8 @@ const MIN_OPTION = 11;
 /** letter badge, result mark and padding beside an option's text */
 const BESIDE = 104;
 const BOARD_PAD = 16;
-const CORNER = 24;
+/** the row of the question number, the topic and 跳過; the words start below it */
+const CORNER = 34;
 
 /**
  * Splits the free height between the question card and four options. The options never move or change shape: four full

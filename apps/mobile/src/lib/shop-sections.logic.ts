@@ -42,7 +42,8 @@ const CHANNEL: Record<string, string> = {
   REDEEM: '兌換碼',
   MAIL: '官方信件',
   REFERRAL: '好友邀請',
-  STARTER_PACK: '新手禮包',
+  // the channel covers every store product with a look of its own: 首儲大禮包, 月卡, 典藏箱
+  STARTER_PACK: '儲值與禮包',
   BUNDLE: '組合包',
   SEASON: '賽季獎勵',
   LEVEL: '升級獎勵',

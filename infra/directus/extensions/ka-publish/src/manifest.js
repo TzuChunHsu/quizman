@@ -2,6 +2,7 @@ import releaseText from './release.zh-TW.json' with { type: 'json' };
 // Pure manifest builder (no Directus imports) — unit tested with node:test.
 // IDs of immutable game rows are DERIVED from content hashes, so editing an approved question always yields a new
 // version id instead of mutating a published one.
+import { readable } from './question-length.js';
 import { createHash, createHmac } from 'node:crypto';
 import { COSMETIC_TYPE_DATA } from './cosmetic-registry.js';
 
@@ -137,6 +138,26 @@ export const releasableQuestions = (questions, cfg) => {
   });
 };
 
+/** Approved questions with no way of answering left inside the length standard; the release leaves them out. */
+export function tooLongQuestions(cms) {
+  const promptsOf = groupBy(cms.prompts, 'question');
+  const variantsOf = groupBy(cms.variants, 'question');
+  const optionsOf = groupBy(cms.options, 'variant');
+  return releasableQuestions(cms.questions, cms.cfg).filter((q) => {
+    const variants = variantsOf.get(q.id) ?? [];
+    const textOf = new Map((promptsOf.get(q.id) ?? []).map((p) => [p.id, p.text]));
+    return (
+      variants.length > 0 &&
+      !variants.some((v) =>
+        readable(
+          textOf.get(v.prompt),
+          v.answer_mode === 'MULTIPLE_CHOICE' ? (optionsOf.get(v.id) ?? []).map((o) => o.text) : [],
+        ),
+      )
+    );
+  }).length;
+}
+
 /** An approved question needs a named reviewer and a verification date (drafts may leave both empty). */
 export function reviewProblem(next) {
   if (next.status !== 'approved') return null;
@@ -253,7 +274,13 @@ export function buildManifest(cms, release) {
   const optionsOf = groupBy(cms.options, 'variant');
   for (const q of approvedQ) {
     const prompts = promptsOf.get(q.id) ?? [];
-    const variants = variantsOf.get(q.id) ?? [];
+    const textOf = new Map(prompts.map((p) => [p.id, p.text]));
+    const variants = (variantsOf.get(q.id) ?? []).filter((v) =>
+      readable(
+        textOf.get(v.prompt),
+        v.answer_mode === 'MULTIPLE_CHOICE' ? (optionsOf.get(v.id) ?? []).map((o) => o.text) : [],
+      ),
+    );
     if (!prompts.length || !variants.length) continue;
     // Version identity (KI-REV-01, ADR 0017): the question version id is derived from the WHOLE playable content
     // (prompts, answer keys, aliases, explanation, source…), and every child id is scoped to that version id. Any

@@ -87,7 +87,8 @@ export function AnswerBar({
           onSubmitEditing={() => {
             if (returnShouldSubmit(text, changed.current, Date.now())) send();
           }}
-          style={s.input}
+          // a long answer gets smaller letters, so all of it stays in sight above the keyboard
+          style={[s.input, Array.from(text).length > 7 && { fontSize: 16, paddingHorizontal: 10 }]}
         />
         <VoiceAnswerButton
           disabled={disabled}

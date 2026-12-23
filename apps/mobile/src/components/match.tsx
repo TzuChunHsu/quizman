@@ -549,52 +549,87 @@ function DuelSide({
   );
 }
 
-/** Final standings, best first. Ties share a rank; the player's own row is set in navy like the uniform. */
+/** Everybody of a room on their own banner, best first. The winner stands taller and wears the same tag as in a duel. */
 export function Standings({
   rows,
   meId,
   unit = '分',
+  outfitOf,
   onOpen,
 }: {
   onOpen?: (userId: string) => void;
   rows: { correct?: number; userId: string; nickname: string; total: number; rank: number }[];
   meId?: string;
-  /** spoken unit for the right-hand number (survival counts answers, not points) */
+  /** what the right-hand number counts (survival counts answers, not points) */
   unit?: string;
+  outfitOf?: (userId: string) => EquipmentArt | undefined;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   return (
-    <View style={{ gap: 0 }}>
-      {rows.map((s) => {
-        const me = s.userId === meId;
-        return (
-          <Pressable
-            key={s.userId}
-            style={[styles.stand, me && styles.standMe]}
-            disabled={!onOpen || me}
-            onPress={() => onOpen?.(s.userId)}
-            accessible
-            accessibilityLabel={`第 ${s.rank} 名 ${s.nickname}${me ? '（你）' : ''} ${s.total} ${unit}`}
-          >
-            <View style={[styles.rankDisc, s.rank === 1 && { backgroundColor: ink.gold }]}>
-              <Text style={[styles.rankText, s.rank === 1 && { color: ink.shell }]}>{s.rank}</Text>
+    <View style={{ gap: 12, paddingTop: 8 }}>
+      {[...rows]
+        .sort((a, b) => a.rank - b.rank)
+        .map((s) => {
+          const me = s.userId === meId;
+          const first = s.rank === 1;
+          return (
+            <View key={s.userId}>
+              <PlayerBanner
+                nickname={s.nickname}
+                outfit={outfitOf?.(s.userId)}
+                side={me ? 'red' : 'plain'}
+                faceSize={first ? 60 : 46}
+                style={[{ minHeight: first ? 92 : 70 }, first && { borderColor: '#FFE27A' }]}
+                note={
+                  <Text style={styles.placeNote}>
+                    {[me ? '你' : '', s.correct !== undefined ? `答對 ${s.correct} 題` : ''].filter(Boolean).join('　')}
+                  </Text>
+                }
+                label={`${first ? '本場勝者 ' : ''}${s.nickname}${me ? '（你）' : ''} ${s.total} ${unit}`}
+                onPress={onOpen && !me ? () => onOpen(s.userId) : undefined}
+                right={
+                  <View style={styles.placeScore} accessible accessibilityLabel={`${s.total} ${unit}`}>
+                    <Text style={[styles.placeTotal, first && { fontSize: 28, color: '#FFE27A' }]}>
+                      {s.total.toLocaleString('en-US')}
+                    </Text>
+                    <Text style={styles.placeUnit}>{unit}</Text>
+                  </View>
+                }
+              />
+              {first ? <Text style={styles.winnerTag}>本場勝者</Text> : null}
             </View>
-            <Text style={[styles.standName, me && { color: palette.white }]} numberOfLines={1}>
-              {s.nickname}
-              {me ? '（你）' : ''}
-            </Text>
-            {s.correct !== undefined ? <Text style={styles.standNote}>答對 {s.correct}</Text> : null}
-            <Text style={[styles.standScore, me && { color: palette.chalk }]}>{s.total}</Text>
-          </Pressable>
-        );
-      })}
+          );
+        })}
     </View>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
+    winnerTag: {
+      position: 'absolute',
+      top: -10,
+      left: 18,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      overflow: 'hidden',
+      backgroundColor: '#FFE27A',
+      color: '#4A2300',
+      fontSize: 13,
+      lineHeight: 20,
+      fontWeight: '800',
+    },
+    placeNote: { color: '#DCE8FF', fontSize: font.small, fontWeight: '700' },
+    placeScore: {
+      minWidth: 62,
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      backgroundColor: 'rgba(9,18,34,0.62)',
+    },
+    placeTotal: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, fontVariant: ['tabular-nums'] },
+    placeUnit: { color: '#DCE8FF', fontSize: font.caption, fontWeight: '700' },
     code: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
     codeTile: {
       width: 44,
@@ -675,17 +710,21 @@ const useStyles = makeThemedStyles((palette) =>
     lockText: { color: '#4A2300', fontSize: 12, fontFamily: DISPLAY_FONT },
     callout: {
       position: 'absolute',
-      left: 2,
-      right: 2,
-      top: 3,
-      bottom: 3,
+      left: 0,
+      right: 0,
+      // under the rope, where the spent timer was: over it the words covered an animal that had been pulled across
+      top: '100%',
+      height: 34,
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'center',
+      gap: 10,
     },
     calloutText: {
       color: '#FFE27A',
       fontFamily: DISPLAY_FONT,
-      fontSize: 20,
+      fontSize: 22,
+      lineHeight: 30,
       textShadowColor: '#5A1300',
       textShadowRadius: 5,
       textShadowOffset: { width: 0, height: 2 },
@@ -694,7 +733,8 @@ const useStyles = makeThemedStyles((palette) =>
     calloutPoints: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: 19,
+      fontSize: 22,
+      lineHeight: 30,
       textShadowColor: '#000000CC',
       textShadowRadius: 5,
       textShadowOffset: { width: 0, height: 2 },

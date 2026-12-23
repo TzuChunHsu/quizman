@@ -70,6 +70,36 @@ export function missionCounts(m: Pick<BoardMission, 'metric' | 'scope'>, e: Miss
   return e.mode === m.scope ? inc : 0;
 }
 
+/** What decides whether a mission can be finished today; the live config has this shape. */
+export interface MissionWorld {
+  global: { modeEnabled: Record<Exclude<MissionScope, 'ANY'>, boolean> };
+  flags: { categorySurvival: boolean; rewardedAds: boolean };
+  shop: { ads: { provider: string } };
+}
+
+/** Whether a player can finish this mission with what is open now. An impossible one would lock the board's chest. */
+export function missionDoable(m: Pick<BoardMission, 'metric' | 'scope'>, w: MissionWorld): boolean {
+  const { modeEnabled } = w.global;
+  if (m.scope !== 'ANY' && !modeEnabled[m.scope]) return false;
+  switch (m.metric) {
+    // a free revive is paid for with a rewarded ad
+    case 'rewardedAds':
+    case 'freeRevives':
+      return w.flags.rewardedAds && w.shop.ads.provider !== 'none';
+    case 'survivalGames':
+      return w.flags.categorySurvival;
+    case 'rankedWins':
+    case 'streakBreaks':
+      return modeEnabled.RANKED;
+    case 'roomGames':
+      return modeEnabled.ROOM;
+    case 'topicStars':
+      return modeEnabled.TOPIC;
+    default:
+      return true;
+  }
+}
+
 /**
  * Deal `count` missions from a pool by weight, without repeats, from a deterministic sequence of 32-bit numbers
  * (the API derives them from a hash of the player, the period and the release, so a board never changes once dealt

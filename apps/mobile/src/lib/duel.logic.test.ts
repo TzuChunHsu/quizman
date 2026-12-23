@@ -97,7 +97,7 @@ it('restores the server coin and animation window after reconnect', () => {
   expect(parseDuelUpdate({ ...payload, duel })?.view).toMatchObject({
     coin: 'TAILS',
     coinFlipMs: 2500,
-    rules: { legBreakMs: 2500 },
+    rules: { legBreakMs: 4500 },
   });
 });
 

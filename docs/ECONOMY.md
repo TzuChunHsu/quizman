@@ -44,7 +44,7 @@ animation never loses it. Rewards already granted are never taken back when conf
 
 ## Play-credit exchange
 
-`credit-coins-100`: 100 coins → 1 credit, 5/day. `credit-gems-10`: 10 gems → 1 credit, 10/day. Quote (60 s) then
+`credit-coins-100`: 100 coins → 1 credit, 5/day. `credit-gems-5`: 5 gems → 1 credit, 30/day. A quote takes a `quantity`, so several are bought at once. Quote (60 s) then
 execute; 100 concurrent exchanges respect the daily cap and never overdraw (tested).
 
 ## Shop

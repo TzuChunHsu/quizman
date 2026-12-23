@@ -15,6 +15,7 @@ import { ClubPassCard, GemPackGrid, PackCard, StoreTitle } from '../src/componen
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { useLiveOps } from '../src/lib/liveops';
 import { LINK_TO_BUY } from '../src/lib/link-reminder.logic';
 import {
   nativeApi,
@@ -40,6 +41,7 @@ export default function StoreScreen() {
   const names = d.resources.displayNames;
   const club = d.clubPass;
   const me = useSession((s) => s.me);
+  const liveops = useLiveOps();
   const qc = useQueryClient();
   const shop = useQuery({
     queryKey: ['shop', 'store', me?.userId],
@@ -145,6 +147,7 @@ export default function StoreScreen() {
               <ClubPassCard
                 row={sorted.club}
                 perks={club}
+                tickets={!!liveops.data?.ads && liveops.data.ads.provider !== 'none'}
                 price={price(sorted.club)}
                 disabled={!available(sorted.club)}
                 busy={busy === sorted.club.product_id}
@@ -156,7 +159,7 @@ export default function StoreScreen() {
                 key={r.product_id}
                 row={r}
                 tone="bundle"
-                kicker={r.extras?.bonusGems || r.extras?.items?.length ? '限購一次' : '可以重複買'}
+                kicker={r.extras?.purchaseLimit ? `限購 ${r.extras.purchaseLimit} 次` : '可以重複買'}
                 price={price(r)}
                 disabled={!available(r)}
                 busy={busy === r.product_id}

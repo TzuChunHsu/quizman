@@ -1,6 +1,7 @@
 // A whole question bank in one CSV file (ADR 0039). A pasted sheet stops at 500 rows; this takes the uploaded file in
 // parts of 400 rows, each checked by the API and written in its own transaction, so a CMS that sleeps or restarts
 // halfway loses nothing: importing the same file again skips every question that is already there.
+import { LENGTH_TEXT, readable } from './question-length.js';
 import { randomUUID } from 'node:crypto';
 import { planDraftImport } from './drafts.js';
 
@@ -83,7 +84,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
   const { database, check, topics: catalogue, previews, progress } = deps;
   const { rows, parts } = csvParts(csv);
   const now = new Date();
-  const result = { rows, created: 0, skipped: 0, ranked: 0, retired: 0, topics: 0, problems: [] };
+  const result = { rows, created: 0, skipped: 0, tooLong: 0, ranked: 0, retired: 0, topics: 0, problems: [] };
   if (!parts.length) return { ...result, problems: ['檔案裡沒有題目'] };
 
   // check everything first, so a broken file changes nothing
@@ -156,6 +157,9 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
           await trx.batchInsert(table, list, 200);
       });
       result.created += fresh.length;
+      result.tooLong += fresh.filter(
+        (q) => !readable(q.prompt, q.mc?.options) && !(q.text && readable(q.prompt)),
+      ).length;
       result.ranked += data.variants.filter((v) => v.ranked_eligible).length;
     }
     await progress(`匯入中：${result.created + result.skipped} / ${rows} 題`);
@@ -190,6 +194,7 @@ export function bankReport(r) {
     ].join('\n');
   return [
     `完成：共 ${r.rows} 題，新增 ${r.created} 題，略過已經有的 ${r.skipped} 題。`,
+    r.tooLong ? `有 ${r.tooLong} 題超過字數標準（${LENGTH_TEXT}），已匯入但不會上架，縮短後才會出現。` : '',
     r.topics ? `新增主題 ${r.topics} 個。` : '',
     r.ranked
       ? `可進選擇題排位的有 ${r.ranked} 題（題目 ${RANKED_READABLE.prompt} 字以內、選項 ${RANKED_READABLE.option} 字以內）。`

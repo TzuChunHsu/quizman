@@ -23,7 +23,7 @@ import { LevelUpMoment } from '../../src/components/level-up';
 import { pitHeight } from '../../src/lib/stage-fit.logic';
 import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
-import { secondsText } from '../../src/lib/room.logic';
+import { roomSettingsRequest, secondsText } from '../../src/lib/room.logic';
 import type { TopicCatalog } from '../../src/lib/topics.logic';
 import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
@@ -49,7 +49,6 @@ import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/compo
 import { ShareScore } from '../../src/components/ShareScore';
 import { StageViewport } from '../../src/components/StageViewport';
 import { QuestionCountdown, QuestionView } from '../../src/components/QuestionView';
-import { Certificate } from '../../src/components/results';
 import { SurvivalStage } from '../../src/components/survival';
 import { DuelStage, DuelTopicPicker } from '../../src/components/duel';
 import {
@@ -260,7 +259,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [streak, setStreak] = useState(0);
   const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
   const [survivalRecord, setSurvivalRecord] = useState(false);
-  const [rematching, setRematching] = useState(false);
+  const [returning, setReturning] = useState(false);
+  /** the next room of the same people, once its host opened it */
+  const [nextCode, setNextCode] = useState<string | null>(null);
   const endPlayed = useRef(false);
   const initialRatings = useRef(me?.ratings);
   const rulesRef = useRef<MatchRulesView | null>(null);
@@ -402,8 +403,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
               result?: Record<string, unknown>;
               questionCount?: number;
               rules?: MatchRulesView;
+              nextCode?: string;
             };
             setLobby(snap);
+            if (snap.nextCode) setNextCode(snap.nextCode);
             currentCs = parseCsView(snap.survival);
             setCs(currentCs);
             if (snap.duel) applyDuel(snap.duel, true);
@@ -531,6 +534,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             if (mine.streak === 2) cue('combo_start');
             break;
           }
+          case 'ROOM_NEXT':
+            if (typeof p.code === 'string') setNextCode(p.code);
+            break;
           case 'EMOTE': {
             const l = live.current;
             const id = p.emoteId;
@@ -741,11 +747,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
       if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
       const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
       const chest = bonus?.chest;
+      // a match over the daily limits pays nothing: the result page is enough, an empty prize window is not
+      if (paid && !paid.coins && !paid.xp && !bonus?.gems && !bonus?.medals && !chest) return;
       showPrize(
         paid
           ? [bonus?.first ? '今天的首勝加碼也算進去了' : '', bonus?.both ? '循環寶箱也一起打開了' : '']
               .filter(Boolean)
-              .join('、') || (paid.coins || bonus?.gems || paid.xp ? '' : '這一場沒有新的獎勵')
+              .join('、')
           : '結算還在進行，稍後在對局紀錄看得到。',
         { coins: paid?.coins, gems: bonus?.gems, xp: paid?.xp, medals: bonus?.medals },
         chest
@@ -831,59 +839,47 @@ function MatchScreen({ roomId }: { roomId: string }) {
     };
   }, [end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked]);
 
-  async function rematch() {
-    if (rematching) return;
+  // 回到房間 (friend rooms only): the host opens the next room with the same settings and tells everyone its code; the
+  // others follow with one tap. Ranked never offers the same opponent again.
+  async function backToRoom() {
+    if (returning) return;
     const config = lobby?.settings;
-    if (!isHost || !config) {
-      router.replace('/room');
-      return;
-    }
-    setRematching(true);
+    if (isHost ? !config : !nextCode) return;
+    setReturning(true);
     setErr(null);
     try {
-      const body =
-        config.mode === 'CATEGORY_SURVIVAL' && config.survival
-          ? { mode: config.mode, maxPlayers: config.maxPlayers, ...config.survival }
-          : config.mode === 'QUIZ_DUEL'
-            ? { mode: config.mode, topicIds: config.topicIds }
-            : {
-                answerMode: config.answerMode,
-                topicIds: config.topicIds,
-                difficulty: config.difficulty,
-                questionCount: config.questionCount,
-                timeLimitMs: config.timeLimitMs,
-                maxPlayers: config.maxPlayers,
-                comboClimax: config.comboClimax,
-                speedEnabled: config.speedEnabled,
-                pressureTrial: config.pressureTrial,
-              };
-      const room = await api<{ roomId: string; code: string; inviteUrl: string; ws: { url: string; ticket: string } }>(
-        '/v1/rooms',
-        { method: 'POST', body },
-      );
-      sock.current?.close();
+      type NextRoom = { roomId: string; code?: string; inviteUrl?: string; ws: { url: string; ticket: string } };
+      const room =
+        isHost && config
+          ? await api<NextRoom>('/v1/rooms', { method: 'POST', body: roomSettingsRequest(config) })
+          : await api<NextRoom>('/v1/rooms/join', {
+              method: 'POST',
+              body: { code: nextCode },
+            });
+      if (room.code) sock.current?.send('ROOM_NEXT', { code: room.code });
+      const old = sock.current;
+      setTimeout(() => old?.close(), 400); // let the announcement leave before the socket closes
       setTicket({
         kind: 'ROOM',
         roomId: room.roomId,
         url: room.ws.url,
         ticket: room.ws.ticket,
-        code: room.code,
-        inviteUrl: room.inviteUrl,
+        ...(room.code ? { code: room.code, inviteUrl: room.inviteUrl } : {}),
       });
       router.replace(`/match/${room.roomId}`);
-      void shareInvite(room.code, room.inviteUrl).catch(() => undefined);
     } catch (e) {
       setErr(errorText(e));
     } finally {
-      setRematching(false);
+      setReturning(false);
     }
   }
-  const friendAgain = (
+  const roomAgain = (
     <ResultAction
       primary
-      label={isHost ? '邀原班人馬再戰' : '加入好友再戰'}
-      busy={rematching}
-      onPress={() => void rematch()}
+      label={isHost || nextCode ? '回到房間' : '等房主回到房間'}
+      disabled={!isHost && !nextCode}
+      busy={returning}
+      onPress={() => void backToRoom()}
     />
   );
   const quickQueue = () =>
@@ -921,44 +917,53 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (csEnd) {
     const mine = csEnd.standings.find((s) => s.userId === me?.userId);
     const done = csEnd.status === 'COMPLETED';
+    const tied = csEnd.standings.length > 1 && csEnd.standings.every((x) => x.rank === mine?.rank);
+    const outcome = done && mine ? (tied ? 'draw' : mine.won ? 'win' : 'lose') : null;
+    const reason = done ? settledText(cs?.settledReason ?? null) : '';
     return (
-      <Screen onClose={onClose}>
-        <Certificate
-          heading={done ? `逛三園・${categoryName(cs, csCategories)}` : '這一局已取消'}
-          stamp={!done ? '不計' : mine?.won ? '存活' : mine?.rank ? `第 ${mine.rank} 名` : '觀戰'}
-          big={String(mine?.accepted ?? 0)}
-          unit="個答案"
-          outcome={!done || !mine ? 'neutral' : mine.won ? 'win' : 'neutral'}
-          stats={[
-            { label: '名次', value: mine?.rank ? `${mine.rank}` : '—' },
-            { label: '參賽', value: `${csEnd.standings.length} 人` },
-            { label: '答案總數', value: `${cs?.accepted.length ?? 0}` },
-          ]}
-          rewards={[]}
-          emptyRewards="逛三園是好友間的對決，這一局不發獎勵。"
-          note={
-            survivalRecord
-              ? '打破這台裝置的個人紀錄！'
-              : done
-                ? settledText(cs?.settledReason ?? null) || undefined
-                : undefined
-          }
-        >
-          <Standings
-            unit="個答案"
-            meId={me?.userId}
-            rows={csEnd.standings.map((s) => ({
-              userId: s.userId,
-              nickname: s.nickname || nickname(s.userId),
-              total: s.accepted,
-              rank: s.rank || csEnd.standings.length,
-            }))}
+      <Screen
+        onClose={onClose}
+        backdrop={
+          <SceneBackdrop
+            uri={STAGE_DEFAULT}
+            scrim={outcome === 'lose' ? 0.78 : 0.5}
+            scrimColor={outcome === 'win' ? '#3A2106' : ink.shell}
           />
-          {err && <Banner kind="error" text={err} />}
-          {friendAgain}
-          <Button label="回對戰頁" kind="secondary" onPress={() => router.dismissTo('/battle')} />
-          <Button label="回首頁" kind="secondary" onPress={() => router.dismissTo('/')} />
-        </Certificate>
+        }
+      >
+        {outcome ? (
+          <ResultBanner outcome={outcome} />
+        ) : (
+          <Text accessibilityRole="header" style={styles.verdict}>
+            {done ? '比賽結束' : '這一局已取消'}
+          </Text>
+        )}
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <Text style={styles.csCategory}>{categoryName(cs, csCategories)}</Text>
+          <Text style={styles.reason}>大家一共說了 {cs?.accepted.length ?? 0} 個答案</Text>
+          {reason ? <Text style={styles.reason}>{reason}</Text> : null}
+        </View>
+        <Standings
+          unit="個"
+          meId={me?.userId}
+          outfitOf={outfitOf}
+          onOpen={setProfileOf}
+          rows={csEnd.standings.map((s) => ({
+            userId: s.userId,
+            nickname: s.nickname || nickname(s.userId),
+            total: s.accepted,
+            rank: s.rank || csEnd.standings.length,
+          }))}
+        />
+        {survivalRecord ? <Text style={styles.record}>你的新紀錄：{mine?.accepted ?? 0} 個！</Text> : null}
+        {err && <Banner kind="error" text={err} />}
+        <ResultActionDeck>
+          {roomAgain}
+          <ResultActionRow>
+            <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
+          </ResultActionRow>
+        </ResultActionDeck>
+        {playerSheet}
       </Screen>
     );
   }
@@ -1065,7 +1070,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             onOpenRival={() => setProfileOf(rival.userId)}
           />
         ) : (
-          <Standings rows={end.standings} meId={me?.userId} onOpen={setProfileOf} />
+          <Standings rows={end.standings} meId={me?.userId} outfitOf={outfitOf} onOpen={setProfileOf} />
         )}
         {done ? (
           <MatchRecap
@@ -1088,7 +1093,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         ) : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
-          {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : friendAgain}
+          {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : roomAgain}
           <ResultActionRow>
             {done && myRank !== undefined && (
               <ShareScore
@@ -1172,12 +1177,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
         >
           <QuestionView
             key={question.questionIndex}
-            timerPinned
             streak={streak}
             total={rules?.questionCount ?? lobby?.settings?.questionCount}
-            stageHeight={216}
-            speedZones={speedZones(rules, question.limitMs)}
-            fastBonus={awardedSpeedBonus(myReveal, rules)}
             voters={voters}
             answerCorrect={myReveal?.correct}
             question={question}
@@ -1462,7 +1463,9 @@ const useStyles = makeThemedStyles((palette) =>
     overNotice: { position: 'absolute', left: 0, right: 0, top: 52, zIndex: 30, gap: 6 },
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9 },
     verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
-    reason: { color: palette.ink, fontSize: font.body, textAlign: 'center' },
+    reason: { color: '#FFFFFF', fontSize: font.body, textAlign: 'center' },
+    csCategory: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
+    record: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     earned: {
       flexDirection: 'row',
       flexWrap: 'wrap',

@@ -8,7 +8,6 @@
  * A text question (ADR 0041) takes the picture's place in letters as large as the card allows.
  */
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
@@ -28,8 +27,8 @@ import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT, font, makeThemedStyles, space } from '../theme';
 import { useRemaining, useRemainingBeat } from './QuestionView';
 import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
-import { CORGI_COIN } from '../lib/brand-art';
-import { Pop, useGameplayReduceMotion } from './play-feedback';
+import { CoinToss } from './coin-toss';
+import { useGameplayReduceMotion } from './play-feedback';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { ClockTag } from './clock-tag';
 import { Icon } from './icons';
@@ -119,15 +118,11 @@ function DuelPhaseBeat({
   const reduce = useGameplayReduceMotion();
   const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
   const phase = duelBeatKind(view.phase, mine, !!toss);
-  const flipMs = view.coinFlipMs ?? 0;
-  const flipDeadline = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? flipMs, flipMs) : null;
   const countdown = useRemainingBeat(
     view.phaseEndsAt ?? 0,
     Number.MAX_SAFE_INTEGER, // only the server's deadline bounds this pause; handoff duration is not in the view
     phase !== 'none' && view.phaseEndsAt !== null,
   );
-  const flip = useRemainingBeat(flipDeadline ?? 0, flipMs, flipDeadline !== null);
-  const spinning = flipDeadline !== null && !flip.expired;
   const travel = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -144,17 +139,16 @@ function DuelPhaseBeat({
     return () => inCue.stop();
   }, [phase, reduce, travel, view.active, view.leg, view.phaseEndsAt]);
 
-  if (compact) return null;
+  // the coin toss tells its own story in the middle of the stage
+  if (compact || toss) return null;
   // the running name tag already says whose turn it is
   if (phase === 'none') return view.phase === 'TURN' ? null : <Text style={styles.status}>比賽結束</Text>;
 
-  const heading =
-    phase === 'tiebreak' ? '決勝局' : phase === 'leg' ? `第 ${view.leg + 1} 局` : mine ? '輪到你' : '換對手作答';
-  const detail = spinning
-    ? '擲柯基幣中…'
-    : `${toss ? (toss === 'HEADS' ? '正面・柯基頭，' : '反面・柯基屁股，') : ''}${
-        mine ? '你' : activeName
-      }${phase === 'leg' || phase === 'tiebreak' ? '先答' : '接手'} · ${countdown.seconds} 秒後開始`;
+  // nobody has used a second yet: this is the opening, not a change of turns
+  const opening = view.leg === 0 && Object.values(view.clocks).every((ms) => ms === view.rules.initialMs);
+  const starts = phase === 'leg' || opening;
+  const heading = starts ? `第 ${view.leg + 1} 局` : mine ? '輪到你' : '換對手作答';
+  const detail = `${mine ? '你' : activeName}${starts ? '先答' : '接手'}，${countdown.seconds} 秒後開始`;
   const color = phase === 'your-handoff' ? '#9BE5FE' : phase === 'their-handoff' ? '#FFABA0' : '#FFD47F';
   const offset = phase === 'your-handoff' ? -12 : phase === 'their-handoff' ? 12 : 0;
   return (
@@ -168,20 +162,7 @@ function DuelPhaseBeat({
         },
       ]}
     >
-      {toss ? (
-        spinning ? (
-          <MotionSprite kind="coin" size={39} play loop event={flipDeadline ?? undefined} />
-        ) : (
-          <Pop event={`decider-${view.leg}`}>
-            <Image
-              source={toss === 'HEADS' ? CORGI_COIN.heads : CORGI_COIN.tails}
-              style={styles.coinFace}
-              contentFit="contain"
-              accessible={false}
-            />
-          </Pop>
-        )
-      ) : phase === 'leg' ? (
+      {starts ? (
         <Icon name="flag" color={color} size={22} />
       ) : (
         <MotionSprite
@@ -212,6 +193,8 @@ export function DuelStage(p: DuelStageProps) {
   const maxLength = p.maxScalars ?? 64;
   const hint = q ? lengthHintText(q.lengthHint) : null;
   const wrong = view.phase === 'TURN' ? view.wrongOnCurrent : 0;
+  const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
+  const landsAt = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? 0, view.coinFlipMs ?? 0) : null;
   return (
     <View ref={ref} onLayout={onLayout} style={[styles.wrap, { paddingBottom: keyboardUp ? cover + 6 : 0 }]}>
       <View style={[styles.clocks, keyboardUp && { paddingTop: 0, paddingRight: 48 }]}>
@@ -222,7 +205,18 @@ export function DuelStage(p: DuelStageProps) {
       </View>
 
       <View style={styles.card}>
-        {q?.media ? (
+        {toss && landsAt !== null ? (
+          <CoinToss
+            key={`toss-${view.leg}`}
+            face={toss}
+            winner={view.active}
+            meId={meId}
+            opponentId={opp}
+            nameOf={p.nameOf}
+            outfitOf={p.outfitOf}
+            landsAt={landsAt}
+          />
+        ) : q?.media ? (
           <QuestionPicture media={q.media} live={view.phase === 'TURN'} />
         ) : (
           <View style={styles.textQuestion}>{q?.promptText ? <FittedPrompt text={q.promptText} /> : null}</View>
@@ -350,7 +344,6 @@ const useStyles = makeThemedStyles((palette) =>
     phaseCopy: { flex: 1, gap: 2 },
     phaseTitle: { fontFamily: DISPLAY_FONT, fontSize: font.body, fontWeight: '800' },
     phaseDetail: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
-    coinFace: { width: 39, height: 39 },
     card: {
       flex: 1,
       minHeight: 90,

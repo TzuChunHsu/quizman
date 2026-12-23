@@ -19,6 +19,7 @@ import {
   AI_AUTO_REVIEWER,
   aiQuestionsLive,
   buildManifest,
+  tooLongQuestions,
   canonicalJson,
   originProblem,
   reviewProblem,
@@ -1167,27 +1168,25 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.warn(`ka-publish: cosmetic assets not read: ${e?.message ?? e}`);
       return [];
     });
-    const manifest = buildManifest(
-      {
-        topics: await readAll('ka_topics'),
-        questions: await readAll('ka_questions'),
-        prompts: await readAll('ka_prompts'),
-        variants: await readAll('ka_variants'),
-        options: await readAll('ka_options'),
-        media: await readAll('ka_media'),
-        shopItems,
-        cosmeticAssets,
-        skus: storeSkusOf(await readAll('ka_store_skus'), products),
-        announcements: await readAll('ka_announcements'),
-        offers: await readAll('ka_official_offers'),
-        // operations-ready catalogs: a CMS that has not run access migration 0016 yet has none to send
-        achievements: await readAll('ka_achievements').catch(() => []),
-        missions: await readAll('ka_missions').catch(() => []),
-        cfg: config,
-      },
-      { ...rel, approvals, now: Date.parse(rel.date_created) },
-    );
-    return { cfg: config, manifest };
+    const cms = {
+      topics: await readAll('ka_topics'),
+      questions: await readAll('ka_questions'),
+      prompts: await readAll('ka_prompts'),
+      variants: await readAll('ka_variants'),
+      options: await readAll('ka_options'),
+      media: await readAll('ka_media'),
+      shopItems,
+      cosmeticAssets,
+      skus: storeSkusOf(await readAll('ka_store_skus'), products),
+      announcements: await readAll('ka_announcements'),
+      offers: await readAll('ka_official_offers'),
+      // operations-ready catalogs: a CMS that has not run access migration 0016 yet has none to send
+      achievements: await readAll('ka_achievements').catch(() => []),
+      missions: await readAll('ka_missions').catch(() => []),
+      cfg: config,
+    };
+    const manifest = buildManifest(cms, { ...rel, approvals, now: Date.parse(rel.date_created) });
+    return { cfg: config, manifest, tooLong: tooLongQuestions(cms) };
   }
 
   // The operating mode and the staff role come from the API (the Owner's stored choice, else OPERATING_MODE on the API
@@ -1218,10 +1217,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const releases = await svc('ka_releases');
     const rel = await releases.readOne(id);
     if (rel.status !== 'in_review' || !rel.date_created) return;
-    const { cfg, manifest } = await releaseContent(rel, []);
+    const { cfg, manifest, tooLong } = await releaseContent(rel, []);
     const hash = contentHash(manifest);
     const art = artPreview(await validateRelease(manifest), manifest);
-    const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)), art);
+    const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)), art, tooLong);
     await releases.updateOne(
       id,
       {
