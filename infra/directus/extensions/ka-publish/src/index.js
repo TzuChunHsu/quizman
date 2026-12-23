@@ -718,7 +718,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
       return {
         approved: pick.length,
-        note: `\n已自動上架 ${pick.length} 題 AI 題目（下次發布後玩家才看得到，不進排位）。`,
+        note: `\n已自動上架 ${pick.length} 題 AI 題目（下次發布後玩家才看得到；主題標籤有 duel 的會進極限攻防排位）。`,
       };
     } catch (e) {
       logger.warn(`ka-publish AI auto-approval failed: ${e?.message ?? e}`);

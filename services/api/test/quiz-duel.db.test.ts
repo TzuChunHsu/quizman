@@ -5,6 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256 } from '@ka/shared';
 import { rolloverSeason } from '../src/jobs/tasks';
+import { seededRng } from '@ka/game-engine';
+import { duelPickOptions } from '../src/services/duel-topics';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -12,7 +14,6 @@ let topicId: string;
 let topicIds: string[];
 beforeAll(async () => {
   h = await setup('quiz_duel');
-  // 極限攻防 draws image prompts only: the typed prompts are image prompts here
   const r = await publishSynthetic(h, {
     releaseId: 'r-duel-1',
     seq: 1,
@@ -101,31 +102,6 @@ describe('極限攻防', () => {
     const ranks = await h.admin<{ rank: number }[]>`
       SELECT rank FROM game.match_players WHERE match_id = ${matchId}`;
     expect(ranks.map((r) => r.rank)).toEqual([1, 1]);
-  });
-
-  it('plans only image prompts', async () => {
-    const matchId = uid();
-    const plan = await signedCall(
-      h,
-      'POST',
-      '/internal/match-plans',
-      {
-        matchId,
-        kind: 'ROOM',
-        answerMode: 'TEXT_ENTRY',
-        userIds: [uid(), uid()],
-        topicIds: [topicId],
-        mode: 'QUIZ_DUEL',
-      },
-      SECRETS.serviceSigning,
-    );
-    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
-    for (const q of plan.body.data.questions) expect(q.public.promptType).toBe('IMAGE_TEXT');
-    // the multiple-choice prompts of the same release stay text, and none of them was drawn
-    const [row] = await h.admin<{ text: number }[]>`
-      SELECT count(*)::int AS text FROM content.release_variants
-      WHERE release_id = 'r-duel-1' AND answer_mode = 'MULTIPLE_CHOICE' AND prompt_type = 'TEXT'`;
-    expect(row!.text).toBeGreaterThan(0);
   });
 
   it('ranked topic pick: one leg per picked topic, a drawn deciding topic and no repeated question', async () => {
@@ -225,5 +201,50 @@ describe('極限攻防', () => {
     const ids = questions.map((q) => q.public.questionId);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(questions.map((q) => q.leg))).toEqual(new Set([0, 1, 2]));
+  });
+});
+
+describe('極限攻防 topics and questions (ADR 0041)', () => {
+  it('plays text questions exactly like image questions', async () => {
+    const r = await publishSynthetic(h, { releaseId: 'r-duel-text', seq: 2, topics: 3, duelTopics: true }, 'r-duel-1');
+    const listed = await signedCall(
+      h,
+      'POST',
+      '/internal/duel-topics',
+      { releaseId: 'r-duel-text' },
+      SECRETS.serviceSigning,
+    );
+    expect(listed.body.data.topics).toHaveLength(3);
+    const [a, b] = [uid(), uid()];
+    const plan = await signedCall(
+      h,
+      'POST',
+      '/internal/match-plans',
+      {
+        matchId: uid(),
+        kind: 'RANKED',
+        answerMode: 'TEXT_ENTRY',
+        userIds: [a, b],
+        mode: 'QUIZ_DUEL',
+        topicPicks: { [a]: r.manifest.topics[0]!.topicId, [b]: null },
+      },
+      SECRETS.serviceSigning,
+    );
+    expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
+    const { questions } = plan.body.data as {
+      questions: { key: { answerMode: string }; public: { promptType: string } }[];
+    };
+    expect(questions.length).toBeGreaterThanOrEqual(60);
+    for (const q of questions) expect([q.key.answerMode, q.public.promptType]).toEqual(['TEXT_ENTRY', 'TEXT']);
+  });
+
+  it('offers a random handful of the ready topics, in their usual order', () => {
+    const ready = Array.from({ length: 73 }, (_, i) => ({ topicId: `t${i}`, slug: `s${i}`, name: `主題${i}` }));
+    const pick = (seed: string) => duelPickOptions(ready, seededRng(seed)).map((t) => ready.indexOf(t));
+    const one = pick('a');
+    expect(one).toHaveLength(8);
+    expect(one).toEqual([...one].sort((x, y) => x - y));
+    expect(pick('b')).not.toEqual(one);
+    expect(duelPickOptions(ready.slice(0, 5), seededRng('a'))).toEqual(ready.slice(0, 5));
   });
 });

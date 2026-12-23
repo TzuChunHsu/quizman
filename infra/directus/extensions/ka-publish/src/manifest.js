@@ -235,6 +235,9 @@ export function buildManifest(cms, release) {
   const variantIdMap = new Map(); // cms variant id → derived immutable variant id
   const questions = [];
   const aiRanked = aiQuestionsRanked(cms.cfg);
+  // ADR 0041: the `duel` tag on a topic is the only thing that puts its approved typed questions, picture or text,
+  // into ranked 極限攻防. `ranked_eligible` on a variant is for multiple choice.
+  const duelTopics = new Set(cms.topics.filter((t) => (t.tags ?? []).includes('duel')).map((t) => t.id));
   // indexed once: a bank of 10,000 questions has 40,000 options, and scanning them per question takes minutes
   const promptsOf = groupBy(cms.prompts, 'question');
   const variantsOf = groupBy(cms.variants, 'question');
@@ -283,8 +286,9 @@ export function buildManifest(cms, release) {
           answerMode: v.answer_mode,
           difficulty: v.difficulty,
           rankedEligible:
-            !!v.ranked_eligible &&
-            ((q.origin ?? 'HUMAN') === 'HUMAN' || (aiRanked && v.answer_mode === 'MULTIPLE_CHOICE')),
+            v.answer_mode === 'TEXT_ENTRY'
+              ? (q.topics ?? []).some((t) => duelTopics.has(t))
+              : !!v.ranked_eligible && ((q.origin ?? 'HUMAN') === 'HUMAN' || aiRanked),
           ...key,
         },
       };

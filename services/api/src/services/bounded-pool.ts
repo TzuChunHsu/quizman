@@ -45,8 +45,7 @@ export async function sampleBoundedPool(sql: AnySql, f: PoolFilter, rules: DrawR
     ':',
   );
   const perCell = Math.min(256, Math.max(32, rules.count * 4));
-  // the ordinal catalog has no prompt type: a prompt-type filter draws from the variants directly
-  const slots = f.promptTypes ? null : await indexedOrdinalSlots(sql, f, perCell, rules.rng);
+  const slots = await indexedOrdinalSlots(sql, f, perCell, rules.rng);
   if (slots?.length === 0) return null;
   const recent = [...(rules.recentExposure?.keys() ?? [])];
   const excludedQuestions = [...(rules.excludeQuestionIds ?? [])];
@@ -97,7 +96,6 @@ export async function sampleBoundedPool(sql: AnySql, f: PoolFilter, rules: DrawR
         ${f.difficulty ? sql`AND rv.difficulty = ${f.difficulty}` : sql``}
         ${f.rankedOnly ? sql`AND rv.ranked_eligible` : sql``}
         ${f.categories ? sql`AND rv.category = ANY(${f.categories}::text[])` : sql``}
-        ${f.promptTypes ? sql`AND rv.prompt_type = ANY(${f.promptTypes}::text[])` : sql``}
         ${
           f.topicIds
             ? sql`AND EXISTS (SELECT 1 FROM content.release_topic_variants tv WHERE tv.release_id = rv.release_id

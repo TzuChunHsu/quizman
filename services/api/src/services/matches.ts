@@ -781,8 +781,6 @@ export async function createMatchPlan(
       ? rules.questionCount
       : (p.questionCount ?? rules.questionCount);
   const limitMs = p.kind === 'RANKED' ? rules.answerTimeMs : (p.timeLimitMs ?? config.room.defaultTimeMs[p.answerMode]);
-  // 極限攻防 is "name what you see": image prompts only, always (Owner, 2026-12-18 and 2026-12-19)
-  const promptTypes = duel ? (['IMAGE', 'IMAGE_TEXT'] as const) : undefined;
   const selectionStarted = performance.now();
   let telemetry: SelectionTelemetryDelta | undefined;
   let legs: DuelLeg[] | undefined;
@@ -817,7 +815,6 @@ export async function createMatchPlan(
             difficulty: 'MIXED',
             difficultyWeights: config.quizDuel.difficultyWeights,
             minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.topicLegQuestions),
-            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
             excludeQuestionIds: usedQuestions,
             excludeFamilies: usedFamilies,
           });
@@ -852,7 +849,6 @@ export async function createMatchPlan(
         ? {
             difficultyWeights: config.quizDuel.difficultyWeights,
             minQuestions: Math.min(DUEL_MIN_PLAN, config.quizDuel.planQuestions),
-            ...(promptTypes ? { promptTypes: [...promptTypes] } : {}),
           }
         : {}),
       onSelection: config.flags.longTermExposure

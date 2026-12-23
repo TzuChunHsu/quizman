@@ -1662,6 +1662,6 @@ export const RETIRED_KEYS = [
   'reward.revived_chest_fixed',
   'credit.chest_eligibility',
   'arcade_animation',
-  // 極限攻防 is image questions only, always (Owner, 2026-12-19): no switch
+  // 極限攻防 draws every typed question of its topics, picture or text (ADR 0041): no switch
   'quizDuel.imageOnly',
 ] as const;

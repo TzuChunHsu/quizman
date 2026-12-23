@@ -207,6 +207,34 @@ test('ADR 0038: a release leaves AI questions out while the switch is off, and c
   assert.equal(buildManifest(on, rel).questions.length, 1);
 });
 
+test('ADR 0041: a duel topic is what ranks an approved typed question, picture or text, AI or human', () => {
+  const rel = { release_id: 'r', seq: 1, approvals: [], now: 0 };
+  const ranked = ({
+    tags = ['duel'],
+    origin = 'AI_DRAFT',
+    type = 'TEXT',
+    mode = 'TEXT_ENTRY',
+    mark = false,
+    live = true,
+  }) => {
+    const c = cms();
+    c.topics[0].tags = tags;
+    c.questions[0].origin = origin;
+    c.prompts[0].type = type;
+    Object.assign(c.variants[0], { answer_mode: mode, canonical: '玉山', ranked_eligible: mark });
+    c.cfg.flags = { aiQuestionsLive: live, aiQuestionsRanked: false };
+    return buildManifest(c, rel).questions[0]?.variants[0].rankedEligible;
+  };
+  for (const origin of ['HUMAN', 'AI_DRAFT'])
+    for (const type of ['TEXT', 'IMAGE', 'IMAGE_TEXT']) {
+      assert.equal(ranked({ origin, type }), true);
+      assert.equal(ranked({ origin, type, tags: [], mark: true }), false);
+    }
+  assert.equal(ranked({ live: false }), undefined); // AI questions are off: not in the release at all
+  assert.equal(ranked({ mode: 'MULTIPLE_CHOICE', mark: true }), false); // multiple choice keeps its own rule
+  assert.equal(ranked({ mode: 'MULTIPLE_CHOICE', mark: true, origin: 'HUMAN' }), true);
+});
+
 test('two-person rule for high-risk config', () => {
   assert.equal(approvalProblem({ approvals: ['a'], user_created: 'c' }, ['classic'], 1), null);
   assert.ok(approvalProblem({ approvals: ['a'], user_created: 'c' }, ['pvp'], 1));
