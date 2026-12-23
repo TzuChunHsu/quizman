@@ -132,7 +132,7 @@ VERIFIED) is in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md); this
 
 | ID     | Status         | Notes                                                                                                                         |
 | ------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| T07-01 | Owner/External | App Store / Play products, RevenueCat project and keys (placeholders in `app.json`)                                           |
+| T07-01 | Owner/External | App Store / Play products, store keys (STORE_PURCHASE_SETUP.md)                                                               |
 | T07-02 | Built          | Webhook auth, environment check, inbox, unique transaction                                                                    |
 | T07-03 | Partial        | App polls balance after purchase; pending/deferred flows need sandbox testing                                                 |
 | T07-04 | Defect         | Refund → debt, no rewrite; refund arriving before its purchase is ignored (KI-REV-05)                                         |
@@ -254,7 +254,7 @@ Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 | LIVEOPS-05 | Rewarded ads: server, config, app buttons                                | Built                                                                                                   |
 | LIVEOPS-06 | Ad SDK in the app (ADR + dependency review + AdMob account)              | Built · disabled by default. Owner account, native build and SSV pending                                |
 | LIVEOPS-07 | Club pass, starter pack, gem packs (server + 儲值與禮包 page)            | Built                                                                                                   |
-| LIVEOPS-08 | Store products in App Store / Play and RevenueCat                        | Owner/External                                                                                          |
+| LIVEOPS-08 | Store products in App Store / Play                                       | Owner/External                                                                                          |
 | LIVEOPS-09 | App UI: palette, dark mode, home Bento, 造型館, revive/low-Sparks sheets | Built · live system theme. Device visual review pending                                                 |
 | LIVEOPS-10 | Battle stage: spotlight card and light-bar countdown                     | Built · spotlight, countdown and streak. Device review pending                                          |
 | LIVEOPS-11 | Vertical share-card image                                                | Built · portrait PNG and text fallback. Device share pending                                            |
@@ -319,7 +319,7 @@ Replace RevenueCat step by step, behind flags that default to off. Plan and deci
 | IAP-06 | Outbox retries, refunds and scheduled reconciliation                               | Done (ADR 0032): held retries with backoff, hourly notification history, refunds through notifications                  |
 | IAP-07 | Directus IAP views and controls                                                    | Done (ADR 0032): three read-only Owner collections; changes go through admin actions                                    |
 | IAP-08 | Sandbox and TestFlight acceptance, deployed checks                                 | Owner/External                                                                                                          |
-| IAP-09 | Remove RevenueCat                                                                  | Not started · after IAP-08                                                                                              |
+| IAP-09 | Remove RevenueCat, add Google Play (ADR 0040)                                      | Done 2026-12-22, in code                                                                                                |
 
 ## SOC — Friends and 好友集結大作戰 (Owner request 2026-12-18)
 

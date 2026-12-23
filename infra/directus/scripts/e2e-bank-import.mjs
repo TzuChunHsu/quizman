@@ -43,6 +43,7 @@ const KEEP = [
   'ka_question_imports',
   'ka_shop_items',
   'ka_cosmetic_assets',
+  'ka_survival_drafts',
   'ka_store_products',
   'ka_achievements',
   'ka_missions',
@@ -370,7 +371,7 @@ try {
     const importPack = async (extra = {}) => {
       const row = await ok('POST', '/items/ka_question_imports', {
         title: '圖檔包',
-        art_zip: await upload('pack.zip', zip, 'application/zip'),
+        pack_zip: await upload('pack.zip', zip, 'application/zip'),
         ...extra,
       });
       for (let i = 0; i < 600; i++) {
@@ -409,6 +410,27 @@ try {
     assert.equal(Number(sql(`select count(*) from ka_cosmetic_assets where status = 'approved'`)), before + ids.length);
     assert.equal(sql(`select count(*) from ka_shop_items where status = 'draft' and asset_version is not null`), '0');
     console.log(`ok: ${pack.split('/').at(-1)}, ${ids.length} pictures live`);
+  }
+  // 逛三園題庫包: SURVIVAL_PACK=<zip> stores every category as a draft; the same pack again changes nothing
+  if (process.env.SURVIVAL_PACK) {
+    const importSurvival = async () => {
+      const row = await ok('POST', '/items/ka_question_imports', {
+        title: '逛三園',
+        pack_zip: await upload('survival.zip', await readFile(process.env.SURVIVAL_PACK), 'application/zip'),
+      });
+      for (let i = 0; i < 240; i++) {
+        const now = await ok('GET', `/items/ka_question_imports/${row.id}?fields=status,report`);
+        assert.notEqual(now.status, 'failed', now.report);
+        if (now.status === 'imported') return now.report;
+        await sleep(500);
+      }
+      throw new Error('the pack did not finish');
+    };
+    const saved = await importSurvival();
+    console.log(saved);
+    const n = Number(/存入 (\d+) 個主題/.exec(saved)[1]);
+    assert.match(await importSurvival(), new RegExp(`存入 0 個主題草稿.*${n} 個沒有變動`));
+    assert.equal(Number(sql('select count(*) from ka_survival_drafts')), n);
   }
   const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
   assert.ok(locked.status >= 400);

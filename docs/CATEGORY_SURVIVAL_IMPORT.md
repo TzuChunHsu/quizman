@@ -6,6 +6,11 @@ exporter and the private R2 source in [PRIVATE_CATEGORY_BANKS.md](PRIVATE_CATEGO
 
 Open **題庫管理** in Directus, then **逛三園**.
 
+## 0. Many categories at once
+
+In **題目匯入**, upload one zip of category files (`<id>.json`) in 「圖檔包或逛三園題庫包」 (Owner only). Every category is
+stored as its next draft revision, all or none; unchanged ones are skipped. Then continue with section 4.
+
 ## 1. Bring the category in
 
 Either:

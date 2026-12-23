@@ -2,7 +2,7 @@ import { DEFAULT_CONFIG, validateConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { readableReleaseConfig } from '../src/services/config-provider.js';
 
-type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>;
 
 /** The release that was live on 2026-12-22 lacked these keys, and the first deploy of that day rolled back on it. */
 function olderRelease(): Loose {

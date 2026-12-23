@@ -64,7 +64,6 @@ hono types).
 | @supabase/supabase-js                                                                                                                                                 | 2.120.0                                        | MIT               | mobile                          | auth only (no direct table access)                |
 | @tanstack/react-query                                                                                                                                                 | 5.108.7                                        | MIT               | mobile                          | server state                                      |
 | zustand                                                                                                                                                               | 5.1.0                                          | MIT               | mobile                          | local state                                       |
-| react-native-purchases                                                                                                                                                | 12.1.0                                         | MIT               | mobile                          | RevenueCat IAP                                    |
 
 Mobile uses the `~` ranges that `npx expo install` chooses so Expo modules stay on SDK 58. The lockfile pins exact
 versions, and CI installs with `npm ci`.

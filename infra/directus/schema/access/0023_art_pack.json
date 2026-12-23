@@ -1,7 +1,7 @@
 {
   "version": "0023",
   "title": "造型圖檔包匯入",
-  "note": "Owner policy = 0022 plus: art_zip of ka_question_imports.",
+  "note": "Owner policy = 0022 plus: pack_zip of ka_question_imports.",
   "policies": [
     {
       "name": "QuizMan Owner",
@@ -506,7 +506,7 @@
           "collection": "ka_question_imports",
           "action": "create",
           "fields": [
-            "art_zip",
+            "pack_zip",
             "csv",
             "csv_file",
             "image_folder",

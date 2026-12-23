@@ -59,6 +59,6 @@ describe('launch catalog', () => {
     const report = await validateManifest(parsed, 'warn');
     expect(report.errors).toEqual([]);
     expect(parsed.storeSkus).toHaveLength(26);
-    expect(parsed.shopItems.filter((s) => s.type === 'tug_pet')).toHaveLength(22);
+    expect(parsed.shopItems.filter((s) => s.type === 'tug_pet')).toHaveLength(34);
   });
 });

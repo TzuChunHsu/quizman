@@ -7,7 +7,7 @@ import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-pro
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
-import { checkSurvivalDraft } from './survival-draft.js';
+import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
 // Directus hook: release publishing, admin-action forwarding, official mail drafts, the media pipeline, the topic
 // analytics projection and the ops projection pull (plan §06, §07.3, T08-*, NEW-MAIL-*, NEW-TOPIC-02, NEW-ANALYTICS-*).
@@ -464,7 +464,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const imports = await svc('ka_question_imports');
     const finish = (status, report, ids = null) =>
       imports.updateOne(key, { status, report, created_questions: ids }, { emitEvents: false }).catch(() => null);
-    if (payload?.csv_file || payload?.launch_catalog || payload?.art_zip)
+    if (payload?.csv_file || payload?.launch_catalog || payload?.pack_zip)
       return importBankFile(key, payload, accountability, finish);
     try {
       const schema = await getSchema();
@@ -536,7 +536,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     try {
       if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
         return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
-      const art = payload.art_zip ? await importArtPack(payload.art_zip, accountability, finish) : '';
+      const art = payload.pack_zip ? await importPack(payload.pack_zip, accountability, finish) : '';
       if (!payload.csv_file)
         return await finish(
           'imported',
@@ -578,11 +578,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   }
 
   /**
-   * 造型圖檔包 (art-pack.js): every picture of the zip becomes a draft asset version, rendered by the usual queue. The
+   * 圖檔包 or 逛三園題庫包. A zip with a manifest.json holds art (art-pack.js): every picture of the zip becomes a draft asset version, rendered by the usual queue. The
    * key in a file's description makes a repeat harmless: a version made from the same master is left alone.
    */
-  async function importArtPack(fileId, accountability, finish) {
-    const { items, problems } = readArtPack(readZip(await uploadedBytes(fileId)));
+  async function importPack(fileId, accountability, finish) {
+    const zip = readZip(await uploadedBytes(fileId));
+    if (!zip.has('manifest.json')) return importSurvivalPack(zip, accountability);
+    const { items, problems } = readArtPack(zip);
     if (problems.length) throw new Error(`圖檔包有問題，沒有匯入：${problems.slice(0, 5).join('；')}`);
     const schema = await getSchema();
     const files = new services.FilesService({ schema });
@@ -619,6 +621,23 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       report.created++;
     }
     return packReport(report);
+  }
+
+  /** 逛三園題庫包 (survival-draft.js): all categories of the zip, or none when one of them has a problem. */
+  async function importSurvivalPack(files, accountability) {
+    const schema = await getSchema();
+    const drafts = new ItemsService('ka_survival_drafts', { schema, accountability });
+    const latest = new Map();
+    for (const row of await drafts.readByQuery({ limit: -1, sort: ['revision'] })) latest.set(row.slug, row);
+    const { rows, problems, same } = survivalPackRows(files, latest);
+    if (problems.length) throw new Error(`題庫包有問題，沒有匯入：${problems.slice(0, 5).join('；')}`);
+    if (!rows.length && !same) throw new Error('壓縮檔裡沒有逛三園主題');
+    await database.transaction(async (trx) => {
+      const as = new ItemsService('ka_survival_drafts', { schema, accountability, knex: trx });
+      for (const row of rows) await as.createOne(row);
+    });
+    const answers = rows.reduce((n, row) => n + row.total, 0);
+    return `逛三園題庫包：存入 ${rows.length} 個主題草稿、${answers} 個答案${same ? `，${same} 個沒有變動、已略過` : ''}。`;
   }
 
   /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */

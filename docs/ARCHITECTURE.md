@@ -6,7 +6,7 @@ and tested locally; nothing is deployed yet.
 ```
  Mobile app (Expo) ──HTTPS──► API Worker (Hono) ──SQL tx──► Game PostgreSQL (Supabase in staging/prod)
       │   ▲                     ▲   │  ▲                         schemas: content · game · economy · ops
-      │   │ WS (ticket)         │   │  └─ RevenueCat webhook
+      │   │ WS (ticket)         │   │  └─ App Store / Google Play webhooks
       ▼   │                     │   │ signed (service key)
  Realtime Worker ─► RoomDO / MatchmakerDO ──────┘
                         (state + alarms, no DB access)
@@ -38,7 +38,7 @@ and tested locally; nothing is deployed yet.
 - **Room / ranked**: API reserves the player's activity lock and signs a 30 s ticket → client connects to the DO →
   DO requests a match plan (API records exposures, returns public payload + answer keys to the DO only) → DO runs
   questions/reveals → `POST /internal/settlements` (idempotent per match id; Elo, rewards, reservations released).
-- **IAP**: store → RevenueCat → webhook (inbox, then grant/reverse) → app polls `/v1/me` for the new balance.
+- **IAP**: store → app → `POST /v1/iap/transactions` → the API verifies with Apple or Google, then grants once; refunds arrive by store webhook (ADR 0040).
 - **Ops**: API writes `ops.projection_outbox` rows (minimal PII, tombstones on deletion) → CMS pulls them every
   minute via `/internal/ops/projection`. Admin requests go the other way via `/internal/admin/actions`.
 

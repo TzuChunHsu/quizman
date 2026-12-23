@@ -45,3 +45,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0037](0037-duel-image-topics-voice.md)            | 極限攻防 image questions, ranked topic pick, voice input              | accepted (Owner 2026-12-18)                    |
 | [0038](0038-ai-questions-live.md)                  | AI questions go live without human review (switch, default off)       | accepted (Owner 2026-12-19)                    |
 | [0039](0039-owner-bank-import.md)                  | Whole-bank import by the Owner, AI choice questions in ranked play    | accepted (Owner 2026-12-22)                    |
+| [0040](0040-google-play-and-no-revenuecat.md)      | Both stores verified by our own API; RevenueCat removed               | accepted (Owner 2026-12-22)                    |

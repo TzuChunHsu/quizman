@@ -57,7 +57,7 @@ explanation only after judging. Another user's run id returns 404 (tested).
 
 ## Webhooks
 
-`POST /webhooks/revenuecat` — `Authorization` compared in constant time; stored in the inbox, then processed.
+`POST /webhooks/apple` (App Store Server Notifications V2) and `POST /webhooks/google` (Play notifications through Pub/Sub, bearer token checked) — recorded once in `economy.iap_store_notifications`, then settled.
 
 ## Internal (HMAC-signed, see ADR 0004)
 

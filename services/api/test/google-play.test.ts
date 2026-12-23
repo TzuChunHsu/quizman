@@ -1,7 +1,8 @@
 /** ADR 0040: the Google Play API client and the Pub/Sub push check, against a fake Google (no network, no database). */
 import { exportPKCS8, exportJWK, createLocalJWKSet, decodeJwt, generateKeyPair, SignJWT } from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createPlayApi, parseServiceAccount, PlayApiError } from '../src/services/google/play-api';
+import type { PlayApiError } from '../src/services/google/play-api';
+import { createPlayApi, parseServiceAccount } from '../src/services/google/play-api';
 import { createPushVerifier } from '../src/services/google/push-auth';
 
 let pem: string;

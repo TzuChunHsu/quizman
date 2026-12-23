@@ -16,9 +16,9 @@ See [task status](docs/TASKS.md) and [Windows setup](docs/LOCAL_SETUP_WINDOWS.md
 | `packages/shared`      | Config schema + defaults + registry (234 keys), API/WS contracts (zod), error codes, signing helpers                                       |
 | `packages/db`          | Migration runner (checksummed, forward-only)                                                                                               |
 | `supabase/migrations`  | PostgreSQL schemas `content`, `game`, `economy`, `ops`; roles, grants, RLS, append-only triggers                                           |
-| `services/api`         | Hono API on Cloudflare Workers: player REST, internal signed routes, RevenueCat webhook, cron jobs                                         |
+| `services/api`         | Hono API on Cloudflare Workers: player REST, internal signed routes, store webhooks, cron jobs                                             |
 | `services/realtime`    | Durable Objects: `RoomDO` (2–12 players), `MatchmakerDO` (ranked queue)                                                                    |
-| `apps/mobile`          | Expo SDK 58 app (expo-router, Zustand, TanStack Query, Supabase Auth, RevenueCat)                                                          |
+| `apps/mobile`          | Expo SDK 58 app (expo-router, Zustand, TanStack Query, Supabase Auth, expo-iap)                                                            |
 | `apps/invite-web`      | Worker for invite links: `/r/:code`, AASA, `assetlinks.json`                                                                               |
 | `infra/dev`            | Local game DB (Postgres 16)                                                                                                                |
 | `infra/directus`       | Directus 12 CMS with its own DB, schema, roles and the `ka-publish` hook                                                                   |

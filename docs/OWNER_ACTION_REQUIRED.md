@@ -62,19 +62,8 @@ Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILI
    minutes is the warm one. The route allows 6 runs per 10 minutes. This cannot be run from the repository's
    automation, because it needs the CMS signing secret.
 
-6. **Native App Store purchases (IAP-02 to IAP-07, ADR 0031 and 0032).** Merged; native payments stay off and
-   RevenueCat keeps selling. Nothing needs you until you want to test native purchases. Then, in this order
-   ([IAP_03_07.md](IAP_03_07.md)):
-   - migrations 0057 and 0058 are applied (2026-12-18);
-   - create an App Store Connect In-App Purchase key and set the API Worker vars `APPLE_BUNDLE_ID`,
-     `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID` (and `APPLE_APP_APPLE_ID` before production) and the secret
-     `APPLE_IAP_PRIVATE_KEY`;
-   - enter `https://<API host>/webhooks/apple` as the Version 2 notification URL for Production and Sandbox;
-   - choose how App Review buys (ADR 0032, "Open for the Owner"; the simplest is a demo account you add with
-     `iap_tester_add`) and add your own Sandbox test accounts the same way;
-   - build `eas build --profile native-iap --platform ios` and run the Sandbox and TestFlight acceptance (IAP-08).
-     Two proposed answers from IAP-02 are built in for you to confirm: a paid transaction bound to another account goes
-     to that account, and Google Play joins later.
+6. **Store purchases (ADR 0040).** Both stores are verified by the API; top-ups stay closed on a platform until its keys
+   are set. Steps and phone tests: [STORE_PURCHASE_SETUP.md](STORE_PURCHASE_SETUP.md).
 
 Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
 

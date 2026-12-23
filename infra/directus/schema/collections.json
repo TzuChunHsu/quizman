@@ -2372,17 +2372,17 @@
         }
       },
       {
-        "field": "art_zip",
+        "field": "pack_zip",
         "type": "uuid",
         "meta": {
           "required": false,
           "interface": "file",
           "special": ["file"],
-          "note": "一次匯入一整包造型圖（zip，裡面要有 manifest.json），只有 Owner 可以用。會建立素材草稿並自動產生各種尺寸；重複上傳同一包不會重複建立",
+          "note": "上傳一個 zip，只有 Owner 可以用。造型圖檔包會建立素材草稿並自動產生各種尺寸；逛三園題庫包會存成各主題的草稿。重複上傳同一包不會重複建立",
           "translations": [
             {
               "language": "zh-TW",
-              "translation": "造型圖檔包"
+              "translation": "圖檔包或逛三園題庫包"
             }
           ]
         },
