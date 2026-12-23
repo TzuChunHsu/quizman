@@ -82,7 +82,7 @@ export default function Battle() {
           variant="ranked"
           title="競技"
           caption={guest ? '綁定帳號後即可參賽' : '一對一排位 · 登上擂台'}
-          onPress={() => router.push(guest ? '/settings' : '/ranked')}
+          onPress={() => router.push(guest ? '/settings?section=account' : '/ranked')}
           style={styles.mainEntry}
         />
         <View style={[styles.sideEntries, stacked && styles.stacked]}>

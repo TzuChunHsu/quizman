@@ -168,7 +168,7 @@ export default function HomeScreen() {
               onPress={() => {
                 if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
                 setChooseRank(false);
-                if (m.isGuest) router.push('/settings');
+                if (m.isGuest) router.push('/settings?section=account');
                 else router.push({ pathname: '/ranked', params: { mode, start: '1' } });
               }}
             />
@@ -246,7 +246,7 @@ export default function HomeScreen() {
             <Banner
               kind="info"
               text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple，換手機也不會遺失；儲值與排位也要先綁定。"
-              action={{ label: '綁定', onPress: () => router.push('/settings') }}
+              action={{ label: '綁定', onPress: () => router.push('/settings?section=account') }}
             />
           )}
           {c && noCredits ? (

@@ -161,7 +161,7 @@ export default function ReferralScreen() {
         <Banner
           kind="info"
           text="綁定 Google、Facebook 或 Apple 帳號後，邀請和被邀請的進度才會開始計算。"
-          action={{ label: '去綁定', onPress: () => router.push('/settings') }}
+          action={{ label: '去綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
 
