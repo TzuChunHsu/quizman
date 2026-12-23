@@ -9,6 +9,7 @@ import {
   type GameConfig,
   type PublicQuestion,
 } from '@ka/shared';
+import { readableReleaseConfig } from './config-provider';
 import { variantContent } from './variant-cache';
 
 const releaseConfigCache = new Map<string, GameConfig>();
@@ -21,7 +22,8 @@ export function cachedReleaseIds(): string[] {
 
 /** Cache a release config that arrived inside another query. A published release's config never changes. */
 export function primeReleaseConfig(releaseId: string, config: unknown): void {
-  if (!releaseConfigCache.has(releaseId)) releaseConfigCache.set(releaseId, validateConfig(config));
+  if (!releaseConfigCache.has(releaseId))
+    releaseConfigCache.set(releaseId, validateConfig(readableReleaseConfig(config)));
 }
 
 export async function releaseConfig(sql: AnySql, releaseId: string): Promise<GameConfig> {
@@ -29,7 +31,7 @@ export async function releaseConfig(sql: AnySql, releaseId: string): Promise<Gam
   if (hit) return hit;
   const [r] = await sql<{ config: unknown }[]>`SELECT config FROM content.releases WHERE release_id = ${releaseId}`;
   if (!r) throw new ApiError('NOT_FOUND', 'release not found');
-  const cfg = validateConfig(r.config);
+  const cfg = validateConfig(readableReleaseConfig(r.config));
   releaseConfigCache.set(releaseId, cfg);
   return cfg;
 }

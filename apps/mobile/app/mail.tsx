@@ -177,7 +177,7 @@ export default function MailScreen() {
         <Banner
           kind="info"
           text="訪客可以收官方通知，也能領開放給所有玩家的免費獎勵和補償；有些活動只給綁定帳號的玩家。"
-          action={{ label: '綁定', onPress: () => router.push('/settings') }}
+          action={{ label: '綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
       <Button
