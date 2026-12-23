@@ -433,6 +433,7 @@ export default function RootLayout() {
               <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
               <Stack.Screen name="mail-history" options={{ title: '領取紀錄' }} />
               <Stack.Screen name="redeem" options={{ title: '兌換碼' }} />
+              <Stack.Screen name="music-credits" options={{ title: '音樂授權' }} />
               <Stack.Screen name="store" options={{ headerShown: false }} />
               <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
               <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />

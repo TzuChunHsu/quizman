@@ -7,7 +7,7 @@
     "r6": "Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "badges": "Owner-provided round 6 production art: achievement frames, emblems, shine and the club crest, 2026-12-22 (docs/ASSET_RIGHTS.md)",
     "r4": "Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21",
-    "audio": "Original sound effects and music made for QuizMan (docs/AUDIO_ASSET_CATALOG.md)",
+    "audio": "Original sound effects made for QuizMan; music by Kevin MacLeod (incompetech.com), CC BY 4.0 (docs/AUDIO_ASSET_CATALOG.md)",
     "brand": "QuizMan brand icons derived from art/brand/quizman-icon-source.jpg (docs/ASSET_RIGHTS.md BR-01)",
     "cosmetics-default": "Default cosmetic items bundled for first launch (docs/COSMETIC_ASSETS.md §9)",
     "feedback": "QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)",
@@ -33,38 +33,38 @@
     },
     {
       "path": "audio/bgm_final.m4a",
-      "sha256": "55eb541f8b00328192947882b2044e35a80dd4c63796776d924ccef4c08ac919",
-      "bytes": 86499,
+      "sha256": "4e2ddc8588d942cc3a0b1799e0e468672e8bf6a5b6f25289da668af724a8a8d7",
+      "bytes": 743346,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_friends.m4a",
-      "sha256": "896f0d15951664070802fc405049d2ebb99c96029b21ff09f9fc5da31215864c",
-      "bytes": 53636,
+      "sha256": "774d919f3b465f66db7d54cc8e12a9b7146b8532934fabbe3dd62232cf0c11b9",
+      "bytes": 457899,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_lobby.m4a",
-      "sha256": "8845914411168254b6136d3fd6bbfb3bc3ed1dd95895ecb812b8e3d0de2c5f9b",
-      "bytes": 118051,
+      "sha256": "f0cb4d98111aae2e6e355a28f5d6820ba15499775c0fd631c9b03db09e088376",
+      "bytes": 900810,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_results.m4a",
-      "sha256": "a1e96dfaf7ffbba7a94a90d26b8c114a08dc4931497cdaec5a4976247ca3dd7a",
-      "bytes": 49913,
+      "sha256": "9ef8995d120db90c9ae7675afb4b910a6ab4088829a95ef6f402c836800905e5",
+      "bytes": 422885,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_solo.m4a",
-      "sha256": "d47a2109b15cd76677f9cb27555d281dfef1469a901595166bc50499381a2639",
-      "bytes": 56178,
+      "sha256": "dc6f7ac629dd355fe1236118db409c8658c2c57c5ecea7a156386fa58a2764c4",
+      "bytes": 623889,
       "origin": "audio"
     },
     {
       "path": "audio/bgm_stage.m4a",
-      "sha256": "94205c2f4c1a09450edbd1ff1d1e54019015bbc69a334a8b38b1481090b94c31",
-      "bytes": 191735,
+      "sha256": "7f5a4f19edd45954fb58742e783a46d5c5782040c2b1f7487ceb8d6efc44e1ff",
+      "bytes": 592024,
       "origin": "audio"
     },
     {
@@ -249,8 +249,8 @@
     },
     {
       "path": "audio/manifest.json",
-      "sha256": "0496dc84d4a8d3a466f50e2912a17a88c31f6364624ee38dfb8f0722092a6a8b",
-      "bytes": 12173,
+      "sha256": "ed1f64b3f65e3fda7694b59035467596689b01d442e994a1b019b82f2c5aa250",
+      "bytes": 12729,
       "origin": "audio"
     },
     {
