@@ -29,6 +29,9 @@ export function cosmeticVersionId(row) {
   return derivedUuid('cav', row.asset_id, String(row.version), sha256(canonicalJson(row.files ?? {})));
 }
 
+/** Types the game no longer has (home themes, migration 0063). Their old rows stay in the CMS; the API refuses them. */
+const REMOVED_TYPES = new Set(['home_theme']);
+
 /**
  * Shop items in a release (ASSET-08, KI-SHOP-04). A retired item stays in the manifest so the players who own it keep
  * seeing its art, with availableTo at the moment it was retired so nobody else can buy it. Its art version stays
@@ -38,7 +41,7 @@ function shopEntries(cms, now) {
   const versions = new Map((cms.cosmeticAssets ?? []).map((v) => [v.id, v]));
   const used = new Map();
   const items = cms.shopItems
-    .filter((s) => s.status === 'approved' || s.status === 'retired')
+    .filter((s) => (s.status === 'approved' || s.status === 'retired') && !REMOVED_TYPES.has(s.type))
     .map((s) => {
       const v = s.asset_version ? versions.get(s.asset_version) : null;
       const linked = v && (v.status === 'approved' || v.status === 'retired') && v.files ? v : null;
@@ -229,6 +232,12 @@ export function missionEntries(rows = []) {
  *         cfg: {group: overrides} }
  */
 export function buildManifest(cms, release) {
+  const removed = new Set(cms.shopItems.filter((s) => REMOVED_TYPES.has(s.type)).map((s) => s.id));
+  // an old reward list may still name an item of a removed type; the rest of the reward stands
+  const withoutRemoved = (rows) =>
+    rows?.map((r) =>
+      Array.isArray(r.reward_items) ? { ...r, reward_items: r.reward_items.filter((id) => !removed.has(id)) } : r,
+    );
   const approvedQ = releasableQuestions(cms.questions, cms.cfg);
   const mediaById = new Map(cms.media.filter((m) => m.status === 'approved').map((m) => [m.id, m]));
   const usedMedia = new Map();
@@ -446,8 +455,8 @@ export function buildManifest(cms, release) {
       }),
     ),
     tutorialVariantIds: [],
-    achievements: achievementEntries(cms.achievements),
-    missions: missionEntries(cms.missions),
+    achievements: achievementEntries(withoutRemoved(cms.achievements)),
+    missions: missionEntries(withoutRemoved(cms.missions)),
   });
 }
 
