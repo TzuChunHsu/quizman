@@ -7,17 +7,17 @@ effects). Source of truth for IDs, durations, sizes and hashes: `apps/mobile/ass
 
 ## Summary
 
-| Item                 | Value                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Cues                 | 47: 44 short effects (25 required by section 7, 7 extra stage cues, 12 Category Survival) and 3 music loops        |
-| Location             | `apps/mobile/assets/audio/*.m4a`, manifest `apps/mobile/assets/audio/manifest.json`                                |
-| Generator            | `tools/audio/synth.py` (numpy synthesis + ffmpeg AAC encoding), fixed seed 20261212                                |
-| Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS) |
-| Music format         | Mono AAC-LC in MP4 (`.m4a`), 32 kHz, 46 kbit/s target, -17 to -18 LUFS integrated before app gain                  |
-| Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                  |
-| Total size           | Effects 242,903 bytes (about 237 KiB); music 383,562 bytes (about 375 KiB); all 626,465 bytes (about 612 KiB)      |
-| Rights               | Original work made in this repository; no samples, recordings or third-party sound libraries                       |
-| Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 music loops. Section 23.8: 12 of 12 effects                                 |
+| Item                 | Value                                                                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Cues                 | 50: 44 short effects (25 required by section 7, 7 extra stage cues, 12 Category Survival) and 6 music loops                               |
+| Location             | `apps/mobile/assets/audio/*.m4a`, manifest `apps/mobile/assets/audio/manifest.json`                                                       |
+| Generator            | Effects: `tools/audio/synth.py` (numpy synthesis + ffmpeg AAC encoding), fixed seed 20261212. Music: cut by `tools/audio/import_music.py` |
+| Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS)                        |
+| Music format         | Stereo AAC-LC in MP4 (`.m4a`), 44.1 kHz, 96 kbit/s target, -16 to -18 LUFS integrated before app gain                                     |
+| Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                                         |
+| Total size           | Effects 242,903 bytes; music 3,740,853 bytes; all 3,983,756 bytes                                                                         |
+| Rights               | Effects: original work made in this repository. Music: Kevin MacLeod (incompetech.com), CC BY 4.0, credited in the app                    |
+| Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 required music loops. Section 23.8: 12 of 12 effects                                               |
 
 ## How the sounds are made
 
@@ -26,17 +26,17 @@ Karplus-Strong plucked strings, filtered white noise for percussion, ADSR and pe
 comb-filter reverb. No audio file is read as input. Randomness (noise, humanisation) comes from a seeded numpy
 generator, so a run always produces the same waveforms.
 
-For the Studio Stage music refresh, soft felt-key, string and low-drum voices share a palette across all three
-scores. The stage track trades a constant kick and bright tick for syncopated low pulses and varied rests. The results
-bed is outcome-neutral and leaves the win/loss/draw cue to the existing effects. Each music loop mixes note tails
-and reflections across its wrap point and has an integer number of 1,024-sample AAC blocks at 32 kHz.
+The music is not synthesised. `tools/audio/import_music.py` takes the original MP3s, looks for a loop that is a whole
+number of four-bar phrases, crossfades 45 ms across the join, matches the loudness and trims the loop to a whole number
+of 1,024-sample AAC blocks so that no padding is heard at the wrap.
 
 ### Regenerate or verify
 
 ```sh
 python3 tools/audio/synth.py           # render masters to tools/audio/out and re-encode the app files
 node apps/mobile/scripts/bundled-manifest.mjs # refresh the full app asset inventory after encoding
-python3 tools/audio/synth.py --check   # re-render and compare PCM hashes with the manifest (no files written to the app)
+python3 tools/audio/synth.py --check   # re-render the effects and compare PCM hashes with the manifest
+python3 tools/audio/import_music.py <folder with the six original MP3s>   # re-cut the music
 ```
 
 Needs Python 3 with NumPy, and FFmpeg for encoding. The mobile asset test checks every packaged file's size and
@@ -106,25 +106,24 @@ Product labels are player-facing and stay in Traditional Chinese.
 | `cs_first_out`       | 逛三園：第一位淘汰    | §23.8 First Out          | `cs_first_out.m4a`       | 1000          | 7,472        | `d3c2d0b8f02c1f35`    |
 | `cs_record`          | 逛三園：類別紀錄      | §23.8 Category Record    | `cs_record.m4a`          | 1000          | 7,451        | `6c05c8b5e4b2d61a`    |
 
-### Music loops (5)
+### Music loops (6)
 
-**Redline Round** (ranked) is a dry, harder-hitting tournament cue with octave brass, shift-pattern bass and drum fills.
-**Spotlight Sprint** (solo) uses syncopated keys and low percussion rather than brass; **Friendly Face-off** (friend
-rooms, including 逛三園) uses claps and offbeat chords. **Sign-on Lights** (lobby) and **Scoreboard Cut** (results)
-remain unchanged. All are deterministic original synthesis with no samples, external libraries, or streaming calls.
+The Owner chose these tracks on 2026-12-23 to replace the synthesised loops: real instruments, no synthesiser feel. All
+are by Kevin MacLeod (incompetech.com) under Creative Commons Attribution 4.0. The licence requires the credit shown in
+設定 → 音訊 → 音樂授權; do not remove that screen while these tracks ship. The original MP3s are not committed.
 
 The music player selects one scene, not simultaneous stems. Existing CMS allowlists still govern the three gameplay
 loops under `bgm_stage`, so no config publish is required to recognize the new arrangements. Mode changes do not
 reset the saved music/effects mixer levels; iOS silent mode, backgrounding and low-power suppression still apply.
 
-| ID            | Product label (zh-TW) | Scene                     | File              | Structure        | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| ------------- | --------------------- | ------------------------- | ----------------- | ---------------- | ------------- | ------------ | --------------------- |
-| `bgm_lobby`   | 大廳配樂（循環）      | Lobby                     | `bgm_lobby.m4a`   | 104 BPM, 8 bars  | 18,462        | 118,051      | `8845914411168254`    |
-| `bgm_stage`   | 對戰配樂（循環）      | Every 1v1 and room battle | `bgm_stage.m4a`   | 156 BPM, 16 bars | 24,615        | 191,735      | `94205c2f4c1a0945`    |
-| `bgm_final`   | 加倍題配樂（循環）    | Multiplied questions      | `bgm_final.m4a`   | 172 BPM, 8 bars  | 11,163        | 86,499       | `55eb541f8b003281`    |
-| `bgm_solo`    | 單人挑戰配樂（循環）  | Solo runs                 | `bgm_solo.m4a`    | 134 BPM, 8 bars  | 14,328        | 56,178       | `d47a2109b15cd766`    |
-| `bgm_friends` | 好友對戰配樂（循環）  | Friend rooms              | `bgm_friends.m4a` | 116 BPM, 6 bars  | 12,414        | 53,636       | `896f0d1595166407`    |
-| `bgm_results` | 結算配樂（循環）      | Results                   | `bgm_results.m4a` | 110 BPM, 4 bars  | 8,727         | 49,913       | `a1e96dfaf7ffbba7`    |
+| ID            | Product label (zh-TW) | Scene                     | Track            | ISRC         | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| ------------- | --------------------- | ------------------------- | ---------------- | ------------ | ------------- | ------------ | --------------------- |
+| `bgm_lobby`   | 大廳配樂（循環）      | Lobby                     | Feelin Good      | USUAN1100475 | 73,282        | 900,810      | `f0cb4d98111aae2e`    |
+| `bgm_stage`   | 對戰配樂（循環）      | Every 1v1 and room battle | Hustle           | USUAN1100793 | 48,019        | 592,024      | `7f5a4f19edd45954`    |
+| `bgm_final`   | 加倍題配樂（循環）    | Multiplied questions      | Professor Umlaut | USUAN1600020 | 60,000        | 743,346      | `4e2ddc8588d942cc`    |
+| `bgm_solo`    | 單人挑戰配樂（循環）  | Solo runs                 | Kool Kats        | USUAN1100601 | 50,968        | 623,889      | `dc6f7ac629dd355f`    |
+| `bgm_friends` | 好友對戰配樂（循環）  | Friend rooms, 逛三園      | Music to Delight | USUAN1200023 | 36,920        | 457,899      | `774d919f3b465f66`    |
+| `bgm_results` | 結算配樂（循環）      | Results                   | Happy Alley      | USUAN1100482 | 34,435        | 422,885      | `9ef8995d120db90c`    |
 
 ## Feedback event mapping (section 5)
 

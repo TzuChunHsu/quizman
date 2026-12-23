@@ -372,6 +372,12 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 - SOLO-95 (in review) — Ten-question sessions alongside survival. Five questions per stage, three correct answers required for stage income. No survival leaderboard entry.
 - OPS-95 (manual) — Review question reports by question ID and context. Verify the correction and check prior reports before awarding the first eligible linked reporter fifteen gems through official mail. Record the report ID in the approval evidence. No automatic payouts.
 
+## MUS — Licensed soundtrack (Owner request 2026-12-23)
+
+| ID     | Status | Task                                                                                                                          |
+| ------ | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| MUS-01 | Built  | Replace the six synthesised music loops with the Kevin MacLeod tracks the Owner chose, and credit them in the app (CC BY 4.0) |
+
 ## DUEL-TXT — Text questions in 極限攻防 (Owner request 2026-12-22)
 
 [ADR 0041](adr/0041-duel-text-questions.md).

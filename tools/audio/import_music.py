@@ -25,14 +25,14 @@ HOP = 1024
 WIN = 4096
 APP = Path(__file__).resolve().parents[2] / "apps/mobile/assets/audio"
 
-# scene id: (product label, title, ISRC, shortest and longest loop in seconds, target LUFS)
+# scene id: (product label, title, ISRC, catalogue BPM, shortest and longest loop in seconds, target LUFS)
 TRACKS = {
-    "bgm_lobby": ("大廳配樂（循環）", "Feelin Good", "USUAN1100475", 50, 75, -18),
-    "bgm_stage": ("對戰配樂（循環）", "Hustle", "USUAN1100793", 45, 70, -16),
-    "bgm_final": ("加倍題配樂（循環）", "Professor Umlaut", "USUAN1600020", 35, 60, -16),
-    "bgm_solo": ("單人挑戰配樂（循環）", "Kool Kats", "USUAN1100601", 50, 75, -17),
-    "bgm_friends": ("好友對戰配樂（循環）", "Music to Delight", "USUAN1200023", 30, 50, -17),
-    "bgm_results": ("結算配樂（循環）", "Happy Alley", "USUAN1100482", 25, 45, -18),
+    "bgm_lobby": ("大廳配樂（循環）", "Feelin Good", "USUAN1100475", 131, 50, 75, -18),
+    "bgm_stage": ("對戰配樂（循環）", "Hustle", "USUAN1100793", 120, 45, 70, -16),
+    "bgm_final": ("加倍題配樂（循環）", "Professor Umlaut", "USUAN1600020", 160, 35, 65, -16),
+    "bgm_solo": ("單人挑戰配樂（循環）", "Kool Kats", "USUAN1100601", 113, 50, 75, -17),
+    "bgm_friends": ("好友對戰配樂（循環）", "Music to Delight", "USUAN1200023", 104, 30, 50, -17),
+    "bgm_results": ("結算配樂（循環）", "Happy Alley", "USUAN1100482", 112, 25, 45, -18),
 }
 
 
@@ -73,12 +73,17 @@ def features(x: np.ndarray) -> np.ndarray:
     return out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9)
 
 
-def find_loop(x: np.ndarray, shortest: float, longest: float) -> tuple[int, int, float]:
+def find_loop(x: np.ndarray, bpm: float, shortest: float, longest: float) -> tuple[int, int, float]:
     """Start and end sample of the best loop, and how alike the two ends are (1 = identical)."""
     f = features(x)
     span = round(3 * SR / HOP)
+    phrase = 16 * 60 / bpm  # four bars, so the tune never drops or gains a bar at the join
     best = (-1.0, 0, 0)
     for lag in range(round(shortest * SR / HOP), round(longest * SR / HOP)):
+        seconds = lag * HOP / SR
+        # catalogue tempos are rounded, so allow for half a beat per minute
+        if abs(seconds - round(seconds / phrase) * phrase) > max(0.05, seconds * 0.5 / bpm):
+            continue
         alike = np.sum(f[:-lag] * f[lag:], axis=1) if lag < len(f) else np.empty(0)
         if len(alike) <= span:
             break
@@ -114,6 +119,27 @@ def cut(x: np.ndarray, start: int, end: int) -> np.ndarray:
     return loop
 
 
+def whole_blocks(loop: np.ndarray) -> np.ndarray:
+    """Resample (by under 0.05%) to a whole number of AAC blocks, so no padding is heard as a gap at the wrap."""
+    n = round(len(loop) / 1024) * 1024
+    spectrum = np.fft.rfft(loop, axis=0)
+    out = np.zeros((n // 2 + 1, loop.shape[1]), complex)
+    keep = min(len(out), len(spectrum))
+    out[:keep] = spectrum[:keep]
+    return np.fft.irfft(out, n, axis=0) * n / len(loop)
+
+
+def limit(loop: np.ndarray, ceiling: float = 0.84) -> np.ndarray:
+    """Hold single drum hits under the ceiling. The gain curve wraps round, so the join is not disturbed."""
+    step = 256
+    peaks = np.abs(loop).max(axis=1).reshape(-1, step).max(axis=1)
+    need = np.minimum(1, ceiling / np.maximum(peaks, 1e-9))
+    held = np.min([np.roll(need, k) for k in range(-6, 7)], axis=0)
+    smooth = np.mean([np.roll(held, k) for k in range(-5, 6)], axis=0)
+    at = (np.arange(len(smooth)) + 0.5) * step
+    return loop * np.interp(np.arange(len(loop)), at, smooth, period=len(loop))[:, None]
+
+
 def write_wav(path: Path, x: np.ndarray) -> bytes:
     pcm = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     with wave.open(str(path), "wb") as w:
@@ -140,14 +166,15 @@ def main() -> int:
     manifest_path = APP / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     with tempfile.TemporaryDirectory() as tmp:
-        for cid, (label, title, isrc, shortest, longest, target) in TRACKS.items():
+        for cid, (label, title, isrc, bpm, shortest, longest, target) in TRACKS.items():
             x = decode(originals[cid])
-            start, end, score = find_loop(x, shortest, longest)
-            loop = cut(x, start, end)
+            start, end, score = find_loop(x, bpm, shortest, longest)
+            loop = whole_blocks(cut(x, start, end))
             wav = Path(tmp) / f"{cid}.wav"
             write_wav(wav, loop)
-            gain = min(10 ** ((target - loudness(wav)) / 20), 0.89 / np.abs(loop).max())
-            pcm = write_wav(wav, loop * gain)
+            for _ in range(3):  # limiting takes a little loudness away, so close in on the target
+                loop = limit(loop * 10 ** ((target - loudness(wav)) / 20))
+                pcm = write_wav(wav, loop)
             out = APP / f"{cid}.m4a"
             subprocess.run(
                 ["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-c:a", "aac", "-b:a", "96k", "-map_metadata", "-1",
@@ -167,7 +194,8 @@ def main() -> int:
                 "isrc": isrc,
                 "license": "CC BY 4.0",
             }
-            print(f"{cid}: {title} {start / SR:.2f}-{end / SR:.2f}s, match {score:.3f}, {len(data) / 1024:.0f} KiB")
+            print(f"{cid}: {title} {start / SR:.2f}-{end / SR:.2f}s, {(end - start) / SR * bpm / 240:.2f} bars, match {score:.3f}, {len(data) / 1024:.0f} KiB")
+    manifest["rights"] = "Effects: original, synthesised in this repo. Music: Kevin MacLeod, CC BY 4.0 (docs/ASSET_RIGHTS.md)"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     return 0
 
