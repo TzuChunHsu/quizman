@@ -37,6 +37,7 @@ import {
   OPEN_REPORT_STATUSES,
   pruneLifecycle,
   purgeHistory,
+  purgeLedgers,
   purgeMatchPlans,
   purgeSoloRuns,
 } from './lifecycle';
@@ -497,6 +498,8 @@ export async function runScheduled(
           ['activity', () => runActivityJob(sql, now)],
           // per-day currency totals by source for the economy dashboard (migration 0054)
           ['economyFold', () => runEconomyFoldJob(sql, now)],
+          // after the fold: a row leaves the ledgers only once the daily totals have counted it (migration 0069)
+          ['ledgerPurge', () => purgeLedgers(sql)],
           // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
           ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
         ] as [string, () => Promise<unknown>][])

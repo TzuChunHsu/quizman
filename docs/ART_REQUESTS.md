@@ -51,14 +51,14 @@ and the topic page covers the lower third with the name).
   (calendar with a paw stamp).
 - The 41 delivered emblems are 128 px, small for the new title ribbon. Same pictures at 512×512, transparent.
 
-## D. Legendary frames with dark leftovers (7, none on sale)
+## D. Legendary frames to redraw (10, none on sale)
 
-`frame-legendary-` 177, 182, 184, 186, 189 (dark halo around lanterns, moon or smoke) and 194, 196 (cut flat at the bottom).
-1024×1024, transparent; glow and smoke fade to nothing.
+`frame-legendary-` 154, 165, 177, 181, 182, 184, 186, 194, 196, 197: dark leftovers around lanterns, moon or smoke, or
+decorations cut flat at the edge. 1024×1024, transparent; glow and smoke fade to nothing.
 
 ## E. Referral banner (1, optional)
 
-`referral-hero`: 1200×800, no text. The mascot holding an invitation and two other breeds arriving, calm left half for words.
+`referral-hero`: 1200×900, no text. The mascot holding an invitation and two other breeds arriving, calm left half for words.
 
 ## Not needed
 
