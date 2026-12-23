@@ -44,6 +44,12 @@ of the round 6 battle and profile backgrounds. The 200 avatars and 200 frames of
 re-cut (no new drawing): the avatars to their own coloured disc, the frames cleaned and brought to a round, centred
 opening. They are delivered as CMS import packs, not in git.
 
+## Round 7 (2026-12-23)
+
+Delivered by the Owner for this project (made with Gemini) and bundled with the app: 12 topic covers in
+`apps/mobile/assets/topics/`, 10 title emblems (3 new, 7 redrawn) in `apps/mobile/assets/titles/` and the referral
+painting `apps/mobile/assets/referral/hero.webp`.
+
 ## Regenerating the brand sizes
 
 ```sh

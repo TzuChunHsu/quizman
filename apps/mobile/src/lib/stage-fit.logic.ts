@@ -74,7 +74,10 @@ export function fitPrompt(text: string, box: Parameters<typeof fitText>[1]): Pro
     const clauses = text.replace(/([，。；！？])(?=[^，。；！？」』》）])/g, '$1\n');
     const count = clauses.split('\n').length;
     if (count > 1) {
-      for (let size = box.max; size >= Math.max(box.min, 22); size--) {
+      // one clause a line is worth a little size, not half of it: a short question must not look like small print
+      // (a title or a quoted name still may, because it must not be split)
+      const floor = Math.max(box.min, 22, /[《「『]/.test(text) ? 0 : Math.round(free.size * 0.8));
+      for (let size = box.max; size >= floor; size--) {
         const fit = fitText(clauses, { ...box, max: size, min: size });
         if (fit.fits && fit.lines === count) return { ...fit, text: clauses };
       }

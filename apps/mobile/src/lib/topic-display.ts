@@ -60,29 +60,40 @@ export function usesLegacyTopicArt(key: Round2TopicArt, url: string): boolean {
 
 export type TopicCoverName =
   | 'animals'
+  | 'anime-hall'
   | 'arena'
   | 'arts'
+  | 'basketball'
   | 'books'
   | 'brands'
   | 'constellation'
   | 'daily-life'
+  | 'digital-tips'
   | 'entertainment'
+  | 'football'
   | 'geography'
   | 'history'
+  | 'human-body'
+  | 'internet-evolution'
+  | 'inventions'
   | 'language'
-  | 'meadow'
+  | 'lost-civilizations'
+  | 'museum-treasures'
   | 'music'
   | 'neon-alley'
   | 'night-market'
   | 'old-street'
+  | 'olympics'
   | 'peaks'
   | 'science'
   | 'seaside'
   | 'skyline'
   | 'sports'
+  | 'sports-records'
   | 'star-lane'
   | 'sunrise'
   | 'taiwan-food'
+  | 'tea-coffee'
   | 'tea-hills'
   | 'technology'
   | 'temple'
@@ -92,30 +103,41 @@ export type TopicCoverName =
 const BY_NAME: Record<TopicCoverName, string> = {
   animals: '野性演化 動物辨識',
   arena: '電玩史詩',
-  arts: '造物設計 鎮館之寶 藝術',
+  arts: '造物設計 藝術',
+  'museum-treasures': '鎮館之寶',
   books: '經典與典故',
   brands: '消費心機 品牌',
   constellation: '行星脈動',
-  'daily-life': '茶咖鑑賞',
+  'daily-life': '生活常識',
+  'tea-coffee': '茶咖鑑賞',
   entertainment: '銀幕經典 影視娛樂',
   geography: '世界版圖 疆界奇聞 地理 世界地理',
-  history: '歷史轉捩點 失落古文明 歷史',
+  history: '歷史轉捩點 歷史',
+  'lost-civilizations': '失落古文明',
   language: '生活英語 語言文字',
-  meadow: '動漫殿堂',
+  'anime-hall': '動漫殿堂',
   music: '華語金曲 音樂',
   'neon-alley': '世界潮流',
   'night-market': '環球餐桌',
   'old-street': '時代風雲錄',
   peaks: '地球之最',
-  science: '物理法則 人體解密',
+  science: '物理法則',
+  'human-body': '人體解密',
   seaside: '旅人實戰',
   skyline: '全球名城',
-  sports: '棒球戰情室 籃壇風雲 綠茵足壇 五環戰史 體壇全紀錄 運動',
+  sports: '棒球戰情室 運動',
+  basketball: '籃壇風雲',
+  football: '綠茵足壇',
+  olympics: '五環戰史',
+  'sports-records': '體壇全紀錄',
   'star-lane': '深空宇宙',
   sunrise: '山川萬象',
   'taiwan-food': '舌尖科學 台灣美食 美食飲品',
   'tea-hills': '台灣地景',
-  technology: '手機硬科技 網際演進 AI前線 發明里程碑 數位攻略 科技',
+  technology: '手機硬科技 AI前線 科技',
+  'internet-evolution': '網際演進',
+  inventions: '發明里程碑',
+  'digital-tips': '數位攻略',
   temple: '台灣史話',
   trivia: '反直覺常識 冷知識',
 };

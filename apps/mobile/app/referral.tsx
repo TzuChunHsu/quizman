@@ -33,7 +33,7 @@ import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
-const HERO = require('../assets/round2/arena-friends-room.webp') as number;
+const HERO = require('../assets/referral/hero.webp') as number;
 
 function prizeText(
   p: ReferralPrize | null | undefined,
@@ -124,8 +124,16 @@ export default function ReferralScreen() {
       {bound && <Banner kind="success" text={`已綁定邀請人 ${bound}。完成條件後，獎勵會寄到官方信箱。`} />}
       {c ? (
         <View style={styles.hero}>
-          <Image source={HERO} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-          <View style={styles.heroShade} />
+          <View style={styles.scene}>
+            <Image
+              source={HERO}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              contentPosition={{ right: 0, top: '78%' }}
+              accessible={false}
+            />
+            <Text style={styles.heroTitle}>找朋友一起來{'\n'}兩邊都有獎</Text>
+          </View>
           <Text style={styles.until}>
             {c.status === 'PAUSED'
               ? '暫停中'
@@ -133,7 +141,6 @@ export default function ReferralScreen() {
                 ? `${taipeiDate(c.startsAt)} 開始`
                 : `到 ${taipeiDate(c.endsAt)}`}
           </Text>
-          <Text style={styles.heroTitle}>找朋友一起來，兩邊都有獎</Text>
           <View style={styles.rules}>
             {['填你的好友碼', '綁定帳號', `分 ${c.qualify.days} 天玩滿 ${c.qualify.games} 場`].map((text, i) => (
               <View key={text} style={styles.rule}>
@@ -272,14 +279,16 @@ const useStyles = makeThemedStyles((palette) =>
       borderColor: '#FFC93C',
       overflow: 'hidden',
       padding: 16,
-      paddingTop: 84,
+      paddingTop: 0,
       gap: 6,
+      backgroundColor: '#14294F',
     },
-    heroShade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(8, 14, 30, 0.58)' },
+    // the painting keeps its left half calm for the title
+    scene: { height: 178, marginHorizontal: -16, marginBottom: 6, justifyContent: 'flex-end', padding: 14 },
     until: {
       position: 'absolute',
       top: 12,
-      right: 12,
+      left: 12,
       color: '#4A2300',
       backgroundColor: '#FFC93C',
       fontWeight: '800',
@@ -289,7 +298,14 @@ const useStyles = makeThemedStyles((palette) =>
       borderRadius: 999,
       overflow: 'hidden',
     },
-    heroTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
+    heroTitle: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 21,
+      lineHeight: 28,
+      textShadowColor: '#050B18',
+      textShadowRadius: 8,
+    },
     rules: { gap: 6 },
     rule: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     ruleNo: {

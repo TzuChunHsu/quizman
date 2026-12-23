@@ -27,9 +27,10 @@ question becomes publishable only after a named reviewer approves it in Directus
    row, fills in `verified_at` and `reviewer` (the CMS refuses approval without both), and approves it. High-risk
    changes need a second person.
    A whole bank (ADR 0039): only the Owner may choose a CSV file in `csv_file`. It is checked in parts of 400 rows and
-   approved as it goes in; `ranked_mc` opens the readable choice questions (question up to 70 characters, options up to 16) to ranked play, `retire_existing` takes the questions that were live off sale without deleting them, and
+   approved as it goes in; the readable choice questions (question up to 70 characters, options up to 16) may be ranked, `retire_existing` takes the questions that were live off sale without deleting them, and
    `launch_catalog` approves every finished shop item, store product, achievement and mission and turns on their
-   features. Importing the same file again adds nothing.
+   features. Pictures that are still being rendered are put on their items when they are done, without a second tick.
+   Importing the same file again adds nothing.
    Length standard (ADR 0043): prompt up to 70 characters, each option up to 20, prompt and options together up to 120.
    A longer version is imported but never published; the import report and the release preview give the number.
 5. The CMS hook builds a signed manifest from **approved** rows only; the API validates it again before it can

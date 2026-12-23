@@ -28,12 +28,20 @@
       "sort": 2
     },
     {
+      "collection": "folder_progress",
+      "zh": "成就與任務",
+      "en": "Achievements and missions",
+      "icon": "emoji_events",
+      "collapse": "open",
+      "sort": 3
+    },
+    {
       "collection": "folder_messages",
       "zh": "公告與信件",
       "en": "Announcements and mail",
       "icon": "campaign",
       "collapse": "open",
-      "sort": 3
+      "sort": 4
     },
     {
       "collection": "folder_releases",
@@ -41,7 +49,7 @@
       "en": "Content releases",
       "icon": "rocket_launch",
       "collapse": "open",
-      "sort": 4
+      "sort": 5
     },
     {
       "collection": "folder_config",
@@ -49,7 +57,7 @@
       "en": "Game settings",
       "icon": "tune",
       "collapse": "open",
-      "sort": 5
+      "sort": 6
     },
     {
       "collection": "folder_ops",
@@ -57,15 +65,15 @@
       "en": "Players and operations",
       "icon": "groups",
       "collapse": "open",
-      "sort": 6
+      "sort": 7
     },
     {
       "collection": "folder_iap",
-      "zh": "App Store 購買",
-      "en": "App Store purchases",
+      "zh": "商店付款",
+      "en": "Store payments",
       "icon": "payments",
       "collapse": "open",
-      "sort": 7
+      "sort": 8
     },
     {
       "collection": "folder_analytics",
@@ -73,7 +81,7 @@
       "en": "Analytics",
       "icon": "insights",
       "collapse": "open",
-      "sort": 8
+      "sort": 9
     },
     {
       "collection": "folder_system",
@@ -81,14 +89,6 @@
       "en": "System records",
       "icon": "settings_suggest",
       "collapse": "closed",
-      "sort": 9
-    },
-    {
-      "collection": "folder_progress",
-      "zh": "成就與任務",
-      "en": "Achievements and missions",
-      "icon": "emoji_events",
-      "collapse": "open",
       "sort": 10
     }
   ],
@@ -111,8 +111,8 @@
       "group": "folder_questions",
       "sort": 3,
       "hidden": false,
-      "zh": "題目匯入",
-      "en": "Question imports"
+      "zh": "匯入與一鍵上架",
+      "en": "Import and launch"
     },
     "ka_question_revisions": {
       "group": "folder_questions",
@@ -173,7 +173,7 @@
     "ka_store_skus": {
       "group": "folder_shop",
       "sort": 6,
-      "hidden": false,
+      "hidden": true,
       "zh": "平台商品",
       "en": "Store SKUs"
     },
@@ -236,7 +236,7 @@
     "ka_config": {
       "group": "folder_config",
       "sort": 2,
-      "hidden": false,
+      "hidden": true,
       "zh": "設定覆寫",
       "en": "Settings overrides"
     },
@@ -257,7 +257,7 @@
     "ops_purchases": {
       "group": "folder_ops",
       "sort": 3,
-      "hidden": false,
+      "hidden": true,
       "zh": "購買紀錄",
       "en": "Purchases"
     },
@@ -307,29 +307,29 @@
       "group": "folder_iap",
       "sort": 1,
       "hidden": false,
-      "zh": "App Store 交易",
-      "en": "App Store transactions"
+      "zh": "商店交易",
+      "en": "Store transactions"
     },
     "ops_iap_notifications": {
       "group": "folder_iap",
       "sort": 2,
       "hidden": false,
-      "zh": "伺服器通知",
-      "en": "Server notifications"
+      "zh": "商店通知",
+      "en": "Store notifications"
     },
     "ops_iap_testers": {
       "group": "folder_iap",
       "sort": 3,
       "hidden": false,
-      "zh": "Sandbox 測試帳號",
-      "en": "Sandbox testers"
+      "zh": "測試付款帳號",
+      "en": "Test payers"
     },
     "ops_iap_selftests": {
       "group": "folder_iap",
       "sort": 4,
       "hidden": false,
-      "zh": "購買驗證自檢",
-      "en": "Purchase self-tests"
+      "zh": "付款驗證自檢",
+      "en": "Payment self-check"
     },
     "ana_kpi": {
       "group": "folder_analytics",

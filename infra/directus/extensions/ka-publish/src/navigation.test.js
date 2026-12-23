@@ -33,12 +33,20 @@ test('every folder and collection has a zh-TW and an English name, and sort orde
   }
 });
 
-test('question sub-tables and managed survival drafts are hidden from the menu', () => {
+test('sub-tables, managed drafts and tables with a better form of their own are hidden from the menu', () => {
   const hidden = Object.entries(nav.collections)
     .filter(([, m]) => m.hidden)
     .map(([c]) => c)
     .sort();
-  assert.deepEqual(hidden, ['ka_options', 'ka_prompts', 'ka_survival_drafts', 'ka_variants']);
+  assert.deepEqual(hidden, [
+    'ka_config',
+    'ka_options',
+    'ka_prompts',
+    'ka_store_skus',
+    'ka_survival_drafts',
+    'ka_variants',
+    'ops_purchases',
+  ]);
 });
 
 test('translations carry zh-TW first and English second', () => {

@@ -11,14 +11,14 @@
 //   3. the same file again adds nothing; a file with one bad row changes nothing.
 import assert from 'node:assert/strict';
 import { spawn, execFile, execFileSync } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { assetIdOfShopItem } from '../extensions/ka-publish/src/art-pack.js';
+import { PACK_PREFIX, assetIdOfShopItem } from '../extensions/ka-publish/src/art-pack.js';
 import { variantSpec } from '../extensions/ka-publish/src/cosmetic-assets.js';
 
 const cli = process.env.DIRECTUS_LOCAL_CLI;
@@ -47,6 +47,11 @@ const KEEP = [
   'ka_store_products',
   'ka_achievements',
   'ka_missions',
+  'ka_releases',
+  'ka_release_approvals',
+  'ka_store_skus',
+  'ka_announcements',
+  'ka_official_offers',
 ];
 
 // the API's own check, answered over stdin and stdout
@@ -72,6 +77,7 @@ api.stdout.on('data', (d) => {
     waiting.shift()(buffered.slice(0, n));
 });
 const shelf = new Map();
+const game = { active: 'qm-before', published: [] };
 const upstream = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
@@ -103,6 +109,21 @@ const upstream = createServer(async (req, res) => {
   if (req.url === '/internal/admin/survival/banks/retire') {
     const { ids } = JSON.parse(Buffer.concat(parts).toString());
     return res.end(JSON.stringify({ data: { retired: ids.filter((id) => shelf.delete(id)) }, error: null }));
+  }
+  // the API's releases: which one players have, a dry run, and the publish that compares it
+  const answerWith = (data) => res.end(JSON.stringify({ data, error: null }));
+  if (req.url.startsWith('/internal/admin/mode')) return answerWith({ mode: 'SINGLE_OWNER', role: 'OWNER' });
+  if (req.url === '/internal/releases') return answerWith({ active: game.active, releases: [] });
+  if (req.url === '/internal/releases/validate') return answerWith({ ok: true, errors: [], warnings: [] });
+  if (req.url === '/internal/releases/publish') {
+    const body = JSON.parse(Buffer.concat(parts).toString());
+    game.published.push(body);
+    if (body.activate?.expectedActive !== game.active) {
+      res.statusCode = 409;
+      return res.end(JSON.stringify({ data: null, error: { code: 'CONFLICT', message: 'active release changed' } }));
+    }
+    game.active = body.manifest.releaseId;
+    return answerWith({ releaseId: game.active, status: 'VERIFIED', warnings: [], rankedReady: {} });
   }
   if (req.url !== '/internal/question-drafts/check') {
     res.statusCode = 503;
@@ -464,6 +485,70 @@ try {
   assert.ok(locked.status >= 400);
   await ok('PATCH', '/items/ka_store_products/quizman.e2e', { bonus_gems: 200, label: '首儲大禮包' });
   console.log('ok: whole-bank import and launch');
+
+  // 內容發布: save, send to review, confirm once. Nobody types the active version or comes back to approve.
+  sql(`update directus_users set ka_staff_id = '${randomUUID()}' where ka_staff_id is null`);
+  const { secret } = await ok('POST', '/users/me/tfa/generate', { password });
+  const totp = () => {
+    const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'));
+    const key = Buffer.from(
+      bits
+        .join('')
+        .match(/.{8}/g)
+        .map((b) => parseInt(b, 2)),
+    );
+    const step = Buffer.alloc(8);
+    step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+    const mac = createHmac('sha1', key).update(step).digest();
+    return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  };
+  await ok('POST', '/users/me/tfa/enable', { secret, otp: totp() });
+  const release = async (id, done) => {
+    for (let i = 0; i < 60; i++) {
+      const row = await ok('GET', `/items/ka_releases/${id}`);
+      if (done(row)) return row;
+      await sleep(500);
+    }
+    throw new Error('the release did not move');
+  };
+  const { id: relId } = await ok('POST', '/items/ka_releases', { activate: true, notes: 'e2e' });
+  await release(relId, (x) => x.release_id);
+  await ok('PATCH', `/items/ka_releases/${relId}`, { status: 'in_review' });
+  const review = await release(relId, (x) => x.confirm_phrase);
+  console.log(review.review_text);
+  assert.match(review.review_text, /取代目前的版本：qm-before/);
+  assert.match(review.review_text, /有改到的設定：.*功能|驗證器 App 的 6 位數字/);
+  assert.equal(review.expected_active, 'qm-before');
+  await ok('POST', '/items/ka_release_approvals', {
+    release: relId,
+    confirm_phrase: review.confirm_phrase,
+    otp: totp(),
+  });
+  const live = await release(relId, (x) => ['published', 'failed'].includes(x.status));
+  console.log(live.result_text);
+  assert.equal(live.status, 'published', live.result_text);
+  assert.match(live.result_text, /^發布成功/);
+  assert.equal(game.published.length, 1);
+  assert.equal(game.active, live.release_id);
+  console.log('ok: a release goes out after one confirmation');
+
+  // 全部上架 with a picture still being rendered finishes by itself (the check runs every five minutes)
+  if (process.env.LAUNCH_WAIT === '1') {
+    const art = randomUUID();
+    const source = await upload('art.txt', 'a picture from a pack', 'text/plain');
+    sql(`update directus_files set description = '${PACK_PREFIX}:e2e' where id = '${source}'`);
+    sql(`insert into ka_cosmetic_assets (id, asset_id, version, type, source, status, job_status, lease_expires_at)
+         values ('${art}', 'avatar-e2e-wait', 1, 'avatar', '${source}', 'draft', 'processing', now() + interval '1 hour')`);
+    const row = await ok('POST', '/items/ka_question_imports', { title: '等圖', launch_catalog: true });
+    const report = () => sql(`select report from ka_question_imports where id = '${row.id}'`);
+    for (let i = 0; i < 60 && !report(); i++) await sleep(500);
+    assert.match(report(), /不用再勾一次/);
+    sql(`update ka_cosmetic_assets set job_status = 'failed' where id = '${art}'`);
+    for (let i = 0; i < 330 && !/系統已自動裝上/.test(report()); i++) await sleep(1000);
+    console.log(report());
+    assert.match(report(), /系統已自動裝上/);
+    console.log('ok: the launch finished by itself');
+  }
 } catch (e) {
   console.error(log.slice(-4000));
   throw e;

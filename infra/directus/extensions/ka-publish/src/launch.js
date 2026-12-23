@@ -145,6 +145,11 @@ export function relabelShop(rows, seeds) {
   return out;
 }
 
+const WAITS = '素材正在產生尺寸';
+/** Whether this import row's 全部上架 still waits for pictures; a row older than three days is left alone. */
+export const launchWaits = (row, now) =>
+  !!row?.report?.includes(WAITS) && now - new Date(row.date_created).getTime() < 3 * 86_400_000;
+
 export function launchReport(r) {
   const waiting = new Map();
   for (const w of r.waiting) waiting.set(w.type, (waiting.get(w.type) ?? 0) + 1);
@@ -152,7 +157,7 @@ export function launchReport(r) {
     `已核准：造型館物品 ${r.items} 件、儲值商品 ${r.products} 個、成就 ${r.achievements} 個、任務 ${r.missions} 個。`,
     r.relabelled ? `已換成正式名稱與新售價：${r.relabelled} 件（你自己改過的不會動）。` : '',
     r.art?.link.length ? `已裝上新圖：${r.art.link.length} 件。` : '',
-    r.art?.rendering ? `還有 ${r.art.rendering} 個素材正在產生尺寸，過幾分鐘再勾一次「全部商品與玩法上架」。` : '',
+    r.art?.rendering ? `還有 ${r.art.rendering} 個${WAITS}，完成後系統會自動裝上，不用再勾一次。` : '',
     r.art?.failed.length ? `處理失敗、請到「外觀素材」看原因：${r.art.failed.join('、')}。` : '',
     r.flags.length ? `已打開功能：${r.flags.map((f) => `flags.${f}`).join('、')}。` : '',
     r.retired ? `已停用不再使用的首頁主題 ${r.retired} 個。` : '',

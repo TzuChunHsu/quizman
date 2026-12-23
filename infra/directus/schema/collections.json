@@ -393,7 +393,7 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "note": "主題封面（16:9，640–2048px 寬）。選一筆已核准的 ka_media；未核准不會發布，App 會顯示預設封面。",
+          "note": "主題封面（16:9，寬 640–2048px）。選一張已核准的題目媒體；沒選或還沒核准時，App 顯示預設封面",
           "special": ["m2o"],
           "interface": "select-dropdown-m2o",
           "options": {
@@ -683,7 +683,7 @@
         "type": "uuid",
         "meta": {
           "required": true,
-          "note": "同一事實的所有變體共用",
+          "note": "考同一件事的題目填同一個代號，玩家同一場就不會重複遇到",
           "translations": [
             {
               "language": "zh-TW",
@@ -894,7 +894,7 @@
         "type": "timestamp",
         "meta": {
           "required": false,
-          "note": "查證日期：草稿可留空，核准前必填（hook 檢查）",
+          "note": "最後一次查證的日期。草稿可以留空，核准前一定要填",
           "translations": [
             {
               "language": "zh-TW",
@@ -912,7 +912,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "審稿人：草稿可留空，核准前必填（hook 檢查）",
+          "note": "查證這題的人。草稿可以留空，核准前一定要填",
           "translations": [
             {
               "language": "zh-TW",
@@ -930,7 +930,7 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "時效性題目：較短的重新驗證週期",
+          "note": "答案會隨時間改變的題目打開，系統會比較早提醒重新查證",
           "translations": [
             {
               "language": "zh-TW",
@@ -951,7 +951,7 @@
         "meta": {
           "required": true,
           "interface": "select-dropdown",
-          "note": "題目來源：只有「人工撰寫」的題目可以核准發布；AI 草稿須由編輯改寫、查證後改為人工撰寫",
+          "note": "這題是誰寫的。AI 題目要在設定打開「AI 題目可以上架」才會給玩家看到",
           "options": {
             "choices": [
               {
@@ -2294,7 +2294,7 @@
         "meta": {
           "required": false,
           "interface": "input-multiline",
-          "note": "貼上 CSV（含標題列），最多 500 列。看圖題在 media_file 填圖片檔名，圖片放在下面選的資料夾。整個題庫請改用「題庫檔」",
+          "note": "少量題目用：貼上 CSV（第一列是標題列），最多 500 列，匯入後是草稿。整個題庫請用下面的「題庫檔」",
           "translations": [
             {
               "language": "zh-TW",
@@ -2310,7 +2310,7 @@
         "meta": {
           "required": false,
           "interface": "system-folder",
-          "note": "看圖題的圖片資料夾：先在檔案庫建立資料夾並上傳圖片，檔名要和 CSV 的 media_file 一字不差；圖片限公有領域、CC 授權或你自己的照片",
+          "note": "只有貼上的 CSV 裡有看圖題時才需要：先在檔案庫建立資料夾並上傳圖片，檔名要和 CSV 寫的一字不差",
           "translations": [
             {
               "language": "zh-TW",
@@ -2353,13 +2353,14 @@
         "meta": {
           "required": false,
           "interface": "boolean",
-          "note": "搭配題庫檔：題目 70 字、選項 16 字以內的選擇題可以進排位。還要在設定打開 flags.aiQuestionsRanked",
+          "note": "已不使用：題目 70 字、選項 16 字以內的選擇題一律可以進排位",
           "translations": [
             {
               "language": "zh-TW",
               "translation": "開放選擇題排位"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": false
@@ -2412,9 +2413,16 @@
           "required": false,
           "note": "把「逛三園」裡每個主題最新儲存的版本直接上架，不用逐題審核，也不用再發布內容版本",
           "interface": "boolean",
-          "translations": [{ "language": "zh-TW", "translation": "逛三園主題全部上架" }]
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "逛三園主題全部上架"
+            }
+          ]
         },
-        "schema": { "default_value": false }
+        "schema": {
+          "default_value": false
+        }
       },
       {
         "field": "survival_off",
@@ -2423,8 +2431,15 @@
           "required": false,
           "note": "要下架的逛三園主題，輸入名稱後按 Enter。之後再勾「全部上架」會重新上架，除非同時填在這裡",
           "interface": "tags",
-          "options": { "allowCustom": true },
-          "translations": [{ "language": "zh-TW", "translation": "逛三園下架主題" }]
+          "options": {
+            "allowCustom": true
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "逛三園下架主題"
+            }
+          ]
         },
         "schema": {}
       },
@@ -2433,7 +2448,7 @@
         "type": "boolean",
         "meta": {
           "required": false,
-          "note": "核准所有有圖的造型、儲值商品、成就和任務，並打開需要的功能。可以和題庫檔一起，也可以單獨勾選",
+          "note": "核准所有有圖的造型、儲值商品、成就和任務，並打開需要的功能。勾一次就好：圖片還在產生時，系統會等產生完再自動裝上",
           "interface": "boolean",
           "translations": [
             {
@@ -2452,7 +2467,7 @@
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "imported（已建立草稿）或 failed（沒有建立任何題目）",
+          "note": "imported＝成功，failed＝沒有匯入。詳細原因看下面的報告",
           "translations": [
             {
               "language": "zh-TW",
@@ -2469,7 +2484,7 @@
           "required": false,
           "readonly": true,
           "interface": "input-multiline",
-          "note": "檢查結果：每個問題都標出 CSV 第幾列",
+          "note": "這次匯入的結果。題目有問題時會標出是 CSV 第幾列",
           "translations": [
             {
               "language": "zh-TW",
@@ -2490,6 +2505,21 @@
             {
               "language": "zh-TW",
               "translation": "已建立題目"
+            }
+          ],
+          "conditions": [
+            {
+              "name": "僅在需要時顯示",
+              "rule": {
+                "_and": [
+                  {
+                    "created_questions": {
+                      "_null": true
+                    }
+                  }
+                ]
+              },
+              "hidden": true
             }
           ]
         },
@@ -3260,7 +3290,7 @@
           "interface": "file-image",
           "special": ["file"],
           "required": false,
-          "note": "原圖（主圖）。換圖會重新處理。",
+          "note": "原圖。換圖後系統會重新產生各種尺寸",
           "translations": [
             {
               "language": "zh-TW",
@@ -3333,7 +3363,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "處理狀態：排隊中 queued、處理中 processing、完成 done、失敗 failed",
+          "note": "queued＝排隊中、processing＝產生中、done＝完成、failed＝失敗（原因看「處理說明」）",
           "readonly": true,
           "translations": [
             {
@@ -3356,7 +3386,8 @@
               "language": "zh-TW",
               "translation": "工作編號"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3372,7 +3403,8 @@
               "language": "zh-TW",
               "translation": "工作嘗試次數"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3405,7 +3437,8 @@
               "language": "zh-TW",
               "translation": "租約持有者"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3421,7 +3454,8 @@
               "language": "zh-TW",
               "translation": "租約到期時間"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3437,7 +3471,8 @@
               "language": "zh-TW",
               "translation": "最後心跳時間"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3453,7 +3488,8 @@
               "language": "zh-TW",
               "translation": "下次嘗試時間"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3485,7 +3521,8 @@
               "language": "zh-TW",
               "translation": "檔案"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3501,7 +3538,8 @@
               "language": "zh-TW",
               "translation": "檔案大小報告"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       },
@@ -3641,7 +3679,7 @@
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "版權下架時間（cosmetic_revoke）；空白表示目前沒有下架。玩家擁有的道具不受影響",
+          "note": "因版權問題下架的時間；空白表示沒有下架。玩家已經擁有的不受影響",
           "translations": [
             {
               "language": "zh-TW",
@@ -3663,7 +3701,8 @@
               "language": "zh-TW",
               "translation": "撤銷儲存檔案"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {}
       }
@@ -3703,7 +3742,7 @@
         "type": "string",
         "meta": {
           "required": true,
-          "note": "外觀種類：avatar / frame / nameplate / title / emote_pack / bundle（造型館六大分類），或 profile_background、battle_background、vs_banner、answer_effect、victory_animation、tug_pet",
+          "note": "這件造型屬於哪一類，決定它出現在造型館的哪個分頁",
           "translations": [
             {
               "language": "zh-TW",
@@ -3871,7 +3910,8 @@
               "language": "zh-TW",
               "translation": "價格版本"
             }
-          ]
+          ],
+          "hidden": true
         },
         "schema": {
           "default_value": 1
@@ -5199,7 +5239,7 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "note": "公告圖片（320–2048px 寬）。選一筆已核准的 ka_media；未核准不會發布。",
+          "note": "公告圖片（寬 320–2048px）。選一張已核准的題目媒體；還沒核准就不會發布",
           "special": ["m2o"],
           "interface": "select-dropdown-m2o",
           "options": {
@@ -6800,7 +6840,7 @@
         "type": "integer",
         "meta": {
           "required": false,
-          "note": "整個活動最多發出的金幣；用完後其他人無法再領。留空＝不設總預算",
+          "note": "整個活動最多發出的柯基幣；用完後其他人無法再領。留空＝不設總預算",
           "translations": [
             {
               "language": "zh-TW",
@@ -6863,7 +6903,7 @@
         "meta": {
           "required": false,
           "interface": "tags",
-          "note": "附贈的造型（造型館的商品代號，最多 5 個）。玩家已擁有的不會重複發，也不會換成金幣。",
+          "note": "附贈的造型（造型館的商品代號，最多 5 個）。玩家已擁有的不會重複發，也不會換成柯基幣。",
           "translations": [
             {
               "language": "zh-TW",
@@ -7594,7 +7634,7 @@
         "type": "uuid",
         "meta": {
           "required": false,
-          "note": "被邀請者達成後收到的獎勵信（官方信箱 ka_mail_campaigns 的 ID）：必須已發布、對象為指定名單（USER_LIST）、有預算（含汪鑽時也要填汪鑽預算）；留空＝被邀請者沒有獎勵",
+          "note": "被邀請的人達成後收到的獎勵信：選一封官方信箱裡已發布、對象是「指定名單」、有填預算的信（送汪鑽也要填汪鑽預算）。留空＝被邀請的人沒有獎勵",
           "translations": [
             {
               "language": "zh-TW",
@@ -7628,7 +7668,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "DRAFT／ACTIVE／SUSPENDED／ENDED（API 回寫，不可手改）。啟用、暫停、恢復、結束要在 ops_admin_requests 申請 referral_activate / referral_suspend / referral_resume / referral_end",
+          "note": "系統回寫：DRAFT 草稿、ACTIVE 進行中、SUSPENDED 暫停、ENDED 已結束。要啟用、暫停或結束，請到「操作申請」新增一筆",
           "readonly": true,
           "translations": [
             {
@@ -7692,7 +7732,7 @@
         "type": "json",
         "meta": {
           "required": false,
-          "note": "待人工審核的邀請（審核案 ID、原因、雙方暱稱）；核准或駁回在 ops_admin_requests 申請 referral_review_approve / referral_review_reject，目標填審核案 ID（API 回寫，不可手改）",
+          "note": "需要人工審核的邀請（編號、原因、雙方暱稱）。要核准或駁回，請到「操作申請」新增一筆，目標填這裡的編號",
           "readonly": true,
           "translations": [
             {
@@ -7778,7 +7818,8 @@
               "language": "zh-TW",
               "translation": "備註"
             }
-          ]
+          ],
+          "note": "這次改了什麼，給自己看的（選填）"
         },
         "schema": {}
       },
@@ -7792,7 +7833,8 @@
               "language": "zh-TW",
               "translation": "發布後立即啟用"
             }
-          ]
+          ],
+          "note": "打開：發布完玩家馬上看到。關掉：只存成一個版本，之後再啟用"
         },
         "schema": {
           "default_value": true
@@ -7803,11 +7845,28 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "首次啟用請留空。切換版本時填寫目前生效的版本代號。",
+          "note": "送審時系統自動填入目前生效的版本",
           "translations": [
             {
               "language": "zh-TW",
               "translation": "目前生效的版本代號"
+            }
+          ],
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
+        "field": "result_text",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "發布結果"
             }
           ],
           "conditions": [
@@ -7816,8 +7875,8 @@
               "rule": {
                 "_and": [
                   {
-                    "activate": {
-                      "_eq": false
+                    "result_text": {
+                      "_null": true
                     }
                   }
                 ]
@@ -7836,25 +7895,11 @@
           "translations": [
             {
               "language": "zh-TW",
-              "translation": "發布結果"
+              "translation": "發布結果（原始資料）"
             }
           ],
           "readonly": true,
-          "conditions": [
-            {
-              "name": "僅在需要時顯示",
-              "rule": {
-                "_and": [
-                  {
-                    "publish_result": {
-                      "_null": true
-                    }
-                  }
-                ]
-              },
-              "hidden": true
-            }
-          ]
+          "hidden": true
         },
         "schema": {}
       },
@@ -7910,7 +7955,7 @@
               "translation": "狀態"
             }
           ],
-          "note": "首次建立請先儲存草稿。送審後核對預覽，前往「發布核准」確認，再回來選「已核准」。",
+          "note": "先選「草稿」儲存一次，再改成「送審中」儲存。看過預覽後到「發布核准」輸入確認碼，系統就會自動發布，約 1–2 分鐘後重新整理這頁看結果。",
           "display": "labels",
           "display_options": {
             "choices": [
@@ -8001,7 +8046,7 @@
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "送審時間（hook 自動填入）",
+          "note": "系統自動填入",
           "translations": [
             {
               "language": "zh-TW",
@@ -8044,12 +8089,13 @@
         "schema": {}
       },
       {
-        "field": "solo_preview",
-        "type": "json",
+        "field": "review_text",
+        "type": "text",
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "發布預覽：題目、主題、素材數量與變更的設定群組",
+          "interface": "input-multiline",
+          "note": "確認前請先看這裡",
           "translations": [
             {
               "language": "zh-TW",
@@ -8075,12 +8121,29 @@
         "schema": {}
       },
       {
+        "field": "solo_preview",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "note": "發布預覽：題目、主題、素材數量與變更的設定群組",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "送審預覽（原始資料）"
+            }
+          ],
+          "hidden": true
+        },
+        "schema": {}
+      },
+      {
         "field": "confirm_phrase",
         "type": "string",
         "meta": {
           "required": false,
           "readonly": true,
-          "note": "單人營運：Owner 自行確認時輸入的確認碼",
+          "note": "到「發布核准」新增一筆時要輸入這組確認碼",
           "translations": [
             {
               "language": "zh-TW",
@@ -8160,7 +8223,7 @@
         "meta": {
           "required": true,
           "interface": "select-dropdown-m2o",
-          "note": "請選擇送審中的發布單，核對版本代號後再確認。",
+          "note": "選送審中的發布單。儲存後系統會自動發布，不用再回發布單改狀態。",
           "translations": [
             {
               "language": "zh-TW",
@@ -8237,7 +8300,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "單人營運：自行確認自己建立的發布時，輸入發布單上的確認碼",
+          "note": "發布單上的那組確認碼",
           "translations": [
             {
               "language": "zh-TW",
@@ -8252,7 +8315,7 @@
         "type": "string",
         "meta": {
           "required": false,
-          "note": "雙重驗證碼（高風險設定變更時需要；只用來驗證，不會儲存）",
+          "note": "驗證器 App 上目前的 6 位數字。發布單的預覽寫著高風險時才需要；只用來驗證，不會儲存",
           "interface": "input",
           "options": {
             "masked": true
@@ -10062,7 +10125,7 @@
           "options": {
             "masked": true
           },
-          "note": "驗證器 App 的 6 位數驗證碼（grant_clawback 與大額發放提出時需要；只用來驗證，不會儲存）",
+          "note": "驗證器 App 上目前的 6 位數字。收回獎勵和大額發放時才需要；只用來驗證，不會儲存",
           "translations": [
             {
               "language": "zh-TW",
@@ -10215,7 +10278,7 @@
         "type": "uuid",
         "meta": {
           "required": true,
-          "note": "ops_admin_requests 的 api_request_id",
+          "note": "要審核的那筆「操作申請」的請求編號",
           "translations": [
             {
               "language": "zh-TW",
@@ -10351,7 +10414,7 @@
         "type": "uuid",
         "meta": {
           "required": true,
-          "note": "ops_admin_requests 的 api_request_id",
+          "note": "要確認的那筆「操作申請」的請求編號",
           "translations": [
             {
               "language": "zh-TW",
@@ -10556,7 +10619,7 @@
         "type": "string",
         "meta": {
           "required": true,
-          "note": "要切回的已發布版本 release_id",
+          "note": "要切回哪個已發布的版本，填發布單上的版本代號",
           "translations": [
             {
               "language": "zh-TW",
@@ -13547,7 +13610,7 @@
   {
     "collection": "ana_economy_daily",
     "meta": {
-      "note": "每天各貨幣依來源的發出與消耗（台北時間，唯讀，從帳本逐筆累加）。金幣、汪鑽來自錢包帳本，靈感來自靈感帳本。最新 10 分鐘內的交易會在下一次同步時計入。",
+      "note": "每天各貨幣依來源的發出與消耗（台北時間，唯讀，從帳本逐筆累加）。柯基幣、汪鑽來自錢包帳本，靈感來自靈感帳本。最新 10 分鐘內的交易會在下一次同步時計入。",
       "icon": "account_balance",
       "singleton": false,
       "group": null

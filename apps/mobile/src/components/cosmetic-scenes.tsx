@@ -49,23 +49,3 @@ export function SceneBackdrop({
     </View>
   );
 }
-
-/** The VS banner across the match intro, at its 5:2 shape; nothing without art. */
-export function VsBannerArt({ uri }: { uri: string | null }) {
-  if (!uri) return null;
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ width: '100%', aspectRatio: 1200 / 480, borderRadius: 12, overflow: 'hidden' }}
-    >
-      <Image
-        source={{ uri, cacheKey: uri }}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-      />
-    </View>
-  );
-}

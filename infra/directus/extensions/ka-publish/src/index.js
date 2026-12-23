@@ -2,7 +2,8 @@ import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
 import { bankReport, importBank } from './bulk-import.js';
 import { linkArt, packReport, readArtPack, readZip } from './art-pack.js';
-import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, relabelShop } from './launch.js';
+import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, launchWaits, relabelShop } from './launch.js';
+import { publishReport, reviewText } from './publish-report.js';
 import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
@@ -561,7 +562,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         return await finish('failed', '請先在「設定」打開 flags.aiQuestionsLive（AI 題目可以上架），再匯入。');
       const result = await importBank(
         (await uploadedBytes(payload.csv_file)).toString('utf8'),
-        { ranked: payload.ranked_mc === true, retireExisting: payload.retire_existing === true },
+        // every readable choice question may be ranked; flags.aiQuestionsRanked is the one switch for all of them
+        { ranked: true, retireExisting: payload.retire_existing === true },
         {
           database,
           topics: officialTopics,
@@ -705,6 +707,23 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       report.retired = r.data.retired.map((id) => newest.get(id)?.name ?? id);
     }
     return survivalReport(report);
+  }
+
+  // A 全部上架 that met pictures still being rendered finishes by itself once the last one is done, so the Owner ticks
+  // it once. Only the newest such row counts, and only while its report still says that it waits.
+  async function finishLaunch() {
+    const row = await database('ka_question_imports')
+      .where({ launch_catalog: true, status: 'imported' })
+      .orderBy('date_created', 'desc')
+      .first('id', 'report', 'date_created');
+    if (!launchWaits(row, Date.now())) return;
+    const [{ n }] = await database('ka_cosmetic_assets')
+      .where({ status: 'draft' })
+      .whereIn('job_status', ['queued', 'processing'])
+      .count({ n: '*' });
+    if (Number(n) > 0) return;
+    const report = `圖片都產生完，系統已自動裝上。\n${await launchCatalog()}`;
+    await (await svc('ka_question_imports')).updateOne(row.id, { report }, { emitEvents: false });
   }
 
   /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */
@@ -1221,12 +1240,19 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const hash = contentHash(manifest);
     const art = artPreview(await validateRelease(manifest), manifest);
     const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)), art, tooLong);
+    // the version this release replaces: read from the game now, compared again when it publishes
+    const now = rel.activate ? await signedFetch(env, 'GET', '/internal/releases') : null;
     await releases.updateOne(
       id,
       {
+        ...(now?.ok ? { expected_active: now.data.active } : {}),
         review_started_at: new Date().toISOString(),
         review_hash: hash,
         solo_preview: preview,
+        review_text: reviewText(preview, {
+          current: now?.ok ? now.data.active : null,
+          groupNames: Object.fromEntries([...(await configFields()).values()].map((f) => [f.group, f.groupLabel])),
+        }),
         confirm_phrase: releasePhrase(id, hash),
       },
       { emitEvents: false },
@@ -1283,6 +1309,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     return payload;
   });
 
+  const failedRelease = (error) => ({
+    status: 'failed',
+    publish_result: { error },
+    result_text: publishReport({ error }),
+  });
+  const topicNames = async () =>
+    new Map((await database('ka_topics').select('slug', 'name')).map((t) => [t.slug, t.name]));
+
   action('ka_releases.items.update', async ({ keys, payload }) => {
     if (payload?.status === 'in_review') {
       for (const id of keys) await run('release review', stampReview(id));
@@ -1301,11 +1335,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         .sort();
       rel.approvals = approvals;
       if (!rel.user_created || !rel.date_created) {
-        await releases.updateOne(
-          id,
-          { status: 'failed', publish_result: { error: releaseText.missingCreatorOrDate } },
-          { emitEvents: false },
-        );
+        await releases.updateOne(id, failedRelease(releaseText.missingCreatorOrDate), { emitEvents: false });
         continue;
       }
       const { cfg, manifest } = await releaseContent(rel, approvals);
@@ -1321,11 +1351,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         artSubmitProblem(validation, manifest) ??
         (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk ? releaseText.artRiskChanged : null);
       if (artProblem) {
-        await releases.updateOne(
-          id,
-          { status: 'failed', publish_result: { error: artProblem } },
-          { emitEvents: false },
-        );
+        await releases.updateOne(id, failedRelease(artProblem), { emitEvents: false });
         continue;
       }
       const problem = publishProblem({
@@ -1337,7 +1363,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         currentHash: contentHash(manifest),
       });
       if (problem) {
-        await releases.updateOne(id, { status: 'failed', publish_result: { error: problem } }, { emitEvents: false });
+        await releases.updateOne(id, failedRelease(problem), { emitEvents: false });
         continue;
       }
       manifest.approvedBy = releaseSigners(rel, rows, mode, contentHash(manifest));
@@ -1354,6 +1380,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           status: r.ok ? 'published' : 'failed',
           manifest_hash: manifestHash,
           publish_result: r.ok ? r.data : r.error,
+          result_text: publishReport(r.ok ? r.data : (r.error ?? {}), {
+            topicNames: await topicNames(),
+            activated: !!rel.activate,
+          }),
           ...(r.ok ? { config_snapshot: cfg } : {}),
         },
         { emitEvents: false },
@@ -1426,6 +1456,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const stamp = pending.get(k);
     pending.delete(k);
     if (stamp) await (await svc('ka_release_approvals')).updateOne(key, stamp, { emitEvents: false });
+    // the Owner's own confirmation is the decision: the release goes out without a second visit to the form
+    if (stamp?.kind === 'OWNER_CONFIRM')
+      await (await svc('ka_releases')).updateOne(payload.release, { status: 'approved' });
   });
 
   filter('ops_owner_confirmations.items.create', async (payload, meta, context) => {
@@ -2149,6 +2182,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   );
   // queued retries, reclaimed leases after a restart, and jobs queued while another container was busy
   schedule('* * * * *', () => (cosmeticRunner.busy() ? undefined : kickCosmetic()));
+  schedule('*/5 * * * *', () => run('launch', finishLaunch()));
 
   // ---------------------------------------------------------------- topic analytics projection (src/analytics.js)
   // Read-only copies of the API's admin analytics for Insights dashboards and drill-down. Synthetic development runs
