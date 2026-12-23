@@ -81,6 +81,31 @@ const THEME = {
 };
 const RARITY = { common: '普通', rare: '稀有', epic: '史詩', legendary: '傳說' };
 
+/** The first backgrounds and emote packs carry their file name as a title: [item id, title in the CMS, title]. */
+const FILE_NAMED = new Map(
+  [
+    ['profile-bg-07-sunset-rooftop-tea', 'Profile Bg 07 Sunset Rooftop Tea', '夕陽露台'],
+    ['profile-bg-08-sunlit-library-attic', 'Profile Bg 08 Sunlit Library Attic', '閣樓書房'],
+    ['profile-bg-09-lakeside-wooden-pier', 'Profile Bg 09 Lakeside Wooden Pier', '湖畔碼頭'],
+    ['profile-bg-10-kyoto-bamboo-courtyard', 'Profile Bg 10 Kyoto Bamboo Courtyard', '竹林庭院'],
+    ['profile-bg-11-european-bakery-window', 'Profile Bg 11 European Bakery Window', '街角麵包店'],
+    ['profile-bg-12-starlit-camping-meadow', 'Profile Bg 12 Starlit Camping Meadow', '星空露營'],
+    ['profile-bg-13-coastal-train-platform', 'Profile Bg 13 Coastal Train Platform', '海岸月台'],
+    ['profile-bg-14-lantern-harbor-festival', 'Profile Bg 14 Lantern Harbor Festival', '天燈漁港'],
+    ['profile-bg-pb-13', 'Profile Bg Pb 13', '窗邊貓咪'],
+    ['emote-pack-set01-corgi-buzzer', 'Emote Pack Set01 Corgi Buzzer', '柯基搶答王'],
+    ['emote-pack-set02-corgi-daily', 'Emote Pack Set02 Corgi Daily', '柯基的一天'],
+    ['emote-pack-set03-shiba-attitude', 'Emote Pack Set03 Shiba Attitude', '柴犬有態度'],
+    ['emote-pack-set04-tabby-foodie', 'Emote Pack Set04 Tabby Foodie', '虎斑貓吃貨'],
+    ['emote-pack-set05-blackcat-prestige', 'Emote Pack Set05 Blackcat Prestige', '黑貓貴公子'],
+    ['emote-pack-set06-calico-sass', 'Emote Pack Set06 Calico Sass', '三花貓傲嬌'],
+    ['emote-pack-set07-samoyed-cheer', 'Emote Pack Set07 Samoyed Cheer', '薩摩耶加油'],
+    ['emote-pack-set08-husky-drama', 'Emote Pack Set08 Husky Drama', '哈士奇小劇場'],
+    ['emote-pack-set09-frenchie-cool', 'Emote Pack Set09 Frenchie Cool', '法鬥耍酷'],
+    ['emote-pack-set10-brainiac-cats', 'Emote Pack Set10 Brainiac Cats', '學霸貓咪'],
+  ].map(([id, was, name]) => [id, { was, name }]),
+);
+
 /**
  * New prices and names for the rows the CMS already has (Owner 2026-12-22). Only a value nobody changed is replaced:
  * the old launch price, and the English placeholder names of the art import ("Frame Rare 012"). `seeds` are the shop
@@ -105,6 +130,8 @@ export function relabelShop(rows, seeds) {
         patch.unlock_only = seed.unlock_only === true;
       }
     }
+    const named = FILE_NAMED.get(r.id);
+    if (named && r.name === named.was) patch.name = named.name;
     const next = REPRICE.find(
       ([t, q, old]) => r.type === t && r.rarity === q && r.currency === 'gems' && r.price === old,
     );
