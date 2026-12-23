@@ -1,6 +1,7 @@
 -- How long the two currency ledgers keep a row (Owner 2026-12-23, ADR 0044, docs/DATA_RETENTION_POLICY.md):
---   * 汪鑽, and every row of a real-money purchase or its refund: 120 days
---   * 柯基幣 and 靈感: 14 days, only as the short-term proof that a reward was already paid
+--   * every row of a real-money purchase, a club pass or their refund, in any currency: kept for good
+--   * other 汪鑽 rows: 120 days
+--   * other 柯基幣 and 靈感 rows: 14 days, only as the short-term proof that a reward was already paid
 -- Balances live in economy.wallets and economy.play_credit_state and never depend on old rows. A claimed reward is
 -- also recorded where it belongs (mission, mail, level, season, achievement, store grant), so an old claim cannot be
 -- repeated once its ledger row is gone. Daily totals by source stay in analytics.economy_daily for 730 days.
@@ -27,25 +28,27 @@ GRANT SELECT, DELETE ON economy.ledger, economy.play_credit_ledger TO ka_cleanup
 CREATE POLICY cleanup_read ON economy.ledger FOR SELECT TO ka_cleanup USING (true);
 CREATE POLICY cleanup_delete ON economy.ledger FOR DELETE TO ka_cleanup USING (true);
 CREATE POLICY cleanup_floor ON economy.ledger AS RESTRICTIVE FOR DELETE TO ka_cleanup
-  USING (created_at < now() - CASE
-    WHEN currency = 'gems' OR left(source_type, 3) = 'IAP' OR left(source_type, 5) = 'PASS_' THEN interval '120 days'
-    ELSE interval '14 days' END);
+  USING (left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_'
+    AND created_at < now() - CASE WHEN currency = 'gems' THEN interval '120 days' ELSE interval '14 days' END);
 CREATE POLICY cleanup_read ON economy.play_credit_ledger FOR SELECT TO ka_cleanup USING (true);
 CREATE POLICY cleanup_delete ON economy.play_credit_ledger FOR DELETE TO ka_cleanup USING (true);
 CREATE POLICY cleanup_floor ON economy.play_credit_ledger AS RESTRICTIVE FOR DELETE TO ka_cleanup
-  USING (created_at < now() - CASE WHEN left(source_type, 3) = 'IAP' THEN interval '120 days' ELSE interval '14 days' END);
+  USING (left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_' AND created_at < now() - interval '14 days');
 
--- the short-lived rows by age, so a run never walks over the rows that stay for 120 days
+-- the rows that expire, by age, so a run never walks over the rows that stay
 CREATE INDEX ledger_short_lived ON economy.ledger (id)
   WHERE currency <> 'gems' AND left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_';
-CREATE INDEX pcl_short_lived ON economy.play_credit_ledger (id) WHERE left(source_type, 3) <> 'IAP';
+CREATE INDEX ledger_gems_expiring ON economy.ledger (id)
+  WHERE currency = 'gems' AND left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_';
+CREATE INDEX pcl_short_lived ON economy.play_credit_ledger (id)
+  WHERE left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_';
 
 -- Deletes up to p_limit expired rows of each kind, oldest first, and returns how many went.
 CREATE FUNCTION cleanup.purge_ledgers(p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_ledger bigint; v_credit bigint;
-  v_coins integer; v_gems integer; v_credits integer; v_paid integer;
+  v_coins integer; v_gems integer; v_credits integer;
 BEGIN
   IF p_limit IS NULL OR p_limit < 1 OR p_limit > 50000 THEN RAISE EXCEPTION 'limit must be 1 to 50000'; END IF;
   IF NOT pg_try_advisory_xact_lock(hashtextextended('ka.lifecycle.purge', 0)) THEN
@@ -64,24 +67,20 @@ BEGIN
   GET DIAGNOSTICS v_coins = ROW_COUNT;
   DELETE FROM economy.ledger WHERE id IN (
     SELECT id FROM (SELECT id, user_id, created_at FROM economy.ledger
-      WHERE id <= coalesce(v_ledger, 0) ORDER BY id LIMIT p_limit) o WHERE o.created_at < now() - interval '120 days'
+      WHERE currency = 'gems' AND left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_'
+        AND id <= coalesce(v_ledger, 0)
+      ORDER BY id LIMIT p_limit) o WHERE o.created_at < now() - interval '120 days'
       AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
                         AND h.subject_type = 'USER' AND h.subject_id = o.user_id));
   GET DIAGNOSTICS v_gems = ROW_COUNT;
   DELETE FROM economy.play_credit_ledger WHERE id IN (
     SELECT id FROM (SELECT id, user_id, created_at FROM economy.play_credit_ledger
-      WHERE left(source_type, 3) <> 'IAP' AND id <= coalesce(v_credit, 0)
+      WHERE left(source_type, 3) <> 'IAP' AND left(source_type, 5) <> 'PASS_' AND id <= coalesce(v_credit, 0)
       ORDER BY id LIMIT p_limit) o WHERE o.created_at < now() - interval '14 days'
       AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
                         AND h.subject_type = 'USER' AND h.subject_id = o.user_id));
   GET DIAGNOSTICS v_credits = ROW_COUNT;
-  DELETE FROM economy.play_credit_ledger WHERE id IN (
-    SELECT id FROM (SELECT id, user_id, created_at FROM economy.play_credit_ledger
-      WHERE id <= coalesce(v_credit, 0) ORDER BY id LIMIT p_limit) o WHERE o.created_at < now() - interval '120 days'
-      AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
-                        AND h.subject_type = 'USER' AND h.subject_id = o.user_id));
-  GET DIAGNOSTICS v_paid = ROW_COUNT;
-  RETURN jsonb_build_object('coins', v_coins, 'gems', v_gems, 'credits', v_credits + v_paid);
+  RETURN jsonb_build_object('coins', v_coins, 'gems', v_gems, 'credits', v_credits);
 END $$;
 
 REVOKE ALL ON FUNCTION cleanup.purge_ledgers(integer) FROM PUBLIC;

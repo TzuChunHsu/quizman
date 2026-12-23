@@ -502,8 +502,8 @@ export async function pruneDeletedSupply(sql: Sql): Promise<number | null> {
 export const LEDGER_PURGE_BATCH = 20_000;
 
 /**
- * Expired currency ledger rows (Owner 2026-12-23, ADR 0044): 汪鑽 and real-money rows after 120 days, 柯基幣 and 靈感
- * after 14. Only through the cleanup function of migration 0069, which holds the ages itself.
+ * Expired currency ledger rows (Owner 2026-12-23, ADR 0044): 汪鑽 rows after 120 days, 柯基幣 and 靈感 after 14.
+ * Purchase, pass and refund rows never expire. Only through the cleanup function of migration 0069, which holds the ages itself.
  */
 export async function purgeLedgers(sql: Sql) {
   const [r] = await sql<{ gone: { coins: number; gems: number; credits: number } }[]>`

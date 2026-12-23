@@ -9,7 +9,7 @@
 以下資料在任何清理中都不會被刪除，因為它們是金錢、退款、稽核或玩家紀錄的依據。資料庫也擋住：API 角色對這些表沒有 DELETE 權限，或有只能附加的觸發器。
 
 - `economy.wallets`、`economy.play_credit_lots`
-- **例外（Owner 2026-12-23，ADR 0044，migration 0069）**：`economy.ledger`、`economy.play_credit_ledger` 會到期。汪鑽與儲值、月卡、退款相關的列保留 120 天，柯基幣與靈感保留 14 天；到期後只由 `cleanup.purge_ledgers` 刪除，玩家在保留標記下則不刪
+- **例外（Owner 2026-12-23，ADR 0044，migration 0069）**：`economy.ledger`、`economy.play_credit_ledger` 會到期。儲值、月卡、退款相關的列永久保存，其他汪鑽的列保留 120 天，其他柯基幣與靈感的列保留 14 天；到期後只由 `cleanup.purge_ledgers` 刪除，玩家在保留標記下則不刪
 - `ops.audit_log`、`ops.action_approvals`、`ops.admin_action_requests`、`ops.owner_confirmations`、`ops.grant_clawbacks`、`economy.clawback_items`
 - `economy.store_transactions`、`economy.store_event_inbox`（商店 Webhook 重送的去重依據）、`economy.refund_adjustments`、`economy.early_refunds`、`economy.shop_orders`、`economy.entry_spends`、`economy.credit_exchanges`，以及**已使用**的報價
 - 玩家戰績與排行榜依據：`game.solo_runs`（每局結果、分數、星數、結算明細；已結束經典局只刪進行中的引擎欄位，見 DBL-03）、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.topic_progress`、`game.topic_rewards`、`game.level_claims`、`game.player_stats`、`game.player_awards`（成就）

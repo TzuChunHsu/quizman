@@ -1,14 +1,14 @@
 # ADR 0044: The currency ledgers expire
 
-Status: accepted (Owner, 2026-12-23: keep only the 汪鑽 records, for 120 days). Replaces the rule that both ledgers are
+Status: accepted (Owner, 2026-12-23: purchases, passes and refunds for good; other 汪鑽 records for 120 days). Replaces the rule that both ledgers are
 kept forever.
 
 ## Decision
 
 | Rows                                                    | Kept     | Why                                                      |
 | ------------------------------------------------------- | -------- | -------------------------------------------------------- |
-| 汪鑽, any source                                        | 120 days | the records the Owner wants                              |
-| Any currency from a store purchase, club pass or refund | 120 days | a refund reads them to know what to take back            |
+| Other 汪鑽 rows                                         | 120 days | the records the Owner wants                              |
+| Any currency from a store purchase, club pass or refund | forever  | the Owner's sales record; a refund reads them            |
 | 柯基幣 and 靈感 from play                               | 14 days  | short-term proof that a reward was paid, then not needed |
 
 - Store receipts, purchase grants, shop orders and the audit log are not ledgers and stay as before.

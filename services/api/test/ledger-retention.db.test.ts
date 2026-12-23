@@ -1,6 +1,6 @@
 /**
- * Currency ledger retention (migration 0069, ADR 0044) against real PostgreSQL: 汪鑽 and real-money rows live 120 days,
- * 柯基幣 and 靈感 14, nothing goes before the daily fold counted it or while its player is under a hold, balances never
+ * Currency ledger retention (migration 0069, ADR 0044) against real PostgreSQL: real-money rows stay for good, other
+ * 汪鑽 rows live 120 days, 柯基幣 and 靈感 14, nothing goes before the daily fold counted it or while its player is under a hold, balances never
  * move, and the runtime role still cannot change or delete a row by itself.
  */
 import { randomUUID } from 'node:crypto';
@@ -41,19 +41,21 @@ const left = async (user: string) =>
     .map((r) => r.k)
     .sort();
 
-it('keeps gems and purchases for 120 days, coins and credits for 14', async () => {
+it('keeps purchases for good, gems for 120 days, coins and credits for 14', async () => {
   const [a, held] = [await player(), await player()];
   for (const u of [a, held]) {
     await row(u, 'gems', 'MISSION', 121);
     await row(u, 'gems', 'MISSION', 119);
-    await row(u, 'coins', 'IAP_BUNDLE', 121);
+    await row(u, 'gems', 'IAP', 800);
+    await row(u, 'gems', 'PASS_REFUND', 800);
+    await row(u, 'coins', 'IAP_BUNDLE', 800);
     await row(u, 'coins', 'IAP_BUNDLE', 30);
     await row(u, 'coins', 'PASS_DAILY', 30);
     await row(u, 'coins', 'MATCH_REWARD', 15);
     await row(u, 'coins', 'MATCH_REWARD', 13);
     await credit(u, 'ENTRY', 15);
     await credit(u, 'ENTRY', 13);
-    await credit(u, 'IAP_BUNDLE', 30);
+    await credit(u, 'IAP_BUNDLE', 800);
   }
   await h.admin`INSERT INTO ops.data_holds (subject_type, subject_id, reason, created_by) VALUES ('USER', ${held}, 'dispute', 'test')`;
 
@@ -61,18 +63,21 @@ it('keeps gems and purchases for 120 days, coins and credits for 14', async () =
   expect(await purgeLedgers(h.api)).toEqual({ coins: 0, gems: 0, credits: 0 });
   await runEconomyFoldJob(h.api, Date.now());
   const totals = await economySeries(h.api, Date.now(), 200);
-  expect(await purgeLedgers(h.api)).toEqual({ coins: 1, gems: 2, credits: 1 });
+  expect(await purgeLedgers(h.api)).toEqual({ coins: 1, gems: 1, credits: 1 });
   expect(await left(a)).toEqual(
     [
       'coins:IAP_BUNDLE:30',
+      'coins:IAP_BUNDLE:800',
       'coins:MATCH_REWARD:13',
       'coins:PASS_DAILY:30',
       'credits:ENTRY:13',
-      'credits:IAP_BUNDLE:30',
+      'credits:IAP_BUNDLE:800',
+      'gems:IAP:800',
+      'gems:PASS_REFUND:800',
       'gems:MISSION:119',
     ].sort(),
   );
-  expect(await left(held)).toHaveLength(10);
+  expect(await left(held)).toHaveLength(12);
   // the daily totals and the balance do not depend on the rows
   expect(await economySeries(h.api, Date.now(), 200)).toEqual(totals);
   const [w] = await h.admin<
