@@ -87,7 +87,7 @@ describe('private category bank approval manifest', () => {
     bankObjects.set(`category-banks/manifests/${digest}.json`, manifest);
     const source = createCategoryBankSource(undefined, { get }, digest)!;
     const [newRoom, pinnedRoom] = await Promise.all([source.current(), source.exact('fruit', 1)]);
-    expect(newRoom[0]?.answers[0]?.canonical).toBe('水梨');
+    expect(newRoom?.[0]?.answers[0]?.canonical).toBe('水梨');
     expect(pinnedRoom?.answers[0]?.canonical).toBe('蘋果');
     expect(get).toHaveBeenCalledTimes(3);
   });

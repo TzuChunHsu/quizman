@@ -2406,6 +2406,29 @@
         }
       },
       {
+        "field": "launch_survival",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "把「逛三園」裡每個主題最新儲存的版本直接上架，不用逐題審核，也不用再發布內容版本",
+          "interface": "boolean",
+          "translations": [{ "language": "zh-TW", "translation": "逛三園主題全部上架" }]
+        },
+        "schema": { "default_value": false }
+      },
+      {
+        "field": "survival_off",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "要下架的逛三園主題，輸入名稱後按 Enter。之後再勾「全部上架」會重新上架，除非同時填在這裡",
+          "interface": "tags",
+          "options": { "allowCustom": true },
+          "translations": [{ "language": "zh-TW", "translation": "逛三園下架主題" }]
+        },
+        "schema": {}
+      },
+      {
         "field": "launch_catalog",
         "type": "boolean",
         "meta": {

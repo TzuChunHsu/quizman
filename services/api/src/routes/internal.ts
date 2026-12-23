@@ -39,7 +39,15 @@ import { body, ok, query } from '../lib/http';
 import { rateLimit } from '../lib/ratelimit';
 import { lockRows, MATCH_LOCK_TTL_MS, transitionLock, validateTicketLock } from '../services/activity-lock';
 import { approveAction, ownerDecision, requestAction } from '../services/admin';
-import { currentCategoryBank, pinCategoryBank, resolvePublishedCategoryBank } from '../services/category-banks';
+import {
+  bankPolicy,
+  currentCategoryBank,
+  pinCategoryBank,
+  PublishBanksZ,
+  publishCategoryBanks,
+  resolvePublishedCategoryBank,
+  retireCategoryBanks,
+} from '../services/category-banks';
 import {
   exportReviewedCandidatesPg,
   ingestCandidateBatchPg,
@@ -760,7 +768,7 @@ export function internalRoutes() {
         cfg,
         req,
         d.rng,
-        cfg.flags.categorySurvival ? await d.categoryBanks?.current(req.categoryId) : undefined,
+        cfg.flags.categorySurvival ? await d.categoryBanks?.current(req.categoryId, bankPolicy(cfg)) : undefined,
       ),
     );
   });
@@ -955,6 +963,36 @@ export function internalRoutes() {
     return ok(c, {
       candidates: await listCandidatesForReviewPg(d.sql, filters),
     });
+  });
+
+  // 逛三園全部上線 / 下架 in the CMS (ADR 0042). `open`: whether players see the mode in the active release.
+  r.post('/admin/survival/banks/publish', async (c) => {
+    const d = c.get('deps');
+    const { staffId, banks } = await body(c, z.strictObject({ staffId: uuid, banks: PublishBanksZ }));
+    const role = await requireSurvivalReviewer(d.sql, staffId);
+    const { config } = await loadActiveConfig(d.sql, d.now(), { fresh: true });
+    const result = await publishCategoryBanks(d.sql, banks, { staffId, now: d.now() });
+    if (result.published.length)
+      await d.sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+        VALUES (${staffId}, ${role}, 'survival.bank_publish', ${`${result.published.length} categories`},
+                ${d.sql.json({ published: result.published })}, ${c.get('requestId')})`;
+    const seen = config.flags.aiQuestionsLive || banks.every((b) => b.origin === 'HUMAN');
+    return ok(c, { ...result, open: config.flags.categorySurvival && seen });
+  });
+
+  r.post('/admin/survival/banks/retire', async (c) => {
+    const d = c.get('deps');
+    const { staffId, ids } = await body(
+      c,
+      z.strictObject({ staffId: uuid, ids: z.array(z.string().min(1).max(48)).min(1).max(500) }),
+    );
+    const role = await requireSurvivalReviewer(d.sql, staffId);
+    const retired = await retireCategoryBanks(d.sql, ids);
+    if (retired.length)
+      await d.sql`INSERT INTO ops.audit_log (actor, actor_role, action, target, detail, request_id)
+        VALUES (${staffId}, ${role}, 'survival.bank_retire', ${`${retired.length} categories`},
+                ${d.sql.json({ retired })}, ${c.get('requestId')})`;
+    return ok(c, { retired });
   });
 
   // Read-only hand-off for the next private bank version: what the Owner approved and whether new rooms have it yet.

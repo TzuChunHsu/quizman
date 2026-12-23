@@ -46,3 +46,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0038](0038-ai-questions-live.md)                  | AI questions go live without human review (switch, default off)       | accepted (Owner 2026-12-19)                    |
 | [0039](0039-owner-bank-import.md)                  | Whole-bank import by the Owner, AI choice questions in ranked play    | accepted (Owner 2026-12-22)                    |
 | [0040](0040-google-play-and-no-revenuecat.md)      | Both stores verified by our own API; RevenueCat removed               | accepted (Owner 2026-12-22)                    |
+| [0041](0041-duel-text-questions.md)                | One rule puts a question into ranked 極限攻防                         | accepted (Owner 2026-12-23)                    |
+| [0042](0042-survival-one-tick-publishing.md)       | 逛三園 categories go live with one tick in the CMS                    | accepted (Owner 2026-12-23)                    |

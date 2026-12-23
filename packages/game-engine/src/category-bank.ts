@@ -208,10 +208,19 @@ export function judgeCategory(raw: string, index: CategoryIndex, used: ReadonlyS
   return { kind: 'INVALID', reason: rej ?? 'NOT_IN_CATEGORY' };
 }
 
-/** Room size is independent of content volume. Only reviewed, complete banks may enter a game. */
+/** What bankPlayable reads: a whole bank, or its head with the number of answers. */
+export type BankHead = Omit<CategoryBank, 'answers' | 'confusables' | 'banned'> & { answers: { length: number } };
+
+/** `aiDrafts`: flags.aiQuestionsLive, the Owner's switch for content nobody checked one by one (ADR 0038, ADR 0042). */
+export interface BankPolicy {
+  aiDrafts?: boolean;
+}
+
+/** Room size is independent of content volume. Only approved, complete banks may enter a game. */
 export function bankPlayable(
-  bank: CategoryBank,
+  bank: BankHead,
   players: number,
+  policy: BankPolicy = {},
 ):
   | { ok: true }
   | { ok: false; reason: 'NOT_PUBLISHED' | 'NOT_APPROVED' | 'TEST_DATA' | 'INVALID_PLAYERS' | 'INVALID_BANK' } {
@@ -221,7 +230,7 @@ export function bankPlayable(
     bank.review.status !== 'APPROVED' ||
     !bank.review.reviewer?.trim() ||
     !bank.review.reviewedAt ||
-    bank.origin !== 'HUMAN'
+    !(bank.origin === 'HUMAN' || (policy.aiDrafts && bank.origin === 'AI_DRAFT'))
   )
     return { ok: false, reason: 'NOT_APPROVED' };
   if (bank.isTestData) return { ok: false, reason: 'TEST_DATA' };
@@ -236,7 +245,8 @@ export function selectCategory(
   id: string,
   players: number,
   rng: Rng = cryptoRng(),
+  policy: BankPolicy = {},
 ): CategoryBank | null {
-  const eligible = banks.filter((b) => (id === 'random' || b.id === id) && bankPlayable(b, players).ok);
+  const eligible = banks.filter((b) => (id === 'random' || b.id === id) && bankPlayable(b, players, policy).ok);
   return eligible.length ? eligible[randomInt(rng, eligible.length)]! : null;
 }
