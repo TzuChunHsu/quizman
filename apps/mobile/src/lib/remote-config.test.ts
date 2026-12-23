@@ -227,22 +227,16 @@ describe('極限攻防 display (flags.quizDuel)', () => {
     expect(q).toMatchObject({ ranked: true, friendRooms: true, initialSeconds: 90, wrongPenaltySeconds: 3 });
     expect(q.skipPenaltySeconds).toBe(FALLBACK_QUIZ_DUEL.skipPenaltySeconds); // out of range: keep the default
     expect(rankedModeLabels({ MULTIPLE_CHOICE: '選擇題', TEXT_ENTRY: '打字快答' }, q).TEXT_ENTRY).toBe('極限攻防');
-    expect(quizDuelRuleLines(q)[0]).toContain('看圖作答');
+    expect(quizDuelRuleLines(q)[0]).toContain('看圖或看題目作答');
     expect(quizDuelRuleLines(q)[1]).toContain('90 秒');
   });
-  it('says that text questions are drawn too only when the release turns them on', () => {
-    const on = mergeQuizDuel({ flags: { quizDuel: true }, quizDuel: { textQuestions: true } });
-    expect(quizDuelRuleLines(on)[0]).toContain('看圖或看文字');
-    const odd = mergeQuizDuel({ flags: { quizDuel: true }, quizDuel: { textQuestions: 'yes' } });
-    expect(odd.textQuestions).toBe(false);
-  });
-  it('explains image questions and the ranked topic pick', () => {
+  it('explains the questions and the ranked topic pick', () => {
     const q = mergeQuizDuel({
       flags: { quizDuel: true },
       quizDuel: { rankedTopicPick: true, topicPickSeconds: 20, legs: 3 },
     });
     const ranked = quizDuelRuleLines(q, true);
-    expect(ranked[0]).toContain('看圖作答');
+    expect(ranked[0]).toContain('看圖或看題目作答');
     expect(ranked[1]).toContain('第三局隨機抽主題');
     // friend rooms keep the host's topics: no pick line there
     expect(quizDuelRuleLines(q).some((l) => l.includes('選一個主題'))).toBe(false);

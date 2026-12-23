@@ -5,7 +5,7 @@
  *
  * Image first (Owner, 2026-12-18): the picture takes everything the clocks and the one-row answer box leave, and the
  * page never scrolls. An open keyboard turns the clocks compact and the picture shrinks above it, never under it.
- * A text question (config.quizDuel.textQuestions) takes the picture's place in letters as large as the card allows.
+ * A text question (ADR 0041) takes the picture's place in letters as large as the card allows.
  */
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';

@@ -1,7 +1,7 @@
 # ADR 0037: 極限攻防 image questions, ranked topic pick and voice input
 
 Status: accepted (Owner, 2026-12-18, in the "後台題目欄位顯示修正" request and its four answers). Decision 1 is amended by
-[ADR 0041](0041-duel-text-questions.md): text questions may be drawn once `quizDuel.textQuestions` is on.
+[ADR 0041](0041-duel-text-questions.md): text questions are drawn too.
 
 ## Context
 

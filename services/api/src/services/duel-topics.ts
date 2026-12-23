@@ -29,9 +29,15 @@ export interface DuelLeg {
   ownerUserId: string | null;
 }
 
-/** The prompt types a duel may draw; undefined = every type (config.quizDuel.textQuestions, ADR 0041). */
-export const duelPromptTypes = (cfg: GameConfig): ('IMAGE' | 'IMAGE_TEXT')[] | undefined =>
-  cfg.quizDuel.textQuestions ? undefined : ['IMAGE', 'IMAGE_TEXT'];
+/** Topics shown on one picker: two short columns that fit a small phone without scrolling. */
+export const DUEL_PICK_OPTIONS = 8;
+
+/** The topics one match offers: a random handful of the ready ones, in their usual order. */
+export function duelPickOptions(ready: DuelTopicOption[], rng: Rng): DuelTopicOption[] {
+  if (ready.length <= DUEL_PICK_OPTIONS) return ready;
+  const drawn = new Set(shuffled(rng, ready).slice(0, DUEL_PICK_OPTIONS));
+  return ready.filter((t) => drawn.has(t));
+}
 
 /** Fact families a topic needs before it is offered: one leg's smallest plan. */
 export const duelTopicMinFamilies = (cfg: GameConfig) => Math.min(DUEL_MIN_PLAN, cfg.quizDuel.topicLegQuestions);
@@ -39,8 +45,7 @@ export const duelTopicMinFamilies = (cfg: GameConfig) => Math.min(DUEL_MIN_PLAN,
 /**
  * The topics a ranked player may pick: visible topics tagged `duel` that offer typed answers AND hold enough servable
  * ranked questions for one leg right now (typed, ranked-eligible, within their validity window, recently verified,
- * not revoked, of a prompt type the duel draws). A topic short of questions is left off the picker, so a
- * pick can never end the match before it starts.
+ * not revoked). A topic short of questions is left off the picker, so a pick can never end the match before it starts.
  */
 export async function duelTopicOptions(
   sql: AnySql,
@@ -50,7 +55,6 @@ export async function duelTopicOptions(
 ): Promise<DuelTopicOption[]> {
   const at = new Date(now);
   const days = cfg.pool.verificationDays;
-  const promptTypes = duelPromptTypes(cfg);
   return sql<DuelTopicOption[]>`
     SELECT t.topic_id AS "topicId", t.slug, t.name
     FROM content.release_topics t
@@ -66,7 +70,6 @@ export async function duelTopicOptions(
         WHERE rv.release_id = ${membershipRelease(sql, releaseId)}
           AND rv.answer_mode = 'TEXT_ENTRY' AND rv.ranked_eligible
           AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
-          ${promptTypes ? sql`AND rv.prompt_type = ANY(${promptTypes}::text[])` : sql``}
           AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
           AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
           ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}

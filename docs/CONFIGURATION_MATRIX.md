@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 530 keys in 31 groups; 518 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -346,7 +346,7 @@ Summary: 530 keys in 31 groups; 518 statically read; 12 not read (known gaps). S
 | `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, solo.ts, index.tsx, [runId].tsx +2 | READ |
 | `flags.roomSharedEntry` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: room-core.ts | READ |
 | `flags.categorySurvival` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: internal.ts, player.ts, category-banks.ts, matches.ts +2 | READ |
-| `flags.quizDuel` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: api.ts, quiz-duel.ts, duel-topics.ts, matches.ts +12 | READ |
+| `flags.quizDuel` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: api.ts, quiz-duel.ts, duel-topics.ts, matches.ts +11 | READ |
 | `flags.retentionV3` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: lifecycle.ts | READ |
 | `flags.csConsensus` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts | READ |
 | `flags.csCustomCategories` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: category-banks.ts, room-core.ts, room-do.ts | READ |
@@ -543,4 +543,3 @@ Summary: 530 keys in 31 groups; 518 statically read; 12 not read (known gaps). S
 | `quizDuel.topicPickSeconds` | `20` | integer 5…60 | ka_config#quizDuel | GameOps | rooms created after activation | server+app: room-core.ts, remote-config.logic.ts | READ |
 | `quizDuel.topicLegQuestions` | `40` | integer 20…40 | ka_config#quizDuel | GameOps | rooms created after activation | server: duel-topics.ts, matches.ts | READ |
 | `quizDuel.keywordSlack` | `8` | integer 0…20 | ka_config#quizDuel | GameOps | rooms created after activation | server: quiz-duel.ts, room-core.ts | READ |
-| `quizDuel.textQuestions` | `false` | boolean | ka_config#quizDuel | GameOps | rooms created after activation | server+app: field-help.ts, duel-topics.ts, matches.ts, plans.ts +2 | READ |

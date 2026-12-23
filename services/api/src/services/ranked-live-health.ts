@@ -2,7 +2,7 @@ import type { AnySql } from '@ka/db';
 import type { AnswerMode } from '@ka/game-engine';
 import type { GameConfig } from '@ka/shared';
 import { membershipRelease } from './bank-membership';
-import { DUEL_MIN_PLAN, duelPromptTypes, duelTopicOptions } from './duel-topics';
+import { DUEL_MIN_PLAN, duelTopicOptions } from './duel-topics';
 
 export { DUEL_MIN_PLAN };
 
@@ -19,7 +19,6 @@ export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: s
   const days = cfg.pool.verificationDays;
   // 極限攻防 replaces typed ranked: its plan shrinks to DUEL_MIN_PLAN questions at worst, with its own difficulty mix
   const duel = mode === 'TEXT_ENTRY' && cfg.flags.quizDuel;
-  const promptTypes = duel ? duelPromptTypes(cfg) : undefined;
   // a topic-pick duel plays picked topics, not the ranked category mix
   const topicPick = duel && cfg.quizDuel.rankedTopicPick;
   const rows = await sql<PoolCount[]>`
@@ -30,7 +29,6 @@ export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: s
       AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
       AND rv.ranked_eligible
       ${topicPick ? sql`` : sql`AND rv.category = ANY(${Object.keys(cfg.ranked.categoryWeights)}::text[])`}
-      ${promptTypes ? sql`AND rv.prompt_type = ANY(${promptTypes}::text[])` : sql``}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}

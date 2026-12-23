@@ -1093,11 +1093,6 @@ export const QuizDuelSchema = z
      * 2026-12-19).
      */
     keywordSlack: int(0, 20).default(8),
-    /**
-     * Text questions may be drawn next to image questions (Owner, 2026-12-22; ADR 0041 amends ADR 0037). Off: image
-     * questions only. Applies to ranked and friend rooms; AI questions stay out of typed ranked play either way.
-     */
-    textQuestions: z.boolean().default(false),
   })
   .superRefine((r, ctx) => {
     const shortest = r.legs === 3 ? Math.min(r.initialSeconds, r.deciderSeconds) : r.initialSeconds;
@@ -1658,7 +1653,6 @@ export const DEFAULT_CONFIG: GameConfig = {
     topicPickSeconds: 20,
     topicLegQuestions: 40,
     keywordSlack: 8,
-    textQuestions: false,
   },
 };
 
@@ -1668,6 +1662,6 @@ export const RETIRED_KEYS = [
   'reward.revived_chest_fixed',
   'credit.chest_eligibility',
   'arcade_animation',
-  // replaced by quizDuel.textQuestions (ADR 0041)
+  // 極限攻防 draws every typed question of its topics, picture or text (ADR 0041): no switch
   'quizDuel.imageOnly',
 ] as const;

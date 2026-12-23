@@ -169,7 +169,6 @@ export function publicConfig(c: GameConfig, version: string) {
       friendRooms: c.flags.quizDuel && c.quizDuel.friendRooms,
       rankedTopicPick: c.flags.quizDuel && c.quizDuel.rankedTopicPick,
       topicPickSeconds: c.quizDuel.topicPickSeconds,
-      textQuestions: c.flags.quizDuel && c.quizDuel.textQuestions,
     },
     credits: {
       freeCap: c.credits.freeCap,

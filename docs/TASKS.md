@@ -375,8 +375,8 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 
 [ADR 0041](adr/0041-duel-text-questions.md).
 
-| ID          | Task                                                                                 | Status                       |
-| ----------- | ------------------------------------------------------------------------------------ | ---------------------------- |
-| DUEL-TXT-01 | `quizDuel.textQuestions`: plans, topic picker and ranked readiness draw text prompts | In review                    |
-| DUEL-TXT-02 | Large, evenly wrapped text questions with a gold blank on all match screens          | In review, no native run yet |
-| DUEL-TXT-03 | Owner turns the switch on in the CMS and publishes a release                         | Owner                        |
+| ID          | Task                                                                                                    | Status                       |
+| ----------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| DUEL-TXT-01 | One rule for ranked 極限攻防: topic tagged `duel` + approved typed question, picture or text; no switch | In review                    |
+| DUEL-TXT-02 | Large, evenly wrapped text questions with a gold blank on all match screens                             | In review, no native run yet |
+| DUEL-TXT-03 | The topic picker offers eight random ready topics per match                                             | In review                    |
