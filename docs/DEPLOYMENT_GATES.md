@@ -137,6 +137,16 @@ deploy). Applied through the Supabase connector before that code was merged:
 | Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
 | Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
+### Hosted apply record for 0063-0066 (2026-12-22)
+
+The Owner approved the four migrations. They ran after the API at 1fb579d reported healthy, in order, each in one
+transaction together with its ledger row and a check of the previous ledger position. Before 0063, the home theme rows in
+equipment, inventory, release items and manifests were counted: all zero, so it deleted no data.
+
+Checked afterwards: 64 of 64 repository checksums match; `economy.home_theme_manifests` is gone; `game.season_rewards` has
+forced RLS, one `ka_api` policy and no `anon` or `authenticated` access; `store_grants` has `gems` and `coins`; the four
+changed constraints are validated. The security advisor shows no finding for the new objects.
+
 ### Hosted apply record for 0062 (2026-12-20)
 
 The Owner authorized application, verification and merge. The main game database (quizman-staging) had 59 matching ledger rows through 0061, no auth users, profiles, award rows, counter rows or published achievement catalogs. The API integration suite passed 695 tests with 10 skipped before application.
