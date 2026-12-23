@@ -11,7 +11,7 @@ A pasted sheet stops at 500 rows and creates rows one by one. ADR 0038 kept ever
 1. `ka_question_imports` takes one uploaded CSV (`csv_file`, Owner only). The whole file is checked before anything is written, then written in parts of 400 rows, one transaction each. Importing the same file again continues where it stopped: questions already there are skipped.
 2. Its questions are approved at once with the reviewer `Owner 批次核准`. That records who took the decision; it does not claim that a person checked each fact.
 3. `retire_existing` sets the questions that were live before to `retired` and archives topics left empty. Nothing is deleted.
-4. `flags.aiQuestionsRanked` (default **off**, high risk) lets AI multiple-choice questions be ranked while `aiQuestionsLive` is on. Typed AI questions never are. `ranked_mc` marks only questions readable in a ranked round: prompt up to 70 characters, options up to 16.
+4. `flags.aiQuestionsRanked` (default **off**, high risk) lets AI multiple-choice questions be ranked while `aiQuestionsLive` is on. Typed AI questions never are (amended by [ADR 0041](0041-duel-text-questions.md): typed ones follow their topic). `ranked_mc` marks only questions readable in a ranked round: prompt up to 70 characters, options up to 16.
 5. Missing topics are created from `official-topics.zh-TW.json` (40 topics, multiple choice only).
 6. The release hash is computed piece by piece and the request text is dropped after parsing. Publishing 10,000 questions then needs about 70 MB of heap instead of about 100 MB; a Worker has 128 MB.
 

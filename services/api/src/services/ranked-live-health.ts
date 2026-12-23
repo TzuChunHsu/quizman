@@ -29,7 +29,6 @@ export async function rankedLiveReady(sql: AnySql, cfg: GameConfig, releaseId: s
       AND rv.locale = ${cfg.global.locales[0]!} AND rv.region = ${cfg.global.regions[0]!}
       AND rv.ranked_eligible
       ${topicPick ? sql`` : sql`AND rv.category = ANY(${Object.keys(cfg.ranked.categoryWeights)}::text[])`}
-      ${duel ? sql`AND rv.prompt_type IN ('IMAGE', 'IMAGE_TEXT')` : sql``}
       AND (rv.valid_from IS NULL OR rv.valid_from <= ${at})
       AND (rv.valid_to IS NULL OR rv.valid_to > ${at})
       ${days ? sql`AND rv.verified_at > ${at}::timestamptz - make_interval(days => CASE WHEN rv.volatile THEN ${days.volatile}::int ELSE ${days.stable}::int END)` : sql``}

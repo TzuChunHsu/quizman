@@ -5,12 +5,13 @@
  */
 import type { ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { battleLayout, OPTION_GAP } from '../lib/stage-fit.logic';
+import { battleLayout, OPTION_GAP, type PromptFit } from '../lib/stage-fit.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
 import { GradeMark } from './icons';
 import { Pop } from './play-feedback';
 import { QuestionPicture } from './question-picture';
+import { StagePrompt } from './stage-prompt';
 
 export type Voter = { userId: string; nickname: string; color: string };
 const KEYS = 'ABCD';
@@ -20,6 +21,7 @@ export function QuestionCard({
   question: q,
   position,
   height,
+  width,
   picture,
   prompt,
   streak,
@@ -31,8 +33,9 @@ export function QuestionCard({
   question: PublicQuestion;
   position: string;
   height: number;
+  width: number;
   picture: number;
-  prompt: { size: number; line: number };
+  prompt: PromptFit;
   /** shown from the fever threshold on */
   streak?: number;
   accent?: string;
@@ -47,13 +50,7 @@ export function QuestionCard({
       {q.media ? <QuestionPicture media={q.media} height={picture} live={live} /> : null}
       {q.promptText ? (
         <View style={[s.promptBox, q.media ? s.caption : s.promptAlone]}>
-          <Text
-            accessibilityRole="header"
-            allowFontScaling={false}
-            style={[s.prompt, { fontSize: prompt.size, lineHeight: prompt.line }]}
-          >
-            {q.promptText}
-          </Text>
+          <StagePrompt fit={prompt} width={width - 28} balance={!q.media} />
         </View>
       ) : null}
       <View style={s.corner} pointerEvents="none">
@@ -144,6 +141,7 @@ export function BattleQuestion({
         question={q}
         position={position}
         height={fit.board}
+        width={width}
         picture={fit.picture}
         prompt={fit.prompt}
         streak={streak}
@@ -253,7 +251,6 @@ const s = StyleSheet.create({
   promptBox: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   promptAlone: { paddingTop: 22 },
   caption: { backgroundColor: '#14294F' },
-  prompt: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, textAlign: 'center' },
   corner: {
     position: 'absolute',
     left: 0,

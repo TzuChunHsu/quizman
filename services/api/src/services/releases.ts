@@ -539,10 +539,11 @@ export async function validateManifest(
     }
     if (q.origin && q.origin !== 'HUMAN') {
       const msg = `question ${q.questionId}: origin ${q.origin} (not written and checked by an editor)`;
-      // ADR 0039: the Owner may let AI multiple-choice questions into ranked play; typed ones never
-      const aiRanked =
-        q.origin === 'AI_DRAFT' && config?.flags.aiQuestionsLive === true && config.flags.aiQuestionsRanked === true;
-      if (q.variants.some((v) => v.rankedEligible && !(aiRanked && v.answerMode === 'MULTIPLE_CHOICE')))
+      // a live AI question may be ranked: typed in 極限攻防 (ADR 0041), multiple choice by its own flag (ADR 0039)
+      const aiLiveHere = q.origin === 'AI_DRAFT' && config?.flags.aiQuestionsLive === true;
+      const mayRank = (mode: string) =>
+        aiLiveHere && (mode === 'TEXT_ENTRY' || config?.flags.aiQuestionsRanked === true);
+      if (q.variants.some((v) => v.rankedEligible && !mayRank(v.answerMode)))
         errors.push(`${msg} can never be ranked-eligible`);
       else if (q.variants.some((v) => v.rankedEligible)) aiRankedCount += 1;
       // ADR 0038: with flags.aiQuestionsLive in this release's own config, an AI_DRAFT question may go live.
@@ -616,7 +617,7 @@ export async function validateManifest(
   if (aiLive)
     warnings.push(
       aiRankedCount
-        ? `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); ${aiRankedCount} of them in ranked play (flags.aiQuestionsRanked, ADR 0039)`
+        ? `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); ${aiRankedCount} of them in ranked play (ADR 0039, ADR 0041)`
         : `${aiLive} AI questions go live without human review (flags.aiQuestionsLive, ADR 0038); never ranked`,
     );
   // pool gates per enabled topic × answer mode × difficulty
