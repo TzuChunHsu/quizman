@@ -162,14 +162,14 @@ export function nineSliceOf(art?: CosmeticArt): NineSlice {
 /**
  * Which part of a 1200x240 nameplate a tag shows. The plates are painted with a dark left third for the name and the
  * scene on the right, centred near x = 870, and the art runs to all four edges. The window takes the tag's own shape and
- * puts the scene two thirds of the way along.
+ * puts the scene two thirds of the way along, or at `at`.
  */
-const PLATE = { left: 0, right: 1200, top: 0, bottom: 240, focus: 870, at: 0.66 } as const;
-export function plateWindow(width: number, height: number) {
+const PLATE = { left: 0, right: 1200, top: 0, bottom: 240, focus: 870 } as const;
+export function plateWindow(width: number, height: number, at = 0.66) {
   const ratio = width / Math.max(1, height);
   const w = Math.min(PLATE.right - PLATE.left, (PLATE.bottom - PLATE.top) * ratio);
   const h = w / ratio;
-  const x = Math.max(PLATE.left, Math.min(PLATE.right - w, PLATE.focus - w * PLATE.at));
+  const x = Math.max(PLATE.left, Math.min(PLATE.right - w, PLATE.focus - w * at));
   const y = PLATE.top + (PLATE.bottom - PLATE.top - h) / 2;
   const scale = width / w;
   return { left: -x * scale, top: -y * scale, width: 1200 * scale, height: 240 * scale };

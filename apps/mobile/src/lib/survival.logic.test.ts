@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardOrder,
   categoryName,
   cuesFor,
   eventLine,
@@ -16,6 +15,7 @@ import {
   survivalRoomRequest,
   survivalLobbyLines,
   survivalSeatSteps,
+  turnLine,
   type CsEventView,
   type CsView,
 } from './survival.logic';
@@ -85,8 +85,21 @@ describe('category survival stage', () => {
     expect(secondsLeft(view({ phase: 'SETTLED', turnDeadline: null }), 0)).toBeNull();
   });
 
-  it('lists survivors in turn order before players who are out', () => {
-    expect(boardOrder(view()).map((p) => p.id)).toEqual(['a', 'c', 'b']);
+  it('lines up who answers and the two after them, without the ones who are out', () => {
+    const at = (currentPlayerId: string | null, over: Partial<CsView> = {}) =>
+      turnLine(view({ currentPlayerId, ...over }));
+    expect(at('a')).toEqual({ now: 'a', next: 'c', after: 'a' });
+    expect(at('c')).toEqual({ now: 'c', next: 'a', after: 'c' });
+    // nobody has been called yet
+    expect(at(null).now).toBe('a');
+    const all = view().players.map((p) => ({ ...p, alive: true }));
+    expect(at('b', { players: all })).toEqual({ now: 'b', next: 'c', after: 'a' });
+    // the last one standing
+    expect(at('a', { players: all.map((p) => ({ ...p, alive: p.id === 'a' })) })).toEqual({
+      now: 'a',
+      next: null,
+      after: 'a',
+    });
   });
 
   it('names the category from the catalog and falls back to the id', () => {

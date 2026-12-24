@@ -3,12 +3,11 @@
  * already accepted and who is out. The typed guess goes to the server (CS_SUBMIT); the client never judges it.
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { CLOCK_PLATE, clockGap, ClockTag } from './clock-tag';
-import { seatColour, type BannerSide } from './player-card';
+import { seatColour } from './player-card';
 import { CorrectBurst } from './correct-burst';
 import { PlaySprite } from './play-feedback';
 import { TripHost } from './trip-host';
@@ -16,7 +15,6 @@ import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
 import { Sheet } from './game';
 import {
-  boardOrder,
   canChallenge,
   canVoteInActiveVote,
   eliminationText,
@@ -25,6 +23,7 @@ import {
   isMyTurn,
   localDuplicate,
   outcomeLabel,
+  turnLine,
   validationModeLabel,
   voteRuleText,
   type CsView,
@@ -34,9 +33,8 @@ import { LEAN, LeanFace, LeanTag } from './block';
 import { textEm } from '../lib/stage-fit.logic';
 import { GOLD_LIP } from '../lib/stage-chrome';
 import { StageBand } from './stage-hud';
+import { TurnBoard, TurnOrder } from './turn-board';
 import { Button } from './ui';
-import { useRemaining } from './QuestionView';
-import { lightHaptic } from '../lib/feedback';
 
 export interface SurvivalStageProps {
   view: CsView;
@@ -157,73 +155,6 @@ function AnswerWall({
   );
 }
 
-/**
- * One seat of the round. The player on turn shows the seconds really left; everyone still in shows the seconds they
- * will get, and a player who is out shows why.
- */
-function Seat({
-  view,
-  player,
-  me,
-  name,
-  outfit,
-  side,
-  colour,
-  compact,
-}: {
-  view: CsView;
-  player: CsView['players'][number];
-  me: boolean;
-  name: string;
-  outfit?: EquipmentArt;
-  side: BannerSide;
-  colour?: { back: string; edge: string };
-  compact?: boolean;
-}) {
-  const on = player.alive && player.id === view.currentPlayerId && view.phase === 'TURN' && view.turnDeadline !== null;
-  const running = useRemaining(on ? view.turnDeadline! : 0, on);
-  const full = view.settings.turnSeconds * 1000;
-  const ms = on ? running : full;
-  const seconds = Math.ceil(ms / 1000);
-  const buzzed = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${view.turnDeadline}:${seconds}`;
-    if (!on || !me || seconds > 3 || seconds < 1 || buzzed.current === key) return;
-    buzzed.current = key;
-    lightHaptic();
-  }, [me, on, seconds, view.turnDeadline]);
-  const why = eliminationText[player.eliminatedReason ?? 'TIMEOUT'];
-  return (
-    <View style={compact ? { flexBasis: '46%', flexGrow: 1, minWidth: 0 } : { flex: 1, minWidth: 0 }}>
-      <ClockTag
-        name={name}
-        outfit={outfit}
-        side={side}
-        colour={colour}
-        compact={compact}
-        ms={ms}
-        fullMs={full}
-        on={on}
-        out={player.alive ? null : why}
-        urgentAt={5}
-        status={me ? '換你說' : '正在想'}
-        label={`${me ? '你' : name}，${player.alive ? `${on ? '還剩' : '每回合'} ${seconds} 秒，答對 ${player.accepted} 個` : `出局，${why}`}`}
-      >
-        <Text style={seatText.count}>答對 {player.accepted}</Text>
-      </ClockTag>
-    </View>
-  );
-}
-const seatText = StyleSheet.create({
-  count: {
-    color: '#FFFFFF',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 13,
-    textShadowColor: '#000000AA',
-    textShadowRadius: 3,
-  },
-});
-
 export function SurvivalStage(p: SurvivalStageProps) {
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
@@ -239,13 +170,10 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const meAlive = view.players.find((x) => x.id === meId)?.alive ?? false;
   useEffect(() => setConfirmPass(false), [mine, view.currentPlayerId]);
 
-  // two players: I stand on the left, as in every other match; more keep the order of their turns
-  const order = boardOrder(view);
-  const seats = order.length === 2 ? [...order].sort((a, b) => +(b.id === meId) - +(a.id === meId)) : order;
-  const colourOf = view.players.length > 2 ? (id: string) => seatColour(view.order, id) : undefined;
-  // with the keyboard open only my clock and the next player's stay; the answers and the box need the room
-  const next = seats.find((s) => s.id !== meId && s.alive);
-  const shown = up && seats.length > 2 ? seats.filter((s) => s.id === meId || s === next) : seats;
+  const { now, next, after } = turnLine(view);
+  const crowd = view.players.length > 2;
+  const colourOf = crowd ? (id: string) => seatColour(view.order, id) : undefined;
+  const full = view.settings.turnSeconds * 1000;
   const chips = [
     view.wordChainNextEdge ? `接龍開頭：${view.wordChainNextEdge}` : null,
     view.finalDuel ? '最終對決' : null,
@@ -260,11 +188,6 @@ export function SurvivalStage(p: SurvivalStageProps) {
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: up ? cover + 6 : 0 }}>
       <StageBand
-        clash={
-          seats.length === 2
-            ? { y: 6 + (up ? CLOCK_PLATE.compact / 2 + (chips.length ? 20 : 0) : CLOCK_PLATE.middle) }
-            : undefined
-        }
         closeLabel="離開房間"
         onClose={p.onClose}
         progress={
@@ -288,24 +211,48 @@ export function SurvivalStage(p: SurvivalStageProps) {
             {chips.join('　')}
           </Text>
         ) : null}
-        <View
-          style={[styles.order, { gap: seats.length > 2 ? 12 : clockGap(width, up) }]}
-          accessibilityLabel="出場順序"
-        >
-          {shown.map((pl) => (
-            <Seat
-              key={pl.id}
-              view={view}
-              player={pl}
-              me={pl.id === meId}
-              name={p.nameOf(pl.id)}
-              outfit={p.outfitOf?.(pl.id)}
-              side={pl.id === meId ? 'red' : view.players.length === 2 ? 'blue' : 'plain'}
-              colour={colourOf?.(pl.id)}
-              compact={up || seats.length > 2}
-            />
-          ))}
-        </View>
+        <TurnBoard
+          active={now}
+          next={next}
+          after={after}
+          compact={up}
+          urgentAt={5}
+          player={(id) => {
+            const me = id === meId;
+            const player = view.players.find((x) => x.id === id);
+            const on = view.phase === 'TURN' && id === view.currentPlayerId;
+            const given = player?.accepted ?? 0;
+            return {
+              name: p.nameOf(id),
+              outfit: p.outfitOf?.(id),
+              me,
+              colour: colourOf?.(id).back,
+              deadline: on ? view.turnDeadline : null,
+              ms: full,
+              fullMs: full,
+              status: me ? '換你說' : '正在想',
+              label: `${me ? '你' : p.nameOf(id)}，${on ? '正在作答' : `每回合 ${view.settings.turnSeconds} 秒`}，答對 ${given} 個`,
+              extra: <Text style={styles.given}>答對 {given}</Text>,
+            };
+          }}
+        />
+        {crowd && !up ? (
+          <TurnOrder
+            players={view.order.flatMap((id) => {
+              const player = view.players.find((x) => x.id === id);
+              return player
+                ? {
+                    id,
+                    name: p.nameOf(id),
+                    outfit: p.outfitOf?.(id),
+                    colour: seatColour(view.order, id).back,
+                    on: id === now,
+                    out: player.alive ? null : eliminationText[player.eliminatedReason ?? 'TIMEOUT'],
+                  }
+                : [];
+            })}
+          />
+        ) : null}
         <View style={styles.rail} />
       </StageBand>
 
@@ -471,7 +418,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 20,
   },
-  order: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10 },
+  given: {
+    color: '#FFFFFF',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 13,
+    lineHeight: 17,
+    textShadowColor: '#000000CC',
+    textShadowRadius: 3,
+  },
   prompt: { alignItems: 'center', gap: 2, paddingTop: 14, paddingHorizontal: 24 },
   promptText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, textAlign: 'center' },
   rail: { height: 5, backgroundColor: GOLD_LIP },

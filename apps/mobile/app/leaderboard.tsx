@@ -77,7 +77,8 @@ export default function Leaderboard() {
         initialNumToRender={12}
         maxToRenderPerBatch={10}
         windowSize={7}
-        contentContainerStyle={styles.content}
+        style={{ marginHorizontal: -space.lg }}
+        contentContainerStyle={[styles.content, { paddingHorizontal: space.lg }]}
         ListHeaderComponent={
           <View style={styles.header}>
             <Segmented
@@ -102,6 +103,7 @@ export default function Leaderboard() {
                     nickname={me?.nickname ?? '你'}
                     outfit={outfit.data}
                     side="red"
+                    bleed="right"
                     faceSize={48}
                     style={{ flex: 1, minHeight: 72, borderColor: '#FFE27A' }}
                     note={own.topPct ? `約前 ${own.topPct}%` : (myRankUpdatedText(own) ?? '你在這裡')}
@@ -190,8 +192,9 @@ export default function Leaderboard() {
             <PlayerBanner
               nickname={e.name}
               outfit={worn.get(String(e.rank))}
-              faceSize={40}
-              style={{ flex: 1, minHeight: 60 }}
+              faceSize={46}
+              bleed="right"
+              style={{ flex: 1, minHeight: 62 }}
               right={
                 <View style={styles.right}>
                   <RankBadge tier={e.tier} size={34} />

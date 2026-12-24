@@ -18,7 +18,7 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 import { nameFont } from '../lib/stage-fit.logic';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
-import { DISPLAY_FONT, font } from '../theme';
+import { DISPLAY_FONT, font, space } from '../theme';
 import { CosmeticAvatar, PlateFill } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
@@ -69,6 +69,8 @@ export const SIDE: Record<BannerSide, { back: string; edge: string; lip: string 
   blue: { back: '#2C5CD0', edge: '#0F2F8A', lip: '#0F2F8A' },
   plain: { back: '#1F43B4', edge: '#0B2169', lip: '#0B2169' },
 };
+
+const SIDE_LINE: Record<BannerSide, string> = { red: '#F0505C', blue: '#5088FB', plain: '#5B86F0' };
 
 /**
  * One colour per seat for rooms of three and more (Owner 2026-12-22): the tag and every answer of a player share it.
@@ -131,6 +133,7 @@ export function PlayerBanner({
   label,
   style,
   faceSize = 60,
+  bleed,
 }: {
   nickname: string;
   outfit?: EquipmentArt;
@@ -146,11 +149,14 @@ export function PlayerBanner({
   label?: string;
   style?: StyleProp<ViewStyle>;
   faceSize?: number;
+  /** out to the edge of the screen: on both sides, or only on the right when a place number stands on the left */
+  bleed?: 'both' | 'right';
 }) {
   const tone = SIDE[side];
   const body = (
     <>
-      <PlateFill outfit={outfit} height={faceSize + 20} shade={0.3} emblemInset={tier || right ? 62 : 0} />
+      <PlateFill outfit={outfit} height={faceSize + 20} shade={0.08} emblemInset={tier || right ? 62 : 0} />
+      <View style={[StyleSheet.absoluteFill, styles.shade]} pointerEvents="none" />
       <View>
         <PlayerFace outfit={outfit} size={faceSize} />
         {level !== undefined ? (
@@ -176,6 +182,7 @@ export function PlayerBanner({
   const box = [
     styles.banner,
     { backgroundColor: tone.back, borderBottomColor: tone.lip },
+    bleed ? [styles.bleed, bleed === 'both' && styles.bleedLeft, { borderColor: SIDE_LINE[side] }] : null,
     dim && { opacity: 0.55 },
     style,
   ];
@@ -361,6 +368,19 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderBottomWidth: 6,
     overflow: 'hidden',
+  },
+  // the whole plate, like on the VS page: straight ends and a line in the player's colour
+  bleed: {
+    borderRadius: 0,
+    borderTopWidth: 3,
+    borderBottomWidth: 3,
+    marginRight: -space.lg,
+    paddingRight: space.lg,
+  },
+  bleedLeft: { marginLeft: -space.lg, paddingLeft: space.lg },
+  // the name's end, for plates that are light all over
+  shade: {
+    backgroundImage: 'linear-gradient(90deg, rgba(8,12,34,0.6) 0%, rgba(8,12,34,0.34) 45%, rgba(8,12,34,0.1) 100%)',
   },
   level: {
     position: 'absolute',

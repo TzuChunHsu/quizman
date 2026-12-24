@@ -12,7 +12,7 @@ export const STAGE_DEFAULT = require('../../assets/block/arena-battle.webp') as 
 export const CLASH = require('../../assets/block/clash.webp') as number;
 /** The same stage for one player. */
 export const SOLO = require('../../assets/block/solo.webp') as number;
-export const CLASH_TALL = require('../../assets/block/clash-tall.webp') as number;
+export const CLASH_RISE = require('../../assets/block/clash-rise.webp') as number;
 
 /** Result ribbons (cui-26), 720×270 with the middle left blank for the verdict. */
 export const RESULT_BANNER = {

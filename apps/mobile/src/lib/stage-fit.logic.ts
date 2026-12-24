@@ -64,6 +64,18 @@ export function nameFont(name: string, base: number): { fontSize: number; lineHe
   return { fontSize, lineHeight: Math.ceil(fontSize * 1.25) };
 }
 
+/**
+ * A player's name in the room it has: one line down to `least`, then two smaller ones. It is never cut.
+ */
+export function fitName(name: string, room: number, base: number, least = 15) {
+  const em = Math.max(1, textEm(name));
+  const one = Math.floor(Math.min(base, room / em));
+  const lines = one >= least ? 1 : 2;
+  // the first line may end up to one and a half letters early
+  const fontSize = lines === 1 ? one : Math.max(10, Math.min(least, Math.floor((2 * room) / (em + 1.5))));
+  return { numberOfLines: lines, font: { fontSize, lineHeight: Math.ceil(fontSize * 1.22) } };
+}
+
 export interface TextFit {
   size: number;
   line: number;
@@ -231,13 +243,36 @@ export function battleLayout(p: {
   return { optionHeight, option, answers, prompt, board, picture };
 }
 
-/** How tall the tug-of-war is: the same for a whole match, and the first thing to give way on a short screen. */
-export function pitHeight(windowHeight: number): number {
-  if (windowHeight >= 840) return 98;
-  if (windowHeight >= 740) return 80;
-  if (windowHeight >= 660) return 60;
-  return 46;
+/** The players' part of a 1v1 page, from the progress row down to the clock. */
+export interface ArenaFit {
+  height: number;
+  /** the row with the faces, the names and the scores */
+  header: number;
+  face: number;
+  /** letters of a short name, and of the score */
+  name: number;
+  score: number;
+  /** what is left for the two animals and the rope */
+  tug: number;
 }
+
+const between = (n: number, low: number, high: number) => Math.round(Math.max(low, Math.min(high, n)));
+
+/** Splits a given height between who plays and the tug of war. */
+export function arenaFit(height: number): ArenaFit {
+  const face = between(height * 0.38, 44, 70);
+  const name = between(height * 0.118, 15, 21);
+  const score = between(height * 0.17, 21, 31);
+  // the name, the title under it and the score stand beside the face
+  const header = Math.max(face + 8, Math.round(name * 1.25 + 18 + score * 1.12) + 5);
+  return { height, header, face, name, score, tug: height - header };
+}
+
+/**
+ * How much of the page the players get: about a quarter of what the safe areas leave. A short phone gives the question
+ * and the answers their room first, a tall one never spends more than it needs on the show.
+ */
+export const arenaHeight = (usable: number): number => between(118 + (usable - 600) * 0.36, 112, 190);
 
 /**
  * How much of a view the keyboard covers. Android reports the keyboard differently with and without edge-to-edge, so

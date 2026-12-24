@@ -8,7 +8,7 @@
  * A text question (ADR 0041) takes the picture's place in letters as large as the card allows.
  */
 import { GOLD_LIP, stageChrome as ink } from '../lib/stage-chrome';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -31,12 +31,11 @@ import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CoinToss } from './coin-toss';
 import { useGameplayReduceMotion } from './play-feedback';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { CLOCK_PLATE, clockGap, ClockTag } from './clock-tag';
 import { CorrectBurst } from './correct-burst';
-import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
 import { CutPanel, LEAN, LeanFace, LeanTag } from './block';
 import { StageBand } from './stage-hud';
+import { TurnBoard } from './turn-board';
 
 export interface DuelStageProps {
   view: DuelView;
@@ -55,51 +54,28 @@ export interface DuelStageProps {
   onSkip(rev: number): void;
 }
 
-function Clock({
-  view,
-  userId,
-  name,
-  me,
-  outfit,
-  compact,
-}: {
-  view: DuelView;
-  userId: string;
-  name: string;
-  me?: boolean;
-  outfit?: EquipmentArt;
-  compact?: boolean;
-}) {
-  const deadline = runningDeadline(view, userId);
-  const running = useRemaining(deadline ?? 0, deadline !== null);
-  const ms = deadline !== null ? running : (view.clocks[userId] ?? 0);
-  const on = view.phase === 'TURN' && view.active === userId;
-  const won = view.legsWon[userId] ?? 0;
-  const need = Math.floor(view.legs / 2) + 1;
+/** Rounds won so far, one mark for each that is needed. */
+function LegPips({ won, need }: { won: number; need: number }) {
   return (
-    <ClockTag
-      name={name}
-      outfit={outfit}
-      side={me ? 'red' : 'blue'}
-      ms={ms}
-      fullMs={view.rules.initialMs}
-      on={on}
-      compact={compact}
-      status={me ? '換你答' : '作答中'}
-      label={`${me ? '你' : name}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局${on ? '，作答中' : ''}`}
-    >
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        {Array.from({ length: need }, (_, i) => (
-          <View key={i} style={[pip.dot, LEAN, i < won && pip.won]} />
-        ))}
-      </View>
-    </ClockTag>
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: need }, (_, i) => (
+        <View key={i} style={[pip.dot, LEAN, i < won && pip.won]} />
+      ))}
+    </View>
   );
 }
 const pip = StyleSheet.create({
-  dot: { width: 20, height: 13, borderRadius: 3, backgroundColor: 'rgba(8, 20, 70, 0.6)' },
+  dot: { width: 18, height: 12, borderRadius: 3, backgroundColor: 'rgba(8, 20, 70, 0.75)' },
   won: { backgroundColor: '#FFD24A' },
 });
+
+/** The rival's clock beside the round while the keyboard leaves room for one plate only. */
+function RivalClock({ view, userId, name }: { view: DuelView; userId: string; name: string }) {
+  const deadline = runningDeadline(view, userId);
+  const running = useRemaining(deadline ?? 0, deadline !== null);
+  const seconds = Math.ceil((deadline !== null ? running : (view.clocks[userId] ?? 0)) / 1000);
+  return <LeanTag text={`${name}　${seconds} 秒`} size={16} style={{ alignSelf: 'center' }} />;
+}
 
 // Phase-specific beats run only on transitions, never on the active clocks' 100 ms updates.
 function DuelPhaseBeat({
@@ -184,7 +160,6 @@ function DuelPhaseBeat({
 }
 
 export function DuelStage(p: DuelStageProps) {
-  const { width } = useWindowDimensions();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { view, meId } = p;
@@ -199,21 +174,18 @@ export function DuelStage(p: DuelStageProps) {
   const wrong = view.phase === 'TURN' ? view.wrongOnCurrent : 0;
   const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
   const opening = view.leg === 0 && Object.values(view.clocks).every((ms) => ms === view.rules.initialMs);
+  // the coin decides who starts, so the plates roll only after it has landed
+  const [answering, setAnswering] = useState(meId ?? view.active);
+  if (!toss && answering !== view.active) setAnswering(view.active);
   const landsAt = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? 0, view.coinFlipMs ?? 0) : null;
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: keyboardUp ? cover + 6 : 0 }}>
       <StageBand
-        clash={keyboardUp ? { y: CLOCK_PLATE.compact / 2 - 42, dx: 25 } : { y: CLOCK_PLATE.middle }}
         closeLabel="離開房間"
         onClose={p.onClose}
         progress={
           keyboardUp ? (
-            <View style={[styles.clocksSmall, { gap: clockGap(width, true) }]}>
-              {meId ? (
-                <Clock view={view} userId={meId} name={p.nameOf(meId)} me outfit={p.outfitOf?.(meId)} compact />
-              ) : null}
-              <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} compact />
-            </View>
+            <RivalClock view={view} userId={opp} name={p.nameOf(opp)} />
           ) : (
             <LeanTag
               text={`第 ${Math.min(view.leg + 1, view.legs)} / ${view.legs} 局${topic ? `　${topic}` : ''}`}
@@ -222,14 +194,29 @@ export function DuelStage(p: DuelStageProps) {
             />
           )
         }
-        trailing={keyboardUp ? null : <View style={{ width: 42 }} />}
+        trailing={<View style={{ width: 42 }} />}
       >
-        {keyboardUp ? null : (
-          <View style={[styles.clocks, { gap: clockGap(width) }]}>
-            {meId ? <Clock view={view} userId={meId} name={p.nameOf(meId)} me outfit={p.outfitOf?.(meId)} /> : null}
-            <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} />
-          </View>
-        )}
+        <TurnBoard
+          active={answering}
+          next={answering === opp ? (meId ?? null) : opp}
+          compact={keyboardUp}
+          player={(id) => {
+            const me = id === meId;
+            const won = view.legsWon[id] ?? 0;
+            const ms = view.clocks[id] ?? 0;
+            return {
+              name: p.nameOf(id),
+              outfit: p.outfitOf?.(id),
+              me,
+              deadline: runningDeadline(view, id),
+              ms,
+              fullMs: view.rules.initialMs,
+              status: me ? '換你答' : '作答中',
+              label: `${me ? '你' : p.nameOf(id)}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局`,
+              extra: <LegPips won={won} need={Math.floor(view.legs / 2) + 1} />,
+            };
+          }}
+        />
         <View style={styles.rail} />
       </StageBand>
 
@@ -336,8 +323,6 @@ export function DuelStage(p: DuelStageProps) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     leg: { alignSelf: 'center', maxWidth: '100%' },
-    clocks: { flexDirection: 'row', paddingHorizontal: 14, paddingBottom: 10 },
-    clocksSmall: { flexDirection: 'row' },
     rail: { height: 5, backgroundColor: GOLD_LIP },
     skip: {
       position: 'absolute',

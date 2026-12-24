@@ -41,3 +41,7 @@ export function reviewRows(mine: ReviewStanding, theirs: ReviewStanding): Review
   add('平均作答', mine.avgMs, theirs.avgMs, (n) => `${(n / 1000).toFixed(1)} 秒`, true);
   return rows;
 }
+
+/** Who stands on top of the review: the winner; after a draw it is me. */
+export const reviewOrder = (mine: ReviewStanding, theirs: ReviewStanding): ReviewStanding[] =>
+  theirs.rank < mine.rank ? [theirs, mine] : [mine, theirs];

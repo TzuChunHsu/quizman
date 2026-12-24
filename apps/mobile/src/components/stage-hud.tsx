@@ -11,21 +11,16 @@ import type { SpeedZone } from '../lib/gameplay-feedback.logic';
 import { stageTime } from '../lib/stage.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
-import { ClashFloor } from './clash-floor';
 import { useRemaining } from './QuestionView';
 import { CloseButton } from './ui';
 
 export function StageBand({
-  clash,
   onClose,
   closeLabel,
   progress,
   trailing,
   children,
 }: {
-  /** red against blue: the middle of the players' name plates, measured from the end of the top row; `dx` when they do
-   * not stand around the middle of the screen. Otherwise the plain stage of a solo run. */
-  clash?: { y: number; dx?: number };
   onClose: () => void;
   closeLabel: string;
   progress?: ReactNode;
@@ -35,11 +30,7 @@ export function StageBand({
   const top = useSafeAreaInsets().top;
   return (
     <View style={{ paddingTop: top + 4, zIndex: 20 }}>
-      {clash ? (
-        <ClashFloor y={top + 4 + TOP_ROW + clash.y} dx={clash.dx} />
-      ) : (
-        <Image source={SOLO} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
-      )}
+      <Image source={SOLO} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
       <View style={s.row}>
         <CloseButton onPress={onClose} label={closeLabel} style={s.close} />
         <View style={{ flex: 1 }}>{progress}</View>

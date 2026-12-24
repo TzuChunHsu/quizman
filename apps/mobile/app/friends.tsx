@@ -233,6 +233,7 @@ function FriendsList({
               nickname={f.nickname}
               level={f.level}
               outfit={outfits.get(f.userId)}
+              bleed="both"
               note={presenceText(f.presence)}
               onPress={() => setOpen(f)}
               right={

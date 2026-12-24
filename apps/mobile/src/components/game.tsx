@@ -12,7 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { TitlePlate } from './title-plate';
-import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
+import { CosmeticAvatar } from './cosmetics';
+import { PlateStrip } from './plate-strip';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
@@ -315,11 +316,16 @@ export function StudentId({
   const palette = usePalette();
   const styles = useStyles();
   const avatar = (
-    <CosmeticAvatar size={76} outfit={outfit} fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />} />
+    <CosmeticAvatar
+      size={112}
+      outfit={outfit}
+      fallback={<AvatarRing level={level} size={112} frame={palette.chalk} />}
+    />
   );
+  const letters = nameFont(name, 27);
   return (
-    <CutPanel gold cut={22} style={{ padding: 0, gap: 0 }}>
-      <View style={styles.sidBody}>
+    <View style={styles.sid}>
+      <PlateStrip outfit={outfit} side="blue" height={104} style={styles.sidPlate}>
         {onAvatarPress ? (
           <Pressable
             onPress={onAvatarPress}
@@ -332,29 +338,16 @@ export function StudentId({
         ) : (
           avatar
         )}
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId) ? (
-            <CosmeticNameplate
-              name={name}
-              assetId={outfit?.nameplate?.assetId}
-              art={outfit?.nameplate?.art}
-              cdn={outfit?.cdn}
-              title={outfit?.title}
-            />
-          ) : (
-            <>
-              <Display size={nameFont(name, font.title).fontSize} color={palette.white} numberOfLines={2}>
-                {name}
-              </Display>
-              {outfit?.title?.name ? (
-                <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={20} />
-              ) : null}
-            </>
-          )}
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Text allowFontScaling={false} style={[styles.sidName, letters]} numberOfLines={2}>
+            {name}
+          </Text>
+          {outfit?.title?.name ? (
+            <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={21} />
+          ) : null}
           <Text style={styles.aliasDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
             {alias}
           </Text>
-          {tags ? <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>{tags}</View> : null}
         </View>
         {onEdit ? (
           <Pressable
@@ -367,12 +360,13 @@ export function StudentId({
             <Icon name="pencil" size={20} color={palette.white} />
           </Pressable>
         ) : null}
-      </View>
+      </PlateStrip>
       <View style={styles.sidXp}>
+        {tags ? <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>{tags}</View> : null}
         <Text style={styles.sidXpText}>{xpLabel}</Text>
         <LeanBar fraction={xpFraction} label={xpLabel} />
       </View>
-    </CutPanel>
+    </View>
   );
 }
 
@@ -710,7 +704,23 @@ const useStyles = makeThemedStyles((palette) =>
       fontSize: font.small,
       lineHeight: font.small * 1.45,
     },
-    sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
+    // the whole plate from edge to edge; the frame may reach a little past it
+    sid: { marginHorizontal: -space.lg, marginTop: 4 },
+    sidPlate: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      paddingLeft: 10,
+      paddingRight: space.sm,
+      zIndex: 1,
+    },
+    sidName: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      textShadowColor: 'rgba(8, 12, 40, 0.8)',
+      textShadowRadius: 4,
+      textShadowOffset: { width: 0, height: 2 },
+    },
     sidEdit: {
       width: touch,
       height: touch,
@@ -720,7 +730,13 @@ const useStyles = makeThemedStyles((palette) =>
       marginTop: -space.xs,
       marginRight: -space.xs,
     },
-    sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
+    sidXp: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.md,
+      paddingBottom: space.md,
+      gap: 6,
+      backgroundColor: 'rgba(11, 27, 94, 0.72)',
+    },
     sidXpText: { color: broadcast.soft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     aliasDark: { fontFamily: DISPLAY_FONT, color: broadcast.soft, fontSize: font.small, letterSpacing: 0.5 },
     menuRow: {

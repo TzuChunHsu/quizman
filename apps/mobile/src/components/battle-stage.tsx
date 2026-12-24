@@ -3,22 +3,24 @@
  * result ribbon on the review. Presentation only.
  */
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { serverClock } from '../lib/api';
-import { CLASH_TALL, RESULT_BANNER } from '../lib/battle-art';
+import { CLASH_RISE, RESULT_BANNER } from '../lib/battle-art';
 import { RESULT_VERDICT, type ResultOutcome } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { cue } from '../lib/feedback';
 import { rankName } from '../lib/ranked-result.logic';
 import { nameFont } from '../lib/stage-fit.logic';
+import { RISE_DEG, versusPage, type VersusPage } from '../lib/versus-page.logic';
+import { GOLD_LIP } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
 import { LeanTag } from './block';
 import { useEquippedScene } from './cosmetic-scenes';
 import { GOLD, Pop } from './play-feedback';
-import { PlateFill } from './cosmetics';
+import { PlateStrip } from './plate-strip';
 import { bestRank, PlayerFace, TitleChip, usePlayer } from './player-card';
 import { RankPlaceBadge } from './rating-change';
 
@@ -29,9 +31,10 @@ export interface IntroPlayer {
 }
 
 /**
- * The VS screen: the rival slides in from the right, I from the left, and VS slams between them. Each card
- * shows what the player chose to be seen with (nameplate, title), their level, rank and season record. It fills the
- * server's hold before question 1 (5 s in ranked), so it never takes answer time; `startsAt` drives the count.
+ * The VS screen: the rival comes in above on blue, I come in below on red, and the banner slams down across the line
+ * between us with both faces breaking out of it (`versusPage`). Each side shows what the player chose to be seen with:
+ * the whole name plate, the title, their level, rank and season record. It fills the server's hold before question 1
+ * (5 s in ranked), so it never takes answer time; `startsAt` drives the count.
  */
 export function MatchIntro({
   me,
@@ -48,8 +51,10 @@ export function MatchIntro({
   startsAt?: number | null;
 }) {
   const motion = useArenaMotion();
-  const { width } = useWindowDimensions();
+  const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // the shop's preview keeps a bar under this page, so it is measured and not taken from the screen
+  const [page, setPage] = useState({ width: screen.width, height: screen.height });
   const banner = useEquippedScene('vs_banner');
   const [end] = useState(() => startsAt ?? serverClock.now() + 3000);
   const enter = useRef(new Animated.Value(0)).current;
@@ -61,56 +66,188 @@ export function MatchIntro({
       return;
     }
     const a = Animated.sequence([
-      Animated.spring(enter, { toValue: 1, friction: 7, tension: 55, useNativeDriver: true }),
+      Animated.spring(enter, { toValue: 1, friction: 8, tension: 60, useNativeDriver: true }),
       Animated.spring(slam, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }),
     ]);
     a.start();
     return () => a.stop();
   }, [enter, motion, slam]);
+  const { width, height } = page;
+  const p = versusPage(width, height, insets, COUNT);
   const from = (dir: 1 | -1) => ({
     transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [dir * width, 0] }) }],
   });
+  const at = (c: { x: number; y: number }) =>
+    ({ position: 'absolute', left: c.x - p.face / 2, top: c.y - p.face / 2 }) as const;
   return (
-    <View style={styles.intro} accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}>
-      <Image source={CLASH_TALL} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} accessible={false} />
-      <View style={[styles.caption, { marginTop: insets.top + 12 }]}>
-        <LeanTag text={caption} size={20} style={{ alignSelf: 'center' }} />
-      </View>
-      {/* the line still stands right of the middle up here, so both cards do too and neither touches it */}
-      <View style={[styles.halves, { paddingLeft: width * 0.09, paddingRight: 10, gap: width * 0.028 + 20 }]}>
-        <Animated.View style={[styles.half, from(-1)]}>
-          <Fighter player={me} face={!banner} />
-        </Animated.View>
-        <Animated.View style={[styles.half, from(1)]}>
-          <Fighter player={rival} face={!banner} mirror />
-        </Animated.View>
-      </View>
+    <View
+      style={styles.intro}
+      accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}
+      onLayout={(e) => {
+        const box = e.nativeEvent.layout;
+        setPage((old) =>
+          Math.abs(old.width - box.width) < 1 && Math.abs(old.height - box.height) < 1
+            ? old
+            : { width: box.width, height: box.height },
+        );
+      }}
+    >
+      <Image source={CLASH_RISE} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} accessible={false} />
+      <LeanTag text={caption} size={20} style={[styles.caption, { top: insets.top + 12 }]} />
+      <Animated.View style={[StyleSheet.absoluteFill, from(1)]} pointerEvents="none">
+        <Fighter player={rival} side="blue" top={p.rivalPlate} height={p.plate} />
+        <Record player={rival} mode={mode} y={p.rivalRank.y} badge={p.rivalRank.badge} />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, from(-1)]} pointerEvents="none">
+        <Fighter player={me} side="red" top={p.myPlate} height={p.plate} />
+        <Record player={me} mode={mode} y={p.myRank.y} badge={p.myRank.badge} mine />
+      </Animated.View>
       <Animated.View
-        style={{
-          opacity: slam,
-          transform: [{ scale: slam.interpolate({ inputRange: [0, 1], outputRange: [banner ? 1.3 : 3, 1] }) }],
-        }}
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            opacity: slam,
+            transform: [{ scale: slam.interpolate({ inputRange: [0, 1], outputRange: [banner ? 1.3 : 2.4, 1] }) }],
+          },
+        ]}
+        pointerEvents="none"
       >
         {banner ? (
-          <VersusStrip uri={banner} width={width} left={me.outfit} right={rival.outfit} />
+          <BannerBand uri={banner} box={p.band} />
         ) : (
-          <Text allowFontScaling={false} style={styles.vs}>
+          <Text allowFontScaling={false} style={[styles.vs, { top: p.seam - VS_LINE / 2 }]}>
             VS
           </Text>
         )}
       </Animated.View>
-      <View style={[styles.halves, styles.ranks]}>
-        <Record player={me} mode={mode} />
-        <Record player={rival} mode={mode} />
-      </View>
-      <View style={[styles.foot, { paddingBottom: insets.bottom + 8 }]}>
+      <Animated.View style={[at(p.rivalFace), from(1)]} pointerEvents="none">
+        <PlayerFace outfit={rival.outfit} size={p.face} />
+      </Animated.View>
+      <Animated.View style={[at(p.myFace), from(-1)]} pointerEvents="none">
+        <PlayerFace outfit={me.outfit} size={p.face} />
+      </Animated.View>
+      <View style={[styles.foot, { bottom: insets.bottom }]}>
         <IntroCount end={end} motion={motion} />
       </View>
     </View>
   );
 }
+/** The player's VS banner, turned onto the line between blue and red. */
+function BannerBand({ uri, box }: { uri: string; box: VersusPage['band'] }) {
+  return (
+    <View style={[styles.band, box]}>
+      <Image
+        source={{ uri, cacheKey: uri }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        accessible={false}
+      />
+    </View>
+  );
+}
 
-/** A VS banner across the page (2.5:1): both players stand in the two rings that every banner leaves free. */
+/**
+ * Waiting for a ranked rival: the VS page with the rival's half still empty, so the found rival only has to step in.
+ * `clock` counts up in the free corner; `note` says what is going on (a slow network, a long wait).
+ */
+export function QueueStage({
+  me,
+  caption,
+  mode,
+  title,
+  note,
+  clock,
+  searching,
+  children,
+}: {
+  me: IntroPlayer;
+  caption: string;
+  mode?: string;
+  title: string;
+  note: string | null;
+  clock?: ReactNode;
+  searching: boolean;
+  /** the way out, under my plate */
+  children?: ReactNode;
+}) {
+  const motion = useArenaMotion();
+  const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const banner = useEquippedScene('vs_banner');
+  const p = versusPage(screen.width, screen.height, insets, QUEUE_FOOT);
+  const wave = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    wave.setValue(0);
+    if (!motion || !searching) return;
+    const loop = Animated.loop(
+      Animated.timing(wave, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [motion, searching, wave]);
+  const seat = { width: p.face, height: p.face, borderRadius: p.face / 2 };
+  const at = (c: { x: number; y: number }) =>
+    ({ position: 'absolute', left: c.x - p.face / 2, top: c.y - p.face / 2 }) as const;
+  return (
+    <View style={styles.intro}>
+      <Image source={CLASH_RISE} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} accessible={false} />
+      <LeanTag text={caption} size={20} style={[styles.caption, { top: insets.top + 12 }]} />
+      <View
+        style={[styles.plate, styles.empty, { top: p.rivalPlate, height: p.plate }]}
+        accessibilityLiveRegion="polite"
+      >
+        <Text allowFontScaling={false} style={styles.waitTitle}>
+          {title}
+        </Text>
+        {note ? (
+          <Text allowFontScaling={false} style={styles.waitNote} numberOfLines={3}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      <View style={[styles.record, { top: p.rivalRank.y - 60 }]}>{clock}</View>
+      {banner ? <BannerBand uri={banner} box={p.band} /> : null}
+      <View style={[at(p.rivalFace), seat, styles.seat]}>
+        {searching && motion ? (
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.wave,
+              { borderRadius: p.face / 2 },
+              {
+                opacity: wave.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.9, 0] }),
+                transform: [{ scale: wave.interpolate({ inputRange: [0, 1], outputRange: [1, 1.4] }) }],
+              },
+            ]}
+          />
+        ) : null}
+        <Text allowFontScaling={false} style={[styles.who, { fontSize: p.face * 0.56, lineHeight: p.face * 0.76 }]}>
+          ?
+        </Text>
+      </View>
+      <View style={at(p.myFace)}>
+        <PlayerFace outfit={me.outfit} size={p.face} />
+      </View>
+      <Record player={me} mode={mode} y={p.myRank.y} badge={p.myRank.badge} mine />
+      <Fighter player={me} side="red" top={p.myPlate} height={p.plate} />
+      <View style={[styles.queueFoot, { bottom: insets.bottom }]}>{children}</View>
+    </View>
+  );
+}
+const QUEUE_FOOT = 88;
+
+/** the room of the count under my plate, and the line of the drawn VS */
+const COUNT = 76;
+const VS_LINE = 100;
+
+/** A VS banner straight across a shop card (2.5:1), with both players in the two rings that every banner leaves free. */
 export function VersusStrip({
   uri,
   width,
@@ -145,38 +282,63 @@ export function VersusStrip({
   );
 }
 
-/** One half of the page: who they are, large. With a banner their picture stands on the banner instead. */
-function Fighter({ player, face, mirror }: { player: IntroPlayer; face: boolean; mirror?: boolean }) {
+/** One player's plate from edge to edge, with the name and title on its dark end. */
+function Fighter({
+  player,
+  side,
+  top,
+  height,
+}: {
+  player: IntroPlayer;
+  side: 'red' | 'blue';
+  top: number;
+  height: number;
+}) {
   const card = usePlayer(player.userId).data;
   return (
-    <View style={styles.fighter}>
-      {face ? <PlayerFace outfit={player.outfit} size={124} /> : null}
-      <View style={styles.who}>
-        <PlateFill outfit={player.outfit} height={86} shade={0.3} mirror={mirror} />
-        <Text allowFontScaling={false} style={[styles.name, nameFont(player.nickname, 25)]} numberOfLines={2}>
-          {player.nickname}
-        </Text>
-        <TitleChip outfit={player.outfit} align="center" />
+    <PlateStrip outfit={player.outfit} side={side} height={height} style={[styles.plate, { top }]}>
+      <Text allowFontScaling={false} style={[styles.name, nameFont(player.nickname, 29)]} numberOfLines={1}>
+        {player.nickname}
+      </Text>
+      <View style={styles.nameRow}>
+        <TitleChip outfit={player.outfit} />
         {card ? <Text style={styles.level}>等級 {card.level}</Text> : null}
       </View>
-    </View>
+    </PlateStrip>
   );
 }
 
-/** This season's rank and record under each half. */
-function Record({ player, mode }: { player: IntroPlayer; mode?: string }) {
+/** This season's rank and record, in the corner the face leaves free. */
+function Record({
+  player,
+  mode,
+  y,
+  badge,
+  mine,
+}: {
+  player: IntroPlayer;
+  mode?: string;
+  y: number;
+  badge: number;
+  mine?: boolean;
+}) {
   const card = usePlayer(player.userId).data;
   const rank = bestRank(card, mode);
+  if (!card) return null;
   return (
-    <View style={styles.rank}>
-      {rank ? <RankPlaceBadge tier={rank.tier} division={rank.division} size={96} /> : null}
-      <Text style={styles.record}>
-        {rank
-          ? `${rankName(rank.tier, rank.division)}　${rank.rating} 分\n${rank.wins} 勝 ${rank.losses} 敗`
-          : card
-            ? '本季首戰'
-            : ' '}
-      </Text>
+    <View style={[styles.record, mine && styles.recordMine, { top: y - 60 }]}>
+      {rank && badge ? <RankPlaceBadge tier={rank.tier} division={rank.division} size={badge} /> : null}
+      <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+        <Text allowFontScaling={false} style={styles.rank}>
+          {rank ? rankName(rank.tier, rank.division) : '本季首戰'}
+        </Text>
+        {rank ? (
+          <Text allowFontScaling={false} style={[styles.tally, mine && { textAlign: 'right' }]}>
+            {rank.rating} 分{'\n'}
+            {rank.wins} 勝 {rank.losses} 敗
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -306,37 +468,73 @@ const edge = {
 } as const;
 const styles = StyleSheet.create({
   intro: { flex: 1, overflow: 'hidden', backgroundColor: '#0B1B5E' },
-  caption: { alignItems: 'center' },
-  halves: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  half: { flex: 1 },
-  fighter: { alignItems: 'center', gap: 12 },
-  ranks: { alignItems: 'flex-start', paddingTop: 10 },
-  who: {
-    alignSelf: 'stretch',
-    minHeight: 86,
-    alignItems: 'center',
+  caption: { position: 'absolute', alignSelf: 'center' },
+  plate: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 6,
-    borderRadius: 8,
-    overflow: 'hidden',
-    paddingHorizontal: 6,
+    paddingLeft: 18,
+    paddingRight: 12,
+    gap: 2,
   },
-  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 32, textAlign: 'center', ...edge },
+  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, ...edge },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   level: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, ...edge },
-  rank: { flex: 1, alignItems: 'center', gap: 4 },
+  band: {
+    position: 'absolute',
+    overflow: 'hidden',
+    borderTopWidth: 5,
+    borderBottomWidth: 5,
+    borderColor: GOLD,
+    outlineWidth: 2,
+    outlineColor: GOLD_LIP,
+    transform: [{ rotate: `-${RISE_DEG}deg` }],
+  },
+  record: { position: 'absolute', left: 14, height: 120, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recordMine: { left: undefined, right: 14, flexDirection: 'row-reverse' },
+  rank: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 28, ...edge },
+  tally: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, ...edge },
   vs: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     textAlign: 'center',
-    color: '#FFFFFF',
+    color: GOLD,
     fontFamily: DISPLAY_FONT,
-    fontSize: 96,
-    lineHeight: 116,
+    fontSize: 76,
+    lineHeight: VS_LINE,
     textShadowColor: '#0B1B5E',
     textShadowRadius: 2,
     textShadowOffset: { width: 0, height: 6 },
   },
-  record: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center', ...edge },
-  foot: { backgroundColor: '#0B1B5E', borderTopWidth: 5, borderTopColor: '#7F4905' },
+  foot: { position: 'absolute', left: 0, right: 0, height: COUNT, justifyContent: 'center' },
+  empty: {
+    backgroundColor: '#102878',
+    backgroundImage: 'linear-gradient(90deg, #0B1B5E 0%, #17348F 55%, #0B1B5E 100%)',
+    borderTopWidth: 3,
+    borderBottomWidth: 3,
+    borderColor: '#5088FB',
+  },
+  waitTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 26, lineHeight: 32, ...edge },
+  waitNote: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
+  seat: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0F2470',
+    borderWidth: 7,
+    borderColor: '#8FB4FF',
+  },
+  wave: { borderWidth: 4, borderColor: '#FFE27A' },
+  who: { color: '#CFE0FF', fontFamily: DISPLAY_FONT, ...edge },
+  queueFoot: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: QUEUE_FOOT,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
   countSlot: { minHeight: 76, alignItems: 'center', justifyContent: 'center' },
   count: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 52, lineHeight: 64, fontVariant: ['tabular-nums'] },
   resultWrap: { alignItems: 'center' },

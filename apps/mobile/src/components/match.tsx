@@ -18,10 +18,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { seamGap } from '../lib/seam.logic';
+import { seamGap, seamShift } from '../lib/seam.logic';
 import { DISPLAY_FONT, font, lip, makeThemedStyles, radius } from '../theme';
 import { CutPanel, LEAN, LeanFace, LeanTag } from './block';
-import { hasNameplate, PlateFill } from './cosmetics';
+import { ArenaFloor } from './clash-floor';
 import type { EquipmentArt, PlayerLooks } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
 import { stickerTray, type StickerSlot } from '../lib/cosmetic-scenes.logic';
@@ -30,7 +30,7 @@ import { Icon } from './icons';
 import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
-import { nameFont } from '../lib/stage-fit.logic';
+import { arenaFit, fitName, type ArenaFit } from '../lib/stage-fit.logic';
 import { AnimatedNumber, Pop, useGameplayReduceMotion } from './play-feedback';
 import { bestRank, PlayerBanner, PlayerFace, TitleChip, usePlayer } from './player-card';
 import { CLOCK_HEIGHT } from './stage-hud';
@@ -349,7 +349,6 @@ function LobbySeat({
   outfit?: EquipmentArt;
   onPress: () => void;
 }) {
-  const styles = useStyles();
   const card = usePlayer(player.userId).data;
   const state = !player.connected
     ? '離線中'
@@ -370,6 +369,7 @@ function LobbySeat({
         tier={bestRank(card)?.tier}
         division={bestRank(card)?.division}
         side={me ? 'red' : 'plain'}
+        bleed="both"
         dim={!player.connected}
         onPress={onPress}
         right={
@@ -391,14 +391,8 @@ function LobbySeat({
   );
 }
 
-/** How tall the name plates of a two-player match are: a frame or a title needs more room than a bare name. */
-export const duelPlate = (...outfits: (EquipmentArt | undefined)[]): number =>
-  outfits.some((o) => o?.frame || o?.title) ? 78 : 64;
-/** how far a plate reaches past its column */
-const PLATE_OUTSET = 6;
-
 /**
- * Live scoreboard. Two players: a red/white sports-day bar with both totals. More: a row of name plates in join
+ * Live scoreboard. Two players: their name plates are the ground of the tug of war, red against blue. More: a row of name plates in join
  * order (it never reorders mid-question), each with its total and a one-time "已作答" tick before the reveal.
  */
 export function ScoreStrip({
@@ -413,7 +407,7 @@ export function ScoreStrip({
   gains,
   question,
   tenths = 10,
-  tugHeight = 84,
+  arena = 176,
   children,
   outfit,
   outfits,
@@ -430,7 +424,8 @@ export function ScoreStrip({
   gains?: { mine: number; theirs: number } | null;
   question?: number;
   tenths?: number;
-  tugHeight?: number;
+  /** height of the whole 1v1 board (`arenaHeight`) */
+  arena?: number;
   children?: React.ReactNode;
   outfit?: EquipmentArt;
   /** other players' outfits (opponent cosmetic sync) */
@@ -447,7 +442,11 @@ export function ScoreStrip({
   const overtaken = revealed && lead < 0 && lead - gainMine + gainRival > 0;
   if (players.length === 2 && first && second) {
     const gap = first.total - second.total;
-    const plate = duelPlate(outfit, outfits?.get(second.userId));
+    const rivalOutfit = outfits?.get(second.userId);
+    const fit = arenaFit(arena);
+    // the line leans: it stands right of the middle beside the names
+    const lean = seamShift((arena - fit.header) / 2);
+    const clear = seamGap(fit.header, width) / 2;
     const pull: TugPull | null = revealed
       ? {
           key: `reveal:${question ?? 0}`,
@@ -474,22 +473,29 @@ export function ScoreStrip({
                   : '兩邊都落空！';
     return (
       <View testID="duel-stage" style={{ zIndex: 3 }}>
-        <View style={[styles.duelRow, { gap: seamGap(plate, width) + PLATE_OUTSET * 2 }]}>
-          <DuelSide
-            player={first}
-            mine
-            height={plate}
-            outfit={outfit}
-            leading={Math.sign(gap)}
-            tick={!revealed && answered.has(first.userId)}
-          />
-          <DuelSide
-            player={second}
-            height={plate}
-            outfit={outfits?.get(second.userId)}
-            leading={-Math.sign(gap)}
-            tick={!revealed && answered.has(second.userId)}
-          />
+        <ArenaFloor height={arena} mine={outfit} rival={rivalOutfit} />
+        <View style={{ height: fit.header, flexDirection: 'row' }}>
+          <View style={{ width: width / 2 + lean - clear, paddingLeft: 7 }}>
+            <DuelSide
+              player={first}
+              mine
+              fit={fit}
+              room={width / 2 + lean - clear - 7}
+              outfit={outfit}
+              leading={Math.sign(gap)}
+              tick={!revealed && answered.has(first.userId)}
+            />
+          </View>
+          <View style={{ width: width / 2 - lean - clear, marginLeft: clear * 2, paddingRight: 7 }}>
+            <DuelSide
+              player={second}
+              fit={fit}
+              room={width / 2 - lean - clear - 7}
+              outfit={rivalOutfit}
+              leading={-Math.sign(gap)}
+              tick={!revealed && answered.has(second.userId)}
+            />
+          </View>
         </View>
         <TugOfWar
           mine={first.total}
@@ -500,14 +506,14 @@ export function ScoreStrip({
           outfit={outfit}
           rivalOutfit={outfits?.get(second.userId)}
           tenths={tenths}
-          height={tugHeight}
+          height={fit.tug}
         />
         {sticker?.userId === first.userId ? (
           <StickerBubble
             sticker={sticker}
             outfit={outfit}
             tail="left"
-            style={{ left: '31%', bottom: tugHeight * 0.26 }}
+            style={{ left: '31%', bottom: fit.tug * 0.26 }}
           />
         ) : null}
         {sticker?.userId === second.userId ? (
@@ -515,7 +521,7 @@ export function ScoreStrip({
             sticker={sticker}
             outfit={outfits?.get(second.userId)}
             tail="right"
-            style={{ right: '31%', bottom: tugHeight * 0.26 }}
+            style={{ right: '31%', bottom: fit.tug * 0.26 }}
           />
         ) : null}
         {callout ? (
@@ -599,19 +605,19 @@ function Slam({ event, style, children }: { event: string; style?: object; child
   );
 }
 
-/**
- * One player on their half of the band: red is always me, blue the rival. The words stand straight on the colour; only
- * a nameplate the player wears is drawn behind them. The leader's score is gold.
- */
+/** One player over their half of the ground: face, name, title and score. The leader's score is gold. */
 export function DuelSide({
   player,
   mine,
   leading = 0,
   tick,
   outfit,
-  height,
+  fit,
+  room,
 }: {
-  height: number;
+  fit: ArenaFit;
+  /** width of this side at the height of the names */
+  room: number;
   player: Pick<SeatPlayer, 'userId' | 'nickname' | 'total' | 'connected'>;
   mine?: boolean;
   outfit?: EquipmentArt;
@@ -620,31 +626,27 @@ export function DuelSide({
 }) {
   const styles = useStyles();
   const name = player.connected ? player.nickname : `${player.nickname}（離線）`;
-  const plated = hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId);
+  const words = room - fit.face - GAP;
+  const letters = fitName(name, words, fit.name, 13);
   return (
     <View
       style={[
         styles.fighter,
-        { minHeight: height },
+        { height: fit.header, gap: GAP },
         !mine && { flexDirection: 'row-reverse' },
         !player.connected && { opacity: 0.58 },
       ]}
       accessible
       accessibilityLabel={`${mine ? '你' : '對手'} ${name}${outfit?.title ? `，${outfit.title.name}` : ''} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
     >
-      {plated ? (
-        <View style={styles.fighterPlate}>
-          <PlateFill outfit={outfit} height={height} shade={0.3} mirror={!mine} />
-        </View>
-      ) : null}
       <View style={!outfit?.frame && styles.ring}>
-        <PlayerFace outfit={outfit} size={outfit?.frame ? 56 : 48} />
+        <PlayerFace outfit={outfit} size={outfit?.frame ? fit.face : fit.face - 8} />
       </View>
       <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
         <Text
           allowFontScaling={false}
-          style={[styles.fighterName, nameFont(name, 16), !mine && { textAlign: 'right' }]}
-          numberOfLines={2}
+          style={[styles.fighterName, letters.font, !mine && { textAlign: 'right' }]}
+          numberOfLines={letters.numberOfLines}
         >
           {name}
         </Text>
@@ -653,17 +655,22 @@ export function DuelSide({
           value={player.total}
           skip={false}
           fromCurrent
-          style={[styles.fighterScore, leading > 0 && { color: '#FFE27A' }]}
+          style={[
+            styles.fighterScore,
+            { fontSize: fit.score, lineHeight: Math.ceil(fit.score * 1.12) },
+            leading > 0 && { color: '#FFE27A' },
+          ]}
         />
       </View>
       {tick ? (
-        <Pop event={player.userId} style={[styles.lockStamp, mine ? { left: 4 } : { right: 4 }]}>
+        <Pop event={player.userId} style={[styles.lockStamp, mine ? { left: 0 } : { right: 0 }]}>
           <LeanTag text={mine ? '鎖定' : '搶答'} tone="gold" />
         </Pop>
       ) : null}
     </View>
   );
 }
+const GAP = 8;
 
 /** Everybody of a room on their own banner, best first. The winner stands taller and wears the same tag as in a duel. */
 export function Standings({
@@ -694,8 +701,9 @@ export function Standings({
                 nickname={s.nickname}
                 outfit={outfitOf?.(s.userId)}
                 side={me ? 'red' : 'plain'}
-                faceSize={first ? 60 : 46}
-                style={[{ minHeight: first ? 92 : 70 }, first && { borderColor: '#FFE27A' }]}
+                bleed="both"
+                faceSize={first ? 72 : 52}
+                style={[{ minHeight: first ? 96 : 72 }, first && { borderColor: '#FFE27A' }]}
                 note={
                   <Text style={styles.placeNote}>
                     {[me ? '你' : '', s.correct !== undefined ? `答對 ${s.correct} 題` : ''].filter(Boolean).join('　')}
@@ -740,18 +748,8 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     codeChar: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-    duelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },
-    fighter: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 },
-    fighterPlate: {
-      position: 'absolute',
-      left: -PLATE_OUTSET,
-      right: -PLATE_OUTSET,
-      top: 0,
-      bottom: 0,
-      borderRadius: 6,
-      overflow: 'hidden',
-    },
-    ring: { borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 27, backgroundColor: '#FFFFFF' },
+    fighter: { flexDirection: 'row', alignItems: 'center' },
+    ring: { borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 40, backgroundColor: '#FFFFFF' },
     openSeat: {
       minHeight: 58,
       opacity: 0.85,
@@ -763,8 +761,6 @@ const useStyles = makeThemedStyles((palette) =>
     fighterName: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: 15,
-      lineHeight: 18,
       maxWidth: '100%',
       textShadowColor: 'rgba(8, 12, 40, 0.7)',
       textShadowRadius: 3,
@@ -773,8 +769,6 @@ const useStyles = makeThemedStyles((palette) =>
     fighterScore: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: 28,
-      lineHeight: 29,
       textShadowColor: 'rgba(8, 12, 40, 0.7)',
       textShadowRadius: 3,
       textShadowOffset: { width: 0, height: 1 },

@@ -11,6 +11,8 @@ export const CLASH_ART = {
 
 /** points the line moves to the left for every point down; the same on every screen */
 const LEAN = 0.182;
+/** the same slope for a box that is cut along the line */
+export const SEAM_DEG = (Math.atan(LEAN) * 180) / Math.PI;
 /** half of the line, as a share of the screen's width */
 const HALF = 4 / 390;
 const CLEAR = 4;

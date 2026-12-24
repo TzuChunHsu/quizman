@@ -28,7 +28,7 @@ import { MatchIntro, ResultBanner, VersusStrip } from './battle-stage';
 import { ArenaStage, CutPanel, LeanTabs, LeanTag } from './block';
 import { SceneBackdrop, useEquippedScene } from './cosmetic-scenes';
 import { ClashFloor } from './clash-floor';
-import { duelPlate, MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
+import { MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
 import { PlaySprite } from './play-feedback';
 import { PlayerBanner } from './player-card';
 import { QuestionView } from './QuestionView';
@@ -61,13 +61,13 @@ function Band({
   name,
   outfit,
   sticker,
-  tugHeight,
+  arena,
   pull = 0,
 }: {
   name: string;
   outfit: EquipmentArt;
   sticker?: MatchSticker | null;
-  tugHeight?: number;
+  arena?: number;
   /** changes to pull the rope again */
   pull?: number;
 }) {
@@ -79,7 +79,7 @@ function Band({
       answered={new Set()}
       revealed={false}
       question={pull}
-      tugHeight={tugHeight}
+      arena={arena}
       sticker={sticker}
       impact={pull ? { key: `preview:${pull}`, side: 'self' } : null}
     />
@@ -192,18 +192,16 @@ export function ItemScene({
   } else if (slot === 'tug_pet') {
     scene = (
       <View style={{ height, justifyContent: 'flex-end' }}>
-        <ClashFloor y={height - (height - 80) - duelPlate(outfit) / 2} />
-        <Band name={name} outfit={outfit} tugHeight={height - 80} />
+        <Band name={name} outfit={outfit} arena={height} />
       </View>
     );
   } else {
     scene = (
       <View style={{ height, justifyContent: 'center' }}>
-        <ClashFloor y={(slot === 'emote_pack' ? 5 : 11) + duelPlate(outfit) / 2} />
         <Band
           name={name}
           outfit={outfit}
-          tugHeight={slot === 'emote_pack' ? height - 134 : height - 86}
+          arena={slot === 'emote_pack' ? height - 60 : height}
           sticker={slot === 'emote_pack' ? sticker : null}
         />
         {slot === 'emote_pack' ? (
@@ -367,13 +365,12 @@ function MatchScene({
         hud={
           <View style={{ zIndex: 20 }}>
             <StageBand
-              clash={{ y: duelPlate(outfit) / 2 }}
               onClose={onClose}
               closeLabel="關閉預覽"
               progress={<MatchProgress count={10} index={2} climax={[8, 9]} />}
               trailing={<View style={{ width: 42 }} />}
             >
-              <Band name={name} outfit={outfit} sticker={sticker} tugHeight={98} pull={pull} />
+              <Band name={name} outfit={outfit} sticker={sticker} pull={pull} />
             </StageBand>
             <ClockBar remainingMs={7200} limitMs={10000} />
           </View>
@@ -433,8 +430,8 @@ function PageScene({
             <View style={{ alignItems: 'center' }}>
               <PlaySprite kind="victory" size={230} custom={victory} />
             </View>
-            <PlayerBanner nickname={name} level={level} outfit={outfit} side="red" />
-            <PlayerBanner nickname={RIVAL.nickname} level={12} side="blue" />
+            <PlayerBanner nickname={name} level={level} outfit={outfit} side="red" bleed="both" />
+            <PlayerBanner nickname={RIVAL.nickname} level={12} side="blue" bleed="both" />
           </>
         ) : scene === 'room' ? (
           <>
@@ -444,16 +441,25 @@ function PageScene({
               level={level}
               outfit={outfit}
               side="red"
-              right={<LeanTag text="房主" tone="gold" size={15} />}
+              bleed="both"
+              right={<LeanTag text="房主" tone="gold" size={15} style={{ alignSelf: 'center' }} />}
             />
             <PlayerBanner
               nickname={RIVAL.nickname}
               level={12}
-              right={<LeanTag text="準備好了" tone="green" size={15} />}
+              bleed="both"
+              right={<LeanTag text="準備好了" tone="green" size={15} style={{ alignSelf: 'center' }} />}
             />
           </>
         ) : (
-          <PlayerBanner nickname={name} level={level} outfit={outfit} faceSize={92} style={{ minHeight: 124 }} />
+          <PlayerBanner
+            nickname={name}
+            level={level}
+            outfit={outfit}
+            faceSize={92}
+            bleed="both"
+            style={{ minHeight: 112 }}
+          />
         )}
       </View>
     </>

@@ -47,11 +47,13 @@ def clash(seam: str) -> str:
 <div style="position:absolute;inset:0;background:{seam};clip-path:polygon(60.72% 0,62.26% 0,39.28% 100%,37.74% 100%)"></div>"""
 
 
-def clash_tall(seam: str) -> str:
-    return f"""<div style="position:absolute;inset:0;background:linear-gradient(#3f97ff,#1c55d6)"></div>
-<div style="position:absolute;inset:0;background:linear-gradient(#ff655f,#d8243c);clip-path:polygon(0 0,56% 0,45% 100%,0 100%)"></div>
+def clash_rise(seam: str) -> str:
+    # the VS page: the rival's blue above, my red below. The line passes the middle at 48.1% of the height and rises
+    # 9 degrees to the right (apps/mobile/src/lib/versus-page.logic.ts); a VS banner lies on it
+    return f"""<div style="position:absolute;inset:0;background:linear-gradient(#ff655f 45%,#c81c36)"></div>
+<div style="position:absolute;inset:0;background:linear-gradient(#3f97ff,#1c55d6 58%);clip-path:polygon(0 0,100% 0,100% 44.44%,0 51.76%)"></div>
 <img src="{A}topics/arena.webp" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:soft-light;filter:brightness(1.6)">
-<div style="position:absolute;inset:0;background:{seam};clip-path:polygon(55.4% 0,57.4% 0,46.4% 100%,44.4% 100%)"></div>"""
+<div style="position:absolute;inset:0;background:{seam};clip-path:polygon(0 51.3%,100% 43.98%,100% 44.9%,0 52.22%)"></div>"""
 
 
 def solo() -> str:
@@ -105,7 +107,7 @@ ITEMS = {
     ),
     "clash": (507, 640, 2, clash("#fff"), 84),
     "solo": (390, 180, 3, solo(), 84),
-    "clash-tall": (390, 844, 2, clash_tall("#fff"), 80),
+    "clash-rise": (390, 844, 2, clash_rise("#fff"), 80),
     "home-band": (390, 268, 3, band(), 86),
     "mode-topics": (134, 185, 3, poster(REPO / "art/block/mode-topic.webp", "#0b7a62", "50% 20%"), 88),
     "mode-ranked": (134, 185, 3, poster(ROOT / "p0/mode-duel.webp", "#b81f35", "50% 20%"), 88),

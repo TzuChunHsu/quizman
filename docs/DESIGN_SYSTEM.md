@@ -75,9 +75,33 @@ stands on a baked rarity plate and may stick out of it. 「看實際畫面」 op
 
 ## Battle
 
-Two players stand on red and blue. The white line between them runs through the middle of the gap between their name
-plates, and nothing that belongs to one player may touch it: draw the floor with `ClashFloor` and space the plates with
-`seamGap` (`src/lib/seam.logic.ts`).
+Red is me, blue is the rival, on every page of a match. A name plate is painted 5:1, so it is shown whole: as wide as the
+screen wherever a player is presented (`PlateStrip`, `PlayerBanner bleed`). Only a page that sets two teams against each
+other is cut on the slant.
+
+- **VS page and queue** (`MatchIntro`, `QueueStage`, positions in `lib/versus-page.logic.ts`): the rival above on blue, me
+  below on red, the player's VS banner turned 9 degrees onto the line between them, both faces breaking out of it. While
+  the queue runs the rival's half is empty, so a found rival only steps in.
+- **Quiz** (`ScoreStrip`, `ArenaFloor`): each half of the ground is that player's own plate, tinted in their colour down to
+  the floor the animals stand on. The white line leans; `seamGap` and `seamShift` (`lib/seam.logic.ts`) keep the names off
+  it.
+- **極限攻防 and 逛三園** (`TurnBoard`, `lib/turn-belt.logic.ts`): two whole plates on a belt. The lower, larger one answers
+  now, the upper one is next; when the turn passes they roll down by one. A room of three and more adds the order of turns
+  in one row. With the keyboard open only the lower plate stays.
+
+### Who gets how much of the page
+
+Shares of the height between the safe areas (`arenaHeight`, `arenaFit`, `battleLayout`), on 390x844 and 360x640:
+
+| Part                   | 390x844 | 360x640 | Why                                                              |
+| ---------------------- | ------- | ------- | ---------------------------------------------------------------- |
+| Progress row           | 42      | 42      | one touch target high                                            |
+| Players and tug of war | 177     | 124     | about a quarter; a short phone gives the question room first     |
+| Clock                  | 34      | 34      | the seconds stay readable at arm's length                        |
+| Question               | 259     | 213     | takes what is left                                               |
+| Four answers           | 251     | 203     | under half of the rest, one height for a whole match, 47 or more |
+
+- 極限攻防 and 逛三園 need no tug of war: 72 for who answers, 50 for who is next, 13 for the clock; the question gets the rest.
 
 - `StageBand`: one picture across the top with the progress, both players, the tug of war and the clock. The clock bar
   runs out from the right with the seconds on it.
@@ -94,9 +118,9 @@ plates, and nothing that belongs to one player may touch it: draw the floor with
 
 ## Results
 
-The board of the match stays: red against blue, both players, large totals. The winner's own victory animation plays in
-their place first, then the winner steps in. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園
-shows no places.
+Two whole plates (`versus-review.tsx`): the winner on top and larger, the loser under it, each with the total at the right
+end. The winner's own victory animation plays in their place first, then the winner steps in. The table below says whose
+column is whose. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
 
 ## Badges
 

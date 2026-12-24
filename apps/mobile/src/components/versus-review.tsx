@@ -1,21 +1,20 @@
 /**
- * 1v1 review: both fighters side by side. Every line compares the same number for the two of them and lights the
- * better one, and the pips show who got which question. All numbers come from MATCH_END; nothing is recomputed.
+ * 1v1 review: the winner's plate on top and larger, the loser's under it, both as wide as the screen. The table below
+ * compares the same number for the two and lights the better one, and the pips show who got which question. All numbers
+ * come from MATCH_END; nothing is recomputed.
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
-import { GOLD_LIP, stageChrome as ink } from '../lib/stage-chrome';
+import { reviewOrder, reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
+import { stageChrome as ink } from '../lib/stage-chrome';
 import { spriteOf } from '../lib/cosmetic-scenes.logic';
-import { seamGap } from '../lib/seam.logic';
-import { nameFont } from '../lib/stage-fit.logic';
+import { fitName, textEm } from '../lib/stage-fit.logic';
 import { DISPLAY_FONT, font, space } from '../theme';
-import { CutPanel, LeanTag } from './block';
-import { ClashFloor } from './clash-floor';
-import { PlateFill } from './cosmetics';
+import { CutPanel, LEAN, LeanTag } from './block';
+import { PlateStrip } from './plate-strip';
 import { AnimatedNumber, PlaySprite, Pop } from './play-feedback';
-import { PlayerFace } from './player-card';
+import { PlayerFace, TitleChip } from './player-card';
 
 export function VersusReview({
   mine,
@@ -34,67 +33,104 @@ export function VersusReview({
   onOpenRival: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const inner = seamGap(PLATE, width) / 2;
   const rows = reviewRows(mine, rival);
   const decided = mine.rank !== rival.rank;
   const won = decided ? (mine.rank === 1 ? mineOutfit : rivalOutfit) : undefined;
   const custom = spriteOf('victory_animation', won?.victory_animation, won?.cdn);
   // the animation takes the winner's place first, then the winner steps in
   const [playing, setPlaying] = useState(!won?.victory_animation || !!custom);
-  const side = (p: ReviewStanding, outfit: EquipmentArt | undefined, mirror: boolean) => {
+  const strip = (p: ReviewStanding) => {
+    const me = p === mine;
+    const outfit = me ? mineOutfit : rivalOutfit;
     const first = decided && p.rank === 1;
+    // a narrow phone gives the name its room back
+    const narrow = width < 380;
+    const height = first ? (narrow ? 90 : 98) : narrow ? 72 : 78;
+    const size = height + 6;
+    // the name keeps to one line in what the face and the score leave
+    const digits = first ? (narrow ? 35 : 40) : narrow ? 29 : 32;
+    const score = Math.max(100, textEm(p.total.toLocaleString('zh-TW')) * digits + (narrow ? 48 : 54));
+    const room = width - 8 - size - 16 - score;
+    const letters = fitName(p.nickname, room, first ? 27 : 23);
     return (
-      <View style={[s.side, mirror ? { paddingLeft: inner } : { paddingRight: inner }]}>
-        <View style={s.stand}>
+      <PlateStrip
+        key={p.userId}
+        outfit={outfit}
+        side={me ? 'red' : 'blue'}
+        height={height}
+        covered={score}
+        style={s.strip}
+      >
+        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
           {first && playing ? (
-            <PlaySprite kind="victory" size={STAND} custom={custom} onDone={() => setPlaying(false)} />
+            <PlaySprite kind="victory" size={size} custom={custom} onDone={() => setPlaying(false)} />
           ) : (
             <Pop event={first ? 'winner' : undefined}>
-              <PlayerFace outfit={outfit} size={92} />
+              <PlayerFace outfit={outfit} size={size} />
             </Pop>
           )}
-          {first ? <LeanTag text="本場勝者" tone="gold" size={14} style={s.crown} /> : null}
         </View>
         <View style={s.who}>
-          <PlateFill outfit={outfit} height={PLATE} shade={0.3} mirror={mirror} />
-          <Text allowFontScaling={false} numberOfLines={2} style={[s.name, nameFont(p.nickname, 22)]}>
+          <Text allowFontScaling={false} numberOfLines={letters.numberOfLines} style={[s.name, letters.font]}>
             {p.nickname}
           </Text>
+          <TitleChip outfit={outfit} />
         </View>
-        <View style={s.points} accessible accessibilityLabel={`${p.total} ${unit}`}>
-          <AnimatedNumber
-            value={p.total}
-            skip={false}
-            style={[
-              s.score,
-              decided && !first && { color: '#FFFFFF' },
-              p.total > (width < 380 ? 999 : 9_999) && s.scoreLong,
-            ]}
-          />
-          <Text allowFontScaling={false} style={s.unit}>
-            {unit}
-          </Text>
+        <View
+          style={[s.points, { width: score }]}
+          accessible
+          accessibilityLabel={`${first ? '本場勝者，' : ''}${p.total} ${unit}`}
+        >
+          <View style={[StyleSheet.absoluteFill, LEAN, s.pointsFace]} />
+          {first ? <LeanTag text="本場勝者" tone="gold" size={14} style={{ alignSelf: 'flex-end' }} /> : null}
+          <View style={s.pointsRow}>
+            <AnimatedNumber
+              value={p.total}
+              skip={false}
+              style={[
+                s.score,
+                { fontSize: digits, lineHeight: Math.ceil(digits * 1.22) },
+                (first || !decided) && { color: '#FFE27A' },
+              ]}
+            />
+            <Text allowFontScaling={false} style={s.unit}>
+              {unit}
+            </Text>
+          </View>
         </View>
-      </View>
+      </PlateStrip>
     );
   };
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 14 }}>
       <View style={s.board}>
-        <ClashFloor y={PLATE_MIDDLE} />
-        {/* in a box of its own: padding on a flex child itself would make this half wider than the other */}
-        <View style={{ flex: 1 }}>{side(mine, mineOutfit, false)}</View>
-        <Pressable
-          style={{ flex: 1 }}
-          accessibilityRole="button"
-          accessibilityLabel={`查看 ${rival.nickname} 的玩家檔案`}
-          onPress={onOpenRival}
-        >
-          {side(rival, rivalOutfit, true)}
-        </Pressable>
+        {reviewOrder(mine, rival).map((p) =>
+          p === mine ? (
+            strip(p)
+          ) : (
+            <Pressable
+              key={p.userId}
+              accessibilityRole="button"
+              accessibilityLabel={`查看 ${rival.nickname} 的玩家檔案`}
+              onPress={onOpenRival}
+            >
+              {strip(p)}
+            </Pressable>
+          ),
+        )}
       </View>
       {rows.length ? (
         <CutPanel tone="deep" cut={14} lip={5} style={s.table}>
+          {/* the strips stand one above the other, so the columns say whose they are */}
+          <View style={s.row}>
+            <View style={s.head}>
+              <LeanTag text="你" tone="red" size={15} style={{ alignSelf: 'center' }} />
+            </View>
+            <View style={{ width: s.label.width }} />
+            <View style={s.head}>
+              <LeanTag text="對手" tone="blue" size={15} style={{ alignSelf: 'center' }} />
+            </View>
+          </View>
           {rows.map((r) => (
             <View
               key={r.label}
@@ -137,10 +173,6 @@ function Pips({ marks, label, rival }: { marks: readonly boolean[]; label: strin
   );
 }
 
-const STAND = 104;
-const PLATE = 52;
-/** board padding, the stand, two gaps, half a plate */
-const PLATE_MIDDLE = 10 + STAND + 12 + PLATE / 2;
 const shadow = {
   textShadowColor: 'rgba(8, 12, 40, 0.75)',
   textShadowRadius: 3,
@@ -148,43 +180,27 @@ const shadow = {
 } as const;
 
 const s = StyleSheet.create({
-  // edge to edge, like the scoreboard of the match that just ended
-  board: {
-    flexDirection: 'row',
-    marginHorizontal: -space.lg,
-    paddingTop: 10,
-    paddingBottom: 6,
-    overflow: 'hidden',
-    borderBottomWidth: 5,
-    borderBottomColor: GOLD_LIP,
-  },
-  side: { flex: 1, alignItems: 'center', gap: 6, paddingHorizontal: 10 },
-  stand: { width: STAND, height: STAND, alignItems: 'center', justifyContent: 'center' },
-  crown: { position: 'absolute', bottom: -7, alignSelf: 'center' },
-  who: {
+  // edge to edge; a frame may reach a little past its strip
+  board: { marginHorizontal: -space.lg, gap: 10 },
+  strip: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, gap: 8 },
+  who: { flex: 1, minWidth: 0, gap: 2 },
+  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, ...shadow },
+  points: {
     alignSelf: 'stretch',
-    minHeight: PLATE,
-    marginTop: 6,
-    alignItems: 'center',
+    marginVertical: 3,
+    paddingLeft: 20,
+    paddingRight: 14,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    borderRadius: 8,
-    overflow: 'hidden',
-    paddingHorizontal: 6,
   },
-  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 24, textAlign: 'center', ...shadow },
-  points: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4 },
-  score: {
-    color: '#FFE27A',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 42,
-    lineHeight: 50,
-    fontVariant: ['tabular-nums'],
-    ...shadow,
-  },
-  scoreLong: { fontSize: 34, lineHeight: 50 },
+  // past the screen's edge, so only its near side leans
+  pointsFace: { left: 4, right: -24, backgroundColor: 'rgba(9, 17, 60, 0.9)' },
+  pointsRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  score: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'], ...shadow },
   unit: { color: '#FFFFFF', fontSize: 16, fontFamily: DISPLAY_FONT, ...shadow },
   table: { paddingHorizontal: 14, paddingVertical: 10 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 33 },
+  head: { flex: 1, alignItems: 'center' },
   value: {
     flex: 1,
     textAlign: 'center',

@@ -268,14 +268,14 @@ export function secondsLeft(view: CsView | null, serverNow: number): number | nu
   return Math.max(0, Math.ceil((view.turnDeadline - serverNow) / 1000));
 }
 
-/** Alive players in turn order, then the rest in elimination order (first out last on the board). */
-export function boardOrder(view: CsView): CsPlayerView[] {
-  const byId = new Map(view.players.map((p) => [p.id, p]));
-  const inOrder = view.order.map((id) => byId.get(id)).filter((p): p is CsPlayerView => !!p);
-  return [
-    ...inOrder.filter((p) => p.alive),
-    ...inOrder.filter((p) => !p.alive).sort((a, b) => (b.eliminatedOrder ?? 0) - (a.eliminatedOrder ?? 0)),
-  ];
+/** Who answers now and the two after them, as the plates of the page show it. */
+export function turnLine(view: CsView): { now: string; next: string | null; after: string | null } {
+  const alive = new Set(view.players.filter((p) => p.alive).map((p) => p.id));
+  const now = view.currentPlayerId ?? view.order.find((id) => alive.has(id)) ?? view.order[0] ?? '';
+  const from = view.order.indexOf(now);
+  // the ones behind the current player first, then around the table
+  const line = [...view.order.slice(from + 1), ...view.order.slice(0, Math.max(0, from))].filter((id) => alive.has(id));
+  return { now, next: line[0] ?? null, after: line[1] ?? (alive.has(now) ? now : (line[0] ?? null)) };
 }
 
 export type CsCue =

@@ -993,9 +993,9 @@
       "origin": "block"
     },
     {
-      "path": "block/clash-tall.webp",
-      "sha256": "6a576dc1167b3c32f48504f466ea4f485914b8b50e6efc99e85a080294ec6b76",
-      "bytes": 29012,
+      "path": "block/clash-rise.webp",
+      "sha256": "bd59be76d2fe0642d65bd949e58cf04edf6dac1f9724a81f3ee09375f04186b0",
+      "bytes": 27596,
       "origin": "block"
     },
     {
@@ -1608,12 +1608,6 @@
       "path": "round2/arena-leaderboard.webp",
       "sha256": "2536793b3b7b62d0b6cbaed3ed14d765bd3478795f2551a68fcbe14f481fd512",
       "bytes": 108360,
-      "origin": "round2"
-    },
-    {
-      "path": "round2/arena-queue-wait.webp",
-      "sha256": "f03b31190a7f7440d91dc54d4e4470ec4967543ee4832c908d9c7db2f638298b",
-      "bytes": 44210,
       "origin": "round2"
     },
     {

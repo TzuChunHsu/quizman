@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewRows } from './versus-review.logic';
+import { reviewOrder, reviewRows } from './versus-review.logic';
 
 const p = { userId: 'a', nickname: 'a', total: 0, rank: 1 };
 
@@ -18,5 +18,16 @@ describe('reviewRows', () => {
   it('shows nothing for a mode that sends no detail and a dash for one missing side', () => {
     expect(reviewRows(p, p)).toEqual([]);
     expect(reviewRows({ ...p, avgMs: null }, { ...p, avgMs: 900 })[0]).toMatchObject({ mine: '—', better: null });
+  });
+});
+
+describe('reviewOrder', () => {
+  it('puts the winner on top, and me after a draw', () => {
+    const me = { ...p, userId: 'me' };
+    const rival = { ...p, userId: 'rival' };
+    const ids = (a: number, b: number) => reviewOrder({ ...me, rank: a }, { ...rival, rank: b }).map((x) => x.userId);
+    expect(ids(1, 2)).toEqual(['me', 'rival']);
+    expect(ids(2, 1)).toEqual(['rival', 'me']);
+    expect(ids(1, 1)).toEqual(['me', 'rival']);
   });
 });

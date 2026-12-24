@@ -22,7 +22,7 @@ import { InviteFriends, RoomSettings } from '../../src/components/lobby-room';
 import { PlayerSheet } from '../../src/components/player-card';
 import { RatingChange } from '../../src/components/rating-change';
 import { LevelUpMoment } from '../../src/components/level-up';
-import { pitHeight } from '../../src/lib/stage-fit.logic';
+import { arenaHeight } from '../../src/lib/stage-fit.logic';
 import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
 import { roomSettingsRequest, secondsText } from '../../src/lib/room.logic';
@@ -30,7 +30,6 @@ import type { TopicCatalog } from '../../src/lib/topics.logic';
 import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
-  duelPlate,
   MatchEmotes,
   MatchProgress,
   RoomCode,
@@ -1136,8 +1135,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     const timer = <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} />;
-    const rivalSeat = board.find((x) => x.userId !== me?.userId);
-    const rivalLook = rivalSeat ? outfits.get(rivalSeat.userId) : undefined;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
       <Screen scroll={false} bleed backdrop={stageBackdrop} edges={['bottom']}>
@@ -1149,7 +1146,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
           hud={
             <View style={{ zIndex: 20 }}>
               <StageBand
-                clash={board.length === 2 ? { y: duelPlate(outfit.data, rivalLook) / 2 } : undefined}
                 onClose={onClose}
                 closeLabel="離開比賽"
                 progress={
@@ -1180,7 +1176,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                   gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
                   question={question.questionIndex}
                   tenths={climaxTenths}
-                  tugHeight={pitHeight(viewportHeight)}
+                  arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
                   impact={
                     rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
                       ? null

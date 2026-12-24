@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  arenaFit,
+  arenaHeight,
   answerText,
   balancedWidth,
   battleLayout,
   fitPrompt,
+  fitName,
   fitText,
   keyboardCover,
   OPTION_GAP,
   OPTION_LIP,
-  pitHeight,
   promptParts,
   TEXT_ONLY_MAX,
   textLines,
@@ -61,8 +63,30 @@ describe('a battle page that never scrolls', () => {
     });
     expect(l.picture).toBeGreaterThan(235);
   });
-  it('shrinks the pit on short screens, never the answers', () => {
-    expect([900, 780, 700, 640].map(pitHeight)).toEqual([98, 80, 60, 46]);
+  it('gives the players a quarter of the page and less on a short one', () => {
+    // 360x640, 360x740, 390x844 and 430x932 without their safe areas
+    const usable = [616, 700, 763, 839];
+    expect(usable.map(arenaHeight)).toEqual([124, 154, 177, 190]);
+    for (const u of usable) {
+      const height = arenaHeight(u);
+      const a = arenaFit(height);
+      expect(a.header + a.tug).toBe(height);
+      // the animals always get room to be seen, and the words fit beside the face
+      expect(a.tug).toBeGreaterThanOrEqual(56);
+      expect(a.name * 1.25 + 18 + a.score * 1.12).toBeLessThanOrEqual(a.header + 1);
+      // progress row and clock off: the question and four keys keep two thirds of the page
+      expect((u - 42 - 34 - height) / u).toBeGreaterThan(0.64);
+    }
+  });
+  it('never cuts a name: smaller letters first, then two lines', () => {
+    expect(fitName('柯基隊長', 120, 25)).toMatchObject({ numberOfLines: 1, font: { fontSize: 25 } });
+    expect(fitName('台北知識王', 100, 25)).toMatchObject({ numberOfLines: 1, font: { fontSize: 19 } });
+    for (const name of ['台北最強知識王小籠包', 'QuizMaster_2026', '字'.repeat(16)]) {
+      const f = fitName(name, 90, 25);
+      expect(f.numberOfLines).toBe(2);
+      expect(textLines(name, f.font.fontSize, 90)).toBeLessThanOrEqual(2);
+      expect(f.font.fontSize).toBeGreaterThanOrEqual(10);
+    }
   });
   it('shrinks text to its box and says when it cannot', () => {
     const box = { width: 200, height: 60, max: 24, min: 12 };
