@@ -430,8 +430,8 @@ function PageScene({
             <View style={{ alignItems: 'center' }}>
               <PlaySprite kind="victory" size={230} custom={victory} />
             </View>
-            <PlayerBanner nickname={name} level={level} outfit={outfit} side="red" bleed="both" />
-            <PlayerBanner nickname={RIVAL.nickname} level={12} side="blue" bleed="both" />
+            <PlayerBanner nickname={name} level={level} outfit={outfit} side="red" bleed />
+            <PlayerBanner nickname={RIVAL.nickname} level={12} side="blue" bleed />
           </>
         ) : scene === 'room' ? (
           <>
@@ -441,25 +441,18 @@ function PageScene({
               level={level}
               outfit={outfit}
               side="red"
-              bleed="both"
+              bleed
               right={<LeanTag text="房主" tone="gold" size={15} style={{ alignSelf: 'center' }} />}
             />
             <PlayerBanner
               nickname={RIVAL.nickname}
               level={12}
-              bleed="both"
+              bleed
               right={<LeanTag text="準備好了" tone="green" size={15} style={{ alignSelf: 'center' }} />}
             />
           </>
         ) : (
-          <PlayerBanner
-            nickname={name}
-            level={level}
-            outfit={outfit}
-            faceSize={92}
-            bleed="both"
-            style={{ minHeight: 112 }}
-          />
+          <PlayerBanner nickname={name} level={level} outfit={outfit} faceSize={92} bleed style={{ minHeight: 112 }} />
         )}
       </View>
     </>

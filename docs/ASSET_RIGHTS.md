@@ -58,7 +58,8 @@ the files were taken from Drive's own preview at 640 or 960 px, with their trans
 Delivered by the Owner in chat for this project (made with Gemini): the 逛三園 host corgi in three poses,
 `apps/mobile/assets/r8/`, resized only; and the Google Play feature graphic, resized to 1024×500 as
 `art/store/play-feature.png`. 200 nameplates and 20 avatar frames from the Owner's `06_Nameplates_200x` and
-`05_Frames_200x` folders were re-cut (no new drawing) and are delivered as CMS import packs.
+`05_Frames_200x` folders were re-cut (no new drawing) and are delivered as CMS import packs. The champion's crown on the
+leaderboard (`r8/champion-crown.webp`) is cut out of the Owner's Round 6 ranked-win badge (`tools/art/champion_crown.py`).
 
 ## Regenerating the brand sizes
 

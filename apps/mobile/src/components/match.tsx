@@ -369,7 +369,7 @@ function LobbySeat({
         tier={bestRank(card)?.tier}
         division={bestRank(card)?.division}
         side={me ? 'red' : 'plain'}
-        bleed="both"
+        bleed
         dim={!player.connected}
         onPress={onPress}
         right={
@@ -701,7 +701,7 @@ export function Standings({
                 nickname={s.nickname}
                 outfit={outfitOf?.(s.userId)}
                 side={me ? 'red' : 'plain'}
-                bleed="both"
+                bleed
                 faceSize={first ? 72 : 52}
                 style={[{ minHeight: first ? 96 : 72 }, first && { borderColor: '#FFE27A' }]}
                 note={

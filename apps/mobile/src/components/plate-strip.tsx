@@ -15,6 +15,7 @@ export function PlateStrip({
   height,
   covered = 0,
   colour,
+  edge,
   style,
   children,
 }: {
@@ -25,10 +26,12 @@ export function PlateStrip({
   covered?: number;
   /** this player's own colour in a room of three and more, instead of red or blue */
   colour?: string;
+  /** the two lines alone: gold, silver and bronze on the leaderboard */
+  edge?: string;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
-  const line = colour ?? TONE[side].top;
+  const line = edge ?? colour ?? TONE[side].top;
   return (
     <View style={[{ height }, style]}>
       <View

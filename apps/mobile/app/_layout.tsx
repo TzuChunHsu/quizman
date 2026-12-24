@@ -414,6 +414,7 @@ export default function RootLayout() {
                 header: ({ options, navigation }) => (
                   <PageHeader
                     title={options.title ?? ''}
+                    corner={options.headerRight?.({ canGoBack: navigation.canGoBack() })}
                     onClose={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('(tabs)'))}
                   />
                 ),

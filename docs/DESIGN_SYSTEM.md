@@ -122,6 +122,14 @@ Two whole plates (`versus-review.tsx`): the winner on top and larger, the loser 
 end. The winner's own victory animation plays in their place first, then the winner steps in. The table below says whose
 column is whose. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
 
+## Leaderboard
+
+`rank-board.tsx`. The first three places are whole plates that get smaller from one to the next, edged in gold, silver and
+bronze, with the face breaking out of the plate; the champion has the light and the crown. Everybody after them stands on
+one size of plate behind a large numeral. The player's own place never leaves the foot of the page: it says how many
+points are missing to the place above, a tap goes to their row, and before the first ranked game it leads to one. The sizes
+are in `leaderboard.logic.ts`; a small phone (under 380 pt wide or 700 pt tall) gets lower plates, so the list still shows.
+
 ## Badges
 
 Every achievement has its own badge: the emblem of its family, the frame of its tier and its target on a small plate.

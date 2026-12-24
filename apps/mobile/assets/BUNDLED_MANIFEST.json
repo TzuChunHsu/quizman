@@ -1575,6 +1575,12 @@
       "origin": "r6"
     },
     {
+      "path": "r8/champion-crown.webp",
+      "sha256": "6a9f5662b613d021385f8427e433cee28df0d76ad65131f70abd2076f5c70248",
+      "bytes": 17146,
+      "origin": "r8"
+    },
+    {
       "path": "r8/host-cheer.webp",
       "sha256": "0dd149e8d88314079fef22dfd1e8a0746ed8aeea6c3cddfe02361b9587883283",
       "bytes": 45360,

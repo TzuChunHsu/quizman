@@ -149,8 +149,8 @@ export function PlayerBanner({
   label?: string;
   style?: StyleProp<ViewStyle>;
   faceSize?: number;
-  /** out to the edge of the screen: on both sides, or only on the right when a place number stands on the left */
-  bleed?: 'both' | 'right';
+  /** out to both edges of the screen */
+  bleed?: boolean;
 }) {
   const tone = SIDE[side];
   const body = (
@@ -182,7 +182,7 @@ export function PlayerBanner({
   const box = [
     styles.banner,
     { backgroundColor: tone.back, borderBottomColor: tone.lip },
-    bleed ? [styles.bleed, bleed === 'both' && styles.bleedLeft, { borderColor: SIDE_LINE[side] }] : null,
+    bleed ? [styles.bleed, { borderColor: SIDE_LINE[side] }] : null,
     dim && { opacity: 0.55 },
     style,
   ];
@@ -376,8 +376,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     marginRight: -space.lg,
     paddingRight: space.lg,
+    marginLeft: -space.lg,
+    paddingLeft: space.lg,
   },
-  bleedLeft: { marginLeft: -space.lg, paddingLeft: space.lg },
   // the name's end, for plates that are light all over
   shade: {
     backgroundImage: 'linear-gradient(90deg, rgba(8,12,34,0.6) 0%, rgba(8,12,34,0.34) 45%, rgba(8,12,34,0.1) 100%)',
