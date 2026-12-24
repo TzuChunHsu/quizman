@@ -38,7 +38,7 @@ export default function ProfileEdit() {
         </View>
       </Pressable>
       <Text style={styles.note}>
-        暱稱會出現在對戰、好友房和排行榜（排行榜可以在設定改用匿名代號）。點「改」就能修改。
+        暱稱會出現在對戰、好友房和排行榜（排行榜可以在設定改用匿名代號）。點鉛筆就能修改。
       </Text>
       {me?.publicAlias ? <Text style={styles.note}>公開代號 {me.publicAlias} 不能修改。</Text> : null}
 
