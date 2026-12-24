@@ -365,6 +365,22 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       AND source_id=${run.run_id} AND user_id=${run.user_id} AND currency='coins'`;
       out.classicCoins = sum!.coins;
       out.duplicateCoins = sum!.duplicates;
+    } else {
+      let coins = s.earnedCoins ?? 0;
+      // 生存挑戰 that ended before its first chest pays for the right answers instead
+      const early = s.format !== 'TEN' && s.levelsCleared < cfg.classic.checkpoint.everyLevels;
+      const pay = early ? s.correctAnswers * cfg.rewards.tenCoinsPerCorrect : 0;
+      if (pay > 0) {
+        await credit(tx, run.user_id, 'coins', pay, {
+          sourceType: 'CLASSIC_LEVEL',
+          sourceId: run.run_id,
+          componentId: 'answers',
+          transactionGroup: newId(),
+          dayKey: dayKey(now, cfg.global.rewardTimezone),
+        });
+        coins += pay;
+      }
+      if (coins > 0) out.classicCoins = coins;
     }
     out.score = s.score;
     out.pure = pure;
@@ -422,9 +438,13 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     out.score = run.score;
     out.chestTier = chest;
     const second = policy ? cfg.topic.firstClearCoins[base.difficulty] : 0;
-    if (policy && completed) {
-      const repeat = policy.repeats[base.difficulty][chest]!;
-      out.repeatCoins = chest || run.score >= 30 * t.questionCount ? repeat : 0;
+    if (completed) {
+      // every finished game pays for its right answers, also the tenth time on the same topic
+      out.repeatCoins = !policy
+        ? t.correct * cfg.rewards.tenCoinsPerCorrect
+        : chest || run.score >= 30 * t.questionCount
+          ? policy.repeats[base.difficulty][chest]!
+          : 0;
       if (Number(out.repeatCoins) > 0)
         await credit(tx, run.user_id, 'coins', Number(out.repeatCoins), {
           sourceType: 'TOPIC_REPEAT',
@@ -434,6 +454,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
         });
       const key = [run.user_id, base.topicId, base.answerMode, base.difficulty].join(':');
       if (
+        policy &&
         second &&
         r.stars >= 2 &&
         !awarded.includes('FIRST_THREE_STAR') &&
@@ -532,6 +553,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
 /** Apply engine events side effects (XP per cleared level, checkpoint chests). */
 function recordClassicReceipt(state: ClassicState, events: Record<string, unknown>[]) {
   for (const e of events) {
+    if (typeof e.awarded === 'number' && e.awarded > 0) state.earnedCoins = (state.earnedCoins ?? 0) + e.awarded;
     if (e.type === 'LEVEL_CLEARED' && typeof e.xp === 'number') state.earnedXp = (state.earnedXp ?? 0) + e.xp;
     const item = (e.chest as { drop?: { name?: string } } | undefined)?.drop?.name;
     if (item) state.earnedItems = [...(state.earnedItems ?? []), item];
@@ -541,15 +563,18 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
   const rewards: Record<string, unknown>[] = [];
   for (const e of events) {
     if (e.type === 'LEVEL_CLEARED') {
-      if (e.tenCorrect !== undefined && e.tenCorrect < 3) {
-        rewards.push({ ...e, awarded: 0, xp: 0 });
-        continue;
-      }
       const stage = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
-      const perCorrect = cfg.rewards.tenCoinsPerCorrect;
+      // 經典十題: every right answer pays, and three of five earn the whole XP. No half of a game is worth nothing.
+      const ten = e.tenCorrect;
+      const levelXp = stage?.xp ?? cfg.xp.classicLevel;
       const income =
-        stage && e.tenCorrect !== undefined && perCorrect > 0 ? { ...stage, coins: e.tenCorrect * perCorrect } : stage;
-      if (income)
+        ten === undefined
+          ? stage
+          : {
+              coins: ten * cfg.rewards.tenCoinsPerCorrect,
+              xp: ten >= 3 ? levelXp : Math.ceil((levelXp * ten) / cfg.classic.questionsPerLevel),
+            };
+      if (income && income.coins > 0)
         await credit(tx, run.user_id, 'coins', income.coins, {
           sourceType: 'CLASSIC_LEVEL',
           sourceId: run.run_id,
@@ -569,6 +594,7 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
         type: 'LEVEL_CLEARED',
         level: e.level,
         levelScore: e.levelScore,
+        ...(ten === undefined ? {} : { tenCorrect: ten }),
         ...(income ? { awarded: income.coins } : {}),
         xp: xp.granted,
         ...(xp.leveledUp ? { levelUp: xp.level } : {}),

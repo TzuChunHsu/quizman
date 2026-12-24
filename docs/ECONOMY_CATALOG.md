@@ -7,7 +7,8 @@ players until the Owner approves the rows and publishes a release. A unit test (
 in step with the tables and checks every rule below.
 
 Principles (Owner, §0): 汪鑽 buy cosmetics, revives and 靈感 only. No pay-to-win, no gacha, no fake discounts and no
-countdown pressure. Daily discounts are real (the same price is charged at quote and purchase all day) and are off
+countdown pressure. The one lucky draw in the game is the free daily chest, with its chances shown (docs/MISSIONS.md);
+nothing that can be bought is random. Daily discounts are real (the same price is charged at quote and purchase all day) and are off
 until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 
 ## Prices by type and rarity (Owner-approved starting prices)
@@ -87,6 +88,27 @@ Findings and what changed:
 
 These are model figures (`reports/operations-economy.md`, seed 20261218, 84 days), not player data.
 
+### Third pass (2026-12-24, before the store test)
+
+Playing the game against the live config showed three faults that the model had hidden:
+
+1. **經典十題 paid no 柯基幣 at all**, and no XP either when a half had fewer than three right answers. It is the main key
+   of the home page. It now pays 2 柯基幣 for every right answer and XP in proportion.
+2. **A topic that was already cleared paid nothing**, so practice was worth nothing. It now pays the same 2 a right
+   answer. A 生存挑戰 that ends before its first chest does too.
+3. **The daily chest opened about once a week for a normal player.** The model dealt every board from the same three
+   missions, which hid it. With the dealing fixed, a normal player finished all three on 13 of 84 days. A chest now opens
+   after two of three missions, a board runs from easy to hard, and missions that need a friend go only to players who
+   have one: 48 of 84 days.
+
+| Player | 柯基幣 a day | Free 汪鑽 a month | Daily chest   | Weekly chest    |
+| ------ | ------------ | ----------------- | ------------- | --------------- |
+| normal | 515          | 214               | 48 of 84 days | 3.4 of 12 weeks |
+| heavy  | 1,599        | 533               | every day     | every week      |
+
+A new player who plays every day has 605 柯基幣 after the first day (two common items), 1,759 after three and 4,622
+after seven.
+
 ## Free 汪鑽
 
 About 180 汪鑽 a month is the design target for a player who logs in most days (`OPS_BUDGET.freeGemsPer30Days`). Raise it
@@ -94,14 +116,14 @@ before raising anything else if new players leave without ever owning an epic it
 
 ## Daily 柯基幣 budget (§3)
 
-Target: 300–450 柯基幣 a day for a normal player and at most 1,500 for a heavy one. At 1,500 a day the live 柯基幣
-catalog still lasts more than six months.
+Target: 400–550 柯基幣 a day for a normal player and at most 1,650 for a heavy one. At 1,600 a day the live 柯基幣
+catalog still lasts about six months.
 
 ## Rewards for playing
 
 | Source                  | Amount (default config)                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 經典十題                | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`), at most 20 a game                                    |
+| Every solo game         | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`): 經典十題, a cleared topic, 生存挑戰 without a chest  |
 | Ranked and friend match | a win pays more than a draw and a draw more than a loss (`rewards.rankedWin/Draw/Loss`, `friendWin/friendMatch`) |
 | Levels                  | 40 柯基幣 a level; every fifth level 200 柯基幣 and 10 汪鑽 (`xp.levelCoins`, `xp.milestone*`)                   |
 | Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                            |

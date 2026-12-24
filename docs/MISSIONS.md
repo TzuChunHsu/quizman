@@ -4,20 +4,23 @@ Daily and weekly missions, fully configured in the CMS and settled on the server
 
 ## Where things live
 
-| Part                            | Place                                                                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mission pool                    | CMS `ka_missions` (成就與任務 → 每日／每週任務), published into `content.release_catalogs` (`MISSIONS`)                                     |
-| Counts, chests, weekly rotation | config group `missions` (`dailyCount`, `weeklyCount`, `dailyChest`, `weeklyChest`, `weeklyDesignatedItems`, `weeklyDuplicateCoins`, `seed`) |
-| Switch                          | flag `missions` (default off)                                                                                                               |
-| Server                          | `services/api/src/services/missions.ts`                                                                                                     |
-| Storage                         | migration 0060: `game.mission_boards`, `game.mission_progress`, `game.mission_events`, `game.player_counters`                               |
-| Contract                        | `packages/shared/src/missions.ts` (`MissionDefZ`, `dealMissions`, `missionCounts`)                                                          |
+| Part                            | Place                                                                                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mission pool                    | CMS `ka_missions` (成就與任務 → 每日／每週任務), published into `content.release_catalogs` (`MISSIONS`)                                                                     |
+| Counts, chests, weekly rotation | config group `missions` (`dailyCount`, `weeklyCount`, `chestNeeds`, `dailyChest`, `dailyChestLuck`, `weeklyChest`, `weeklyDesignatedItems`, `weeklyDuplicateCoins`, `seed`) |
+| Switch                          | flag `missions` (default off)                                                                                                                                               |
+| Server                          | `services/api/src/services/missions.ts`                                                                                                                                     |
+| Storage                         | migration 0060: `game.mission_boards`, `game.mission_progress`, `game.mission_events`, `game.player_counters`                                                               |
+| Contract                        | `packages/shared/src/missions.ts` (`MissionDefZ`, `dealMissions`, `missionCounts`)                                                                                          |
 
 ## Rules
 
 - Each player gets `dailyCount` (3) missions per Taipei day and `weeklyCount` (3) per ISO week, dealt by weight from
   the pool with a deterministic seed (`sha256(missions:<seed>:<user>:<period>)`), at most one mission per metric and
   scope. A board never changes once dealt, and two devices see the same board.
+- A board runs from easy to hard: the first mission asks for at most 1.5 games of effort a day (12 a week), the second
+  3 (16), the third 4 (24), see `missionEffort` and `BOARD_STEPS`. A mission that needs a friend (`roomGames`, scope
+  `ROOM`, 逛三園) is dealt only to a player who has one, and one that cannot be done at all is never dealt.
 - Progress comes only from server events: settled solo, ranked and room games, recorded 逛三園 games, rewarded ads
   verified by the ad network's server callback, and classic revives used without 汪鑽. `game.mission_events` keeps
   each event key once, so a retried settlement counts once.
@@ -27,7 +30,13 @@ Daily and weekly missions, fully configured in the CMS and settled on the server
   and `Idempotency-Key`. Ledger source `MISSION` / `MISSION_CHEST` with source id `<period>:<mission>:<user>` /
   `<period>:<user>`, so a replay pays nothing. The current and the previous period can be claimed; older ones answer
   `EXPIRED`.
-- The daily chest (100 柯基幣 + 3 汪鑽) opens when all daily missions are complete. The weekly chest (20 汪鑽) adds a
+- A chest opens after `chestNeeds` (2) missions of its board, so one bad mission does not spoil the day. A board keeps
+  the number it was dealt with.
+- The daily chest pays 100 柯基幣 and 2 汪鑽. Its 柯基幣 are sometimes more: `dailyChestLuck` gives 5 % for five times and
+  25 % for twice the amount. The chance is written on the page before the chest is opened, the chest is free, it cannot
+  be bought or retried, and the draw is fixed by player and day, so a retried request pays the same. 汪鑽 are never
+  multiplied.
+- The weekly chest (20 汪鑽) adds a
   designated cosmetic from a fixed rotation (week number modulo the list, never a lottery); a player who already owns
   it gets `weeklyDuplicateCoins` instead.
 - Guests can play missions. A mission marked `guests: false` (ranked) is never dealt to a guest. Guests get the
@@ -40,7 +49,7 @@ Daily and weekly missions, fully configured in the CMS and settled on the server
 | Reward             | Value                                    |
 | ------------------ | ---------------------------------------- |
 | One daily mission  | 40–80 柯基幣 or 1 靈感                   |
-| Daily chest        | 100 柯基幣 + 3 汪鑽                      |
+| Daily chest        | 100 柯基幣 (25 % × 2, 5 % × 5) + 2 汪鑽  |
 | One weekly mission | 200–400 柯基幣                           |
 | Weekly chest       | 20 汪鑽 + the week's designated cosmetic |
 

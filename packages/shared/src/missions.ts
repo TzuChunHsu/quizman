@@ -89,8 +89,10 @@ export function missionDoable(m: Pick<BoardMission, 'metric' | 'scope'>, w: Miss
     case 'survivalGames':
       return w.flags.categorySurvival;
     case 'rankedWins':
-    case 'streakBreaks':
       return modeEnabled.RANKED;
+    // it takes an opponent on a winning streak; nobody can set out to meet one
+    case 'streakBreaks':
+      return false;
     case 'roomGames':
       return modeEnabled.ROOM;
     case 'topicStars':
@@ -100,29 +102,78 @@ export function missionDoable(m: Pick<BoardMission, 'metric' | 'scope'>, w: Miss
   }
 }
 
+/** A mission that needs somebody the player knows: a friend room, or 逛三園, which has no matchmaking. */
+export const missionNeedsFriend = (m: Pick<BoardMission, 'metric' | 'scope'>): boolean =>
+  m.metric === 'roomGames' || m.metric === 'survivalGames' || m.scope === 'ROOM';
+
+/** About how many games a mission takes a player who gets seven of ten right. */
+export function missionEffort(m: Pick<BoardMission, 'metric' | 'target'>): number {
+  switch (m.metric) {
+    case 'correct':
+    case 'typedCorrect':
+      return m.target / 7;
+    case 'topicStars':
+      return m.target / 1.5;
+    case 'rankedWins':
+      return m.target * 2;
+    case 'rewardedAds':
+      return m.target * 0.3;
+    default:
+      return m.target;
+  }
+}
+
+/**
+ * The most games each place on a board may ask for. The first is done in the first game or two, so nobody meets three
+ * hard missions at once, and the whole board, and with it the chest, stays in reach of somebody who plays 4–5 games a
+ * day (before this the model's normal player opened the daily chest on 0 of 84 days).
+ */
+const BOARD_STEPS: Record<MissionPeriod, readonly number[]> = { DAILY: [1.5, 3, 4], WEEKLY: [12, 16, 24] };
+
 /**
  * Deal `count` missions from a pool by weight, without repeats, from a deterministic sequence of 32-bit numbers
  * (the API derives them from a hash of the player, the period and the release, so a board never changes once dealt
  * and two devices see the same board). At most one mission per metric and scope, so a board is not three variants
- * of the same task.
+ * of the same task; from easy to hard (BOARD_STEPS).
  */
 export function dealMissions(pool: readonly MissionDef[], count: number, rand: () => number): MissionDef[] {
   const left = [...pool].sort((a, b) => (a.missionId < b.missionId ? -1 : 1));
   const out: MissionDef[] = [];
   while (out.length < count && left.length) {
-    const total = left.reduce((n, m) => n + m.weight, 0);
+    const steps = BOARD_STEPS[left[0]!.period];
+    const most = steps[Math.min(out.length, steps.length - 1)]!;
+    const fits = left.filter((m) => missionEffort(m) <= most);
+    const from = fits.length ? fits : left;
+    const total = from.reduce((n, m) => n + m.weight, 0);
     let pick = (rand() % total) + 1;
     let i = 0;
-    for (; i < left.length; i++) {
-      pick -= left[i]!.weight;
+    for (; i < from.length; i++) {
+      pick -= from[i]!.weight;
       if (pick <= 0) break;
     }
-    const chosen = left.splice(Math.min(i, left.length - 1), 1)[0]!;
+    const chosen = from[Math.min(i, from.length - 1)]!;
+    left.splice(left.indexOf(chosen), 1);
     out.push(chosen);
     for (let j = left.length - 1; j >= 0; j--)
       if (left[j]!.metric === chosen.metric && left[j]!.scope === chosen.scope) left.splice(j, 1);
   }
   return out;
+}
+
+/** The daily chest's luck: with `pct` percent it pays its 柯基幣 `times` over. */
+export interface ChestLuck {
+  times: number;
+  pct: number;
+}
+
+/** How many times over a chest pays, from a 32-bit number drawn for this player and this chest. */
+export function luckyTimes(luck: readonly ChestLuck[] | undefined, draw: number): number {
+  let at = draw % 100;
+  for (const l of luck ?? []) {
+    if (at < l.pct) return l.times;
+    at -= l.pct;
+  }
+  return 1;
 }
 
 /** A small deterministic generator (xorshift32) seeded from a 32-bit number. Not for anything secret. */

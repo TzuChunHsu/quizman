@@ -27,6 +27,7 @@ play-credit ledger as one `REGEN` row.
 | Source                                    | Amount                                                                  | Daily cap                                          |
 | ----------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
 | Classic checkpoint chest (every 3 levels) | 60 + 30 no-damage + 30 combo + 30 fast                                  | 3 chests / 300 coins                               |
+| Right answers (經典十題, cleared topics)  | 2 coins each                                                            | none, a game costs 1 靈感                          |
 | Topic first clear / first 3-star          | 10/15/25 and 30/45/75 coins                                             | once per topic × difficulty                        |
 | First 3-star play credit                  | +1 credit                                                               | 2 / day                                            |
 | Ranked win / draw / loss                  | 60 / 40 / 20 coins                                                      | 600 coins; ≤ 2 rewarded games vs the same opponent |

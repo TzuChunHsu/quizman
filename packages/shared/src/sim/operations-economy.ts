@@ -8,7 +8,15 @@ import { ARCHETYPES, simulateEconomy } from '@ka/game-engine/sim/economy';
 import { ACHIEVEMENTS } from '../achievements';
 import { MISSION_SEED_POOL } from '../catalog-seed';
 import { DEFAULT_CONFIG, type GameConfig } from '../config/schema';
-import { dealMissions, missionCounts, type MissionDef, type MissionEvent } from '../missions';
+import {
+  dealMissions,
+  luckyTimes,
+  missionCounts,
+  missionDoable,
+  missionEffort,
+  type MissionDef,
+  type MissionEvent,
+} from '../missions';
 
 /** One day of play of a profile; counts are means, the model draws each day around them. */
 export interface PlayProfile {
@@ -16,6 +24,8 @@ export interface PlayProfile {
   /** archetype of the gameplay model used for classic checkpoint and ranked coins */
   gameplay: string;
   classic: number;
+  /** share of the classic games that are 經典十題; the others are survival runs with checkpoint chests */
+  tenShare: number;
   topic: number;
   ranked: number;
   rankedWinRate: number;
@@ -41,6 +51,7 @@ export const PROFILES: readonly PlayProfile[] = [
     name: 'normal',
     gameplay: 'regular',
     classic: 1.5,
+    tenShare: 0.7,
     topic: 1.5,
     ranked: 1,
     rankedWinRate: 0.5,
@@ -60,6 +71,7 @@ export const PROFILES: readonly PlayProfile[] = [
     name: 'heavy',
     gameplay: 'expert grinder',
     classic: 5,
+    tenShare: 0.5,
     topic: 5,
     ranked: 6,
     rankedWinRate: 0.6,
@@ -90,6 +102,9 @@ export interface OpsEconomyRow {
   weeklyChestsDone: number;
 }
 
+/** Share of days a player steers by the missions (the page has a 去玩 button on each). */
+const MISSION_MINDED = 0.5;
+
 const around = (rng: () => number, mean: number) => {
   // integer draw with the given mean: floor(mean) plus one with the fractional probability
   const base = Math.floor(mean);
@@ -105,10 +120,13 @@ export function simulateOperations(
 ): OpsEconomyRow {
   const r = seededRng(`${seed}:${p.name}`);
   const rand = () => randomFloat(r);
+  /** the 32-bit numbers dealMissions expects (a fraction made every board the same three missions) */
+  const draw = () => Math.floor(rand() * 2 ** 32);
   const archetype = ARCHETYPES.find((a) => a.name === p.gameplay)!;
   const gameplay = simulateEconomy(archetype, days, `${seed}:${p.name}:gameplay`);
   const coins: Record<string, number> = {
     'classic checkpoints': gameplay.coinsEarnedCheckpoint,
+    'right answers': 0,
     ranked: 0,
     'friend rooms': 0,
     'daily plays': 0,
@@ -138,8 +156,11 @@ export function simulateOperations(
   let medals = 0;
   let overflow = 0;
   let xp = 0;
-  const daily = pool.filter((m) => m.period === 'DAILY');
-  const weekly = pool.filter((m) => m.period === 'WEEKLY');
+  // as after launch, with an ad network; without one the ad missions are not dealt at all
+  const world = { ...cfg, shop: { ads: { provider: 'admob' } } };
+  const open = pool.filter((m) => missionDoable(m, world));
+  const daily = open.filter((m) => m.period === 'DAILY');
+  const weekly = open.filter((m) => m.period === 'WEEKLY');
   const counts = { daily: 0, dailyChests: 0, weekly: 0, weeklyChests: 0 };
   const totals: Record<string, number> = {};
   const add = (k: string, n: number) => (totals[k] = (totals[k] ?? 0) + n);
@@ -152,7 +173,7 @@ export function simulateOperations(
       coins['weekly missions']! += m.reward.coins ?? 0;
       gems['weekly missions']! += m.reward.gems ?? 0;
     }
-    if (weekBoard.length && done.length === weekBoard.length) {
+    if (weekBoard.length && done.length >= Math.min(cfg.missions.chestNeeds, weekBoard.length)) {
       counts.weeklyChests++;
       gems['weekly chest']! += cfg.missions.weeklyChest.gems ?? 0;
       coins['weekly missions']! += cfg.missions.weeklyChest.coins ?? 0;
@@ -163,7 +184,7 @@ export function simulateOperations(
   for (let d = 0; d < days; d++) {
     if (d % 7 === 0) {
       if (d > 0) settleWeek();
-      weekBoard = dealMissions(weekly, cfg.missions.weeklyCount, rand);
+      weekBoard = dealMissions(weekly, cfg.missions.weeklyCount, draw);
       weekProgress = new Map();
       medals = 0;
     }
@@ -178,6 +199,17 @@ export function simulateOperations(
       rooms: around(rand, p.rooms),
       survival: around(rand, p.survival),
     };
+    const board = dealMissions(daily, cfg.missions.dailyCount, draw);
+    // half of the days the player looks at the missions and plays what they ask for, with the same number of games
+    let typedShare = p.typedShare;
+    if (rand() < MISSION_MINDED) {
+      const solo = n.classic + n.topic;
+      const asked = (scope: string) =>
+        Math.max(0, ...board.filter((m) => m.scope === scope).map((m) => Math.ceil(missionEffort(m))));
+      n.classic = Math.min(solo, Math.max(asked('CLASSIC'), solo - Math.max(asked('TOPIC'), n.topic)));
+      n.topic = solo - n.classic;
+      if (board.some((m) => m.metric === 'typedCorrect')) typedShare = Math.max(typedShare, 0.6);
+    }
     const games = n.classic + n.topic + n.ranked + n.rooms;
     // ranked coins from the configured win/draw/loss rewards and the daily cap
     let rankedCoins = 0;
@@ -236,6 +268,9 @@ export function simulateOperations(
       freeCoinAds * ads.shopFreeCoins.coins + doubleAds * Math.min(60, ads.resultCoinsDouble.maxBonus);
     gems['daily gem ad']! += gemAds * ads.shopDailyGems.gems;
     const correct = Math.round((games + n.survival) * p.correctPerGame);
+    coins['right answers']! += Math.round(
+      (n.classic * p.tenShare + n.topic) * p.correctPerGame * cfg.rewards.tenCoinsPerCorrect,
+    );
     const stars = Math.round(n.topic * p.starsPerTopic);
     const revives = Math.min(around(rand, p.freeRevives), ads.reviveClassic.perDay);
     const events: MissionEvent[] = [
@@ -247,20 +282,19 @@ export function simulateOperations(
       { mode: 'RANKED', increments: { games: n.ranked, correct: n.ranked * p.correctPerGame, rankedWins } },
       { mode: 'ROOM', increments: { games: n.rooms, roomGames: n.rooms } },
       { mode: null, increments: { games: n.survival, survivalGames: n.survival } },
-      { mode: null, increments: { typedCorrect: Math.round(correct * p.typedShare) } },
+      { mode: null, increments: { typedCorrect: Math.round(correct * typedShare) } },
       { mode: null, increments: { rewardedAds: freeCoinAds + gemAds + doubleAds } },
       { mode: null, increments: { streakBreaks: rankedWins > 0 && rand() < 0.15 ? 1 : 0 } },
     ];
-    const board = dealMissions(daily, cfg.missions.dailyCount, rand);
     const done = board.filter((m) => events.reduce((sum, e) => sum + missionCounts(m, e), 0) >= m.target);
     counts.daily += done.length;
     for (const m of done) {
       coins['daily missions']! += m.reward.coins ?? 0;
       gems['daily missions']! += m.reward.gems ?? 0;
     }
-    if (board.length && done.length === board.length) {
+    if (board.length && done.length >= Math.min(cfg.missions.chestNeeds, board.length)) {
       counts.dailyChests++;
-      coins['daily chest']! += cfg.missions.dailyChest.coins ?? 0;
+      coins['daily chest']! += (cfg.missions.dailyChest.coins ?? 0) * luckyTimes(cfg.missions.dailyChestLuck, draw());
       gems['daily chest']! += cfg.missions.dailyChest.gems ?? 0;
     }
     for (const m of weekBoard)
@@ -306,7 +340,7 @@ export function simulateOperations(
   }
   // classic checkpoint coins per run come from the gameplay model, times the classic runs this profile plays
   const perRun = gameplay.runs ? gameplay.coinsEarnedCheckpoint / gameplay.runs : 0;
-  coins['classic checkpoints'] = Math.round(perRun * (totals.classic ?? 0));
+  coins['classic checkpoints'] = Math.round(perRun * (totals.classic ?? 0) * (1 - p.tenShare));
   const total = Object.values(coins).reduce((a, b) => a + b, 0);
   const gemTotal = Object.values(gems).reduce((a, b) => a + b, 0);
   const perDay = Object.fromEntries(Object.entries(coins).map(([k, v]) => [k, v / days]));
@@ -327,8 +361,29 @@ export function simulateOperations(
 
 /** Budget bands of operations-ready §3 (柯基幣 per day) and the free 汪鑽 target of docs/ECONOMY_CATALOG.md. */
 export const OPS_BUDGET = {
-  normal: { min: 300, max: 450 },
-  // the live 柯基幣 catalog is about 290,000 (2026-12-22), so even 18 games a day never run out of things to buy
-  heavy: { max: 1500 },
+  // raised from 300–450 on 2026-12-24, when every finished game began to pay and the daily chest came within reach
+  normal: { min: 400, max: 550 },
+  // the live 柯基幣 catalog is about 290,000 (2026-12-22): half a year for somebody who plays 18 games every day
+  heavy: { max: 1650 },
   freeGemsPer30Days: 180,
 } as const;
+
+/** The mean of several runs: one run of 84 days moves by a fifth with the missions it happens to be dealt. */
+export function meanOperations(p: PlayProfile, days: number, seed: string | number, runs = 20): OpsEconomyRow {
+  const all = Array.from({ length: runs }, (_, i) => simulateOperations(p, days, `${seed}:${i}`));
+  const mean = (f: (r: OpsEconomyRow) => number) => all.reduce((n, r) => n + f(r), 0) / runs;
+  const each = (f: (r: OpsEconomyRow) => Record<string, number>) =>
+    Object.fromEntries(Object.keys(f(all[0]!)).map((k) => [k, mean((r) => f(r)[k]!)]));
+  return {
+    profile: p.name,
+    days,
+    coinsPerDay: mean((r) => r.coinsPerDay),
+    sources: each((r) => r.sources),
+    gemsPer30Days: mean((r) => r.gemsPer30Days),
+    gemSources: each((r) => r.gemSources),
+    dailyMissionsDone: mean((r) => r.dailyMissionsDone),
+    dailyChestsDone: mean((r) => r.dailyChestsDone),
+    weeklyMissionsDone: mean((r) => r.weeklyMissionsDone),
+    weeklyChestsDone: mean((r) => r.weeklyChestsDone),
+  };
+}

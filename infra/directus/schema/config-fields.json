@@ -1986,7 +1986,8 @@
       "kind": "integer",
       "min": 0,
       "max": 100,
-      "default": 2
+      "default": 2,
+      "help": "單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰，還有沒撐到第一個寶箱的生存挑戰。填 0 就不發。"
     },
     {
       "key": "rewards.season.minGames",
@@ -4783,6 +4784,17 @@
       "default": 3
     },
     {
+      "key": "missions.chestNeeds",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "integer",
+      "min": 1,
+      "max": 5,
+      "default": 2,
+      "help": "做完幾個任務就能開寶箱，每日和每週一樣。剩下的任務還是有自己的獎勵。"
+    },
+    {
       "key": "missions.dailyChest.coins",
       "group": "missions",
       "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
@@ -4790,7 +4802,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5000,
-      "default": 120
+      "default": 100
     },
     {
       "key": "missions.dailyChest.credits",
@@ -4819,6 +4831,24 @@
       "highRisk": false,
       "kind": "json",
       "default": null
+    },
+    {
+      "key": "missions.dailyChestLuck",
+      "group": "missions",
+      "groupLabel": "每日／每週任務（任務數、寶箱、每週指定外觀）",
+      "highRisk": false,
+      "kind": "json",
+      "default": [
+        {
+          "times": 5,
+          "pct": 5
+        },
+        {
+          "times": 2,
+          "pct": 25
+        }
+      ],
+      "help": "每日寶箱的手氣：times 是柯基幣變幾倍，pct 是機率（百分比）。遊戲裡會把機率寫給玩家看。清空就沒有加倍。"
     },
     {
       "key": "missions.weeklyChest.coins",

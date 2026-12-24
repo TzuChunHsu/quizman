@@ -368,7 +368,7 @@ export const RewardsSchema = z
       })
       .optional(),
     friendMatch: int(0, 1000),
-    /** 經典十題 pays by correct answers instead of the first survival levels (0 = pay it like a survival level) */
+    /** every right answer in 經典十題 and a topic, and in a survival run that ended before its first chest */
     tenCoinsPerCorrect: int(0, 100).default(2),
     /** season-end reward by the highest tier of the season; paid once per player, in the better of the two modes */
     season: SeasonRewardSchema.default(DEFAULT_SEASON_REWARDS),
@@ -1020,9 +1020,20 @@ export const SocialSchema = z
 export const MissionsSchema = z.strictObject({
   dailyCount: int(1, 5),
   weeklyCount: int(1, 5),
-  /** paid once when every daily mission of the day is complete */
+  /** finished missions that open the chest of a board; what is left on the board still pays its own reward */
+  chestNeeds: int(1, 5).default(2),
+  /** paid once when enough daily missions of the day are complete */
   dailyChest: RewardSpecZ,
-  /** paid once when every weekly mission of the week is complete, together with the designated cosmetic */
+  /** the daily chest's luck: chances in percent that its 柯基幣 are paid several times over; shown to the player */
+  dailyChestLuck: z
+    .array(z.strictObject({ times: int(2, 10), pct: int(1, 50) }))
+    .max(3)
+    .refine((l) => l.reduce((n, x) => n + x.pct, 0) <= 100, 'chances add up to more than 100')
+    .default([
+      { times: 5, pct: 5 },
+      { times: 2, pct: 25 },
+    ]),
+  /** paid once when enough weekly missions of the week are complete, together with the designated cosmetic */
   weeklyChest: RewardSpecZ,
   /**
    * Fixed rotation, not a lottery: week n of the year gives weeklyDesignatedItems[n % length]. A player who already
@@ -1616,7 +1627,12 @@ export const DEFAULT_CONFIG: GameConfig = {
   missions: {
     dailyCount: 3,
     weeklyCount: 3,
-    dailyChest: { coins: 120, gems: 2 },
+    chestNeeds: 2,
+    dailyChest: { coins: 100, gems: 2 },
+    dailyChestLuck: [
+      { times: 5, pct: 5 },
+      { times: 2, pct: 25 },
+    ],
     weeklyChest: { coins: 200, gems: 20 },
     weeklyDesignatedItems: [
       'avatar-corgi-commuter',
