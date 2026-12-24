@@ -14,7 +14,7 @@ export const DEFAULT_RATING_RULES: RatingRules = {
   initial: 1000,
   k: 32,
   floor: 0,
-  softResetFactor: 0.75,
+  softResetFactor: 0.4,
   seasonDays: 60,
 };
 

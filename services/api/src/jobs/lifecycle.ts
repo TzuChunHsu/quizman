@@ -506,6 +506,11 @@ export const LEDGER_PURGE_BATCH = 20_000;
  * Purchase, pass and refund rows never expire. Only through the cleanup function of migration 0069, which holds the ages itself.
  */
 export async function purgeLedgers(sql: Sql) {
+  // a database that has not run 0069 yet keeps every row
+  const [has] = await sql<
+    { ok: boolean }[]
+  >`SELECT to_regprocedure('cleanup.purge_ledgers(integer)') IS NOT NULL AS ok`;
+  if (!has?.ok) return { coins: 0, gems: 0, credits: 0 };
   const [r] = await sql<{ gone: { coins: number; gems: number; credits: number } }[]>`
     SELECT cleanup.purge_ledgers(${LEDGER_PURGE_BATCH}) AS gone`;
   return r!.gone;

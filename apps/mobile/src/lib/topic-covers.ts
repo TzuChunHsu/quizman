@@ -5,14 +5,15 @@
 import { topicCoverName, type TopicCoverName } from './topic-display';
 
 const art: Record<TopicCoverName, number> = {
+  'ai-frontier': require('../../assets/topics/ai-frontier.webp') as number,
   animals: require('../../assets/topics/animals.webp') as number,
   'anime-hall': require('../../assets/topics/anime-hall.webp') as number,
   arena: require('../../assets/topics/arena.webp') as number,
   arts: require('../../assets/topics/arts.webp') as number,
   basketball: require('../../assets/topics/basketball.webp') as number,
   books: require('../../assets/topics/books.webp') as number,
+  'border-stories': require('../../assets/topics/border-stories.webp') as number,
   brands: require('../../assets/topics/brands.webp') as number,
-  constellation: require('../../assets/topics/constellation.webp') as number,
   'daily-life': require('../../assets/topics/daily-life.webp') as number,
   'digital-tips': require('../../assets/topics/digital-tips.webp') as number,
   entertainment: require('../../assets/topics/entertainment.webp') as number,
@@ -23,6 +24,7 @@ const art: Record<TopicCoverName, number> = {
   'internet-evolution': require('../../assets/topics/internet-evolution.webp') as number,
   inventions: require('../../assets/topics/inventions.webp') as number,
   language: require('../../assets/topics/language.webp') as number,
+  'living-planet': require('../../assets/topics/living-planet.webp') as number,
   'lost-civilizations': require('../../assets/topics/lost-civilizations.webp') as number,
   'museum-treasures': require('../../assets/topics/museum-treasures.webp') as number,
   music: require('../../assets/topics/music.webp') as number,

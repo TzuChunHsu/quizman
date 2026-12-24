@@ -59,14 +59,15 @@ export function usesLegacyTopicArt(key: Round2TopicArt, url: string): boolean {
 }
 
 export type TopicCoverName =
+  | 'ai-frontier'
   | 'animals'
   | 'anime-hall'
   | 'arena'
   | 'arts'
   | 'basketball'
   | 'books'
+  | 'border-stories'
   | 'brands'
-  | 'constellation'
   | 'daily-life'
   | 'digital-tips'
   | 'entertainment'
@@ -77,6 +78,7 @@ export type TopicCoverName =
   | 'internet-evolution'
   | 'inventions'
   | 'language'
+  | 'living-planet'
   | 'lost-civilizations'
   | 'museum-treasures'
   | 'music'
@@ -107,11 +109,12 @@ const BY_NAME: Record<TopicCoverName, string> = {
   'museum-treasures': '鎮館之寶',
   books: '經典與典故',
   brands: '消費心機 品牌',
-  constellation: '行星脈動',
+  'living-planet': '行星脈動',
   'daily-life': '生活常識',
   'tea-coffee': '茶咖鑑賞',
   entertainment: '銀幕經典 影視娛樂',
-  geography: '世界版圖 疆界奇聞 地理 世界地理',
+  geography: '世界版圖 地理 世界地理',
+  'border-stories': '疆界奇聞',
   history: '歷史轉捩點 歷史',
   'lost-civilizations': '失落古文明',
   language: '生活英語 語言文字',
@@ -134,7 +137,8 @@ const BY_NAME: Record<TopicCoverName, string> = {
   sunrise: '山川萬象',
   'taiwan-food': '舌尖科學 台灣美食 美食飲品',
   'tea-hills': '台灣地景',
-  technology: '手機硬科技 AI前線 科技',
+  technology: '手機硬科技 科技',
+  'ai-frontier': 'AI前線',
   'internet-evolution': '網際演進',
   inventions: '發明里程碑',
   'digital-tips': '數位攻略',

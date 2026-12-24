@@ -54,14 +54,14 @@ describe('ratingChange', () => {
     expect(codes(1, 2, 'LOSS')).toContain('CLOSE');
     expect(codes(0, 2, 'LOSS')).toEqual(['BASE']);
   });
-  it('limits the extra points, halves them from diamond up, and the parts always add up', () => {
+  it('limits the extra points, keeps a quarter of them from diamond up, and the parts always add up', () => {
     const cases = [
       change({ streak: 9, accuracyPct: 100, fastPct: 100, total: 9000 }, { streak: 6 }, 'WIN'),
       change({ rating: 1600, streak: 9, accuracyPct: 100, fastPct: 100, total: 7000 }, { rating: 1600 }, 'WIN'),
       change({ rating: 5 }, { total: 9000 }, 'LOSS'),
     ];
     expect(cases[0]!.delta).toBe(26);
-    expect(cases[1]!.delta).toBe(22);
+    expect(cases[1]!.delta).toBe(19);
     expect(cases[2]!.after).toBeGreaterThanOrEqual(0);
     for (const c of cases) expect(c.parts.reduce((n, p) => n + p.points, 0)).toBe(c.delta);
   });

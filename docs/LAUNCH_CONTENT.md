@@ -33,7 +33,7 @@ Defaults are in `packages/shared/src/config/schema.ts`; each flag is a `ka_confi
 | Starter pack, monthly card, 汪鑽  | 1, 1, 5 store products | see below    |
 
 Buyable item types: 16 avatars, 13 titles, 10 frames, 8 nameplates, 6 profile backgrounds, 6 VS
-banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory animations. 冰晶之翼 is the starter
+banners, 6 answer effects, 4 emote packs, 4 battle backgrounds and 4 victory animations. 汪掌桂冠 is the starter
 pack frame and is not sold alone.
 
 Store products are unchanged (`docs/ECONOMY_CATALOG.md`): 首儲大禮包 NT$33, 俱樂部月卡 NT$120, and 汪鑽 100 / 330 /

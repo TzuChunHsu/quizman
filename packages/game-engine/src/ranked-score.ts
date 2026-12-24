@@ -57,7 +57,7 @@ export const DEFAULT_PERFORMANCE_RULES: PerformanceRules = {
   leavePenalty: 8,
   maxBonus: 10,
   maxMalus: 10,
-  highTierPct: 50,
+  highTierPct: 25,
 };
 
 export interface RankedSide {

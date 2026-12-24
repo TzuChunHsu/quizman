@@ -140,7 +140,7 @@ describe('bundled covers', () => {
   it('finds a topic by name, then by category, and never leaves one without a picture', () => {
     expect(topicCoverName({ name: '棒球戰情室', category: 'sports' })).toBe('sports');
     expect(topicCoverName({ name: '臺灣史話' })).toBe('temple');
-    expect(topicCoverName({ name: 'AI 前線', category: 'technology' })).toBe('technology');
+    expect(topicCoverName({ name: 'AI 前線', category: 'technology' })).toBe('ai-frontier');
     expect(topicCoverName({ name: '全新主題', category: 'geography' })).toBe('geography');
     expect(topicCoverName({ name: '全新主題', category: null })).toBe('trivia');
   });

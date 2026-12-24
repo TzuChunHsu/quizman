@@ -217,6 +217,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   init('routes.custom.before', ({ app }) => {
     mountCandidateModeration(app, { env, readStaff });
     mountRedemption(app, { env, readStaff });
+    // the CMS Worker asks this before it lets the container sleep (services/cms/src/index.ts)
+    app.get('/ka-publish/work', (req, res) =>
+      hasWork().then(
+        (busy) => res.json({ busy }),
+        () => res.json({ busy: false }),
+      ),
+    );
   });
 
   // ---------------------------------------------------------------- table setup on start
@@ -601,6 +608,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   async function importPack(fileId, accountability, finish) {
     const zip = readZip(await uploadedBytes(fileId));
     if (!zip.has('manifest.json')) return importSurvivalPack(zip, accountability);
+    return packReport(await importArt(zip, accountability, finish));
+  }
+
+  async function importArt(zip, accountability, finish = async () => null) {
     const { items, problems } = readArtPack(zip);
     if (problems.length) throw new Error(`圖檔包有問題，沒有匯入：${problems.slice(0, 5).join('；')}`);
     const schema = await getSchema();
@@ -637,7 +648,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       await assets.createOne({ ...item.row, source, ...(extra.length ? { extra_sources: extra } : {}) });
       report.created++;
     }
-    return packReport(report);
+    return report;
   }
 
   /** 逛三園題庫包 (survival-draft.js): all categories of the zip, or none when one of them has a problem. */
@@ -711,19 +722,46 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
 
   // A 全部上架 that met pictures still being rendered finishes by itself once the last one is done, so the Owner ticks
   // it once. Only the newest such row counts, and only while its report still says that it waits.
-  async function finishLaunch() {
+  const waitingLaunch = async () => {
     const row = await database('ka_question_imports')
       .where({ launch_catalog: true, status: 'imported' })
       .orderBy('date_created', 'desc')
       .first('id', 'report', 'date_created');
-    if (!launchWaits(row, Date.now())) return;
+    return launchWaits(row, Date.now()) ? row : null;
+  };
+  const rendering = async () => {
     const [{ n }] = await database('ka_cosmetic_assets')
       .where({ status: 'draft' })
       .whereIn('job_status', ['queued', 'processing'])
       .count({ n: '*' });
-    if (Number(n) > 0) return;
+    return Number(n) > 0;
+  };
+  const hasWork = async () => (await rendering()) || (await waitingLaunch()) !== null;
+  async function finishLaunch() {
+    const row = await waitingLaunch();
+    if (!row || (await rendering())) return;
     const report = `圖片都產生完，系統已自動裝上。\n${await launchCatalog()}`;
     await (await svc('ka_question_imports')).updateOne(row.id, { report }, { emitEvents: false });
+  }
+
+  // Art that ships with the code (packs/*.zip.b64), so nobody uploads it: each pack becomes drafts once, on the first
+  // start after the deploy, and goes live like any other pack. The staff id is the Owner's: the API stores no picture
+  // without one.
+  async function importShippedPacks() {
+    const dir = new URL('../packs/', import.meta.url);
+    const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.zip.b64')).sort();
+    if (!names.length) return;
+    const last = await database('ka_cosmetic_assets')
+      .whereNotNull('job_requested_by')
+      .orderBy('heartbeat_at', 'desc')
+      .first('job_requested_by');
+    const staff = last && (await database('directus_users').where({ ka_staff_id: last.job_requested_by }).first('id'));
+    if (!staff) return;
+    for (const n of names) {
+      const zip = readZip(Buffer.from(await readFile(new URL(n, dir), 'utf8'), 'base64'));
+      const r = await importArt(zip, { user: staff.id, role: null, admin: true });
+      if (r.created) logger.info(`ka-publish ${n}: ${r.created} pictures added`);
+    }
   }
 
   /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */
@@ -1023,6 +1061,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await questionEditor
       .backfill()
       .catch((e) => logger.warn(`ka-publish question previews not filled: ${e?.message ?? e}`));
+    await importShippedPacks().catch((e) => logger.warn(`ka-publish shipped art not added: ${e?.message ?? e}`));
   }
 
   async function setupNavigation() {

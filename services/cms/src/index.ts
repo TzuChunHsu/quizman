@@ -63,6 +63,9 @@ const PREVIOUS_REPORT_KEY = 'cms_boot_report_previous';
 const STATE_KEY = 'cms_boot_state';
 /** How often an alarm looks at a boot under way. */
 const TICK_MS = 3_000;
+/** How often a running CMS is asked whether it still has pictures to render (ka-publish, GET /ka-publish/work). */
+const WORK_MS = 600_000;
+const WORK_URL = 'http://cms/ka-publish/work';
 /** A report read longer ago than this from a running container is shown as stale. */
 const STALE_AFTER_MS = 60_000;
 
@@ -258,7 +261,8 @@ export class DirectusContainer extends DurableObject<Env> {
   /**
    * One look at a boot under way: the boot is followed by alarms, not by a loop in this instance, so it carries on
    * when the instance is evicted while nobody is waiting. It stops once Directus answers, the boot fails, the deadline
-   * passes or the container stops, so an alarm never wakes the container or keeps it awake.
+   * passes or the container stops, so an alarm never wakes a stopped container. A running one is kept awake only while
+   * the hook says that it still renders pictures: they used to stop with the idle container, half done.
    */
   override async alarm(): Promise<void> {
     if (!this.starter) return;
@@ -270,6 +274,22 @@ export class DirectusContainer extends DurableObject<Env> {
       again = this.ctx.container?.running ?? false;
     }
     if (again) await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+    else if (await this.working()) {
+      await this.starter.extend();
+      await this.ctx.storage.setAlarm(Date.now() + WORK_MS);
+    }
+  }
+
+  /** Whether the hook still has pictures to render. Anything but a clear yes counts as no, so the CMS can sleep. */
+  private async working(): Promise<boolean> {
+    const c = this.ctx.container;
+    if (!c || !this.starter?.ready) return false;
+    try {
+      const r = await c.getTcpPort(PORT).fetch(WORK_URL, { signal: AbortSignal.timeout(20_000) });
+      return r.ok && ((await r.json()) as { busy?: unknown }).busy === true;
+    } catch {
+      return false;
+    }
   }
 
   private failedStore(): FailedStore {
@@ -475,6 +495,7 @@ export class DirectusContainer extends DurableObject<Env> {
       ]);
       return statusPage(state, detailsHtml(asStored(stored)?.report ?? null, r2 ?? null));
     }
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + WORK_MS);
     try {
       return fromContainerResponse(await c.getTcpPort(PORT).fetch(toContainerRequest(req)), url.origin);
     } catch (e) {

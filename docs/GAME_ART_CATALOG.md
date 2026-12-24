@@ -155,7 +155,7 @@ Manifest version `2026.12.12-1`: 196 items, 6697.7 kB of rendered files (1698.8 
 | `frame-electric-pulse`      | 深海藍環 / Electric Pulse          | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 64.4 kB |
 | `frame-arena-blue`          | 胡桃木紋 / Arena Blue              | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 67.9 kB |
 | `frame-midnight-black-gold` | 拉絲鈦灰 / Midnight Black and Gold | epic                                          | full 1024×1024, thumb 256×256, icon 96×96 | 77.8 kB |
-| `frame-geo-neon-corgi`      | 冰晶之翼 / Geometric Neon Corgi    | legendary; first top-up exclusive, never sold | full 1024×1024, thumb 256×256, icon 96×96 | 77.5 kB |
+| `frame-geo-neon-corgi`      | 汪掌桂冠 / Paw Laurel              | legendary; first top-up exclusive, never sold | full 1024×1024, thumb 256×256, icon 96×96 | 77.5 kB |
 | `frame-glory-crown`         | 白瓷多角 / Crown of Glory          | legendary                                     | full 1024×1024, thumb 256×256, icon 96×96 | 63.4 kB |
 
 ### Nameplates (10)

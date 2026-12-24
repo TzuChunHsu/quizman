@@ -2193,14 +2193,14 @@
     },
     {
       "path": "titles/almost-there.webp",
-      "sha256": "4b843ae5d0b2cd8adb18c66ffb8995ff4cc942766e38c19cba0a41b32c96830d",
-      "bytes": 6068,
+      "sha256": "56035957602c17b665e5ee4cee004fa863c1aaa6cf97c43d0371a3ef878f5d54",
+      "bytes": 36852,
       "origin": "titles"
     },
     {
       "path": "titles/buzzer-ace.webp",
-      "sha256": "06606ef0245f3d55879400ef420ca2651a5487dd25f055827925b72cec07194d",
-      "bytes": 4878,
+      "sha256": "9a7f52832bb2df1ce26381df7d9fc4226a8bf1a53c6c9a59000747b34ecc06b4",
+      "bytes": 43852,
       "origin": "titles"
     },
     {
@@ -2211,26 +2211,26 @@
     },
     {
       "path": "titles/collector-vault.webp",
-      "sha256": "13e513b1df751839108207440926c353fbe2be6bd52b99b9845c7792c7da3bd4",
-      "bytes": 9708,
+      "sha256": "87dbb296707f8696b31066c989d08c0abe6d9ba497416fa424e6eb982abd3f3b",
+      "bytes": 44170,
       "origin": "titles"
     },
     {
       "path": "titles/comeback-phoenix.webp",
-      "sha256": "da4d35b0d56a30d4a364ce35eb05f1314daa7328d0d00415bed7295a2370ae13",
-      "bytes": 8446,
+      "sha256": "872f5673f7e04b677fa8fa2ecabc053ebf89d8259f6144857f5f721dbabd4ede",
+      "bytes": 40486,
       "origin": "titles"
     },
     {
       "path": "titles/corgi-blessing.webp",
-      "sha256": "8f7bce1f1080c4419f4a8906acb41820399923f60eb3c9fef307f35be5941de2",
-      "bytes": 9090,
+      "sha256": "2ab36e4fc14e3c6bd51b39609573262b3ed74823f8dc75d9b88441bf05ad5a80",
+      "bytes": 39012,
       "origin": "titles"
     },
     {
       "path": "titles/daily-devotee.webp",
-      "sha256": "bf27f48f675a7d0e1dcb23e522fbd00601de83ce5d720196fe2c55251494ae9b",
-      "bytes": 10560,
+      "sha256": "63d89f1e427b6329767daaa544a01a823d1c418e501dcd1df25bdd10e27e5d9c",
+      "bytes": 37876,
       "origin": "titles"
     },
     {
@@ -2247,20 +2247,20 @@
     },
     {
       "path": "titles/elo-laurel.webp",
-      "sha256": "722fa8c0fb09d8a1cb8100a94fe5fe5f18c4db7f13b1c48fc353dfb5973cebcc",
-      "bytes": 8826,
+      "sha256": "8b19142532a6353f6b304a02ff8d6c9da2db45c263720398681a10f7abd7d159",
+      "bytes": 44184,
       "origin": "titles"
     },
     {
       "path": "titles/encyclopedia-owl.webp",
-      "sha256": "acf2a73d7ff63b24a6ce077bd3a542b9c489b054d00d6b72fdddeed5f25474e9",
-      "bytes": 9328,
+      "sha256": "9786c609940f72a503bca529fa5c19f6d60a67ebcb4b655e454638851bcfb01b",
+      "bytes": 43750,
       "origin": "titles"
     },
     {
       "path": "titles/encyclopedia.webp",
-      "sha256": "9abb71a59679e6126a8931aff34b91ee3b3d73a8da7e73ff4015c1851c24cb84",
-      "bytes": 6500,
+      "sha256": "17ec13a796a9714f45d62d8cf7a394277d97ba244555f9b30f3d2e13162f13d3",
+      "bytes": 45574,
       "origin": "titles"
     },
     {
@@ -2271,38 +2271,38 @@
     },
     {
       "path": "titles/first-spark.webp",
-      "sha256": "6269c5f52b5e05c889ed69022dbaabb1d06968634114d5dfd6a170c335e486fd",
-      "bytes": 5960,
+      "sha256": "e383ec92b2c1c69c892c907b932e7bf6aa3b14749ed83c28451e1183939589bb",
+      "bytes": 29298,
       "origin": "titles"
     },
     {
       "path": "titles/flawless-shield.webp",
-      "sha256": "67c9227dfa0a7eb1db2799cfbd798768bbaf8f53fa2d4e869f1ca21655078290",
-      "bytes": 5434,
+      "sha256": "9cc7e2f639521dc4450aed7560b1fa5fe509f79264e4cc09b70249f011ab05ae",
+      "bytes": 31830,
       "origin": "titles"
     },
     {
       "path": "titles/founder-crest.webp",
-      "sha256": "197289ec5996fd912ef8cef88d297e236528a96d9ff27fdbf483a80b5836f002",
-      "bytes": 12238,
+      "sha256": "96768ef0573bbd257c6c352c3c1c8ad3f2f8a447006c74e80bae237f0ce65b8f",
+      "bytes": 45890,
       "origin": "titles"
     },
     {
       "path": "titles/friendly-rival.webp",
-      "sha256": "714bb5b6ff7b4927cd01d7b5c585a9a252d25ab20a2d2bbfb74f7ad93288d885",
-      "bytes": 8380,
+      "sha256": "4b37b84db60c5a67e54dfbb5ff3d71a73e956aea7e88283b45ce4ab2f529d6b0",
+      "bytes": 35358,
       "origin": "titles"
     },
     {
       "path": "titles/giant-slayer.webp",
-      "sha256": "53dad2a2abca0a3efd99975d54400b4b7d9e471952a3f39275696ccff2b87848",
-      "bytes": 6038,
+      "sha256": "301805209645b6635db1d715cbdd8c963f3a46548ede6208babfe22c36e72af9",
+      "bytes": 33250,
       "origin": "titles"
     },
     {
       "path": "titles/grand-champion.webp",
-      "sha256": "bc9ec3bc3c025bf25bb99294fa921a79ec5237ede64bed836ac188ef34a639fa",
-      "bytes": 6794,
+      "sha256": "82860b9d7c769864c4cf176a2d95618cdbe48ec838d98bdae370d7f4d6d8ffa0",
+      "bytes": 35994,
       "origin": "titles"
     },
     {
@@ -2313,20 +2313,20 @@
     },
     {
       "path": "titles/i-know-this.webp",
-      "sha256": "dc17663a61f34f95f75c46db39a2ec225dd6cf2bd44526c8445b247783b45106",
-      "bytes": 5898,
+      "sha256": "1c4922cdaf99e3829af5ab5b9e948aafb3fc07e05da82dae362c67a016ccf6cb",
+      "bytes": 36558,
       "origin": "titles"
     },
     {
       "path": "titles/knowledge-collector.webp",
-      "sha256": "04cb4da0d2db529427d4dcbaa94e438ebbb6cb5b078524e0fdd24fed3c273b47",
-      "bytes": 6868,
+      "sha256": "21aed9a0ffde12d5d80cfea60d21a3cdb9d049aee2bb859d272bf707e355f894",
+      "bytes": 44708,
       "origin": "titles"
     },
     {
       "path": "titles/knowledge-king.webp",
-      "sha256": "89eeac5a794b54c6239c169e5f97cc35ccf644b81fc5948ed07a54c9aacab66a",
-      "bytes": 6794,
+      "sha256": "2fbe04101584fb2bf723ba552f2e42b5c72eb71a2eea5a7c7f435f97f9360b51",
+      "bytes": 44230,
       "origin": "titles"
     },
     {
@@ -2337,14 +2337,14 @@
     },
     {
       "path": "titles/lightning-reflex.webp",
-      "sha256": "bc4422bed08a7a82d60a5dc7c312cd1dbaff792df241fcdf596bbe24f0c9087e",
-      "bytes": 6994,
+      "sha256": "93aed681320550a63702a9c36d129b520e3548336abd3497236b327cb0006f5f",
+      "bytes": 37912,
       "origin": "titles"
     },
     {
       "path": "titles/lucky-clover.webp",
-      "sha256": "9188960ed949a12a4dd87c4542a182dc6e87e51613a9a65d5430f2fee6b2689d",
-      "bytes": 8548,
+      "sha256": "f4b41716f9316be89e77421ea38f132273d94342ea7bee296f59164224f3d80d",
+      "bytes": 33684,
       "origin": "titles"
     },
     {
@@ -2355,44 +2355,44 @@
     },
     {
       "path": "titles/mythic-eclipse.webp",
-      "sha256": "1e4f11841d0d03eca2bc7b044e08ba06ec4f3190e7e586cb46705f69c0a6d930",
-      "bytes": 9254,
+      "sha256": "166d1e2b9cec11785965a27a640f01964cbfc087a401d9b1e5cfdae5adb22c27",
+      "bytes": 40482,
       "origin": "titles"
     },
     {
       "path": "titles/night-owl.webp",
-      "sha256": "4bcd131619f211d7fbbbef1a84ca7304d44ddba01c4a079f4ac0c05593da4e4a",
-      "bytes": 7570,
+      "sha256": "6b28324ad02e647c4512e9658871b6fab6634294985a268bdad8954a50c2f327",
+      "bytes": 38578,
       "origin": "titles"
     },
     {
       "path": "titles/omniscient-challenger.webp",
-      "sha256": "dc6fc6fd485669e388fe9c52e1c70b7cb35771e64e0cbdce18519f55d6c4880c",
-      "bytes": 9032,
+      "sha256": "c9b1e8e912a294a001baff939af53be70600473c7ad3320447969c342049e203",
+      "bytes": 46884,
       "origin": "titles"
     },
     {
       "path": "titles/party-host.webp",
-      "sha256": "77ad53a1067259923242621c69f2c631a67fd954e9155704b785c4f1a0f83474",
-      "bytes": 10028,
+      "sha256": "2faa16507a42f7f6937f3dd3d6aed9743d2319663d4628246c2b56574599955b",
+      "bytes": 30960,
       "origin": "titles"
     },
     {
       "path": "titles/perfect-brain.webp",
-      "sha256": "7b5ff2aa5b52e5dc206a9296d9bf36ec40853c26adb3cc3084e5ab40c7980543",
-      "bytes": 9892,
+      "sha256": "0ef9683333df8c5826bb9ed855da83a9f111af7519acbdf21d6c59ec8d269bbb",
+      "bytes": 33406,
       "origin": "titles"
     },
     {
       "path": "titles/pop-culture-star.webp",
-      "sha256": "7fd1f0044098066970a80626dd0fc860303858e2c010c3dfe8adb8774c3d905b",
-      "bytes": 9186,
+      "sha256": "893c16e83c149278e0a0f4f37d41781fc3d3b1c7d76a8fc4fbdf1842b4422b3e",
+      "bytes": 38034,
       "origin": "titles"
     },
     {
       "path": "titles/quiz-you.webp",
-      "sha256": "b4e42f55ca25060c05fb982ee895642327d321bf9f5ee6f51c1755f8399d37d7",
-      "bytes": 7814,
+      "sha256": "a4e99f09ac253a87bcd029a5bfd4cf8073ee348b1a20d0115729065dce538ad8",
+      "bytes": 38628,
       "origin": "titles"
     },
     {
@@ -2403,8 +2403,8 @@
     },
     {
       "path": "titles/science-atom.webp",
-      "sha256": "75eb147270426d4e43223eae2b40b71a81918272901dbc0d77115bf3d26e0e3c",
-      "bytes": 7136,
+      "sha256": "44d39a31abaca570beb053f3e561fdcb9e58d915b2d5d3a7cd6c85d1c3349bb5",
+      "bytes": 36664,
       "origin": "titles"
     },
     {
@@ -2414,27 +2414,33 @@
       "origin": "titles"
     },
     {
+      "path": "titles/stage-regular.webp",
+      "sha256": "47a0f3669ce17935d7d89b0e5362e416d2b536e0be0552546f7f76dea7449e91",
+      "bytes": 30470,
+      "origin": "titles"
+    },
+    {
       "path": "titles/stage-spotlight.webp",
-      "sha256": "4a7bac832ac47afee063868f8f581ea8f84c90bae635af71c02f267aded7007d",
-      "bytes": 4270,
+      "sha256": "a53650993552a7de861ba557f6cdc3881aec626455380ad1d4399a7b899a2001",
+      "bytes": 40064,
       "origin": "titles"
     },
     {
       "path": "titles/streak-breaker.webp",
-      "sha256": "fc2792d038740acd039a65ee9c431c7ec8f8dad2d3de9d0616de691a3c23e440",
-      "bytes": 6112,
+      "sha256": "625aa1ed1499ce4932588885d124f1430521c75fa4a11bc2685185d12f25d28a",
+      "bytes": 46280,
       "origin": "titles"
     },
     {
       "path": "titles/streak-flame.webp",
-      "sha256": "17624bd9a01463d66a9b0987b937cb4b0e85fa842eb01510cca7e06c2f75cae8",
-      "bytes": 6302,
+      "sha256": "faf19af9fac7a9d8c3489b75424da4f3fb3f19250626707382870d5233f43684",
+      "bytes": 30728,
       "origin": "titles"
     },
     {
       "path": "titles/studied-today.webp",
-      "sha256": "39361bd7ca779e79817ae920d3a9d9dd3fa7c0cac8655542d8886551ecccc3a0",
-      "bytes": 6342,
+      "sha256": "a6f41290cdf3daa3a164bda9b1428ac9ad17d61240eb57f54a7953736a3c25af",
+      "bytes": 43242,
       "origin": "titles"
     },
     {
@@ -2445,15 +2451,21 @@
     },
     {
       "path": "titles/taiwan-foodie.webp",
-      "sha256": "57c09ef8b81c85adcad38f9606ea30f372de2af1d51a1f56a6e2541aee6de3f2",
-      "bytes": 9962,
+      "sha256": "7e53d4d218a2588704fe947435ae93660eac6b4e4a3a68327578833027e7e474",
+      "bytes": 45842,
       "origin": "titles"
     },
     {
       "path": "titles/trivia-compass.webp",
-      "sha256": "e3c5b00e2ec47b90877c99e7497722ecd27b54913c5ed665549b1780961e7c49",
-      "bytes": 8998,
+      "sha256": "e42c6241720f11cedfd34045ca9643021e81c4af7f796c34fe2c53a7f4b57030",
+      "bytes": 42116,
       "origin": "titles"
+    },
+    {
+      "path": "topics/ai-frontier.webp",
+      "sha256": "0cb7ab5423511ba5a722006372c2cef869995431f5900905f252bbcd4642e208",
+      "bytes": 67710,
+      "origin": "topics"
     },
     {
       "path": "topics/animals.webp",
@@ -2492,15 +2504,15 @@
       "origin": "topics"
     },
     {
-      "path": "topics/brands.webp",
-      "sha256": "abdf2a7c64133c9ceee1d9f882b65495b3ae3555fa8969e5f4c0d0e9ddc5a88b",
-      "bytes": 24864,
+      "path": "topics/border-stories.webp",
+      "sha256": "05118e2a74c1bc62701f2089f1e9b619b597611b77d8b70db77a647c6d98fd5c",
+      "bytes": 81914,
       "origin": "topics"
     },
     {
-      "path": "topics/constellation.webp",
-      "sha256": "e03ebe0cd1018012ecebda50729f54510b39973ba86a25926e41d7f6d84e9689",
-      "bytes": 54488,
+      "path": "topics/brands.webp",
+      "sha256": "abdf2a7c64133c9ceee1d9f882b65495b3ae3555fa8969e5f4c0d0e9ddc5a88b",
+      "bytes": 24864,
       "origin": "topics"
     },
     {
@@ -2561,6 +2573,12 @@
       "path": "topics/language.webp",
       "sha256": "2002ddb9faa0563f3487a3d189c7157d1fea11ce1952e15cc47d771701b9f972",
       "bytes": 40078,
+      "origin": "topics"
+    },
+    {
+      "path": "topics/living-planet.webp",
+      "sha256": "b66ff51cac4a34c00e3461430a984f456730891c36336d3cf0f3de1cf52d54a9",
+      "bytes": 41552,
       "origin": "topics"
     },
     {
@@ -2691,8 +2709,8 @@
     },
     {
       "path": "ui/avatar-default.webp",
-      "sha256": "3d1da37e0f3dc67ba617194d6f389977b5e7df52a84f9b56c63c105a4c21609c",
-      "bytes": 49220,
+      "sha256": "e89f65321901190242fb9bbf4236bdf31a88b66ed8d8921104f6858b316089a5",
+      "bytes": 47948,
       "origin": "ui"
     },
     {

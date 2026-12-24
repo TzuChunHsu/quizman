@@ -13,32 +13,9 @@ every control keeps its label, so nothing below is blocking. To add a delivered 
 - Size: icons up to 30 KB, wide art up to 120 KB (compressed again on import).
 - Each file comes with its licence or origin for `docs/ASSET_RIGHTS.md`.
 
-## A. Starter-pack frame (1, first)
+## Open requests
 
-Painted and in the Drive folder with the ten frames of section D; the files still have to be brought over.
-
-The first pack a player sees. Today 「冰晶之翼」 borrows the ice-wing frame `frame-legendary-195`.
-
-- `frame-starter-exclusive`: 1024×1024, transparent, round hole in the exact centre, 716 px across (70%).
-- Gold laurel with paw-shaped ruby at the top, the mascot's red bow tie at the bottom, small sparks. It must read at 56 px.
-- Painted on a transparent background, not cut out of a dark one; nothing touches the edge of the picture.
-
-## B. Topic covers (3)
-
-12 of the 15 arrived in round 7. The other three are painted and in the Drive folder; the app still shows a borrowed
-painting until their files can be brought over: `topic-ai-frontier` AI 前線, `topic-living-planet` 行星脈動 and
-`topic-border-stories` 疆界奇聞.
-
-## C. Title emblems (35 larger)
-
-Round 7 brought `title-early-bird`, `title-mrt-map`, `title-daily-diligent` and seven of the 41 emblems in the larger size.
-The rest are in the Drive folder and still have to be brought over; the 128 px versions stay in the app until then.
-`title-stage-regular` is one of them.
-
-## D. Legendary frames to redraw (10, none on sale)
-
-`frame-legendary-` 154, 165, 177, 181, 182, 184, 186, 194, 196, 197: dark leftovers around lanterns, moon or smoke, or
-decorations cut flat at the edge. 1024×1024, transparent; glow and smoke fade to nothing.
+None. Everything asked for in round 7 has arrived.
 
 ## Not needed
 
@@ -47,7 +24,8 @@ uses.
 
 ## Already delivered
 
-Round 7 (2026-12-23): 12 topic covers, 10 title emblems (three new) and the referral banner.
+Round 7 (2026-12-23): 15 topic covers, 45 title emblems (four new), the referral banner, ten legendary frames and the
+starter-pack frame 「汪掌桂冠」.
 
 Pre-launch pass (2026-12-23): all 200 avatars and 200 frames cut again from the delivered masters (round, centred, no gap);
 28 topic paintings and 41 title emblems from the Drive folder went into the app.
