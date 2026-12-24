@@ -2,9 +2,9 @@
   "$comment": "Last game-database migration known to be applied in each hosted environment. tools/deploy/deploy.mjs refuses to deploy or upload a Worker whose package.json requires a later migration (quizman.requiresGameMigration). Update this file only from the db-migrate workflow's verified output (or the Owner's own SQL-editor check), in a reviewed PR. docs/DEPLOYMENT_GATES.md",
   "environments": {
     "main": {
-      "appliedThrough": "0067",
+      "appliedThrough": "0069",
       "recordedAt": "2026-12-23",
-      "evidence": "Owner-authorized Supabase apply of 0067 after PR #102 was merged. Verified 65 ledger rows, the repo checksum of 0067, forced RLS and SELECT/INSERT for ka_api on content.category_banks. See docs/DEPLOYMENT_GATES.md."
+      "evidence": "Owner ran 0069 in the Supabase SQL editor after PR #108 was merged. Verified 67 ledger rows and the repo checksum of 0069. See docs/DEPLOYMENT_GATES.md."
     },
     "test": {
       "appliedThrough": null,

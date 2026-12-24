@@ -137,6 +137,15 @@ deploy). Applied through the Supabase connector before that code was merged:
 | Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
 | Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
+### Hosted apply record for 0069 (2026-12-23)
+
+The Owner ran it in the Supabase SQL editor after PR #108 was merged, in one transaction that checked the ledger position
+(66 rows through 0068) and wrote its own row. Read back: 67 rows, the repository checksum of 0069
+(`ebbd4ac05f614b50e27195b3da7d5c49023a80137d9f461e7ced392c626a2d4c`), six `cleanup_*` policies on the two ledgers, both
+append-only triggers, `cleanup.purge_ledgers` owned by `ka_cleanup` and executable only by it and `ka_api`. The two
+function bodies equal the repository's apart from Windows line endings from the paste. No ledger row was deleted (4 and 4
+before and after; none is old enough).
+
 ### Hosted apply record for 0068 (2026-12-23)
 
 The Owner approved it together with the merge of PR #105. It ran in one transaction that checked the ledger position (65
