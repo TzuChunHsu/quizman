@@ -23,8 +23,6 @@ for (const n of readdirSync(join(hook, 'src')).sort())
   if (n.endsWith('.js') && !n.endsWith('.test.js')) add(`src/${n}`, join(hook, 'src', n));
 add('src/release.zh-TW.json', join(hook, 'src', 'release.zh-TW.json'));
 add('src/official-topics.zh-TW.json', join(hook, 'src', 'official-topics.zh-TW.json'));
-for (const n of readdirSync(join(hook, 'packs')).sort())
-  if (n.endsWith('.zip.b64')) add(`packs/${n}`, join(hook, 'packs', n));
 add('schema/collections.json', join(schema, 'collections.json'));
 add('schema/dashboards.json', join(schema, 'dashboards.json'));
 add('schema/seed-items.json', join(schema, 'seed-items.json'));

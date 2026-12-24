@@ -49,8 +49,8 @@ opening. They are delivered as CMS import packs, not in git.
 
 Delivered by the Owner for this project (made with Gemini) and bundled with the app: 15 topic covers in
 `apps/mobile/assets/topics/`, 45 title emblems (4 new, 41 redrawn) in `apps/mobile/assets/titles/` and the referral
-painting `apps/mobile/assets/referral/hero.webp`. 11 avatar frames ship with the CMS hook
-(`infra/directus/extensions/ka-publish/packs/frames-round-7.zip.b64`) and are added to the CMS on its first start. 46 of
+painting `apps/mobile/assets/referral/hero.webp`. 11 avatar frames came in
+through the CMS (added on 2026-12-24; their pictures are in the cosmetic bucket, not in this repository). 46 of
 the files were taken from Drive's own preview at 640 or 960 px, with their transparency worked out from two views.
 
 ## Round 8 (2026-12-24)

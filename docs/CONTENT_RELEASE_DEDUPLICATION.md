@@ -39,7 +39,7 @@ Initial publication used 45,162 versus 45,165 trips. Same-manifest retries used 
 ### Deployment and rollback
 
 1. Deploy pointer-aware readers everywhere that reads game membership, apply migration 0039, and test publication, pinned reads and a full restore with a reused bank in an isolated environment.
-2. Confirm rollback uses a pointer-aware build. Then enable `REUSE_CONTENT_BANKS=true` on the publisher when the deployment gates are satisfied. Missing migrations use the full snapshot path. The default is disabled.
+2. Confirm rollback uses a pointer-aware build. Then enable `REUSE_CONTENT_BANKS=true` on the publisher when the deployment gates are satisfied. Missing migrations use the full snapshot path. The code default is disabled; the main environment turns it on (services/api/wrangler.toml, 2026-12-24).
 3. Disable the flag to resume complete membership on new publishes. The active pointer can be rolled back with the existing CAS to a verified release. Keep pointer-aware readers for reused releases and pinned games. Rolling back to an older reader requires validated full membership for every referenced release it can serve.
 
 The first opted-in release registers a complete bank. Earlier releases retain their existing snapshots. Whole-manifest validation and the single publish transaction still limit the maximum practical publication size. Large-bank streaming or staged publishing, partial uploads, hosted restore and activation remain open. There is no automatic content retirement in this migration.
