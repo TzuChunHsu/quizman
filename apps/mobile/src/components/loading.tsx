@@ -7,36 +7,13 @@
  * - Matchmaking Screen displays real elapsed wait time and transparent bot disclosure when applicable.
  * - Transaction Recovery Banner protects against double-charging on client timeout (pending webhook / AdMob SSV).
  */
+import { CutPanel } from './block';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { pickLoadingTrivia } from '../lib/loading-trivia';
 import { computeRealProgress, resolveLoadingTier } from '../lib/loading.logic';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
 import { LoadingView } from './campus';
 import { Button } from './ui';
-
-export function InlineLoading({ label = '載入中…', elapsedMs = 250 }: { label?: string; elapsedMs?: number }) {
-  const styles = useStyles();
-  const palette = usePalette();
-  const tier = resolveLoadingTier(elapsedMs);
-  if (tier === 'IMMEDIATE') return null;
-  return (
-    <View style={styles.inlineRow} accessibilityRole="progressbar" accessibilityLabel={label}>
-      <ActivityIndicator size="small" color={palette.buzzer} />
-      <Text style={styles.inlineText}>{label}</Text>
-    </View>
-  );
-}
-
-export function SkeletonCard({ lines = 3 }: { lines?: number }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.skeletonCard} accessibilityLabel="內容載入中">
-      {Array.from({ length: lines }).map((_, idx) => (
-        <View key={idx} style={[styles.skeletonLine, idx === lines - 1 && styles.skeletonShort]} />
-      ))}
-    </View>
-  );
-}
 
 export function FullScreenLoading({
   title = '準備中…',
@@ -64,9 +41,9 @@ export function FullScreenLoading({
     <View style={styles.centerBox} accessibilityLiveRegion="polite">
       <LoadingView text={title} />
       {triviaSeed !== undefined && elapsedMs >= 1_000 ? (
-        <View style={styles.triviaBox}>
+        <CutPanel cut={14} lip={5} style={styles.triviaBox}>
           <Text style={styles.triviaText}>{pickLoadingTrivia(triviaSeed)}</Text>
-        </View>
+        </CutPanel>
       ) : null}
       {subtitle ? <Text style={styles.body}>{subtitle}</Text> : null}
       {!progress.indeterminate && progress.ratio !== null ? (
@@ -112,83 +89,14 @@ export function GamePrepScreen({
       <Text style={styles.kicker}>{modeLabel}</Text>
       {topicLabel ? <Text style={styles.title}>{topicLabel}</Text> : null}
       {ruleTip ? <Text style={styles.body}>{ruleTip}</Text> : null}
-      <View style={styles.triviaBox}>
+      <CutPanel cut={14} lip={5} style={styles.triviaBox}>
         <Text style={styles.triviaLabel}>冷知識</Text>
         <Text style={styles.triviaText}>{pickLoadingTrivia(triviaSeed)}</Text>
-      </View>
+      </CutPanel>
       <View style={styles.inlineRow}>
         <ActivityIndicator size="small" color={palette.buzzer} />
         <Text style={styles.inlineText}>{statusLabel}</Text>
       </View>
-    </View>
-  );
-}
-
-export function MatchmakingScreen({
-  elapsedSeconds,
-  tierLabel,
-  statusText = '正在尋找實力相近的對手…',
-  botNotice,
-  onCancel,
-}: {
-  elapsedSeconds: number;
-  tierLabel: string;
-  statusText?: string;
-  botNotice?: string | null;
-  onCancel: () => void;
-}) {
-  const styles = useStyles();
-  const palette = usePalette();
-  return (
-    <View style={styles.centerBox} accessibilityLiveRegion="polite">
-      <Text style={styles.kicker}>排位配對・{tierLabel}</Text>
-      <ActivityIndicator size="large" color={palette.buzzer} />
-      <Text style={styles.title}>{statusText}</Text>
-      <Text style={styles.clockText}>已等待 {Math.max(0, Math.floor(elapsedSeconds))} 秒</Text>
-      {botNotice ? <Text style={styles.hint}>{botNotice}</Text> : null}
-      <Button label="取消配對" kind="quiet" compact onPress={onCancel} />
-    </View>
-  );
-}
-
-export function ReconnectingOverlay({ attempt = 1, onCancel }: { attempt?: number; onCancel?: () => void }) {
-  const styles = useStyles();
-  const palette = usePalette();
-  return (
-    <View style={styles.banner} accessibilityLiveRegion="assertive">
-      <ActivityIndicator size="small" color={palette.buzzer} />
-      <Text style={styles.bannerText}>網路不穩，正在重新連線（第 {attempt} 次）…</Text>
-      {onCancel ? <Button label="離開" kind="quiet" compact onPress={onCancel} /> : null}
-    </View>
-  );
-}
-
-export function StateFeedbackCard({
-  kind,
-  title,
-  message,
-  actionLabel,
-  onAction,
-}: {
-  kind: 'ERROR' | 'EMPTY' | 'OFFLINE' | 'MAINTENANCE';
-  title: string;
-  message: string;
-  actionLabel?: string;
-  onAction?: () => void;
-}) {
-  const styles = useStyles();
-  const kickerMap = {
-    ERROR: '發生錯誤',
-    EMPTY: '目前沒有內容',
-    OFFLINE: '離線模式',
-    MAINTENANCE: '系統維護中',
-  } as const;
-  return (
-    <View style={styles.centerBox} accessibilityLiveRegion="polite">
-      <Text style={styles.kicker}>{kickerMap[kind]}</Text>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{message}</Text>
-      {actionLabel && onAction ? <Button label={actionLabel} compact onPress={onAction} /> : null}
     </View>
   );
 }
@@ -201,57 +109,26 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       gap: space.md,
       backgroundColor: palette.floor,
-      borderRadius: radius.tile,
+      borderRadius: radius.md,
     },
-    kicker: { fontSize: font.small, fontWeight: '700', color: palette.buzzer },
+    kicker: { fontSize: font.small, fontFamily: DISPLAY_FONT, color: palette.buzzer },
     title: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
-    body: { fontSize: font.body, color: palette.inkSoft, textAlign: 'center' },
-    hint: { fontSize: font.small, color: palette.inkSoft, textAlign: 'center' },
-    clockText: { fontSize: font.lead, fontWeight: '700', color: palette.ink },
+    body: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.inkSoft, textAlign: 'center' },
+    hint: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.inkSoft, textAlign: 'center' },
     inlineRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-    inlineText: { fontSize: font.small, color: palette.inkSoft },
-    skeletonCard: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      padding: space.lg,
-      gap: space.sm,
-      borderWidth: 1,
-      borderColor: palette.line,
-    },
-    skeletonLine: { height: 14, borderRadius: radius.sm, backgroundColor: palette.line, width: '100%' },
-    skeletonShort: { width: '60%' },
+    inlineText: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.inkSoft },
     progressTrack: {
       width: '100%',
       height: 8,
-      borderRadius: radius.pill,
+      borderRadius: radius.md,
       backgroundColor: palette.line,
       overflow: 'hidden',
     },
     progressFill: { height: '100%', backgroundColor: palette.buzzer },
     recoveryActions: { alignItems: 'center', gap: space.sm, marginTop: space.sm },
     btnRow: { flexDirection: 'row', gap: space.sm },
-    triviaBox: {
-      width: '100%',
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      padding: space.md,
-      borderWidth: 1,
-      borderColor: palette.line,
-      gap: space.xs,
-    },
-    triviaLabel: { fontSize: font.caption, fontWeight: '700', color: palette.buzzer },
-    triviaText: { fontSize: font.small, color: palette.ink },
-    banner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      backgroundColor: palette.plaster,
-      borderWidth: 1,
-      borderColor: palette.line,
-    },
-    bannerText: { flex: 1, fontSize: font.small, color: palette.ink },
+    triviaBox: { width: '100%', padding: space.md, gap: space.xs },
+    triviaLabel: { fontSize: font.caption, fontFamily: DISPLAY_FONT, color: palette.buzzer },
+    triviaText: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.ink },
   }),
 );

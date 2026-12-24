@@ -1,10 +1,12 @@
 /** One achievement badge: the frame of its difficulty, the emblem in its face, and a light across the two highest. */
 import { Image } from 'expo-image';
 import { memo, useEffect, useRef } from 'react';
-import { Animated, Easing, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { BADGE_FRAME, BADGE_SHINE, badgeEmblem } from '../lib/badge-art';
+import { badgeCount } from '../lib/badge.logic';
 import type { AchievementView } from '../lib/record.logic';
 import { DISPLAY_FONT } from '../theme';
+import { LEAN } from './block';
 import { useGameplayReduceMotion } from './play-feedback';
 
 type Rarity = AchievementView['rarity'];
@@ -39,6 +41,8 @@ export const AchievementBadge = memo(function AchievementBadge({
   const face = full * f.size;
   const emblem = face * 0.86;
   const at = { left: (full - face) / 2, top: full * f.y - face / 2 };
+  const count = secret ? null : badgeCount(a.id);
+  const plate = Math.max(13, Math.round(size * 0.25));
   const shine = !locked && (a.rarity === 'epic' || a.rarity === 'legendary');
   return (
     <View style={{ width: size, height: size, opacity: locked ? 0.5 : 1 }} pointerEvents="none">
@@ -79,6 +83,31 @@ export const AchievementBadge = memo(function AchievementBadge({
         />
         {shine ? <Shine size={face} left={at.left} top={at.top} /> : null}
       </View>
+      {count ? (
+        // its number stands over the lower rim, so two badges are never the same
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: -plate * 0.12, alignItems: 'center' }}>
+          <View style={{ height: plate, paddingHorizontal: plate * 0.42, justifyContent: 'center' }}>
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                LEAN,
+                {
+                  borderRadius: plate * 0.2,
+                  backgroundColor: '#FFD24A',
+                  borderBottomWidth: 2,
+                  borderBottomColor: '#9C5600',
+                },
+              ]}
+            />
+            <Text
+              allowFontScaling={false}
+              style={{ color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: plate * 0.7, lineHeight: plate * 0.95 }}
+            >
+              {count}
+            </Text>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 });

@@ -1,29 +1,18 @@
 /**
- * A player's name tag with their own remaining seconds on it (極限攻防 and 逛三園). The nameplate, frame and title are
- * the ones the player wears; the seconds stay readable on any of them because they sit on their own dark plaque.
+ * A player with their own remaining seconds (極限攻防 and 逛三園). Two players stand straight on the red and blue band,
+ * each over a bar that runs out with their clock; a room of three and more gets one leaning plate per seat.
  */
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
+import { nameFont } from '../lib/stage-fit.logic';
 import { DISPLAY_FONT } from '../theme';
-import { PlateFill } from './cosmetics';
+import { LEAN, LeanBar, LeanTag } from './block';
+import { hasNameplate, PlateFill } from './cosmetics';
 import { PlayerFace, SIDE, TitleChip, type BannerSide } from './player-card';
 import { Pop } from './play-feedback';
 
-export function ClockTag({
-  name,
-  outfit,
-  side,
-  colour,
-  ms,
-  on,
-  out,
-  compact,
-  label,
-  status,
-  urgentAt = 10,
-  children,
-}: {
+interface Props {
   name: string;
   outfit?: EquipmentArt;
   side: BannerSide;
@@ -31,137 +20,117 @@ export function ClockTag({
   colour?: { back: string; edge: string };
   /** time left on this player's own clock */
   ms: number;
+  /** the whole clock, for the bar */
+  fullMs: number;
   /** their clock is running */
   on: boolean;
   /** out of the game: the word replaces the seconds */
   out?: string | null;
   compact?: boolean;
   label: string;
-  /** a word on the tag's edge while their clock runs */
+  /** a word beside the seconds while their clock runs */
   status?: string;
-  /** seconds left when the plaque turns red */
+  /** seconds left when the clock turns red */
   urgentAt?: number;
   /** round pips and the like, beside the seconds */
   children?: ReactNode;
-}) {
-  const tone = colour ?? SIDE[side];
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  const urgent = on && seconds <= urgentAt;
-  const height = compact ? 58 : 106;
-  return (
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <View
-        style={[
-          s.tag,
-          { minHeight: height, backgroundColor: tone.back, borderColor: tone.edge },
-          on && s.on,
-          !!colour && { paddingLeft: 15 },
-          urgent && s.urgent,
-          out ? { opacity: 0.5 } : null,
-        ]}
-        accessible
-        accessibilityLabel={label}
-      >
-        <PlateFill outfit={outfit} height={height} shade={on ? 0.24 : 0.44} mirror={side === 'blue'} />
-        {colour ? <View style={[s.band, { backgroundColor: colour.edge }]} /> : null}
-        <View style={[s.row, side === 'blue' && { flexDirection: 'row-reverse' }]}>
-          <PlayerFace outfit={outfit} size={compact ? 34 : 46} />
-          <View style={[s.copy, side === 'blue' && { alignItems: 'flex-end' }]}>
-            <Text style={[s.name, compact && s.nameCompact]} numberOfLines={compact ? 2 : 1}>
-              {name}
-            </Text>
-            {compact ? null : <TitleChip outfit={outfit} small />}
-          </View>
-          {compact ? <Seconds seconds={seconds} urgent={urgent} on={on} out={out} compact /> : null}
-        </View>
-        {compact ? null : (
-          <View style={[s.bottom, side === 'blue' && { flexDirection: 'row-reverse' }]}>
-            <Seconds seconds={seconds} urgent={urgent} on={on} out={out} />
-            {children}
-          </View>
-        )}
+}
+
+export function ClockTag(p: Props) {
+  const seconds = Math.max(0, Math.ceil(p.ms / 1000));
+  const urgent = p.on && seconds <= (p.urgentAt ?? 10);
+  const tint = p.out ? '#FFFFFF' : urgent ? '#FFB4A8' : p.on ? '#FFE27A' : '#FFFFFF';
+  if (p.compact) {
+    const tone = p.colour ?? SIDE[p.side];
+    return (
+      <View style={[s.plate, !!p.out && { opacity: 0.55 }]} accessible accessibilityLabel={p.label}>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            LEAN,
+            s.plateFace,
+            { backgroundColor: tone.back, borderBottomColor: tone.edge },
+            p.on && s.plateOn,
+          ]}
+        />
+        <PlayerFace outfit={p.outfit} size={36} />
+        <Text style={[s.plateName, nameFont(p.name, 16)]} numberOfLines={2}>
+          {p.name}
+        </Text>
+        <Pop event={urgent ? seconds : undefined}>
+          <Text allowFontScaling={false} style={[p.out ? s.outWord : s.plateSeconds, { color: tint }]}>
+            {p.out ?? seconds}
+          </Text>
+        </Pop>
       </View>
-      {on && status && !compact ? <Text style={[s.flag, urgent && s.flagUrgent]}>{status}</Text> : null}
+    );
+  }
+  const right = p.side === 'blue';
+  const plated = hasNameplate(p.outfit?.nameplate?.art, p.outfit?.cdn, p.outfit?.nameplate?.assetId);
+  return (
+    <View style={[s.side, !!p.out && { opacity: 0.6 }]} accessible accessibilityLabel={p.label}>
+      <View style={[s.who, right && { flexDirection: 'row-reverse' }]}>
+        {plated ? (
+          <View style={s.nameplate}>
+            <PlateFill outfit={p.outfit} height={58} shade={0.3} mirror={right} />
+          </View>
+        ) : null}
+        <PlayerFace outfit={p.outfit} size={50} />
+        <View style={[s.copy, right && { alignItems: 'flex-end' }]}>
+          <Text
+            allowFontScaling={false}
+            style={[s.name, nameFont(p.name, 16), right && { textAlign: 'right' }]}
+            numberOfLines={2}
+          >
+            {p.name}
+          </Text>
+          <TitleChip outfit={p.outfit} small align={right ? 'flex-end' : 'flex-start'} />
+        </View>
+      </View>
+      <View style={[s.line, right && { flexDirection: 'row-reverse' }]}>
+        <Pop event={urgent ? seconds : undefined}>
+          <Text allowFontScaling={false} style={[p.out ? s.outBig : s.seconds, { color: tint }]}>
+            {p.out ?? seconds}
+            {p.out ? null : <Text style={s.unit}> 秒</Text>}
+          </Text>
+        </Pop>
+        <View style={[s.beside, right && { alignItems: 'flex-start' }]}>
+          {p.on && p.status ? <LeanTag text={p.status} tone={urgent ? 'red' : 'gold'} size={14} /> : null}
+          {p.children}
+        </View>
+      </View>
+      <LeanBar
+        fraction={p.out ? 0 : p.ms / Math.max(1, p.fullMs)}
+        tone={urgent ? 'red' : 'gold'}
+        height={14}
+        label=""
+        style={[right && { transform: [{ scaleX: -1 }] }, !p.on && { opacity: 0.6 }]}
+      />
     </View>
   );
 }
 
-function Seconds({
-  seconds,
-  urgent,
-  on,
-  out,
-  compact,
-}: {
-  seconds: number;
-  urgent: boolean;
-  on: boolean;
-  out?: string | null;
-  compact?: boolean;
-}) {
-  return (
-    <Pop event={urgent ? seconds : undefined}>
-      <View style={[s.plaque, urgent && { backgroundColor: '#C8371F' }]}>
-        <Text
-          style={[s.seconds, compact && (out ? s.outWord : s.secondsCompact), on && !urgent && { color: '#FFD75A' }]}
-          allowFontScaling={false}
-        >
-          {out ?? seconds}
-        </Text>
-        {out || compact ? null : <Text style={s.unit}>秒</Text>}
-      </View>
-    </Pop>
-  );
-}
+const shadow = {
+  textShadowColor: 'rgba(8, 12, 40, 0.75)',
+  textShadowRadius: 3,
+  textShadowOffset: { width: 0, height: 1 },
+} as const;
 
 const s = StyleSheet.create({
-  tag: { borderRadius: 18, borderWidth: 2, overflow: 'hidden', padding: 8, justifyContent: 'space-between', gap: 5 },
-  on: { borderColor: '#FFD36B', borderWidth: 3, padding: 7 },
-  urgent: { borderColor: '#FF7A5C' },
-  // stays visible over any nameplate
-  band: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 9 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  copy: { flex: 1, minWidth: 0, gap: 2 },
-  name: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 14,
-    maxWidth: '100%',
-    textShadowColor: '#000000AA',
-    textShadowRadius: 3,
-  },
-  nameCompact: { fontSize: 13, lineHeight: 16 },
-  secondsCompact: { fontSize: 20, lineHeight: 26 },
-  outWord: { fontSize: 13, lineHeight: 24 },
-  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  plaque: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 3,
-    paddingHorizontal: 9,
-    borderRadius: 11,
-    backgroundColor: '#0A1428E0',
-  },
-  seconds: {
-    color: '#FFFFFF',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 27,
-    lineHeight: 34,
-    fontVariant: ['tabular-nums'],
-  },
-  unit: { color: '#E3ECFA', fontWeight: '800', fontSize: 12 },
-  flag: {
-    position: 'absolute',
-    top: -9,
-    alignSelf: 'center',
-    color: '#4A2300',
-    backgroundColor: '#FFD36B',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 12,
-    lineHeight: 17,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  flagUrgent: { backgroundColor: '#FF7A5C', color: '#3A0C02' },
+  side: { flex: 1, minWidth: 0, gap: 2 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 58 },
+  nameplate: { position: 'absolute', left: -5, right: -5, top: 0, bottom: 0, borderRadius: 6, overflow: 'hidden' },
+  copy: { flex: 1, minWidth: 0, gap: 1 },
+  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 20, maxWidth: '100%', ...shadow },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 48 },
+  beside: { alignItems: 'flex-end', gap: 4 },
+  seconds: { fontFamily: DISPLAY_FONT, fontSize: 40, lineHeight: 48, fontVariant: ['tabular-nums'], ...shadow },
+  unit: { fontFamily: DISPLAY_FONT, fontSize: 16, color: '#FFFFFF' },
+  outBig: { fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 48, ...shadow },
+  plate: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 11, paddingRight: 12 },
+  plateFace: { borderRadius: 7, borderBottomWidth: 4 },
+  plateOn: { borderWidth: 3, borderColor: '#FFE27A', borderBottomWidth: 4, borderBottomColor: '#FFE27A' },
+  plateName: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 18 },
+  plateSeconds: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 30, fontVariant: ['tabular-nums'] },
+  outWord: { fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 20 },
 });

@@ -5,17 +5,21 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { serverClock } from '../lib/api';
-import { RESULT_BANNER, VS_STAGE } from '../lib/battle-art';
+import { CLASH_TALL, RESULT_BANNER } from '../lib/battle-art';
 import { RESULT_VERDICT, type ResultOutcome } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { cue } from '../lib/feedback';
 import { rankName } from '../lib/ranked-result.logic';
-import { DISPLAY_FONT, font } from '../theme';
+import { nameFont } from '../lib/stage-fit.logic';
+import { DISPLAY_FONT } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
+import { LeanTag } from './block';
 import { useEquippedScene } from './cosmetic-scenes';
 import { GOLD, Pop } from './play-feedback';
-import { bestRank, PlayerBanner, usePlayer } from './player-card';
+import { PlateFill } from './cosmetics';
+import { bestRank, PlayerFace, TitleChip, usePlayer } from './player-card';
 import { RankPlaceBadge } from './rating-change';
 
 export interface IntroPlayer {
@@ -25,7 +29,7 @@ export interface IntroPlayer {
 }
 
 /**
- * The VS screen: the rival's card drops in from the right, mine from the left, and VS slams between them. Each card
+ * The VS screen: the rival slides in from the right, I from the left, and VS slams between them. Each card
  * shows what the player chose to be seen with (nameplate, title), their level, rank and season record. It fills the
  * server's hold before question 1 (5 s in ranked), so it never takes answer time; `startsAt` drives the count.
  */
@@ -45,6 +49,7 @@ export function MatchIntro({
 }) {
   const motion = useArenaMotion();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const banner = useEquippedScene('vs_banner');
   const [end] = useState(() => startsAt ?? serverClock.now() + 3000);
   const enter = useRef(new Animated.Value(0)).current;
@@ -67,57 +72,106 @@ export function MatchIntro({
   });
   return (
     <View style={styles.intro} accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}>
-      <Text style={styles.caption}>{caption}</Text>
-      <Animated.View style={from(1)}>
-        <Fighter player={rival} side="blue" mode={mode} />
-      </Animated.View>
-      <View style={styles.clash}>
-        <Image
-          source={banner ? { uri: banner, cacheKey: banner } : VS_STAGE}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          accessible={false}
-        />
-        <Animated.Text
-          style={[
-            styles.vs,
-            {
-              opacity: slam,
-              transform: [
-                { scale: slam.interpolate({ inputRange: [0, 1], outputRange: [3, 1] }) },
-                { rotate: '-8deg' },
-              ],
-            },
-          ]}
-        >
-          VS
-        </Animated.Text>
+      <Image source={CLASH_TALL} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
+      <View style={[styles.caption, { marginTop: insets.top + 12 }]}>
+        <LeanTag text={caption} size={20} style={{ alignSelf: 'center' }} />
       </View>
-      <Animated.View style={from(-1)}>
-        <Fighter player={me} side="red" mode={mode} />
+      <View style={styles.halves}>
+        <Animated.View style={[styles.half, from(-1)]}>
+          <Fighter player={me} face={!banner} />
+        </Animated.View>
+        <Animated.View style={[styles.half, from(1)]}>
+          <Fighter player={rival} face={!banner} mirror />
+        </Animated.View>
+      </View>
+      <Animated.View
+        style={{
+          opacity: slam,
+          transform: [{ scale: slam.interpolate({ inputRange: [0, 1], outputRange: [banner ? 1.3 : 3, 1] }) }],
+        }}
+      >
+        {banner ? (
+          <VersusStrip uri={banner} width={width} left={me.outfit} right={rival.outfit} />
+        ) : (
+          <Text allowFontScaling={false} style={styles.vs}>
+            VS
+          </Text>
+        )}
       </Animated.View>
-      <IntroCount end={end} motion={motion} />
+      <View style={[styles.halves, styles.ranks]}>
+        <Record player={me} mode={mode} />
+        <Record player={rival} mode={mode} />
+      </View>
+      <View style={[styles.foot, { paddingBottom: insets.bottom + 8 }]}>
+        <IntroCount end={end} motion={motion} />
+      </View>
     </View>
   );
 }
 
-function Fighter({ player, side, mode }: { player: IntroPlayer; side: 'red' | 'blue'; mode?: string }) {
+/** A VS banner across the page (2.5:1): both players stand in the two rings that every banner leaves free. */
+export function VersusStrip({
+  uri,
+  width,
+  left,
+  right,
+}: {
+  uri: string;
+  width: number;
+  left?: EquipmentArt;
+  right?: EquipmentArt;
+}) {
+  const height = width / 2.5;
+  const face = height * 0.6;
+  const at = (x: number) =>
+    ({ position: 'absolute', left: width * x - face / 2, top: height * 0.5 - face / 2 }) as const;
+  return (
+    <View style={{ width, height }}>
+      <Image
+        source={{ uri, cacheKey: uri }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        accessible={false}
+      />
+      <View style={at(0.2)}>
+        <PlayerFace outfit={left} size={face} />
+      </View>
+      <View style={at(0.8)}>
+        <PlayerFace outfit={right} size={face} />
+      </View>
+    </View>
+  );
+}
+
+/** One half of the page: who they are, large. With a banner their picture stands on the banner instead. */
+function Fighter({ player, face, mirror }: { player: IntroPlayer; face: boolean; mirror?: boolean }) {
+  const card = usePlayer(player.userId).data;
+  return (
+    <View style={styles.fighter}>
+      {face ? <PlayerFace outfit={player.outfit} size={124} /> : null}
+      <View style={styles.who}>
+        <PlateFill outfit={player.outfit} height={86} shade={0.3} mirror={mirror} />
+        <Text allowFontScaling={false} style={[styles.name, nameFont(player.nickname, 25)]} numberOfLines={2}>
+          {player.nickname}
+        </Text>
+        <TitleChip outfit={player.outfit} align="center" />
+        {card ? <Text style={styles.level}>等級 {card.level}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+/** This season's rank and record under each half. */
+function Record({ player, mode }: { player: IntroPlayer; mode?: string }) {
   const card = usePlayer(player.userId).data;
   const rank = bestRank(card, mode);
   return (
-    <View style={{ gap: 6 }}>
-      <PlayerBanner
-        nickname={player.nickname}
-        outfit={player.outfit}
-        level={card?.level}
-        side={side}
-        style={{ minHeight: 100 }}
-        right={rank ? <RankPlaceBadge tier={rank.tier} division={rank.division} size={74} /> : null}
-      />
+    <View style={styles.rank}>
+      {rank ? <RankPlaceBadge tier={rank.tier} division={rank.division} size={96} /> : null}
       <Text style={styles.record}>
         {rank
-          ? `${rankName(rank.tier, rank.division)}　${rank.rating} 分　${rank.wins} 勝 ${rank.losses} 敗`
+          ? `${rankName(rank.tier, rank.division)}　${rank.rating} 分\n${rank.wins} 勝 ${rank.losses} 敗`
           : card
             ? '本季首戰'
             : ' '}
@@ -244,32 +298,46 @@ export function Ribbon({ text, outcome }: { text: string; outcome: ResultOutcome
 /** where the lettering goes on the ribbon art, as shares of its box */
 const RIBBON = { aspect: 270 / 720, centre: 0.55, text: 0.115 };
 
+const edge = {
+  textShadowColor: 'rgba(8, 12, 40, 0.75)',
+  textShadowRadius: 3,
+  textShadowOffset: { width: 0, height: 2 },
+} as const;
 const styles = StyleSheet.create({
-  intro: { flex: 1, justifyContent: 'center', gap: 10, paddingVertical: 8 },
-  caption: {
-    color: GOLD,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.title,
-    alignSelf: 'center',
-    backgroundColor: '#0C1422CC',
-    paddingHorizontal: 18,
-    paddingVertical: 5,
-    borderRadius: 14,
+  intro: { flex: 1, overflow: 'hidden', backgroundColor: '#0B1B5E' },
+  caption: { alignItems: 'center' },
+  halves: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  half: { flex: 1, paddingHorizontal: 12 },
+  fighter: { alignItems: 'center', gap: 12 },
+  ranks: { alignItems: 'flex-start', paddingTop: 10 },
+  who: {
+    alignSelf: 'stretch',
+    minHeight: 86,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 6,
+    borderRadius: 8,
     overflow: 'hidden',
+    paddingHorizontal: 6,
   },
-  clash: { height: 128, marginHorizontal: -16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 32, textAlign: 'center', ...edge },
+  level: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, ...edge },
+  rank: { flex: 1, alignItems: 'center', gap: 4 },
   vs: {
+    textAlign: 'center',
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
-    fontSize: 84,
-    lineHeight: 100,
-    textShadowColor: '#D93A25',
-    textShadowRadius: 18,
-    textShadowOffset: { width: 0, height: 4 },
+    fontSize: 96,
+    lineHeight: 116,
+    textShadowColor: '#0B1B5E',
+    textShadowRadius: 2,
+    textShadowOffset: { width: 0, height: 6 },
   },
-  record: { color: '#E8ECF5', fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
-  countSlot: { minHeight: 82, alignItems: 'center', justifyContent: 'center' },
-  count: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 60, fontVariant: ['tabular-nums'] },
+  record: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center', ...edge },
+  foot: { backgroundColor: '#0B1B5E', borderTopWidth: 5, borderTopColor: '#7F4905' },
+  countSlot: { minHeight: 76, alignItems: 'center', justifyContent: 'center' },
+  count: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: 52, lineHeight: 64, fontVariant: ['tabular-nums'] },
   resultWrap: { alignItems: 'center' },
   result: { width: '94%', aspectRatio: 720 / 270, alignSelf: 'center' },
   verdictRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center' },

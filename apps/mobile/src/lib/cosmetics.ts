@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useEffect, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo } from 'react';
 import { useSession } from '../state/session';
 import { api } from './api';
 import {
@@ -22,7 +22,11 @@ export function usePrefetchSettings() {
   return { prefetchArt, lowDataMode };
 }
 
+/** What to draw instead of the worn outfit: a look being tried on in a preview (item-scene.tsx). */
+export const OutfitPreview = createContext<EquipmentArt | null>(null);
+
 export function useCosmeticEquipment() {
+  const preview = useContext(OutfitPreview);
   const userId = useSession((s) => s.me?.userId);
   const settings = usePrefetchSettings();
   const q = useQuery({
@@ -37,7 +41,7 @@ export function useCosmeticEquipment() {
     if (!urls || !mayPrefetch({ serverAllows: true, ...settings })) return;
     void Image.prefetch(urls.split(' '), { cachePolicy: 'disk' }).catch(() => undefined);
   }, [urls, settings.prefetchArt, settings.lowDataMode]);
-  return q;
+  return preview ? { ...q, data: preview } : q;
 }
 
 /**

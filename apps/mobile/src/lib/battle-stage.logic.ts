@@ -20,8 +20,3 @@ export function resultOutcome(completed: boolean, tied: boolean, myRank: number 
   if (tied) return 'draw';
   return myRank === 1 ? 'win' : 'lose';
 }
-
-/** Whole seconds left in a countdown that started at `startedAt` (never below 1 while it runs). */
-export function countdownLeft(startedAt: number, now: number, totalMs: number): number {
-  return Math.max(1, Math.ceil((totalMs - Math.max(0, now - startedAt)) / 1000));
-}

@@ -10,7 +10,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
-import { ARENA_MAIN } from '../lib/battle-art';
+import { ARENA } from '../lib/battle-art';
 import { cue } from '../lib/feedback';
 import {
   recapInvite,
@@ -20,8 +20,11 @@ import {
   type ReviewQuestion,
   type RunReviewQuestion,
 } from '../lib/match-recap.logic';
+import { textEm } from '../lib/stage-fit.logic';
+import { GOLD_LIP } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
-import { GradeMark } from './icons';
+import { CutPanel, LEAN, LeanChip } from './block';
+import { GradeMark, Icon } from './icons';
 import { ReportSheet, type ReportTarget } from './QuestionReport';
 import { QuestionPicture } from './question-picture';
 import { Button, CloseButton } from './ui';
@@ -119,22 +122,21 @@ export function RecapEntry({
   if (!pages.length) return null;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`復盤，${recapInvite(mine)}`}
+      <CutPanel
+        label={`復盤，${recapInvite(mine)}`}
         onPress={() => {
           cue('ui_tap');
           setOpen(true);
         }}
-        style={({ pressed }) => [s.entry, pressed && { opacity: 0.85 }]}
+        style={s.entry}
       >
         <Image source={RECAP_CORGI} style={s.entryArt} contentFit="contain" accessible={false} />
         <View style={{ flex: 1 }}>
           <Text style={s.entryTitle}>復盤</Text>
           <Text style={s.entryNote}>{recapInvite(mine)}</Text>
         </View>
-        <Text style={s.entryGo}>打開</Text>
-      </Pressable>
+        <Icon name="chevron" size={26} color="#FFE27A" />
+      </CutPanel>
       {open && contextId ? (
         <RecapDeck
           pages={pages}
@@ -184,8 +186,7 @@ export function RecapDeck({
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <View style={[s.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
-        <Image source={ARENA_MAIN} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(9, 15, 29, 0.66)' }]} />
+        <Image source={ARENA} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
         <View style={[s.head, { width }]}>
           <View style={{ flex: 1 }}>
             <Text style={s.title} accessibilityRole="header">
@@ -200,18 +201,15 @@ export function RecapDeck({
             )}
           </View>
           {missed.length && missed.length < all.length ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: onlyMissed }}
+            <LeanChip
+              label="只看答錯"
+              selected={onlyMissed}
               onPress={() => {
                 setOnlyMissed(!onlyMissed);
                 setAt(0);
                 deck.current?.scrollTo({ x: 0, animated: false });
               }}
-              style={[s.only, onlyMissed && s.onlyOn]}
-            >
-              <Text style={[s.onlyText, onlyMissed && { color: '#3E2100' }]}>只看答錯</Text>
-            </Pressable>
+            />
           ) : null}
           <CloseButton label="關閉復盤" onPress={onClose} />
         </View>
@@ -224,8 +222,18 @@ export function RecapDeck({
                 accessibilityState={{ selected: i === at }}
                 accessibilityLabel={`第 ${p.questionIndex + 1} 題${p.mine === null ? '' : p.mine ? '，答對' : '，答錯'}`}
                 onPress={() => go(i)}
-                style={[s.dot, p.mine === true && s.dotRight, p.mine === false && s.dotWrong, i === at && s.dotOn]}
+                style={s.dot}
               >
+                <View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    LEAN,
+                    s.dotFace,
+                    p.mine === true && s.dotRight,
+                    p.mine === false && s.dotWrong,
+                    i === at && s.dotOn,
+                  ]}
+                />
                 <Text allowFontScaling={false} style={s.dotText}>
                   {p.questionIndex + 1}
                 </Text>
@@ -244,7 +252,7 @@ export function RecapDeck({
           style={{ width, flex: 1 }}
         >
           {pages.map((p, i) => (
-            <View key={p.questionIndex} style={{ width, paddingHorizontal: 14 }}>
+            <View key={p.questionIndex} style={{ width }}>
               {Math.abs(i - at) <= 1 ? (
                 <RecapCard
                   page={p}
@@ -295,7 +303,11 @@ function RecapCard({
 }) {
   const given = p.picked ?? (p.blank ? '沒有作答' : null);
   // short answers sit side by side, so the explanation starts higher up
-  const beside = !!given && Array.from(p.answer).length <= 6 && Array.from(given).length <= 6;
+  const longest = Math.max(textEm(p.answer), given ? textEm(given) : 0);
+  const beside = !!given && longest <= 6;
+  // half a screen, less the mark and the edges: a six-character answer still stays on one line
+  const half = (useWindowDimensions().width - 5) / 2 - 62;
+  const answerSize = beside ? Math.min(23, Math.floor(half / Math.max(1, longest))) : 23;
   return (
     <ScrollView contentContainerStyle={s.card} showsVerticalScrollIndicator={false}>
       <View style={s.board}>
@@ -307,19 +319,19 @@ function RecapCard({
       </View>
 
       <View style={[s.plates, beside && { flexDirection: 'row' }]}>
-        <View style={[s.answer, s.answerRight, beside && { flex: 1 }]}>
+        <View style={[s.answer, s.answerRight, beside && s.answerHalf]}>
           <GradeMark ok size={28} />
           <View style={{ flex: 1 }}>
             <Text style={s.answerLabel}>正解</Text>
-            <Text style={s.answerText}>{p.answer}</Text>
+            <Text style={[s.answerText, { fontSize: answerSize }]}>{p.answer}</Text>
           </View>
         </View>
         {given ? (
-          <View style={[s.answer, s.answerWrong, beside && { flex: 1 }]}>
+          <View style={[s.answer, s.answerWrong, beside && s.answerHalf]}>
             <GradeMark ok={false} size={28} />
             <View style={{ flex: 1 }}>
               <Text style={s.answerLabel}>你的答案</Text>
-              <Text style={s.answerText}>{given}</Text>
+              <Text style={[s.answerText, { fontSize: answerSize }]}>{given}</Text>
             </View>
           </View>
         ) : null}
@@ -363,118 +375,82 @@ function RecapCard({
 }
 
 const s = StyleSheet.create({
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 78,
-    paddingRight: 14,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#E7D3A4',
-    backgroundColor: '#FFF4D9',
-    overflow: 'hidden',
-  },
-  entryArt: { width: 84, height: 74, alignSelf: 'flex-end', marginLeft: 6 },
-  entryTitle: { color: '#3A2712', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 30 },
-  entryNote: { color: '#6A5232', fontSize: 14, fontWeight: '800' },
-  entryGo: {
-    color: '#FFFFFF',
-    backgroundColor: '#B8573F',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 16,
-    lineHeight: 34,
-    paddingHorizontal: 15,
-    borderRadius: 17,
-    overflow: 'hidden',
-  },
-  page: { flex: 1, alignItems: 'center', gap: 10, backgroundColor: '#0B1222' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  entryArt: { width: 88, height: 76 },
+  entryTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 32 },
+  entryNote: { color: '#DCE6FF', fontSize: 16, lineHeight: 22, fontFamily: DISPLAY_FONT },
+  page: { flex: 1, alignItems: 'center', gap: 10, backgroundColor: '#0B1B5E' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 36 },
-  sub: { color: '#D5E0F2', fontSize: 14, fontWeight: '700' },
-  only: {
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#8FB6F0',
-    backgroundColor: '#1B2D4E',
-  },
-  onlyOn: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
-  onlyText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15 },
-  strip: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 44 },
-  dot: {
-    width: 29,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#31548F',
-  },
-  dotRight: { backgroundColor: '#1E8A4C' },
-  dotWrong: { backgroundColor: '#B7331F' },
-  dotOn: { height: 42, borderWidth: 2.5, borderColor: '#FFD36B' },
+  sub: { color: '#DCE6FF', fontSize: 17, fontFamily: DISPLAY_FONT },
+  strip: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 48 },
+  dot: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  dotFace: { borderRadius: 5, backgroundColor: '#2C5CD0' },
+  dotRight: { backgroundColor: '#15894C' },
+  dotWrong: { backgroundColor: '#CB2238' },
+  dotOn: { borderWidth: 3, borderColor: '#FFE27A' },
   dotText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15 },
-  card: { gap: 10, paddingBottom: 12 },
-  board: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#4A6EB0',
-    backgroundColor: '#14294F',
-  },
-  corner: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderBottomRightRadius: 14,
-    backgroundColor: '#3D5C96',
-  },
-  cornerText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
+  card: { gap: 0, paddingBottom: 12 },
+  board: { borderBottomWidth: 5, borderBottomColor: GOLD_LIP },
+  corner: { paddingHorizontal: 18, paddingTop: 6 },
+  cornerText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 24 },
   prompt: {
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
-    fontSize: 19,
-    lineHeight: 27,
+    fontSize: 21,
+    lineHeight: 30,
     textAlign: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 18,
     paddingVertical: 10,
   },
-  promptAlone: { fontSize: 22, lineHeight: 31, paddingTop: 38, paddingBottom: 20 },
+  promptAlone: { fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 36, paddingTop: 8, paddingBottom: 18 },
   answer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 18,
-    borderWidth: 2,
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: 6,
   },
-  answerRight: { backgroundColor: '#1C6B40', borderColor: '#7BE6A8' },
-  answerWrong: { backgroundColor: '#7E2C1E', borderColor: '#E88570' },
-  answerLabel: { color: '#FFFFFFC8', fontSize: 13, fontWeight: '800' },
-  answerText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
-  plates: { gap: 9 },
-  both: { position: 'absolute', left: 6, right: 166, top: 26, color: '#D5E0F2', fontSize: 15, fontWeight: '800' },
-  paperWrap: { paddingTop: 62 },
+  answerHalf: { flex: 1, gap: 8, paddingHorizontal: 12 },
+  answerRight: {
+    backgroundColor: '#0F7A44',
+    backgroundImage: 'linear-gradient(180deg, #22A35F, #0F7A44)',
+    borderBottomColor: '#07482A',
+  },
+  answerWrong: {
+    backgroundColor: '#CB2238',
+    backgroundImage: 'linear-gradient(180deg, #F0505C, #CB2238)',
+    borderBottomColor: '#7A0E20',
+  },
+  answerLabel: { color: '#FFFFFF', fontSize: 14, fontFamily: DISPLAY_FONT },
+  answerText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 31 },
+  plates: { gap: 5 },
+  both: {
+    position: 'absolute',
+    left: 20,
+    right: 176,
+    top: 24,
+    color: '#DCE6FF',
+    fontSize: 15,
+    fontFamily: DISPLAY_FONT,
+  },
+  paperWrap: { paddingTop: 62, paddingHorizontal: 14 },
   peek: { position: 'absolute', right: 62, top: 0, width: 96, height: 84 },
   paper: { minHeight: 230, paddingHorizontal: 40, paddingTop: 48, paddingBottom: 52, gap: 8 },
-  paperTitle: { color: '#B8573F', fontFamily: DISPLAY_FONT, fontSize: 20 },
-  paperText: { color: '#33281A', fontSize: 17, lineHeight: 28 },
-  source: { color: '#7A6A52', fontSize: 13, lineHeight: 19 },
+  paperTitle: { color: '#C4243A', fontFamily: DISPLAY_FONT, fontSize: 20 },
+  paperText: { fontFamily: DISPLAY_FONT, color: '#33281A', fontSize: 17, lineHeight: 28 },
+  source: { fontFamily: DISPLAY_FONT, color: '#7A6A52', fontSize: 13, lineHeight: 19 },
   report: {
     alignSelf: 'flex-start',
     minHeight: 38,
     justifyContent: 'center',
     paddingHorizontal: 14,
     marginTop: 4,
-    borderRadius: 19,
+    borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#B8573F',
+    borderColor: '#C4243A',
   },
-  reportText: { color: '#9C3F29', fontWeight: '800', fontSize: 14 },
+  reportText: { color: '#9C3F29', fontFamily: DISPLAY_FONT, fontSize: 14 },
   foot: { flexDirection: 'row', gap: 10, paddingHorizontal: 14 },
 });

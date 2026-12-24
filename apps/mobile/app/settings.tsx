@@ -1,3 +1,4 @@
+import { CutPanel, LeanTabs } from '../src/components/block';
 import { GameSwitch } from '../src/components/game-switch';
 import { useLocalSearchParams } from 'expo-router';
 import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
@@ -8,13 +9,11 @@ import { hasAdConfig, privacyOptions } from '../src/lib/rewarded';
  * live here, not on the profile.
  */
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { StageMark } from '../src/components/StageMark';
-import { Icon, type IconName } from '../src/components/icons';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
@@ -39,15 +38,15 @@ import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 const GROUPS = visibleSettingGroups();
 const CHANNELS = [
-  { id: 'sound', title: '音訊', icon: 'bell' },
-  { id: 'display', title: '畫面', icon: 'image' },
-  { id: 'account', title: '帳號', icon: 'idcard' },
-  { id: 'privacy', title: '隱私', icon: 'lock' },
-] as const satisfies ReadonlyArray<{ id: string; title: string; icon: IconName }>;
+  { id: 'sound', title: '音訊' },
+  { id: 'display', title: '畫面' },
+  { id: 'account', title: '帳號' },
+  { id: 'privacy', title: '隱私' },
+] as const satisfies ReadonlyArray<{ id: string; title: string }>;
 type Channel = (typeof CHANNELS)[number]['id'];
 
 export default function SettingsScreen() {
@@ -141,43 +140,19 @@ export default function SettingsScreen() {
       <TransientNotice notice={msg} />
 
       {channel === 'sound' && (
-        <View style={mixerStyles.deck}>
-          <View style={mixerStyles.deckHeader}>
-            <Image
-              source={require('../assets/round2/studio-settings-console.webp')}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              contentPosition="right"
-              accessible={false}
-            />
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#090F1B80' }]} />
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={mixerStyles.levels}
-            >
-              {[8, 16, 11, 21].map((height) => (
-                <View key={height} style={[mixerStyles.level, { height }]} />
-              ))}
-            </View>
-            <View style={mixerStyles.deckTitle}>
-              <Text accessibilityRole="header" style={mixerStyles.heading}>
-                聲音設定
-              </Text>
-            </View>
-          </View>
+        <View style={{ gap: 10 }}>
           {(['bgm', 'sfx'] as const).map((channel) => {
             const label = channel === 'bgm' ? '背景音樂' : '遊戲音效';
             const key = channel === 'bgm' ? 'bgmVolume' : 'sfxVolume';
             const on = toggleValue(settings, display, channel);
             const level = volumePercent(settings, channel);
             return (
-              <View key={channel} style={mixerStyles.channel}>
+              <CutPanel key={channel} style={{ gap: 12 }}>
                 <View style={mixerStyles.channelHeader}>
-                  <View style={mixerStyles.channelInfo}>
-                    <Text style={mixerStyles.channelTitle}>{label}</Text>
-                    <Text style={mixerStyles.levelText}>{`${level}%${on ? '' : ' · 已關閉'}`}</Text>
-                  </View>
+                  <Text style={mixerStyles.channelTitle}>
+                    {label}
+                    <Text style={mixerStyles.levelText}>{on ? `　${level}%` : '　已關閉'}</Text>
+                  </Text>
                   <GameSwitch
                     accessibilityLabel={label}
                     disabled={saving === channel}
@@ -185,31 +160,16 @@ export default function SettingsScreen() {
                     onValueChange={(value) => void patch(channel, value)}
                   />
                 </View>
-                <View style={mixerStyles.steps}>
-                  {VOLUME_STEPS.map((step) => {
-                    const selected = step === level;
-                    return (
-                      <Pressable
-                        key={step}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${label}，${step}%`}
-                        accessibilityState={{ selected, disabled: saving !== null }}
-                        disabled={saving !== null}
-                        onPress={() => {
-                          if (!selected) void patch(key, step);
-                        }}
-                        style={({ pressed }) => [
-                          mixerStyles.step,
-                          selected && mixerStyles.selectedStep,
-                          pressed && mixerStyles.pressedStep,
-                        ]}
-                      >
-                        <Text style={[mixerStyles.stepText, selected && mixerStyles.selectedStepText]}>{step}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+                <LeanTabs
+                  label={`${label}音量`}
+                  options={VOLUME_STEPS.map((step) => ({ value: step as number, label: String(step) }))}
+                  value={level}
+                  disabled={saving !== null}
+                  onChange={(step) => {
+                    if (step !== level) void patch(key, step);
+                  }}
+                />
+              </CutPanel>
             );
           })}
           {!!settings.lowPowerMode && <Text style={mixerStyles.note}>省電模式已暫停背景音樂。</Text>}
@@ -219,26 +179,26 @@ export default function SettingsScreen() {
       {channel === 'account' && me?.isGuest && (
         <>
           <SectionTitle>綁定帳號</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             <Body>{LINK_REMINDER.body}</Body>
             <LinkAccountButtons />
-          </View>
+          </CutPanel>
         </>
       )}
 
       {channel === 'account' && me && !me.isGuest && display.accountCenterEnabled && (
         <>
           <SectionTitle>帳號與登入</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             <AccountCenter />
-          </View>
+          </CutPanel>
         </>
       )}
 
       {channel === 'account' && guestSave && (
         <>
           <SectionTitle>{EXISTING_ACCOUNT.savedGuestTitle}</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             <Body>{EXISTING_ACCOUNT.savedGuestBody}</Body>
             <Button
               label={EXISTING_ACCOUNT.returnToGuest}
@@ -246,7 +206,7 @@ export default function SettingsScreen() {
               busy={returning}
               onPress={() => void backToGuest()}
             />
-          </View>
+          </CutPanel>
         </>
       )}
 
@@ -255,7 +215,7 @@ export default function SettingsScreen() {
       ).map((g) => (
         <View key={g.title} style={{ gap: space.sm }}>
           <SectionTitle>{g.volume ? '進階音效與震動' : g.title}</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             {g.toggles
               .filter(({ key }) => key !== 'bgm' && key !== 'sfx')
               .map((t, i) => (
@@ -279,15 +239,15 @@ export default function SettingsScreen() {
                 />
               </View>
             )}
-          </View>
+          </CutPanel>
         </View>
       ))}
 
       {channel === 'account' && (
         <>
           <SectionTitle>聯絡客服</SectionTitle>
-          <View style={styles.panel}>
-            <Body muted small>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
+            <Body small>
               遇到題目錯誤、扣款問題或帳號狀況，請寄信給 {STUDIO_CONTACT.studio}
               ，寫下發生的時間和畫面上的訊息，比較好查。
             </Body>
@@ -295,7 +255,7 @@ export default function SettingsScreen() {
               {STUDIO_CONTACT.email}
             </Text>
             <Button label="寫信給客服" kind="secondary" onPress={() => void writeToStudio()} />
-          </View>
+          </CutPanel>
         </>
       )}
       {channel === 'privacy' && legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).length > 0 && (
@@ -361,105 +321,22 @@ export default function SettingsScreen() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    panel: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-      paddingVertical: space.md,
-      gap: space.md,
-    },
+    panel: { paddingHorizontal: space.md, paddingVertical: space.md, gap: space.md },
     ruleTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line, paddingTop: space.sm },
-    contact: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    version: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center', marginTop: space.sm },
+    contact: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    version: {
+      fontFamily: DISPLAY_FONT,
+      color: palette.inkSoft,
+      fontSize: font.caption,
+      textAlign: 'center',
+      marginTop: space.sm,
+    },
   }),
 );
 
 const mixerStyles = StyleSheet.create({
-  selector: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-    borderRadius: 14,
-    backgroundColor: ink.shell,
-    borderWidth: 1,
-    borderColor: ink.seam,
-  },
-  selectorKey: {
-    minHeight: 48,
-    flexGrow: 1,
-    flexBasis: '22%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-    borderRadius: 8,
-    gap: 2,
-  },
-  selectorActive: { backgroundColor: ink.panel, borderBottomColor: ink.gold },
-  selectorText: { color: ink.soft, fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  selectorTextActive: { color: ink.gold },
-  deck: {
-    backgroundColor: ink.panelInset,
-    borderColor: ink.seam,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
-    gap: 12,
-  },
-  deckHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 98,
-    aspectRatio: 1080 / 400,
-    width: '100%',
-    padding: 10,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  deckTitle: { flex: 1, maxWidth: '60%', gap: 2 },
-  levels: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 4,
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: ink.panel,
-  },
-  level: { width: 3, backgroundColor: ink.gold, borderRadius: 2 },
-  kicker: { color: ink.gold, fontWeight: '800', fontSize: 11, letterSpacing: 0.6 },
-  heading: { color: ink.ink, fontWeight: '900', fontSize: 22 },
-  channel: {
-    borderWidth: 1,
-    borderColor: ink.seam,
-    borderRadius: 12,
-    backgroundColor: ink.panel,
-    padding: 10,
-    gap: 8,
-  },
   channelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
-  channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  channelTitle: { color: ink.ink, fontSize: 16, fontWeight: '800' },
-  levelText: { color: ink.gold, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  steps: { flexWrap: 'wrap', flexDirection: 'row', gap: 5 },
-  step: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: ink.panelInset,
-    borderColor: ink.seam,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderBottomWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectedStep: { backgroundColor: ink.gold, borderColor: ink.gold },
-  pressedStep: { opacity: 0.8 },
-  stepText: { fontSize: 14, color: ink.ink, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  selectedStepText: { color: ink.shell },
-  note: { color: ink.soft, fontSize: 13 },
+  channelTitle: { flex: 1, color: ink.ink, fontSize: 21, lineHeight: 29, fontFamily: DISPLAY_FONT },
+  levelText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+  note: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: 15 },
 });

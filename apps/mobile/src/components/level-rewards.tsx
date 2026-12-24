@@ -2,6 +2,8 @@
  * Level rewards (GET /v1/me/level-rewards). Every level has a reward the player opens, and every fifth level is a big
  * one with 汪鑽. Nothing is shown until the server lists it, and the server pays each level once.
  */
+import { TITLE_LOOK } from '../lib/title-art';
+import { CutPanel } from './block';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
@@ -91,11 +93,11 @@ export function useClaimLevels() {
 function Amount({ r }: { r: LevelReward }) {
   return (
     <View style={s.amounts}>
-      <ResourceIcon kind="coins" size={18} />
+      <ResourceIcon kind="coins" size={27} />
       <Text style={s.amount}>{r.coins}</Text>
       {r.gems ? (
         <>
-          <ResourceIcon kind="gems" size={18} />
+          <ResourceIcon kind="gems" size={27} />
           <Text style={s.amount}>{r.gems}</Text>
         </>
       ) : null}
@@ -112,11 +114,13 @@ export function PetThumb({ item, size }: { item: LevelItem; size: number }) {
       {item.type === 'tug_pet' ? (
         <CosmeticImage type="tug_pet" assetId={item.itemId.replace('tug-pet-', 'tug_pet-')} />
       ) : (
-        <View style={s.titleGift}>
-          <Text allowFontScaling={false} style={[s.titleGiftText, { fontSize: size * 0.36, lineHeight: size * 0.5 }]}>
-            稱號
-          </Text>
-        </View>
+        <Image
+          source={TITLE_LOOK[item.itemId]?.emblem}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          transition={0}
+          accessible={false}
+        />
       )}
     </View>
   );
@@ -206,7 +210,7 @@ export function LevelRewards({ track = false }: { track?: boolean }) {
   const coins = open.reduce((n, r) => n + r.coins, 0);
   const gems = open.reduce((n, r) => n + r.gems, 0);
   return (
-    <View style={[s.card, open.length > 0 && s.cardReady]}>
+    <CutPanel gold={open.length > 0} style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={s.title}>
         {open.length ? `升到等級 ${data.level}，獎勵等你領` : '升級獎勵'}
       </Text>
@@ -229,44 +233,23 @@ export function LevelRewards({ track = false }: { track?: boolean }) {
         />
       ) : null}
       {track ? <LevelRoad track={data} /> : null}
-    </View>
+    </CutPanel>
   );
 }
 
 const s = StyleSheet.create({
-  card: {
-    gap: 10,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: ink.panel,
-    borderWidth: 2,
-    borderColor: '#324766',
-  },
-  cardReady: { borderColor: '#FFC93C', backgroundColor: '#243C66' },
-  title: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  error: { color: ink.flame, fontSize: font.small },
+  title: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30 },
+  error: { fontFamily: DISPLAY_FONT, color: ink.flame, fontSize: font.small },
   amounts: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap', justifyContent: 'center' },
-  amount: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
-  titleGift: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '22%',
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#FFF1C2',
-    backgroundColor: '#C98A1C',
-    alignItems: 'center',
-  },
-  titleGiftText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT },
+  amount: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 21 },
   road: { flexDirection: 'row' },
   stop: { flex: 1, alignItems: 'center', gap: 1 },
-  line: { position: 'absolute', left: 0, right: 0, top: 24, height: 6, backgroundColor: '#3E5F9C' },
+  line: { position: 'absolute', left: 0, right: 0, top: 24, height: 6, backgroundColor: '#3D68DA' },
   nodeRow: { height: 54, alignItems: 'center', justifyContent: 'center' },
   nodeText: { color: '#4A2300', fontFamily: DISPLAY_FONT, textAlign: 'center', includeFontPadding: false },
-  now: { color: '#FFD0C4', fontSize: 13, fontWeight: '800' },
+  now: { color: '#FFE27A', fontSize: 15, fontFamily: DISPLAY_FONT },
   pay: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   payText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19 },
   next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  nextText: { flexShrink: 1, color: '#EDE3FF', fontWeight: '800', fontSize: font.small + 1 },
+  nextText: { flexShrink: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
 });

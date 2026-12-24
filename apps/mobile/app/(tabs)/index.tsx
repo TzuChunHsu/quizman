@@ -1,48 +1,47 @@
-import { ArenaTile } from '../../src/components/arena-stage';
-import { stageChrome as ink } from '../../src/lib/stage-chrome';
-import { Hero, ModeCard, Goal, LobbyBackdrop } from '../../src/components/lobby';
-import { Image } from 'expo-image';
+/**
+ * The home page: the player, the one big key, three ways to play and today's chest, all on one screen. Everything that
+ * waits to be claimed is behind a single strip, so nothing pushes the game down the page.
+ */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ErrorView, ProgressBar } from '../../src/components/campus';
+import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ArenaTile } from '../../src/components/arena-stage';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
-import { homeRankedOptions } from '../../src/lib/navigation-shell.logic';
-import { LoadingScene } from '../../src/components/loading-scene';
-import { Sheet, Dialog, HudIconButton, PlayerHud, type HudResource } from '../../src/components/game';
-import { ClubCard, DailyPlaysCard, LowSparksSheet, SupplyCard, SupplyPopup } from '../../src/components/liveops';
-import { TopicCard } from '../../src/components/topic';
-import { ReferralPrompt } from '../../src/components/referral-entry';
-import { SeasonRewardClaim } from '../../src/components/season-rewards';
-import { LevelRewards } from '../../src/components/level-rewards';
-import { useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { ErrorView } from '../../src/components/campus';
+import { Dialog, HudIconButton, PlayerHud, Sheet, type HudResource } from '../../src/components/game';
+import { HomeRewards, Strip } from '../../src/components/home-rewards';
 import { LevelUpMoment } from '../../src/components/level-up';
-import { Banner, TransientNotice, Body, Button, Display, Floor } from '../../src/components/ui';
-import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
+import { DailyChest, LowSparksSheet, SupplyPopup } from '../../src/components/liveops';
+import { LoadingScene } from '../../src/components/loading-scene';
+import { HomeBand, ModePoster } from '../../src/components/lobby';
+import { ReferralPrompt } from '../../src/components/referral-entry';
+import { Body, Button, Floor, TransientNotice } from '../../src/components/ui';
 import {
+  boardNotice,
   categoryLabel,
+  launchNotice,
   noticeDestination,
   noticeLabel,
-  boardNotice,
-  launchNotice,
   type Notice,
 } from '../../src/lib/announcements.logic';
-import type { ConditionalValue } from '../../src/lib/request-optimizer';
-import { pollInterval } from '../../src/lib/settings.logic';
-import { profileQueryOptions } from '../../src/lib/profile-query';
-import { CATEGORY_LABELS, xpFraction } from '../../src/lib/campus.logic';
+import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverClock } from '../../src/lib/api';
+import { xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
-import { compactCount, creditText, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { useCosmeticEquipment } from '../../src/lib/cosmetics';
+import { compactCount, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
 import { missionsBadge } from '../../src/lib/missions.logic';
 import { missionsQuery } from '../../src/lib/missions-query';
-import { sortTopics, type TopicCatalog } from '../../src/lib/topics.logic';
+import { homeRankedOptions } from '../../src/lib/navigation-shell.logic';
+import { profileQueryOptions } from '../../src/lib/profile-query';
+import type { ConditionalValue } from '../../src/lib/request-optimizer';
+import { pollInterval } from '../../src/lib/settings.logic';
 import type { Me } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { contentColumn, font, usePalette, makeThemedStyles, radius, space } from '../../src/theme';
+import { contentColumn, space } from '../../src/theme';
 
 interface Home {
   cards: string[];
@@ -53,8 +52,6 @@ interface Home {
 }
 
 export default function HomeScreen() {
-  const palette = usePalette();
-  const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
   const setMe = useSession((s) => s.setMe);
@@ -80,12 +77,6 @@ export default function HomeScreen() {
     ...missionsQuery,
     enabled: !!me.data?.userId,
     refetchInterval: pollInterval(lowData, 5 * 60_000),
-  });
-  const topics = useQuery({
-    queryKey: ['topics'],
-    staleTime: 60000,
-    queryFn: ({ signal }) => api<TopicCatalog>('/v1/topics', { signal }),
-    enabled: !!me.data,
   });
   const liveops = useLiveOps();
   const [chooseRank, setChooseRank] = useState(false);
@@ -120,7 +111,7 @@ export default function HomeScreen() {
               {
                 kind: 'play_credit' as const,
                 label: names.play_credit,
-                value: creditText(c),
+                value: compactCount(c.free + c.reserve),
                 balance: c.free + c.reserve,
                 onPress: () => router.push('/credits'),
               },
@@ -150,32 +141,29 @@ export default function HomeScreen() {
         .then(() => queryClient.invalidateQueries({ queryKey: ['announcements'] }))
         .catch(() => null); // still closed for this session; the next launch asks again
   };
-  const covers = sortTopics(topics.data?.topics ?? [], 'popular').slice(0, 6);
   const noCredits = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
+  const start = () => (noCredits ? setLowSparks(true) : router.push('/classic'));
 
   return (
-    <Floor stage={false} style={{ backgroundColor: ink.shell }}>
-      <LobbyBackdrop />
+    <Floor>
       <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
-        <View style={{ gap: space.sm }}>
-          {homeRankedOptions.map(({ mode, title }) => (
-            <ArenaTile
-              key={mode}
-              variant={mode === 'TEXT_ENTRY' ? 'duel' : 'quick'}
-              title={title}
-              disabled={mode === 'TEXT_ENTRY' && !d.quizDuel.ranked}
-              caption={m.isGuest ? '需綁定帳號' : mode === 'TEXT_ENTRY' && !d.quizDuel.ranked ? '尚未開放' : '排位賽'}
-              onPress={() => {
-                if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
-                setChooseRank(false);
-                if (m.isGuest) router.push('/settings?section=account');
-                else router.push({ pathname: '/ranked', params: { mode, start: '1' } });
-              }}
-            />
-          ))}
-        </View>
+        {homeRankedOptions.map(({ mode, title }) => (
+          <ArenaTile
+            key={mode}
+            variant={mode === 'TEXT_ENTRY' ? 'duel' : 'quick'}
+            title={title}
+            disabled={mode === 'TEXT_ENTRY' && !d.quizDuel.ranked}
+            caption={m.isGuest ? '需綁定帳號' : mode === 'TEXT_ENTRY' && !d.quizDuel.ranked ? '尚未開放' : '排位賽'}
+            onPress={() => {
+              if (mode === 'TEXT_ENTRY' && !d.quizDuel.ranked) return;
+              setChooseRank(false);
+              if (m.isGuest) router.push('/settings?section=account');
+              else router.push({ pathname: '/ranked', params: { mode, start: '1' } });
+            }}
+          />
+        ))}
       </Sheet>
-      <ScrollView contentContainerStyle={[{ paddingBottom: space.xxl }, contentColumn]}>
+      <ScrollView contentContainerStyle={[styles.page, contentColumn]} showsVerticalScrollIndicator={false}>
         <PlayerHud
           nickname={m.nickname}
           outfit={outfit.data}
@@ -192,7 +180,7 @@ export default function HomeScreen() {
                   label="任務"
                   icon="mission"
                   badge={missionsBadge(missions.data)}
-                  onPress={() => router.push('/missions' as never)}
+                  onPress={() => router.push('/missions')}
                 />
               ) : null}
               <HudIconButton
@@ -203,170 +191,52 @@ export default function HomeScreen() {
               />
             </View>
           }
-          note={
-            c?.nextCreditAt ? (
-              <Text style={styles.hudNote}>
-                構思中 · {formatDuration(Date.parse(c.nextCreditAt) - now)} 後恢復 1 點{names.play_credit}
-              </Text>
-            ) : null
-          }
         />
-
-        <View style={styles.body}>
-          {home.data?.maintenance && <Banner kind="warn" text="系統維護中，部分功能暫停；已開始的對局不受影響。" />}
-
-          <Hero
-            night
-            cost={names.play_credit + ' ×' + d.entryCost.CLASSIC}
-            onStart={() => (noCredits ? setLowSparks(true) : router.push('/classic'))}
-          />
-          {notice && (
-            <Pressable
-              style={styles.board}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
-              onPress={() => {
-                const to = notice?.home_banner ? noticeDestination(notice) : null;
-                if (to?.kind === 'screen') router.push(to.route as never);
-                else router.push('/announcements');
-              }}
-            >
-              <View style={styles.signLight} />
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={styles.boardDate}>{taipeiBoardDate(now)}</Text>
-                <Display size={font.body} color={palette.boardText} numberOfLines={1}>
-                  {notice.title}
-                </Display>
-              </View>
-            </Pressable>
-          )}
-
-          {m.isGuest && (
-            <Banner
-              kind="info"
-              text="訪客進度存在這支手機。綁定 Google、Facebook 或 Apple，換手機也不會遺失；儲值與排位也要先綁定。"
-              action={{ label: '綁定', onPress: () => router.push('/settings?section=account') }}
-            />
-          )}
-          {c && noCredits ? (
-            <Button
-              label={`${names.play_credit}用完了，看看還能做什麼`}
-              kind="secondary"
-              compact
-              onPress={() => setLowSparks(true)}
-            />
-          ) : null}
-
-          <View style={styles.corridor}>
-            {modeEntries(home.data?.cards)
-              .filter((e) => e.key !== 'room' || d.roomsEnabled)
-              .map((e) => (
-                <ModeCard
-                  key={e.key}
-                  mode={e.key}
-                  title={e.title}
-                  caption={
-                    e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
-                  }
-                  onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.navigate(e.href))}
-                />
-              ))}
-          </View>
-
-          {missions.data?.enabled && (
-            <Pressable
-              onPress={() => router.push('/missions')}
-              accessibilityRole="button"
-              style={{
-                backgroundColor: ink.panel,
-                borderWidth: 1,
-                borderColor: ink.seam,
-                borderRadius: 16,
-                paddingHorizontal: 16,
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <Text style={{ color: ink.ink, fontSize: 18, fontWeight: '800' }}>每日任務　›</Text>
-              <Image
-                source={require('../../assets/p0/daily-mission-board.webp')}
-                style={{ width: 112, height: 75 }}
-                contentFit="contain"
-                accessible={false}
-              />
-            </Pressable>
-          )}
-          <SeasonRewardClaim />
-          <LevelRewards />
-          <LevelUpMoment user={me.data?.userId} />
-          <Goal />
-          {liveops.data && (liveops.data.weeklySupply || liveops.data.dailyPlays || liveops.data.clubPass) ? (
-            <View style={styles.bento} accessibilityLabel="今天的進度">
-              {!m.isGuest && liveops.data.weeklySupply && !liveops.data.weeklySupply.claimedToday && (
-                <SupplyCard liveops={liveops.data} onMessage={setMsg} />
-              )}
-              <DailyPlaysCard liveops={liveops.data} onMessage={setMsg} />
-              <ClubCard liveops={liveops.data} onOpenStore={() => router.push('/store')} onMessage={setMsg} />
-            </View>
-          ) : null}
-
-          {m.milestones && m.milestones.caps.count > 0 && (
-            <View
-              style={{
-                padding: 16,
-                gap: 9,
-                borderRadius: 16,
-                backgroundColor: palette.board,
-              }}
-            >
-              <Text style={{ color: palette.chalk, fontWeight: '800' }}>
-                今日里程碑　{Math.min(m.milestones.today.count, m.milestones.caps.count)} / {m.milestones.caps.count}
-              </Text>
-              <ProgressBar
-                label="今日里程碑進度"
-                fraction={m.milestones.today.count / m.milestones.caps.count}
-                tone="chalk"
-              />
-              <Text style={{ color: palette.boardText }}>
-                寶箱已獲得 {m.milestones.today.stickers} {names.coins} · 午夜更新
-              </Text>
-            </View>
-          )}
-
-          {covers.length > 0 && (
-            <View style={styles.sectionHead}>
-              <View style={styles.sectionBar} />
-              <Display size={font.lead} color={ink.ink} header style={{ flex: 1 }}>
-                熱門主題
-              </Display>
-              <Button label="全部主題" kind="quiet" compact onPress={() => router.push('/topics')} />
-            </View>
-          )}
-        </View>
-
-        {covers.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.shelf}
-            accessibilityLabel="熱門主題"
-          >
-            {covers.map((t) => (
-              <TopicCard
-                key={t.topicId}
-                topic={t}
-                stage
-                width={184}
-                lowData={lowData}
-                onPress={() => router.push(`/topic/${t.topicId}`)}
+        <HomeBand cost={d.entryCost.CLASSIC} costLabel={names.play_credit} onStart={start} />
+        <View style={styles.posters}>
+          {modeEntries(home.data?.cards)
+            .filter((e) => e.key !== 'room' || d.roomsEnabled)
+            .map((e) => (
+              <ModePoster
+                key={e.key}
+                entry={e}
+                note={
+                  e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
+                }
+                onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.navigate(e.href))}
               />
             ))}
-          </ScrollView>
-        )}
-
-        <Button label="公告中心" kind="quiet" onPress={() => router.push('/announcements')} />
+        </View>
+        <View style={styles.foot}>
+          <HomeRewards liveops={liveops.data}>
+            {home.data?.maintenance ? (
+              <Strip tone="red" text="系統維護中，部分功能暫停；已開始的對局不受影響" />
+            ) : c && noCredits ? (
+              <Strip
+                text={
+                  c.nextCreditAt
+                    ? `${formatDuration(Date.parse(c.nextCreditAt) - now)} 後恢復 1 點${names.play_credit}`
+                    : `${names.play_credit}用完了，看看還能做什麼`
+                }
+                onPress={() => setLowSparks(true)}
+              />
+            ) : m.isGuest ? (
+              <Strip text="綁定帳號，換手機也不會遺失" onPress={() => router.push('/settings?section=account')} />
+            ) : notice ? (
+              <Strip
+                text={notice.title}
+                label={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
+                onPress={() => {
+                  const to = notice.home_banner ? noticeDestination(notice) : null;
+                  if (to?.kind === 'screen') router.push(to.route as never);
+                  else router.push('/announcements');
+                }}
+              />
+            ) : null}
+          </HomeRewards>
+          <DailyChest liveops={liveops.data} onMessage={setMsg} />
+        </View>
+        <LevelUpMoment user={me.data?.userId} />
       </ScrollView>
       <Dialog
         visible={!!urgent}
@@ -422,29 +292,10 @@ export default function HomeScreen() {
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    hudNote: { color: ink.soft, fontSize: font.caption, textAlign: 'right' },
-    hudButtons: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    body: { paddingHorizontal: space.lg, paddingTop: space.md, gap: 14 },
-    board: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      backgroundColor: palette.board,
-      borderRadius: radius.tile,
-      padding: space.md,
-      paddingLeft: space.md + 4,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      overflow: 'hidden',
-    },
-    signLight: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: palette.chalk },
-    boardDate: { color: palette.chalk, fontSize: font.small, fontWeight: '700' },
-    corridor: { flexDirection: 'row', gap: 10 },
-    bento: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-    sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
-    sectionBar: { width: 3, height: 18, borderRadius: 2, backgroundColor: ink.gold },
-    shelf: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
-  }),
-);
+const styles = StyleSheet.create({
+  // on a tall phone the pieces spread out; on a short one the page scrolls
+  page: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: space.md },
+  hudButtons: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  posters: { flexDirection: 'row', gap: 11, paddingHorizontal: 28, marginTop: space.sm },
+  foot: { paddingHorizontal: space.lg, gap: 6, marginTop: space.sm },
+});

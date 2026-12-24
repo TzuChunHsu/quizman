@@ -16,19 +16,6 @@ export const ROPE_STRIP = { height: 29 / 512, width: 1260 / 512 };
 export const TUG_RIBBON = require('../../assets/battle/tug/ribbon.webp') as number;
 /** six frames of a puff of dust in one row, standing on 236/256 */
 export const TUG_DUST = require('../../assets/battle/tug/dust.webp') as number;
-/** painted grounds, 1400x420 with the floor line at 74% */
-const PITS = [
-  require('../../assets/battle/tug/pit-night.webp') as number,
-  require('../../assets/battle/tug/pit-market.webp') as number,
-  require('../../assets/battle/tug/pit-dojo.webp') as number,
-];
-/** The ground of a match: the same one for both players and for the whole match. */
-export function tugPit(matchKey: string): number {
-  let n = 0;
-  for (const c of matchKey) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return PITS[n % PITS.length]!;
-}
-
 const CORGI = require('../../assets/battle/tug/corgi.webp') as number;
 const CORGI_RIVAL = require('../../assets/battle/tug/rival.webp') as number;
 /** the corgi at ease, for tiles and the wardrobe: animals hold the rope only in a match (Owner 2026-12-23) */

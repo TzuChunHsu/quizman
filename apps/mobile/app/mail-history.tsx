@@ -2,6 +2,7 @@
  * Reward history (mailbox V2): every mail reward the player has claimed, newest first, including archived letters and
  * letters withdrawn after the claim. Presentation only; GET /v1/me/mail/history pages with an opaque keyset cursor.
  */
+import { CutPanel } from '../src/components/block';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
@@ -10,7 +11,7 @@ import { Button, Screen } from '../src/components/ui';
 import { api, errorText, serverClock } from '../src/lib/api';
 import { historyReward, KIND_LABEL, mailHistoryPath, sentText, type MailHistoryPage } from '../src/lib/mail.logic';
 import { useDisplay } from '../src/state/display';
-import { font, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 export default function MailHistory() {
   const styles = useStyles();
@@ -44,11 +45,12 @@ export default function MailHistory() {
       ) : (
         <View style={{ gap: space.sm }}>
           {items.map((h) => (
-            <View
+            <CutPanel
+              cut={14}
+              lip={5}
               key={h.mailId}
               style={styles.row}
-              accessible
-              accessibilityLabel={`${h.title}，${historyReward(h, names)}`}
+              label={`${h.title}，${historyReward(h, names)}`}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.title} numberOfLines={1}>
@@ -59,7 +61,7 @@ export default function MailHistory() {
                 </Text>
               </View>
               <Tag text={KIND_LABEL[h.kind]} tone={h.kind === 'MAINTENANCE_COMPENSATION' ? 'green' : 'corgi'} />
-            </View>
+            </CutPanel>
           ))}
           {pages.hasNextPage ? (
             <Button
@@ -77,17 +79,8 @@ export default function MailHistory() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      padding: space.md,
-    },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-    sub: { color: palette.inkSoft, fontSize: font.small },
+    row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+    title: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    sub: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
   }),
 );

@@ -148,7 +148,7 @@ export function ReferralEntry({
         autoComplete="off"
         maxLength={9}
         placeholder="ABCD-2345"
-        placeholderTextColor="#7488A8"
+        placeholderTextColor="#9DB4FF"
         accessibilityLabel="推薦邀請碼，8 個英文字母或數字"
         returnKeyType="next"
         onSubmitEditing={() => void check()}
@@ -215,15 +215,15 @@ export function ReferralPrompt({ allowed, onOpenChange }: { allowed: boolean; on
 }
 
 const styles = StyleSheet.create({
-  ask: { color: ink.soft, fontSize: font.body, textAlign: 'center' },
+  ask: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.body, textAlign: 'center' },
   readBack: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
-  meta: { color: ink.soft, fontSize: font.small },
+  meta: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small },
   input: {
+    borderBottomWidth: 4,
+    borderBottomColor: '#4A78EC',
     minHeight: 56,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#506A92',
-    backgroundColor: '#0A1322',
+    borderRadius: 8,
+    backgroundColor: '#0B1B5E',
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
     fontSize: font.title,

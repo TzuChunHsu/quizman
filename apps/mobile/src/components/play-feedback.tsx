@@ -77,6 +77,7 @@ export function PlaySprite({
   skip = false,
   custom,
   holdStill = false,
+  onDone,
 }: {
   kind: keyof typeof sprites;
   size: number;
@@ -84,6 +85,8 @@ export function PlaySprite({
   custom?: SpriteSpec | null;
   /** Keep the final still visible during cosmetic try-on only. */
   holdStill?: boolean;
+  /** the last frame has been shown (at once with reduced motion) */
+  onDone?: () => void;
 }) {
   const reduce = useGameplayReduceMotion();
   const asset = useMemo(
@@ -98,11 +101,18 @@ export function PlaySprite({
             fps: custom.fps,
           }
         : sprites[kind],
-    [custom, kind],
+    // the same sheet is the same effect, whatever object describes it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [custom?.sheet, kind],
   );
   const [frame, setFrame] = useState(0);
+  // a downloaded sheet starts at its first frame once it is here, never on an empty box or the standard effect
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
+  const sheet = custom?.sheet ?? null;
+  const ready = sheet === null || loaded === sheet;
   useEffect(() => {
-    if (reduce || skip) return;
+    if (reduce || skip || !ready) return;
     const start = Date.now();
     const interval = setInterval(() => {
       const n = Math.min(asset.frames, Math.floor(((Date.now() - start) * asset.fps) / 1000));
@@ -110,8 +120,15 @@ export function PlaySprite({
       if (n === asset.frames) clearInterval(interval);
     }, 1000 / asset.fps);
     return () => clearInterval(interval);
-  }, [asset, reduce, skip]);
-  const still = reduce || skip || frame >= asset.frames;
+  }, [asset, ready, reduce, skip]);
+  const still = reduce || skip || (sheet !== null && broken === sheet) || frame >= asset.frames;
+  const finished = useRef(onDone);
+  useEffect(() => {
+    finished.current = onDone;
+  });
+  useEffect(() => {
+    if (still) finished.current?.();
+  }, [still]);
   if (still && kind === 'spark' && !reduce && !holdStill) return null;
   return (
     <View
@@ -123,6 +140,10 @@ export function PlaySprite({
       <Image
         source={still ? asset.still : asset.sheet}
         contentFit="fill"
+        transition={0}
+        cachePolicy="memory-disk"
+        onLoad={() => setLoaded(sheet)}
+        onError={() => setBroken(sheet)}
         style={
           still
             ? { width: size, height: size }

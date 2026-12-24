@@ -164,7 +164,25 @@ export function duelCue(e: DuelEventView, meId: string | undefined) {
 }
 
 /** Big result line: legs won by me and by the opponent, and how the match ended. */
-export function duelResultText(v: DuelView, meId: string | undefined) {
+export type DuelOutcome = Pick<DuelView, 'legsWon' | 'winner' | 'endReason'>;
+
+/** The `duel` part of MATCH_END: who won which round. It is not a DuelView; the running view is over by then. */
+export function parseDuelResult(raw: unknown): DuelOutcome | null {
+  const d = obj(raw);
+  if (!Array.isArray(d.players) || !Array.isArray(d.legWinners)) return null;
+  const legsWon: Record<string, number> = {};
+  for (const p of d.players) {
+    const id = obj(p).userId;
+    if (typeof id === 'string') legsWon[id] = d.legWinners.filter((w) => w === id).length;
+  }
+  return {
+    legsWon,
+    winner: typeof d.winner === 'string' ? d.winner : null,
+    endReason: (d.reason as DuelView['endReason']) ?? null,
+  };
+}
+
+export function duelResultText(v: DuelOutcome, meId: string | undefined) {
   const opp = Object.keys(v.legsWon).find((u) => u !== meId) ?? '';
   const mine = meId ? (v.legsWon[meId] ?? 0) : 0;
   const theirs = v.legsWon[opp] ?? 0;

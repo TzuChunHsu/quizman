@@ -123,6 +123,31 @@ export function packStickers(
   return out;
 }
 
+/** The six places on the sticker tray, as the room sends them. */
+export const STICKER_SLOTS = ['surprised', 'sweat', 'clap', 'respect', 'cheer', 'gg'] as const;
+export type StickerSlot = (typeof STICKER_SLOTS)[number];
+
+/**
+ * A pack's six stickers on the six places of the tray. A sticker named like a place takes it; the others fill the free
+ * places in the pack's own order, so everybody who bought the pack can send all of it, whatever its stickers are
+ * called (they were called 「morning」 or 「boba」 and never showed up in a match).
+ */
+export function stickerTray(
+  slot: EquippedSlot | undefined,
+  cdn: string | undefined | null,
+): Partial<Record<StickerSlot, { uri: string; label: string }>> {
+  const pack = packStickers(slot, cdn);
+  const out: Partial<Record<StickerSlot, { uri: string; label: string }>> = {};
+  for (const place of STICKER_SLOTS) if (pack[place]) out[place] = pack[place];
+  const rest = Object.keys(pack).filter((id) => !(STICKER_SLOTS as readonly string[]).includes(id));
+  for (const place of STICKER_SLOTS) {
+    if (out[place]) continue;
+    const id = rest.shift();
+    if (id) out[place] = pack[id];
+  }
+  return out;
+}
+
 /** The detail picture for the shop preview of any drawable type (the largest detail variant sent). */
 export function previewUri(
   type: CosmeticType,
@@ -131,19 +156,3 @@ export function previewUri(
 ): string | null {
   return pickArt(type, 'detail', art, cdn)?.uri ?? pickArt(type, 'list', art, cdn)?.uri ?? null;
 }
-
-/** Where a type shows up, for the shop and wardrobe ("裝上後會出現在…"). */
-export const WHERE_SHOWN: Partial<Record<CosmeticType, string>> = {
-  avatar: '個人頁、對戰與排行榜',
-  frame: '頭像外圈',
-  nameplate: '個人頁、對戰與結算',
-  title: '名牌上的暱稱下方',
-  emote_pack: '對戰中的表情選單',
-  profile_background: '個人頁背景',
-  battle_background: '闖關與對戰畫面背景',
-  vs_banner: '對戰開場',
-  answer_effect: '答對時的特效（減少動態時顯示靜態圖）',
-  victory_animation: '獲勝時的動畫（減少動態時顯示靜態圖）',
-  tug_pet: '一對一對戰的拔河場上，對手也看得到',
-  bundle: '組合內每一件',
-};

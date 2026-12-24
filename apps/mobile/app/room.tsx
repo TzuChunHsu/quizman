@@ -2,6 +2,7 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
+import { CutPanel, RuleLines } from '../src/components/block';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -37,7 +38,7 @@ import type { AnswerMode } from '../src/lib/types';
 import { quizDuelRuleLines } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const MAX_TOPICS = 10;
 
@@ -269,7 +270,7 @@ export default function Room() {
       ) : null}
       {survival && cs ? (
         <>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             <Segmented
               label="勝負方式"
               options={(['LAST_SURVIVOR', 'FIRST_OUT'] as const).map((o) => ({ value: o, label: outcomeLabel(o) }))}
@@ -291,7 +292,7 @@ export default function Room() {
               value={csSize}
               onChange={setCsPlayers}
             />
-          </View>
+          </CutPanel>
           {modes.length > 1 ? (
             <>
               <Segmented
@@ -364,18 +365,14 @@ export default function Room() {
       ) : (
         <>
           {duelRoom ? (
-            <View style={styles.panel}>
-              {quizDuelRuleLines(quizDuel).map((l) => (
-                <Body key={l} small>
-                  {`・${l}`}
-                </Body>
-              ))}
+            <CutPanel cut={14} lip={5} style={styles.panel}>
+              <RuleLines lines={quizDuelRuleLines(quizDuel)} />
               <Body muted small>
                 極限攻防固定兩人對戰，用打字作答；開房後把房號傳給對手。
               </Body>
-            </View>
+            </CutPanel>
           ) : (
-            <View style={styles.panel}>
+            <CutPanel cut={14} lip={5} style={styles.panel}>
               <Segmented
                 label="作答方式（整局固定）"
                 options={[
@@ -403,11 +400,11 @@ export default function Room() {
                 value={maxPlayers}
                 onChange={setMaxPlayers}
               />
-            </View>
+            </CutPanel>
           )}
 
           {duelWaiting ? (
-            <View style={styles.waiting}>
+            <CutPanel cut={14} lip={5} style={styles.waiting}>
               <Image
                 source={require('../assets/p0/mode-duel.webp')}
                 style={styles.waitingArt}
@@ -417,7 +414,7 @@ export default function Room() {
               />
               <Text style={styles.waitingTitle}>專用題庫準備中</Text>
               <Text style={styles.waitingText}>極限攻防用的是自己的圖片題和文字題，題庫上線後這裡就會開放。</Text>
-            </View>
+            </CutPanel>
           ) : (
             <>
               <SectionTitle right={<Text style={styles.count}>{`${topicIds.length} / ${MAX_TOPICS}`}</Text>}>
@@ -487,13 +484,7 @@ export async function shareInvite(code: string, url: string) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     join: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-    waiting: {
-      overflow: 'hidden',
-      borderRadius: 20,
-      borderWidth: 2,
-      borderColor: '#8A4A3C',
-      backgroundColor: '#1B2A45',
-    },
+    waiting: {},
     waitingArt: { width: '100%', height: 170 },
     waitingTitle: {
       color: '#FFE27A',
@@ -503,7 +494,8 @@ const useStyles = makeThemedStyles((palette) =>
       paddingTop: 12,
     },
     waitingText: {
-      color: '#DCE8FF',
+      fontFamily: DISPLAY_FONT,
+      color: '#DCE6FF',
       fontSize: font.body,
       textAlign: 'center',
       paddingHorizontal: 16,
@@ -511,39 +503,32 @@ const useStyles = makeThemedStyles((palette) =>
       paddingBottom: 16,
     },
     code: {
+      fontFamily: DISPLAY_FONT,
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
       flex: 1,
       minWidth: 0,
       minHeight: 56,
-      borderWidth: 2,
-      borderColor: palette.navy,
-      borderBottomWidth: 2 + lip.sm,
       borderRadius: radius.md,
       paddingHorizontal: space.md,
-      backgroundColor: palette.plaster,
-      color: palette.navy,
+      backgroundColor: '#0B1B5E',
+      color: '#FFFFFF',
       fontSize: font.lead,
     },
     codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 5 },
-    panel: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-      gap: space.md,
-    },
+    panel: { padding: space.md, gap: space.md },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     search: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     searchInput: {
+      fontFamily: DISPLAY_FONT,
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
       flex: 1,
       minHeight: 48,
-      borderRadius: 16,
-      borderWidth: 2,
-      borderColor: '#506A92',
-      backgroundColor: '#0A1322',
+      borderRadius: 8,
+      backgroundColor: '#0B1B5E',
       paddingHorizontal: space.md,
-      color: palette.ink,
+      color: '#FFFFFF',
       fontSize: font.body,
     },
     count: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },

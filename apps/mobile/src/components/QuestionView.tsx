@@ -4,23 +4,22 @@
  * answers go through AnswerBar (keyboard, voice, skip).
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
-import { stageChrome as ink } from '../lib/stage-chrome';
 import { useDisplay } from '../state/display';
 import { cue } from '../lib/feedback';
-import { countdownCue, sameBeat, stageBeat, stageTime } from '../lib/stage.logic';
-import { memo, useEffect, useRef, useState } from 'react';
+import { countdownCue, sameBeat, stageBeat } from '../lib/stage.logic';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { serverClock } from '../lib/api';
 import { lengthHintText } from '../lib/ime.logic';
 import type { PublicQuestion, Reveal } from '../lib/types';
 import { useTextScale } from '../state/text-scale';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles } from '../theme';
-import { GOLD, useGameplayReduceMotion } from './play-feedback';
-import type { SpeedZone } from '../lib/gameplay-feedback.logic';
+import { DISPLAY_FONT } from '../theme';
+import { useGameplayReduceMotion } from './play-feedback';
 import { questionPosition, stageTimerPolicy } from '../lib/play-stage.logic';
-import { fitPrompt, fitText, TEXT_ONLY_MAX } from '../lib/stage-fit.logic';
+import { CORNER, fitPrompt, fitText, PROMPT_SIDE, TEXT_ONLY_MAX } from '../lib/stage-fit.logic';
 import { AnswerBar } from './answer-bar';
-import { BattleQuestion, QuestionCard, TypedQuestion } from './battle-question';
+import { BattleQuestion, QuestionBoard, TypedQuestion, type Voter } from './battle-question';
+import { CutPanel, LeanTag } from './block';
 import { useStageViewport } from './StageViewport';
 
 export interface QuestionViewProps {
@@ -35,8 +34,7 @@ export interface QuestionViewProps {
   graded?: boolean | null;
   total?: number;
   position?: number;
-  answerCorrect?: boolean;
-  voters?: ReadonlyMap<string, readonly { userId: string; nickname: string; color: string }[]>;
+  voters?: ReadonlyMap<string, readonly Voter[]>;
 }
 
 export function useRemaining(deadline: string | number, active: boolean) {
@@ -76,88 +74,6 @@ export function useRemainingBeat(deadline: string | number, limitMs: number, act
   return beat;
 }
 
-/** The timer bar with its own 100 ms clock, isolated from the rest of the question screen. */
-export const LiveTimerBar = memo(function LiveTimerBar({
-  deadline,
-  active,
-  limitMs,
-  zones,
-}: {
-  deadline: string | number;
-  active: boolean;
-  limitMs: number;
-  zones?: readonly SpeedZone[];
-}) {
-  const remaining = useRemaining(deadline, active);
-  return <TimerBar remainingMs={remaining} limitMs={limitMs} zones={zones} />;
-});
-
-/** The only clock on the stage while a question is open, pinned above the scroll viewport. */
-export function QuestionCountdown({ question, zones }: { question: PublicQuestion; zones?: readonly SpeedZone[] }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.timerHud} testID="gameplay-pinned-timer">
-      <LiveTimerBar
-        key={question.questionId}
-        deadline={question.deadlineAt}
-        limitMs={question.limitMs}
-        zones={zones}
-        active
-      />
-    </View>
-  );
-}
-
-/** Speed markers represent elapsed time on the remaining-time track. */
-export function TimerBar({
-  remainingMs,
-  limitMs,
-  zones = [],
-}: {
-  remainingMs: number;
-  limitMs: number;
-  zones?: readonly SpeedZone[];
-}) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const { fraction: pct, seconds: sec, urgent, max } = stageTime(remainingMs, limitMs);
-  return (
-    <View style={styles.timer}>
-      <View
-        style={styles.timerReadout}
-        accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max, now: sec }}
-        accessibilityLabel={`剩下 ${sec} 秒${zones.map((z) => `，${z.elapsedMs / 1000} 秒內加 ${z.bonus} 分`).join('')}`}
-      >
-        <View style={[styles.trackStack, zones.length > 0 && { paddingTop: 15 }]}>
-          <View style={styles.timerTrack}>
-            <View
-              style={[
-                styles.timerFill,
-                { width: `${pct * 100}%`, backgroundColor: urgent ? '#FF8768' : palette.chalk },
-              ]}
-            />
-          </View>
-          {zones.slice(0, 3).map((zone, index) => {
-            const at = (1 - zone.elapsedMs / limitMs) * 100;
-            return (
-              <View
-                key={zone.elapsedMs}
-                pointerEvents="none"
-                style={[styles.speedMark, index === 0 && styles.speedBest, { right: `${100 - at}%` }]}
-              >
-                <Text style={styles.speedText}>+{zone.bonus}</Text>
-                <View style={styles.speedLine} />
-              </View>
-            );
-          })}
-        </View>
-        <Text style={[styles.timerNum, urgent && { color: '#FFAA92' }]}>{sec} 秒</Text>
-      </View>
-    </View>
-  );
-}
-
 /** One question on the stage. It fills the height its StageViewport leaves and never scrolls. */
 export function QuestionView({
   question: q,
@@ -170,11 +86,8 @@ export function QuestionView({
   graded,
   total,
   position,
-  answerCorrect = graded ?? undefined,
   voters,
 }: QuestionViewProps) {
-  const palette = usePalette();
-  const styles = useStyles();
   const { running: timing, acceptsAnswer } = stageTimerPolicy({ open: true, locked, revealed: !!reveal });
   const { seconds: beat, expired } = useRemainingBeat(q.deadlineAt, q.limitMs, timing);
   const disabled = !acceptsAnswer || expired;
@@ -209,14 +122,6 @@ export function QuestionView({
     Keyboard.dismiss();
     onAnswerText('', true);
   };
-  const boardAccent =
-    reveal && answerCorrect !== undefined
-      ? answerCorrect
-        ? palette.correct
-        : palette.wrong
-      : fever
-        ? ink.gold
-        : undefined;
   const hint = q.answerMode === 'TEXT_ENTRY' ? lengthHintText(q.lengthHint) : null;
 
   // the page never scrolls (battle-question.tsx); what an answer means is told afterwards, in 復盤
@@ -225,7 +130,6 @@ export function QuestionView({
     question: q,
     position: positionText,
     streak: fever ? streak : undefined,
-    accent: boardAccent,
     graded,
   };
   if (q.answerMode === 'MULTIPLE_CHOICE')
@@ -233,7 +137,7 @@ export function QuestionView({
       <View style={{ flex: 1 }} onLayout={measureWidth}>
         <BattleQuestion
           {...shared}
-          height={stage.height - 8}
+          height={stage.height}
           width={stageWidth}
           scale={textScale}
           disabled={disabled}
@@ -247,13 +151,13 @@ export function QuestionView({
         />
       </View>
     );
-  // the card takes everything above the answer row, above the keyboard too
-  const cardHeight = Math.max(90, stage.height - 52 - 9 - 6);
+  // the board takes everything above the answer row, above the keyboard too
+  const boardHeight = Math.max(90, stage.height - 66);
   const typedBox = {
-    width: stageWidth - 28,
+    width: stageWidth - 2 * PROMPT_SIDE,
     // one line under a picture that the keyboard has made small
-    height: q.media ? (cardHeight < 260 ? 26 : 52) : cardHeight - 50,
-    max: q.media ? 19 : TEXT_ONLY_MAX,
+    height: q.media ? (boardHeight < 260 ? 26 : 52) : boardHeight - CORNER - 8,
+    max: q.media ? 21 : TEXT_ONLY_MAX,
     min: 13,
     scale: textScale,
   };
@@ -262,12 +166,12 @@ export function QuestionView({
   return (
     <View style={{ flex: 1 }} onLayout={measureWidth}>
       <TypedQuestion
-        card={
-          <QuestionCard
+        board={
+          <QuestionBoard
             {...shared}
-            height={cardHeight}
+            height={boardHeight}
             width={stageWidth}
-            picture={cardHeight - (q.promptText ? typed.lines * typed.line + 16 : 0)}
+            picture={boardHeight - (q.promptText ? typed.lines * typed.line + 16 : 0)}
             prompt={typed}
             live={!reveal}
             onSkip={reveal || disabled ? undefined : pass}
@@ -275,12 +179,12 @@ export function QuestionView({
         }
       >
         {reveal ? (
-          <View style={styles.typedAnswer}>
-            <Text style={styles.answerTag}>正解</Text>
+          <CutPanel tone="green" gold cut={12} lip={5} style={styles.typedAnswer}>
+            <LeanTag text="正解" tone="gold" size={15} />
             <Text style={styles.typedOfficial} numberOfLines={2} adjustsFontSizeToFit>
               {reveal.officialAnswer}
             </Text>
-          </View>
+          </CutPanel>
         ) : (
           <>
             <AnswerBar
@@ -302,53 +206,7 @@ export function QuestionView({
   );
 }
 
-const useStyles = makeThemedStyles((palette) =>
-  StyleSheet.create({
-    trackStack: { flex: 1 },
-    timerReadout: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
-    speedMark: { position: 'absolute', top: 0, alignItems: 'flex-end' },
-    speedBest: { transform: [{ scale: 1.15 }] },
-    speedLine: { width: 2, height: 16, backgroundColor: palette.boardText },
-    speedText: { color: GOLD, fontWeight: '800', fontSize: 10, lineHeight: 12 },
-    timerHud: { paddingHorizontal: 2, paddingVertical: 2 },
-    timer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    timerTrack: {
-      height: 14,
-      backgroundColor: '#0A1322',
-      borderRadius: 7,
-      overflow: 'hidden',
-    },
-    timerFill: { height: 14, borderRadius: 7, alignItems: 'flex-end', overflow: 'hidden' },
-    timerNum: {
-      minWidth: 46,
-      textAlign: 'right',
-      color: palette.boardText,
-      fontFamily: DISPLAY_FONT,
-      fontSize: font.lead,
-      lineHeight: 21,
-      fontVariant: ['tabular-nums'],
-    },
-    answerTag: {
-      color: '#FFFFFF',
-      backgroundColor: '#2C8A55',
-      fontFamily: DISPLAY_FONT,
-      fontSize: 13,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 7,
-      overflow: 'hidden',
-    },
-    typedAnswer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      height: 52,
-      paddingHorizontal: 14,
-      borderRadius: 18,
-      borderWidth: 2,
-      borderColor: '#7BE6A8',
-      backgroundColor: '#1C5A3A',
-    },
-    typedOfficial: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21 },
-  }),
-);
+const styles = StyleSheet.create({
+  typedAnswer: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 62, paddingVertical: 4 },
+  typedOfficial: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21 },
+});

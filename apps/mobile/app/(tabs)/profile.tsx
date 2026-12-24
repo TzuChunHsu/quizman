@@ -3,6 +3,7 @@
  * looks things up. Settings are linked from the player controls (app/settings.tsx); the
  * pencil on the card opens the rename sheet (V7 §9).
  */
+import { CutPanel, LeanPoster } from '../../src/components/block';
 import { rankedModeLabels } from '../../src/lib/remote-config.logic';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -12,7 +13,7 @@ import type { AwardsView, StatsView } from '../../src/lib/record.logic';
 import { StageShare } from '../../src/components/ShareScore';
 import { playerCardCopy } from '../../src/lib/stage.logic';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { LevelRewards } from '../../src/components/level-rewards';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
@@ -27,9 +28,9 @@ import { RankBadge } from '../../src/components/rank-badge';
 import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../../src/theme';
+import { DISPLAY_FONT, makeThemedStyles, space } from '../../src/theme';
 import { stageChrome as ink } from '../../src/lib/stage-chrome';
-import { ARENA_MAIN } from '../../src/lib/battle-art';
+import { ARENA } from '../../src/lib/battle-art';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 
@@ -70,7 +71,7 @@ export default function Profile() {
   return (
     <Screen
       edges={[]}
-      backdrop={<SceneBackdrop uri={profileBg ?? ARENA_MAIN} scrim={profileBg ? 0.72 : 0.88} scrimColor={ink.shell} />}
+      backdrop={<SceneBackdrop uri={profileBg ?? ARENA} scrim={profileBg ? 0.72 : 0.88} scrimColor={ink.shell} />}
     >
       <StudentId
         name={me.nickname}
@@ -104,47 +105,44 @@ export default function Profile() {
       )}
 
       <RenameSheet visible={renaming} onClose={() => setRenaming(false)} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="設定，音樂音量、音效與帳號"
-        onPress={() => router.push('/settings')}
-        style={({ pressed }) => [styles.controlConsole, pressed && styles.pressed]}
-      >
-        <Image
-          source={require('../../assets/round2/studio-settings-console.webp')}
-          style={styles.consoleArt}
-          contentFit="cover"
-          contentPosition="right"
-          accessible={false}
-        />
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={styles.consoleTitle}>設定</Text>
-          <Text style={styles.consoleNote}>音樂音量・音效・帳號</Text>
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="造型衣櫃，查看收藏並更換造型"
-        onPress={() => router.push('/wardrobe')}
-        style={({ pressed }) => [styles.wardrobe, pressed && styles.pressed]}
-      >
-        <Image
-          source={require('../../assets/stage/wardrobe-entry.webp')}
-          style={StyleSheet.absoluteFill}
-          contentPosition="right"
-          accessible={false}
-        />
-        <View style={styles.wardrobeCopy}>
-          <View style={styles.wardrobeTitleRow}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.wardrobeTitle}>
-              造型衣櫃
-            </Text>
-          </View>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.wardrobeNote}>
-            收藏、試穿與搭配
-          </Text>
-        </View>
-      </Pressable>
+      <View style={styles.doors}>
+        <LeanPoster
+          tone="purple"
+          band={52}
+          label="造型衣櫃，查看收藏並更換造型"
+          onPress={() => router.push('/wardrobe')}
+          style={styles.door}
+          picture={
+            <Image
+              source={require('../../assets/stage/wardrobe-entry.webp')}
+              style={styles.doorArt}
+              contentFit="cover"
+              contentPosition="right"
+              accessible={false}
+            />
+          }
+        >
+          <Text style={styles.doorName}>衣櫃</Text>
+        </LeanPoster>
+        <LeanPoster
+          tone="deep"
+          band={52}
+          label="設定，音樂音量、音效與帳號"
+          onPress={() => router.push('/settings')}
+          style={styles.door}
+          picture={
+            <Image
+              source={require('../../assets/round2/studio-settings-console.webp')}
+              style={styles.doorArt}
+              contentFit="cover"
+              contentPosition="right"
+              accessible={false}
+            />
+          }
+        >
+          <Text style={styles.doorName}>設定</Text>
+        </LeanPoster>
+      </View>
       {(friendsOn || referralsOn) && social.data ? (
         <FriendCodeCard
           code={social.data.code}
@@ -188,6 +186,7 @@ export default function Profile() {
       <View>
         <MenuGroup>
           <MenuRow first label="官方信箱" onPress={() => router.push('/mail')} />
+          <MenuRow label="公告中心" onPress={() => router.push('/announcements')} />
           {friendsOn && !social.data ? <MenuRow label="好友" onPress={() => router.push('/friends')} /> : null}
           {referralsOn ? (
             <MenuRow label="好友集結大作戰" value="活動" onPress={() => router.push('/referral')} />
@@ -218,7 +217,7 @@ function FriendCodeCard({
 }) {
   const styles = useStyles();
   return (
-    <View style={styles.card}>
+    <CutPanel cut={14} lip={5} style={styles.card}>
       <View style={styles.codeRow}>
         <View style={styles.cardText}>
           <Text style={styles.label}>我的好友碼</Text>
@@ -231,56 +230,21 @@ function FriendCodeCard({
         ) : null}
       </View>
       {share ?? <Button label="分享好友碼" compact kind="quiet" onPress={() => void shareFriendCode(code)} />}
-    </View>
+    </CutPanel>
   );
 }
 
 const useStyles = makeThemedStyles(() =>
   StyleSheet.create({
-    wardrobe: {
-      width: '100%',
-      aspectRatio: 3,
-      minHeight: 92,
-      backgroundColor: '#10233F',
-      justifyContent: 'center',
-      padding: space.lg,
-      overflow: 'hidden',
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: '#886942',
-    },
-    pressed: { opacity: 0.82 },
-    wardrobeCopy: { width: '56%', gap: space.xs },
-    wardrobeTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    wardrobeTitle: { flexShrink: 1, fontSize: font.title, color: '#FFE6A6', fontWeight: '900' },
-    wardrobeNote: { color: '#FDF8EB', fontSize: font.small },
+    doors: { flexDirection: 'row', gap: 4 },
+    door: { flex: 1, height: 158 },
+    doorArt: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 44 },
+    doorName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 33 },
     codeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    card: {
-      gap: space.sm,
-      backgroundColor: ink.panel,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-    },
-    controlConsole: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      minHeight: 64,
-      padding: space.sm,
-      paddingHorizontal: space.md,
-      backgroundColor: ink.panel,
-      borderColor: ink.seam,
-      borderWidth: 1,
-      borderRadius: radius.md,
-    },
-    consoleArt: { width: 65, height: 44, borderRadius: 8 },
-    consoleTitle: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead },
-    consoleNote: { color: ink.soft, fontSize: font.small },
+    card: { gap: space.sm, padding: space.md },
+    consoleTitle: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 33 },
     cardText: { flex: 1, minWidth: 0, gap: 2 },
-    label: { color: ink.soft, fontSize: font.caption, fontWeight: '700' },
-    code: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.lead, letterSpacing: 2 },
+    label: { color: '#DCE6FF', fontSize: 15, fontFamily: DISPLAY_FONT },
+    code: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 34, letterSpacing: 2 },
   }),
 );

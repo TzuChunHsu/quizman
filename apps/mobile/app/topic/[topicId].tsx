@@ -4,13 +4,13 @@
  * reads 「讓我考考你！」; the real cost is quoted by the server and confirmed before a run is created (economy and
  * scoring unchanged).
  */
-import { Image } from 'expo-image';
+import { ArenaArtShade } from '../../src/components/arena-stage';
+import { CutPanel, LeanTabs, type Tone } from '../../src/components/block';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CostLine, Sheet } from '../../src/components/game';
-import { GradeMark, Icon, ResourceIcon, StarMark } from '../../src/components/icons';
-import { tapFeedback } from '../../src/lib/tap';
+import { GradeMark, ResourceIcon, StarMark } from '../../src/components/icons';
 import { CoverArt, TOPIC_STAGE as stage, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
 import { activeRunOf, errorText, newKey } from '../../src/lib/api';
@@ -141,7 +141,8 @@ export default function TopicScreen() {
       }
     >
       <View style={styles.hero}>
-        <CoverArt topic={topic} size="cover" lowData={lowData} />
+        <CoverArt topic={topic} size="cover" lowData={lowData} style={{ aspectRatio: 4 / 3 }} />
+        <ArenaArtShade />
         <View style={styles.heroTitle}>
           <Text style={styles.name} accessibilityRole="header">
             {topic.name}
@@ -168,66 +169,45 @@ export default function TopicScreen() {
           />
         )}
 
-        {modes.length > 0 && (
-          <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="作答方式">
-            {modes.map((m) => {
-              const on = m === am;
-              return (
-                <Pressable
-                  key={m}
-                  disabled={!!busy}
-                  onPress={() => setMode(m)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on, disabled: !!busy }}
-                  style={[styles.tab, on && styles.tabOn]}
-                >
-                  <Image
-                    source={
-                      m === 'TEXT_ENTRY'
-                        ? require('../../assets/round2/studio-topic-mode-type.webp')
-                        : require('../../assets/round2/studio-topic-mode-mc.webp')
-                    }
-                    style={styles.modeArt}
-                    contentFit="cover"
-                    accessible={false}
-                  />
-                  <Text style={[styles.tabText, on && { color: stage.brass }]}>{disp.ui.answerModeLabels[m]}</Text>
-                  {mastered.includes(m) && <Icon name="medal" size={16} color={stage.brass} />}
-                </Pressable>
-              );
-            })}
-          </View>
+        {modes.length > 1 && (
+          <LeanTabs
+            label="作答方式"
+            options={modes.map((m) => ({
+              value: m,
+              label: disp.ui.answerModeLabels[m],
+              badge: mastered.includes(m) ? '精通' : null,
+            }))}
+            value={am}
+            disabled={!!busy}
+            onChange={setMode}
+          />
         )}
 
         <View style={styles.tiers} accessibilityRole="radiogroup" accessibilityLabel="難度">
           {tiers.map((x) => {
             const on = x.difficulty === difficulty;
             return (
-              <Pressable
+              <CutPanel
                 key={x.difficulty}
+                gold={on}
+                cut={14}
+                tone={TIER_TONE[x.difficulty]}
                 disabled={!x.available || !!busy}
-                onPressIn={tapFeedback}
+                selected={on}
                 onPress={() => setDifficulty(x.difficulty)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on, disabled: !x.available || !!busy }}
-                accessibilityLabel={`${DIFF_LABEL[x.difficulty]}，${x.stars} 顆星，${x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '還沒挑戰過'}${x.available ? '' : '，題庫準備中'}`}
-                style={[
-                  styles.tier,
-                  { backgroundColor: TIER_BACK[x.difficulty] },
-                  on && styles.tierOn,
-                  !x.available && { opacity: 0.45 },
-                ]}
+                label={`${DIFF_LABEL[x.difficulty]}，${x.stars} 顆星，${x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '還沒挑戰過'}${x.available ? '' : '，題庫準備中'}`}
+                style={[styles.tier, !x.available && { opacity: 0.45 }]}
               >
                 <Text style={styles.tierName}>{DIFF_LABEL[x.difficulty]}</Text>
                 <View style={{ flexDirection: 'row' }}>
                   {[0, 1, 2].map((i) => (
-                    <StarMark key={i} on={i < x.stars} size={26} />
+                    <StarMark key={i} on={i < x.stars} size={27} />
                   ))}
                 </View>
                 <Text style={styles.best}>
                   {!x.available ? '準備中' : x.plays > 0 ? `最佳 ${x.bestCorrect}/${count}` : '等你首戰'}
                 </Text>
-              </Pressable>
+              </CutPanel>
             );
           })}
         </View>
@@ -264,7 +244,7 @@ export default function TopicScreen() {
   );
 }
 
-const TIER_BACK: Record<Difficulty, string> = { EASY: '#1F6B4A', NORMAL: '#2B5FB8', HARD: '#8E2F4F' };
+const TIER_TONE: Record<Difficulty, Tone> = { EASY: 'green', NORMAL: 'blue', HARD: 'red' };
 
 /** What the first one, two and three stars of this difficulty pay. */
 function Prize({ stars, coins, done }: { stars: number; coins: number; done: boolean }) {
@@ -292,6 +272,11 @@ function Prize({ stars, coins, done }: { stars: number; coins: number; done: boo
   );
 }
 
+const shadow = {
+  textShadowColor: 'rgba(8, 12, 40, 0.8)',
+  textShadowRadius: 4,
+  textShadowOffset: { width: 0, height: 2 },
+} as const;
 const styles = StyleSheet.create({
   hero: { overflow: 'hidden' },
   heroTitle: {
@@ -303,53 +288,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: space.lg,
-    paddingVertical: 10,
-    backgroundColor: 'rgba(9, 17, 33, 0.78)',
+    paddingBottom: 6,
   },
-  name: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 32, lineHeight: 42 },
+  name: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 38, lineHeight: 50, ...shadow },
   starRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  starCount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, fontVariant: ['tabular-nums'] },
+  starCount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 23, ...shadow, fontVariant: ['tabular-nums'] },
   body: { paddingHorizontal: space.lg, gap: 14, paddingTop: 12 },
-  description: { color: '#D5E0F2', fontSize: 16, lineHeight: 24, fontWeight: '700' },
+  description: { color: '#DCE6FF', fontSize: 16, lineHeight: 24, fontFamily: DISPLAY_FONT },
   tiers: { flexDirection: 'row', gap: 8 },
-  tier: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderColor: 'transparent',
-  },
-  tierOn: { borderColor: '#FFC93C', transform: [{ translateY: -3 }] },
+  tier: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 14 },
   tierName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29 },
-  best: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  best: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
   prizes: { flexDirection: 'row', gap: 8 },
-  prize: { flex: 1, alignItems: 'center', gap: 5, paddingVertical: 10, borderRadius: 16, backgroundColor: '#1F3866' },
+  prize: { flex: 1, alignItems: 'center', gap: 4 },
   prizePay: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   prizeText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, fontVariant: ['tabular-nums'] },
-  formatText: { color: '#B9CAE6', fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  tabs: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-  tab: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    minHeight: 52,
-    minWidth: 110,
-    borderRadius: 20,
-    paddingHorizontal: space.sm,
-    paddingTop: 88,
-    paddingBottom: space.sm,
-    overflow: 'hidden',
-    borderWidth: 3,
-    borderColor: 'transparent',
-    backgroundColor: '#1F3866',
-  },
-  modeArt: { position: 'absolute', top: 0, left: 0, right: 0, height: 80 },
-  tabOn: { borderColor: '#FFC93C' },
-  tabText: { fontFamily: DISPLAY_FONT, color: stage.ink, fontSize: font.body, flexShrink: 1 },
+  formatText: { color: '#DCE6FF', fontSize: 16, fontFamily: DISPLAY_FONT, textAlign: 'center' },
 });

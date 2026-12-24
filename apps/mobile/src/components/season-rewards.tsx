@@ -3,17 +3,17 @@
  * at its end. The strip shows what the player has secured so far and opens the whole ladder; the claim card shows
  * once a finished season has something to open.
  */
+import { CutPanel } from './block';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { api, errorText, newKey } from '../lib/api';
 import { cue } from '../lib/feedback';
 import { rankTierLabel } from '../lib/leaderboard.logic';
 import { useRefreshRewards } from '../lib/liveops';
 import { seasonRemaining } from '../lib/lobby.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { tapFeedback } from '../lib/tap';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT, font } from '../theme';
 import { Sheet } from './game';
@@ -39,7 +39,7 @@ interface SeasonRewards {
   tiers: (Prize & { tier: string; from: number | null })[];
 }
 
-function useSeasonRewards() {
+export function useSeasonRewards() {
   const me = useSession((x) => x.me);
   return useQuery({
     queryKey: ['me', 'season-rewards', me?.userId],
@@ -77,12 +77,12 @@ export function SeasonRewardStrip() {
   const line = missing ? `再打 ${missing} 場就能領` : `已確定拿到${rankTierLabel(shown.tier)}獎勵`;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`賽季獎勵：${line}，查看全部段位`}
-        onPressIn={tapFeedback}
+      <CutPanel
+        cut={14}
+        lip={5}
+        label={`賽季獎勵：${line}，查看全部段位`}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [s.strip, pressed && { transform: [{ translateY: 3 }] }]}
+        style={s.strip}
       >
         <RankBadge tier={shown.tier} size={54} />
         <View style={{ flex: 1, gap: 4 }}>
@@ -94,7 +94,7 @@ export function SeasonRewardStrip() {
           </Text>
         </View>
         <PrizeLine p={shown} />
-      </Pressable>
+      </CutPanel>
       <Sheet visible={open} title="賽季獎勵" onClose={() => setOpen(false)}>
         <Text style={s.lead}>
           {[seasonRemaining(data.season.endsAt, Date.now()), next ? `下一段：${rankTierLabel(next.tier)}` : null]
@@ -111,7 +111,7 @@ export function SeasonRewardStrip() {
           const i = data.tiers.indexOf(t);
           const mine = i === reached;
           return (
-            <View key={t.tier} style={[s.row, mine && s.rowMine, i > reached && s.rowAhead]}>
+            <CutPanel key={t.tier} cut={14} lip={5} gold={mine} tone={i > reached ? 'deep' : 'panel'} style={s.row}>
               <RankBadge tier={t.tier} size={48} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.title}>{rankTierLabel(t.tier)}</Text>
@@ -121,7 +121,7 @@ export function SeasonRewardStrip() {
                 </Text>
               </View>
               <PrizeLine p={t} />
-            </View>
+            </CutPanel>
           );
         })}
         <Text style={s.note}>
@@ -172,7 +172,7 @@ export function SeasonRewardClaim() {
     }
   };
   return (
-    <View style={s.claim}>
+    <CutPanel gold style={{ gap: 12 }}>
       <View style={s.claimHead}>
         <RankBadge tier={r.tier} size={76} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -185,49 +185,20 @@ export function SeasonRewardClaim() {
       </View>
       <Button label="打開賽季獎勵" busy={busy} onPress={() => void claim()} />
       {error ? <Text style={s.error}>{error}</Text> : null}
-    </View>
+    </CutPanel>
   );
 }
 
 const s = StyleSheet.create({
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#1B2D4E',
-    borderWidth: 2,
-    borderColor: '#506A92',
-  },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 6 },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body },
   looks: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   lead: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.body },
-  note: { color: ink.soft, fontSize: font.small, lineHeight: 20 },
+  note: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small, lineHeight: 20 },
   prize: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   amount: { color: '#FFE9A3', fontFamily: DISPLAY_FONT, fontSize: font.body },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 8,
-    borderRadius: 16,
-    backgroundColor: '#0D182B',
-    borderWidth: 2,
-    borderColor: '#0D182B',
-  },
-  rowMine: { borderColor: '#FFC93C', backgroundColor: '#3A2C12' },
-  rowAhead: { backgroundColor: '#14233D' },
-  claim: {
-    gap: 12,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: '#3A2C12',
-    borderWidth: 2,
-    borderColor: '#FFC93C',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   claimHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   claimTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title },
-  error: { color: ink.flame, fontSize: font.small },
+  error: { fontFamily: DISPLAY_FONT, color: ink.flame, fontSize: font.small },
 });

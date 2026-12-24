@@ -105,8 +105,8 @@ export function StageViewport({
 }
 
 const styles = StyleSheet.create({
-  viewport: { flex: 1, gap: 6 },
+  viewport: { flex: 1 },
   fixed: { minHeight: 0 },
-  footer: { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch', paddingTop: 4 },
-  content: { gap: 6, flexGrow: 1, paddingBottom: 4 },
+  footer: { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch', paddingTop: 4, paddingHorizontal: 12 },
+  content: { gap: 10, flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12 },
 });

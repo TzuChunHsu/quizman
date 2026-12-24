@@ -48,7 +48,7 @@ export const RankedQueueArt = memo(function RankedQueueArt({ searching }: { sear
       <View style={s.radar} />
       <View style={s.radarInner} />
       {searching && motion && (
-        <Animated.View style={[s.radar, { opacity, transform: [{ scale: wave }], borderColor: '#76DDE8' }]} />
+        <Animated.View style={[s.radar, { opacity, transform: [{ scale: wave }], borderColor: '#FFD04A' }]} />
       )}
       <Image
         source={require('../../assets/round2/arena-queue-wait.webp')}
@@ -68,9 +68,9 @@ const s = StyleSheet.create({
     width: 148,
     height: 148,
     borderWidth: 2,
-    borderColor: '#466A81',
+    borderColor: '#5B86F0',
     borderRadius: 74,
-    backgroundColor: '#43688213',
+    backgroundColor: '#2C60DD22',
   },
   radarInner: {
     position: 'absolute',
@@ -78,6 +78,6 @@ const s = StyleSheet.create({
     height: 112,
     borderWidth: 1,
     borderRadius: 56,
-    borderColor: '#66879870',
+    borderColor: '#5B86F080',
   },
 });

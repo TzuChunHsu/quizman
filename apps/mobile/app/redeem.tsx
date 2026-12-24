@@ -1,3 +1,4 @@
+import { CutPanel } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
  * 兌換碼 (ADR 0027, docs/REDEMPTION.md). Android builds, and iOS builds while flags.customRedeemIos is on; signed-in
@@ -25,7 +26,7 @@ import {
 import { useDisplay } from '../src/state/display';
 import { announceGain } from '../src/state/feedback';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
 interface HistoryItem {
   redemptionId: string;
@@ -154,7 +155,7 @@ export default function RedeemScreen() {
       ) : (history.data?.items.length ?? 0) === 0 ? (
         <EmptyView text="還沒有兌換紀錄。" />
       ) : (
-        <View style={styles.panel}>
+        <CutPanel cut={14} lip={5} style={styles.panel}>
           {history.data!.items.map((h, i) => (
             <View key={h.redemptionId} style={[styles.item, i > 0 && styles.itemRule]}>
               <Text style={styles.title}>{h.title}</Text>
@@ -170,7 +171,7 @@ export default function RedeemScreen() {
               </Text>
             </View>
           ))}
-        </View>
+        </CutPanel>
       )}
 
       <Dialog visible={confirming} title="確認兌換" onClose={() => setConfirming(false)}>
@@ -189,30 +190,23 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     row: { flexDirection: 'row' },
     code: {
+      fontFamily: DISPLAY_FONT,
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
       flex: 1,
       minHeight: 56,
-      borderWidth: 2,
-      borderColor: palette.navy,
-      borderBottomWidth: 2 + lip.sm,
       borderRadius: radius.md,
       paddingHorizontal: space.md,
-      backgroundColor: palette.plaster,
-      color: palette.navy,
+      backgroundColor: '#0B1B5E',
+      color: '#FFFFFF',
       fontSize: font.lead,
     },
     codeFilled: { fontFamily: DISPLAY_FONT, letterSpacing: 2 },
-    panel: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-    },
+    panel: { paddingHorizontal: space.md },
     item: { paddingVertical: space.sm, gap: 2 },
     itemRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    meta: { color: palette.inkSoft, fontSize: font.caption },
+    title: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    meta: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.caption },
     readBack: {
       color: palette.navy,
       fontFamily: DISPLAY_FONT,

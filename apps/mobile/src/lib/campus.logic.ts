@@ -40,7 +40,7 @@ export function stickerCardSummary(stickers: number, capStickers: number, milest
 export function resultStamp(r: { stars?: number | null; levelsCleared?: number | null; isTopic: boolean }): string {
   if (r.isTopic) {
     const s = r.stars ?? 0;
-    return s >= 3 ? '無懈可擊' : s === 2 ? '表現亮眼' : s === 1 ? '穩穩過關' : '再挑戰';
+    return s >= 3 ? '無懈可擊' : s === 2 ? '表現亮眼' : s === 1 ? '穩穩過關' : '再接再厲';
   }
   const l = r.levelsCleared ?? 0;
   return l > 0 ? `過 ${l} 關` : '完賽';

@@ -47,14 +47,9 @@ export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
   return order.map((k) => all[k]);
 }
 
-/** HUD play-credit text: "5/5", or "3/5 +2" when reserve credits are waiting. */
-export function creditText(c: { free: number; freeCap: number; reserve: number }): string {
-  return `${c.free}/${c.freeCap}${c.reserve ? ` +${c.reserve}` : ''}`;
-}
-
-/** Compact counter for the HUD: 12,345 → "1.2萬" so three counters fit on a small phone. */
+/** A balance in full with its commas; only from a million on in 萬, so three counters fit on a small phone. */
 export function compactCount(n: number): string {
   if (n >= 100_000_000) return `${Math.floor(n / 10_000_000) / 10}億`;
-  if (n >= 10_000) return `${Math.floor(n / 1_000) / 10}萬`;
-  return String(n);
+  if (n >= 1_000_000) return `${Math.floor(n / 1_000) / 10}萬`;
+  return n.toLocaleString('zh-TW');
 }

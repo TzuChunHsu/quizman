@@ -7,17 +7,24 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { CorgiArt } from '../src/components/campus';
-import { QuestionCountdown, QuestionView } from '../src/components/QuestionView';
+import { LeanTag } from '../src/components/block';
+import { SceneBackdrop } from '../src/components/cosmetic-scenes';
+import { MatchProgress } from '../src/components/match';
+import { QuestionView } from '../src/components/QuestionView';
+import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../src/components/stage-hud';
 import { StageViewport } from '../src/components/StageViewport';
 import { Certificate } from '../src/components/results';
 import { Button, Screen } from '../src/components/ui';
+import { STAGE_DEFAULT } from '../src/lib/battle-art';
+import { GOLD_LIP, stageChrome as ink } from '../src/lib/stage-chrome';
 import { judgeStep, TUTORIAL_LIMIT_MS, TUTORIAL_STEPS, type TutorialStep } from '../src/lib/tutorial.logic';
 import type { PublicQuestion, Reveal } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 interface Result {
   correct: boolean;
@@ -56,6 +63,7 @@ function toReveal(step: TutorialStep): Reveal {
 
 export default function Tutorial() {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const guest = useSession((x) => !!x.me?.isGuest);
   const credit = useDisplay((x) => x.display.resources.displayNames.play_credit);
@@ -109,28 +117,41 @@ export default function Tutorial() {
 
   if (step && question)
     return (
-      <Screen scroll={false} edges={['bottom']}>
-        <Stack.Screen options={{ title: '新手教學' }} />
+      <Screen
+        scroll={false}
+        bleed
+        edges={['bottom']}
+        backdrop={<SceneBackdrop uri={STAGE_DEFAULT} scrim={0} scrimColor={ink.deep} />}
+      >
+        <Stack.Screen options={{ title: '新手教學', headerShown: false }} />
         <StageViewport
           fixed
           pageKey={step.id}
-          keyboardHud={<QuestionCountdown question={question} />}
+          keyboardHud={
+            <View style={{ paddingTop: insets.top }}>
+              <QuestionCountdown question={question} />
+            </View>
+          }
           hud={
-            <>
-              <View style={styles.tip} accessibilityRole="text">
-                <CorgiArt pose="tutorialPointing" size={56} />
-                <Text style={styles.tipText} accessibilityLiveRegion="polite">
-                  {result
-                    ? result.timeUp
-                      ? '時間到！練習不會扣分，正式挑戰會算答錯。'
-                      : step.explanation
-                    : step.lesson}
-                </Text>
-              </View>
-              <View style={result ? { opacity: 0 } : null}>
-                <QuestionCountdown question={question} />
-              </View>
-            </>
+            <View style={{ zIndex: 20 }}>
+              <StageBand
+                closeLabel="離開教學"
+                onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+                progress={<MatchProgress count={n} index={index} climax={[]} />}
+              >
+                <View style={styles.tip} accessibilityRole="text">
+                  <CorgiArt pose="tutorialPointing" size={76} />
+                  <Text style={styles.tipText} accessibilityLiveRegion="polite">
+                    {result
+                      ? result.timeUp
+                        ? '時間到！練習不會扣分，正式挑戰會算答錯。'
+                        : step.explanation
+                      : step.lesson}
+                  </Text>
+                </View>
+              </StageBand>
+              {result ? <View style={styles.spentClock} /> : <QuestionCountdown question={question} />}
+            </View>
           }
           footer={<View style={styles.foot}>{result ? footer : null}</View>}
         >
@@ -151,7 +172,7 @@ export default function Tutorial() {
 
   return (
     <Screen footer={footer}>
-      <Stack.Screen options={{ title: '新手教學' }} />
+      <Stack.Screen options={{ title: '新手教學', headerShown: true }} />
       {index < 0 && (
         <>
           <View style={styles.intro}>
@@ -165,7 +186,7 @@ export default function Tutorial() {
           <View style={styles.steps}>
             {['點選項就送出', '答完馬上看到正解', '打字題也可以用說的'].map((t, i) => (
               <View key={t} style={styles.stepRow}>
-                <Text style={styles.stepNo}>{i + 1}</Text>
+                <LeanTag text={`${i + 1}`} tone="gold" size={18} />
                 <Text style={styles.stepText}>{t}</Text>
               </View>
             ))}
@@ -200,41 +221,26 @@ const useStyles = makeThemedStyles((palette) =>
     intro: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },
     introButtons: { gap: space.sm },
     introTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-    introBody: { color: palette.ink, fontSize: font.body, lineHeight: font.body * 1.6, textAlign: 'center' },
-    steps: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-      gap: space.sm,
-    },
-    stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-    stepNo: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: palette.navyFill,
-      color: palette.white,
-      textAlign: 'center',
-      lineHeight: 28,
+    introBody: {
       fontFamily: DISPLAY_FONT,
+      color: palette.ink,
       fontSize: font.body,
-      overflow: 'hidden',
+      lineHeight: font.body * 1.6,
+      textAlign: 'center',
     },
-    stepText: { color: palette.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
-    foot: { minHeight: 58, justifyContent: 'center' },
+    steps: { gap: space.md, paddingHorizontal: space.md, paddingTop: space.lg },
+    stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    stepText: { color: palette.ink, fontSize: font.lead, fontFamily: DISPLAY_FONT, flex: 1 },
+    foot: { minHeight: 62, justifyContent: 'center' },
     tip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: palette.corgiSoft,
-      borderRadius: radius.md,
-      padding: space.sm,
-      borderLeftWidth: 4,
-      borderLeftColor: palette.corgi,
+      gap: space.md,
+      minHeight: 92,
+      paddingHorizontal: space.lg,
+      paddingBottom: space.sm,
     },
-    tipText: { color: palette.ink, fontSize: font.small, lineHeight: font.small * 1.5, flex: 1, fontWeight: '700' },
+    tipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 25, flex: 1 },
+    spentClock: { height: CLOCK_HEIGHT, backgroundColor: ink.deep, borderBottomWidth: 5, borderBottomColor: GOLD_LIP },
   }),
 );

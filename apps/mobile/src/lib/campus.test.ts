@@ -41,8 +41,8 @@ describe('report card stamp', () => {
     expect(resultStamp({ isTopic: true, stars: 3 })).toBe('無懈可擊');
     expect(resultStamp({ isTopic: true, stars: 2 })).toBe('表現亮眼');
     expect(resultStamp({ isTopic: true, stars: 1 })).toBe('穩穩過關');
-    expect(resultStamp({ isTopic: true, stars: 0 })).toBe('再挑戰');
-    expect(resultStamp({ isTopic: true, stars: null })).toBe('再挑戰');
+    expect(resultStamp({ isTopic: true, stars: 0 })).toBe('再接再厲');
+    expect(resultStamp({ isTopic: true, stars: null })).toBe('再接再厲');
   });
   it('uses cleared levels for classic runs, never a made-up grade', () => {
     expect(resultStamp({ isTopic: false, levelsCleared: 4 })).toBe('過 4 關');

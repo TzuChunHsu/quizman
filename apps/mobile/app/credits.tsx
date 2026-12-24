@@ -3,6 +3,7 @@
  * compensation, the countdown to the next free one, and the exchange offers. Every number comes from
  * GET /v1/credits; an exchange takes several at once: it is quoted first and confirmed with an idempotency key.
  */
+import { CutPanel, LeanBar, LeanFace, LeanTabs } from '../src/components/block';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +21,7 @@ import type { Credits } from '../src/lib/types';
 import { pollInterval } from '../src/lib/settings.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../src/theme';
 
 type Offer = NonNullable<Credits['exchangeOffers']>[number];
 
@@ -140,7 +141,7 @@ export default function CreditsScreen() {
   return (
     <Screen>
       <TransientNotice notice={msg} />
-      <View style={styles.card}>
+      <CutPanel cut={14} lip={5} style={styles.card}>
         <View style={styles.stageTop}>
           <View style={styles.readout}>
             <Text style={styles.cardTitle}>{status}</Text>
@@ -155,9 +156,7 @@ export default function CreditsScreen() {
             </View>
           </View>
         </View>
-        <View style={styles.meter} accessible accessibilityLabel={`自然回復上限 ${c.freeCap} 點`}>
-          <View style={[styles.meterFill, { width: `${recovery.fill}%` }]} />
-        </View>
+        <LeanBar fraction={recovery.fill / 100} height={16} label={`自然回復上限 ${c.freeCap} 點`} />
         <Text style={styles.cap}>自然回復上限：{c.freeCap} 點</Text>
         {recovery.nextMs !== null ? (
           <View style={styles.timer}>
@@ -171,10 +170,10 @@ export default function CreditsScreen() {
         ) : recovery.status === 'full' ? (
           <Text style={styles.timerText}>已回滿，消耗後會隨時間回復。</Text>
         ) : null}
-      </View>
+      </CutPanel>
 
-      <View style={styles.reserve}>
-        <ResourceIcon kind="play_credit" size={28} />
+      <CutPanel cut={14} lip={5} style={styles.reserve}>
+        <ResourceIcon kind="play_credit" size={42} />
         <View style={styles.reserveText}>
           <Text style={styles.reserveTitle}>備用{pc}</Text>
           <Text style={styles.note}>免費{pc}用完後才會消耗備用點數。</Text>
@@ -182,7 +181,7 @@ export default function CreditsScreen() {
         <Text style={styles.reserveValue}>
           {c.reserve} / {c.reserveCap}
         </Text>
-      </View>
+      </CutPanel>
 
       <SectionTitle>兌換</SectionTitle>
       {!c.exchangeOffers || c.exchangeOffers.length === 0 ? (
@@ -190,13 +189,14 @@ export default function CreditsScreen() {
       ) : (
         <View style={styles.offers}>
           {c.exchangeOffers.map((o) => (
-            <Pressable
+            <CutPanel
+              cut={14}
+              lip={5}
               key={o.id}
               onPress={() => setPick({ offer: o, quantity: 1, key: newKey() })}
               disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={`用 ${o.price} 個${names[o.currency]}換 ${o.credits} 個${pc}，今天還能換 ${o.leftToday ?? o.perDay} 次`}
-              style={({ pressed }) => [styles.offer, pressed && styles.offerPressed]}
+              label={`用 ${o.price} 個${names[o.currency]}換 ${o.credits} 個${pc}，今天還能換 ${o.leftToday ?? o.perDay} 次`}
+              style={styles.offer}
             >
               <View style={styles.offerSide}>
                 <Text style={styles.offerNum}>
@@ -205,13 +205,13 @@ export default function CreditsScreen() {
                 <Text style={styles.offerNote}>今天還能換 {o.leftToday ?? o.perDay} 次</Text>
               </View>
               <View style={styles.offerPrice}>
-                <ResourceIcon kind={o.currency} size={20} />
+                <ResourceIcon kind={o.currency} size={32} />
                 <Text numberOfLines={1} adjustsFontSizeToFit style={styles.price}>
                   {o.price.toLocaleString('zh-TW')}
                 </Text>
                 <Icon name="chevron" size={16} color={palette.inkSoft} />
               </View>
-            </Pressable>
+            </CutPanel>
           ))}
         </View>
       )}
@@ -237,22 +237,13 @@ export default function CreditsScreen() {
                 onPress={() => setPick({ ...pick, quantity: pick.quantity + 1 })}
               />
             </View>
-            <View style={styles.quick}>
-              {quickPicks(most).map((n) => (
-                <Pressable
-                  key={n}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: pick.quantity === n }}
-                  disabled={busy || !!pick.quoteId}
-                  onPress={() => setPick({ ...pick, quantity: n })}
-                  style={[styles.quickKey, pick.quantity === n && styles.quickOn]}
-                >
-                  <Text style={[styles.quickText, pick.quantity === n && { color: '#3E2100' }]}>
-                    {n === most ? `最多 ${n}` : n}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <LeanTabs
+              label="次數"
+              options={quickPicks(most).map((n) => ({ value: n, label: n === most ? `最多 ${n}` : String(n) }))}
+              value={pick.quantity}
+              disabled={busy || !!pick.quoteId}
+              onChange={(n) => setPick({ ...pick, quantity: n })}
+            />
             {pick.unsure ? <Banner kind="error" text={PURCHASE_OUTCOME_UNKNOWN_TEXT} /> : null}
             {most > 0 || pick.unsure ? (
               <Button
@@ -298,49 +289,40 @@ function Step({ label, hint, disabled, onPress }: { label: string; hint: string;
       disabled={disabled}
       onPressIn={tapFeedback}
       onPress={onPress}
-      style={({ pressed }) => [styles.step, (disabled || pressed) && { opacity: disabled ? 0.35 : 0.8 }]}
+      style={[styles.step, disabled && { opacity: 0.35 }]}
     >
-      <Text style={styles.stepText}>{label}</Text>
+      {({ pressed }) => (
+        <>
+          <LeanFace tone="gold" pressed={pressed} />
+          <Text style={styles.stepText}>{label}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: palette.board,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: palette.boardDeep,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-      gap: space.sm,
-    },
+    card: { padding: space.md, gap: space.sm },
     stageTop: { flexDirection: 'row', alignItems: 'center', minHeight: 104 },
     readout: { flex: 1, gap: space.xs },
     thoughtArt: { width: 100, alignItems: 'center', justifyContent: 'center' },
     idea: { position: 'absolute', right: -3, top: -1 },
-    cardTitle: { color: palette.chalk, fontSize: font.body, fontWeight: '800' },
-    count: { color: palette.white, fontSize: font.body, fontWeight: '800' },
-    big: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.white, fontVariant: ['tabular-nums'] },
-    meter: { width: '100%', height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' },
-    meterFill: { height: '100%', backgroundColor: palette.chalk },
-    cap: { color: palette.white, fontSize: font.small },
+    cardTitle: { color: '#FFE27A', fontSize: 20, fontFamily: DISPLAY_FONT },
+    count: { color: palette.white, fontSize: 19, fontFamily: DISPLAY_FONT },
+    big: { fontFamily: DISPLAY_FONT, fontSize: 48, color: palette.white, fontVariant: ['tabular-nums'] },
+    cap: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.small },
     timer: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-    timerText: { flexShrink: 1, color: palette.white, fontSize: font.small, fontVariant: ['tabular-nums'] },
-    note: { color: palette.inkSoft, fontSize: font.small },
-    reserve: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
+    timerText: {
+      fontFamily: DISPLAY_FONT,
+      flexShrink: 1,
+      color: palette.white,
+      fontSize: font.small,
+      fontVariant: ['tabular-nums'],
     },
-    reserveTitle: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
+    note: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
+    reserve: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+    reserveTitle: { color: palette.ink, fontSize: 21, lineHeight: 29, fontFamily: DISPLAY_FONT },
     pickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     pickCount: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
     pickNumber: {
@@ -350,52 +332,23 @@ const useStyles = makeThemedStyles((palette) =>
       lineHeight: 50,
       fontVariant: ['tabular-nums'],
     },
-    step: {
-      width: 60,
-      height: 60,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#FFC93C',
-      borderBottomWidth: 4,
-      borderBottomColor: '#C98200',
-    },
+    step: { width: 68, height: 62, paddingBottom: 6, alignItems: 'center', justifyContent: 'center' },
     stepText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 36 },
-    quick: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
-    quickKey: {
-      minHeight: 44,
-      minWidth: 64,
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 14,
-      borderWidth: 2,
-      borderColor: '#5B86D6',
-      backgroundColor: '#28477F',
-    },
-    quickOn: { backgroundColor: '#FFC93C', borderColor: '#FFF1C2' },
-    quickText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17 },
     payText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 22, fontVariant: ['tabular-nums'] },
     offers: { gap: space.sm },
-    offer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      minHeight: 72,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.md,
-      paddingHorizontal: space.md,
-    },
-    offerPressed: { borderBottomWidth: 1, marginTop: lip.md },
+    offer: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 72, paddingHorizontal: space.md },
     reserveText: { flex: 1, minWidth: 0, gap: 3 },
-    reserveValue: { color: palette.ink, fontWeight: '800', fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    reserveValue: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 23, fontVariant: ['tabular-nums'] },
     offerSide: { flex: 1, minWidth: 0, gap: 3 },
     offerPrice: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '43%' },
-    offerNum: { fontSize: font.lead, fontWeight: '800', color: palette.ink },
-    price: { flexShrink: 1, fontVariant: ['tabular-nums'], fontSize: font.body, fontWeight: '800', color: palette.ink },
-    offerNote: { color: palette.inkSoft, fontSize: font.small },
+    offerNum: { fontSize: 21, lineHeight: 29, fontFamily: DISPLAY_FONT, color: palette.ink },
+    price: {
+      flexShrink: 1,
+      fontVariant: ['tabular-nums'],
+      fontSize: 25,
+      fontFamily: DISPLAY_FONT,
+      color: '#FFE27A',
+    },
+    offerNote: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
   }),
 );

@@ -61,7 +61,7 @@ export function runRecapPages(questions: readonly RunReviewQuestion[]): RecapPag
 
 /** The line that invites into the recap. */
 export function recapInvite(mine: readonly boolean[] | null | undefined): string {
-  if (!mine?.length) return '每一題的答案和解析都在這裡';
+  if (!mine?.length) return '每題的答案和解析';
   const missed = mine.filter((ok) => !ok).length;
-  return missed ? `${missed} 題沒答對，看看為什麼` : '全部答對，看看每題背後的故事';
+  return missed ? `${missed} 題沒答對，來看解析` : '全部答對，看看每題背後的故事';
 }

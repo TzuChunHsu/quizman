@@ -1,3 +1,5 @@
+import { nameFont } from '../lib/stage-fit.logic';
+import { DISPLAY_FONT } from '../theme';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -14,7 +16,6 @@ import {
   type ArtUse,
   type CosmeticArt,
   type EquipmentArt,
-  type EquippedSlot,
 } from '../lib/cosmetics.logic';
 
 /**
@@ -66,6 +67,8 @@ export function CosmeticImage({
       recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"
       contentFit={fit ?? 'contain'}
+      // a nameplate is dark under the name and painted at its far end, so that end is the one to keep
+      contentPosition={type === 'nameplate' ? 'right' : 'center'}
       transition={0}
     />
   );
@@ -194,7 +197,7 @@ export function PlateFill({
     return (
       <View style={[StyleSheet.absoluteFill, mirror && { transform: [{ scaleX: -1 }] }]} pointerEvents="none">
         <PlateArt uri={scene.uri} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8, 18, 74, ${shade})` }]} />
       </View>
     );
   if (!p) return null;
@@ -219,7 +222,7 @@ export function PlateFill({
         transition={0}
         accessible={false}
       />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8, 18, 74, ${shade})` }]} />
     </View>
   );
 }
@@ -239,16 +242,14 @@ export function CosmeticNameplate({
   cdn,
   name,
   title,
-  compact,
 }: {
   assetId?: string;
   art?: CosmeticArt;
   cdn?: string | null;
   name: string;
   title?: { assetId: string; name: string };
-  compact?: boolean;
 }) {
-  const height = compact ? 17 : 53;
+  const height = 56;
   const s = plateSlices(art, cdn, height, assetId);
   if (!s) return null;
   const scene = assetId && APP_PLATES[assetId] ? null : pickArt('nameplate', 'equipped', art, cdn, 'full');
@@ -263,7 +264,7 @@ export function CosmeticNameplate({
     />
   );
   return (
-    <View style={{ width: '100%', height, flexDirection: 'row', borderRadius: compact ? 4 : 8, overflow: 'hidden' }}>
+    <View style={{ width: '100%', height, flexDirection: 'row', borderRadius: 8, overflow: 'hidden' }}>
       {scene?.variant === 'full' ? (
         <PlateArt uri={scene.uri} />
       ) : (
@@ -279,10 +280,10 @@ export function CosmeticNameplate({
           { paddingLeft: scene?.variant === 'full' ? height * 0.3 : Math.min(s.nameX, 120), justifyContent: 'center' },
         ]}
       >
-        <Text style={{ color: s.colour, fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
+        <Text style={{ color: s.colour, fontFamily: DISPLAY_FONT, ...nameFont(name, 18) }} numberOfLines={2}>
           {name}
         </Text>
-        {!compact && title ? <TitlePlate assetId={title.assetId} name={title.name} height={15} /> : null}
+        {title ? <TitlePlate assetId={title.assetId} name={title.name} height={15} /> : null}
       </View>
     </View>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardGreeting, compactCount, creditText, modeEntries, taipeiBoardDate } from './home.logic';
+import { boardGreeting, compactCount, modeEntries, taipeiBoardDate } from './home.logic';
 
 describe('home presentation', () => {
   it('formats the board date in Taipei time, not the device zone', () => {
@@ -24,10 +24,9 @@ describe('home presentation', () => {
     expect(modeEntries(undefined).map((m) => m.key)).toEqual(['topics', 'ranked', 'room']);
   });
   it('formats counters for a small HUD', () => {
-    expect(creditText({ free: 3, freeCap: 5, reserve: 0 })).toBe('3/5');
-    expect(creditText({ free: 5, freeCap: 5, reserve: 2 })).toBe('5/5 +2');
-    expect(compactCount(9999)).toBe('9999');
-    expect(compactCount(12_345)).toBe('1.2萬');
+    expect(compactCount(9999)).toBe('9,999');
+    expect(compactCount(123_456)).toBe('123,456');
+    expect(compactCount(1_234_567)).toBe('123.4萬');
     expect(compactCount(250_000_000)).toBe('2.5億');
   });
 });

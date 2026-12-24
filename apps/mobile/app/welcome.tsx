@@ -3,6 +3,7 @@
  * 馬上開玩 at the bottom (Owner, 2026-12-22). Guests play right away (Owner decision 2026-12-11); linking Google, Facebook or Apple keeps progress across phones and is required before buying.
  * No code is asked for here; 推薦邀請碼 is offered once in the lobby after a new player has signed in.
  */
+import { CutPanel } from '../src/components/block';
 import { TrialEntry } from '../src/components/TrialEntry';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
@@ -96,7 +97,7 @@ export default function Welcome() {
         <StageMark />
         <View style={styles.stageGap} />
         <TrialEntry />
-        <View style={styles.devBox}>
+        <CutPanel cut={14} lip={5} style={styles.devBox}>
           <Text accessibilityRole="header" style={styles.lead}>
             測試場入口
           </Text>
@@ -132,7 +133,7 @@ export default function Welcome() {
             busy={busy === 'local'}
             onPress={run('local', () => signInToLocalDevelopment(email.trim(), password))}
           />
-        </View>
+        </CutPanel>
       </Screen>
     );
   }
@@ -198,22 +199,15 @@ const styles = StyleSheet.create({
   lead: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT, textAlign: 'center', marginBottom: 2 },
   appleButton: { height: PROVIDER_BUTTON.height, alignSelf: 'stretch' },
   or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
-  orText: { color: ink.soft, fontSize: font.body, fontWeight: '700' },
+  orText: { color: ink.soft, fontSize: font.body, fontFamily: DISPLAY_FONT },
   rule: { flex: 1, height: 1, backgroundColor: ink.seam },
-  devBox: {
-    gap: space.md,
-    backgroundColor: ink.panel,
-    padding: space.lg,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderTopColor: 'rgba(229, 196, 131, 0.5)',
-    borderColor: ink.seam,
-  },
+  devBox: { gap: space.md, padding: space.lg, borderTopColor: 'rgba(229, 196, 131, 0.5)' },
   input: {
-    borderColor: ink.seam,
-    backgroundColor: ink.panelInset,
-    color: ink.ink,
-    borderWidth: 1.5,
+    fontFamily: DISPLAY_FONT,
+    borderBottomWidth: 4,
+    borderBottomColor: '#4A78EC',
+    backgroundColor: '#0B1B5E',
+    color: '#FFFFFF',
     borderRadius: radius.md,
     padding: space.md,
     fontSize: font.body,

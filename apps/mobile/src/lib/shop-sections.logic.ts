@@ -34,7 +34,7 @@ export function catalogSections<T extends SectionItem>(items: readonly T[]) {
 }
 
 const CHANNEL: Record<string, string> = {
-  SHOP: '於造型館購買取得',
+  SHOP: '造型館',
   DEFAULT: '預設擁有',
   ACHIEVEMENT: '成就獎勵',
   MISSION: '任務寶箱',
@@ -53,6 +53,12 @@ const CHANNEL: Record<string, string> = {
 export function acquisitionText(channels: readonly string[] | null | undefined): string {
   const words = [...new Set((channels ?? []).map((c) => CHANNEL[c]).filter((w): w is string => !!w))];
   return words.length ? `取得方式：${words.join('、')}` : '';
+}
+
+/** The same channels as a short note under a locked item: "成就獎勵". */
+export function sourceText(channels: readonly string[] | null | undefined): string {
+  const word = (channels ?? []).filter((c) => c !== 'SHOP').map((c) => CHANNEL[c]);
+  return word.find((w) => !!w) ?? '';
 }
 
 export type PriceState =

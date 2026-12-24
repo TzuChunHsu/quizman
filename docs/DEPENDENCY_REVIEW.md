@@ -92,7 +92,7 @@ The CI-pinned OSV-Scanner scanned both lockfiles and reported `No issues found` 
 | Package             | Version | Licence | Used by      | Purpose                                                                       |
 | ------------------- | ------- | ------- | ------------ | ----------------------------------------------------------------------------- |
 | react-native-svg    | 15.16.0 | MIT     | mobile       | Original icon set and resource marks (ADR 0018); Expo SDK 58's pinned version |
-| expo-font           | 58.0.12 | MIT     | mobile       | Loads the bundled display face QuizMan Round (already transitive via `expo`)  |
+| expo-font           | 58.0.12 | MIT     | mobile       | Loads the bundled display face QuizMan Block (already transitive via `expo`)  |
 | react-native-web    | 0.21.4  | MIT     | mobile (dev) | Web preview for screenshots only (ADR 0018); never shipped                    |
 | @expo/metro-runtime | 58.0.19 | MIT     | mobile (dev) | Metro web runtime for the same preview                                        |
 

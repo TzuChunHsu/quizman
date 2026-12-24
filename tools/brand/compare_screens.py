@@ -24,7 +24,7 @@ rows = (len(names) + cols - 1) // cols
 sheet = Image.new("RGB", (cols * cell_w + (cols + 1) * gap * 2, rows * (h + label_h + gap) + gap), "white")
 draw = ImageDraw.Draw(sheet)
 try:
-    font = ImageFont.truetype("apps/mobile/assets/fonts/QuizManRound.ttf", 22)
+    font = ImageFont.truetype("apps/mobile/assets/fonts/QuizManBlock.ttf", 22)
 except OSError:
     font = ImageFont.load_default()
 for i, name in enumerate(names):

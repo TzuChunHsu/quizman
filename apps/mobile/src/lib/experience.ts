@@ -197,6 +197,8 @@ export interface WardrobeItem {
   isDefault: boolean;
   price: number | null;
   currency: 'coins' | 'gems' | null;
+  /** where an item I do not have comes from; absent from older servers */
+  acquisition?: string[] | null;
   /** list pictures (ASSET-09) */
   art?: CosmeticArt;
 }

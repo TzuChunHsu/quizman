@@ -15,6 +15,7 @@ import { type EquipmentArt, type PlayerLooks } from '../lib/cosmetics.logic';
 import { rankName } from '../lib/ranked-result.logic';
 import { relationText, socialErrorText, type Relation } from '../lib/social.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
+import { nameFont } from '../lib/stage-fit.logic';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font } from '../theme';
@@ -63,10 +64,10 @@ export function bestRank(p: PublicPlayer | undefined, mode?: string) {
 }
 
 export type BannerSide = 'red' | 'blue' | 'plain';
-export const SIDE: Record<BannerSide, { back: string; edge: string }> = {
-  red: { back: '#7F3F33', edge: '#E9967B' },
-  blue: { back: '#31548F', edge: '#8FB6F0' },
-  plain: { back: '#2B4066', edge: '#5F7DAE' },
+export const SIDE: Record<BannerSide, { back: string; edge: string; lip: string }> = {
+  red: { back: '#C4243A', edge: '#7A0E20', lip: '#7A0E20' },
+  blue: { back: '#2C5CD0', edge: '#0F2F8A', lip: '#0F2F8A' },
+  plain: { back: '#1F43B4', edge: '#0B2169', lip: '#0B2169' },
 };
 
 /**
@@ -74,23 +75,35 @@ export const SIDE: Record<BannerSide, { back: string; edge: string }> = {
  * Seats follow the turn order, so all phones in a room show the same colours. White text stays readable on each.
  */
 export const SEAT_COLOURS: readonly { back: string; edge: string }[] = [
-  { back: '#B4402B', edge: '#FF9A86' },
-  { back: '#2B5FB8', edge: '#8FC0FF' },
+  { back: '#C4243A', edge: '#FF9A86' },
+  { back: '#2459D6', edge: '#8FC0FF' },
   { back: '#1F7A4D', edge: '#7BE6A8' },
   { back: '#7A3FB0', edge: '#D3A6FF' },
   { back: '#9A5B00', edge: '#FFC766' },
   { back: '#0F7485', edge: '#7FE3F2' },
   { back: '#A83272', edge: '#FF9FCF' },
-  { back: '#5B6473', edge: '#C6D0DF' },
+  { back: '#46558F', edge: '#C3D1FF' },
 ];
 export const seatColour = (order: readonly string[], id: string) =>
   SEAT_COLOURS[Math.max(0, order.indexOf(id)) % SEAT_COLOURS.length]!;
 
 /** The title a player wears (title-plate.tsx). */
-export function TitleChip({ outfit, small }: { outfit?: EquipmentArt; small?: boolean }) {
+export function TitleChip({
+  outfit,
+  small,
+  align = 'flex-start',
+}: {
+  outfit?: EquipmentArt;
+  small?: boolean;
+  align?: 'flex-start' | 'center' | 'flex-end';
+}) {
   const title = outfit?.title;
   if (!title?.name) return null;
-  return <TitlePlate assetId={title.assetId} name={title.name} height={small ? 17 : 21} />;
+  return (
+    <View style={{ alignSelf: align, maxWidth: '100%' }}>
+      <TitlePlate assetId={title.assetId} name={title.name} height={small ? 17 : 21} />
+    </View>
+  );
 }
 
 export function PlayerFace({ outfit, size }: { outfit?: EquipmentArt; size: number }) {
@@ -149,7 +162,8 @@ export function PlayerBanner({
         ) : null}
       </View>
       <View style={styles.copy}>
-        <Text style={styles.name} numberOfLines={1}>
+        {/* a name is never cut: a long one takes two smaller lines */}
+        <Text style={[styles.name, nameFont(nickname, font.lead + 1)]} numberOfLines={2}>
           {nickname}
         </Text>
         <TitleChip outfit={outfit} />
@@ -159,7 +173,12 @@ export function PlayerBanner({
       {right}
     </>
   );
-  const box = [styles.banner, { backgroundColor: tone.back, borderColor: tone.edge }, dim && { opacity: 0.55 }, style];
+  const box = [
+    styles.banner,
+    { backgroundColor: tone.back, borderBottomColor: tone.lip },
+    dim && { opacity: 0.55 },
+    style,
+  ];
   if (!onPress) return <View style={box}>{body}</View>;
   return (
     <Pressable
@@ -336,26 +355,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 80,
+    minHeight: 82,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 18,
-    borderWidth: 2,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderBottomWidth: 6,
     overflow: 'hidden',
   },
   level: {
     position: 'absolute',
     right: -7,
     bottom: -3,
-    minWidth: 25,
-    paddingHorizontal: 4,
-    borderRadius: 11,
-    backgroundColor: '#FFC02E',
-    borderWidth: 2,
-    borderColor: '#4A2300',
+    minWidth: 27,
+    paddingHorizontal: 5,
+    borderRadius: 5,
+    backgroundColor: '#FFC021',
+    borderBottomWidth: 3,
+    borderBottomColor: '#9C5600',
     alignItems: 'center',
   },
-  levelText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 13, lineHeight: 17 },
+  levelText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 19 },
   copy: { flex: 1, minWidth: 0, gap: 4 },
   name: {
     color: '#FFFFFF',
@@ -365,17 +384,17 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
-  note: { color: '#E3ECFA', fontWeight: '700', fontSize: font.small },
+  note: { color: '#E8EEFF', fontFamily: DISPLAY_FONT, fontSize: font.small },
   badges: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   badge: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
-  badgeText: { color: '#FFD98A', fontWeight: '800', fontSize: font.caption, textAlign: 'center' },
-  empty: { color: ink.soft, fontSize: font.small + 1, textAlign: 'center' },
+  badgeText: { color: '#FFD98A', fontFamily: DISPLAY_FONT, fontSize: font.caption, textAlign: 'center' },
+  empty: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small + 1, textAlign: 'center' },
   notice: { color: '#FFD04F', fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  lineLabel: { flex: 1, color: ink.ink, fontSize: font.body, fontWeight: '700' },
+  lineLabel: { flex: 1, color: ink.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
   lineValue: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.body },
-  stats: { flexDirection: 'row', borderRadius: 16, backgroundColor: ink.panelInset, paddingVertical: 10 },
+  stats: { flexDirection: 'row', borderRadius: 8, backgroundColor: ink.panelInset, paddingVertical: 10 },
   stat: { flex: 1, alignItems: 'center' },
   statValue: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.title, fontVariant: ['tabular-nums'] },
-  statLabel: { color: ink.soft, fontSize: font.caption },
+  statLabel: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.caption },
 });

@@ -1,3 +1,4 @@
+import { DISPLAY_FONT } from '../theme';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useState } from 'react';
 import { Modal, ScrollView, TextInput, View, Text, StyleSheet } from 'react-native';
@@ -199,15 +200,16 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   body: { gap: 14, padding: 22, paddingBottom: 48 },
   hero: { width: '100%', aspectRatio: 720 / 270 },
-  title: { fontSize: 24, lineHeight: 34, fontWeight: '800', color: ink.ink },
-  label: { fontSize: 16, lineHeight: 24, color: ink.soft },
+  title: { fontSize: 24, lineHeight: 34, fontFamily: DISPLAY_FONT, color: ink.ink },
+  label: { fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24, color: ink.soft },
   field: {
+    fontFamily: DISPLAY_FONT,
+    borderBottomWidth: 4,
+    borderBottomColor: '#4A78EC',
     fontSize: 19,
     padding: 14,
-    backgroundColor: ink.panel,
-    borderColor: ink.seam,
-    borderWidth: 1,
-    borderRadius: 14,
-    color: ink.ink,
+    backgroundColor: '#0B1B5E',
+    borderRadius: 8,
+    color: '#FFFFFF',
   },
 });

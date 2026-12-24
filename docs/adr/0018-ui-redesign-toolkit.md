@@ -1,6 +1,6 @@
 # ADR 0018 — UI redesign toolkit: SVG icons, display font, web preview for screenshots
 
-Status: proposed · Date: 2026-12-11 · Tasks: NEW-UI-01, NEW-UI-20 (full redesign), T08 UI evidence
+Status: proposed; item 3 replaced by [ADR 0045](0045-arena-ui-and-earned-titles.md) · Date: 2026-12-11 · Tasks: NEW-UI-01, NEW-UI-20 (full redesign), T08 UI evidence
 
 ## Context
 

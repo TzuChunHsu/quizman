@@ -86,8 +86,6 @@ export function socialErrorText(code: string, details: unknown, fallback: string
   if (code === 'EXPIRED') return '這則申請已經過期了。';
   return fallback;
 }
-
-export type BindingStatus = 'PENDING' | 'REVIEW' | 'QUALIFIED' | 'REJECTED' | 'VOID';
 export function bindingStatusText(s: string): string {
   switch (s) {
     case 'PENDING':

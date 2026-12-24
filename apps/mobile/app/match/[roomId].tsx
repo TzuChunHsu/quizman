@@ -1,3 +1,4 @@
+import { RuleLines } from '../../src/components/block';
 import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
 import { roomStartBlock } from '../../src/lib/ws.logic';
 import { showPrize } from '../../src/components/RewardChest';
@@ -7,12 +8,13 @@ import { showPrize } from '../../src/components/RewardChest';
  * correctness), fixed rules shown before the first question, final-question multiplier badge, emotes that the
  * player can mute per opponent.
  */
-import { stageChrome as ink } from '../../src/lib/stage-chrome';
+import { GOLD_LIP, stageChrome as ink } from '../../src/lib/stage-chrome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ResourceIcon } from '../../src/components/icons';
 import { ErrorView } from '../../src/components/campus';
 import { Dialog } from '../../src/components/game';
@@ -37,24 +39,21 @@ import {
   stickerId,
   type MatchSticker,
 } from '../../src/components/match';
-import {
-  awardedSpeedBonus,
-  duelTurn,
-  speedZones,
-  topSpeedBonus,
-  type RevealedPlayer,
-} from '../../src/lib/gameplay-feedback.logic';
+import { duelTurn, speedZones, topSpeedBonus, type RevealedPlayer } from '../../src/lib/gameplay-feedback.logic';
 import { useDisplay } from '../../src/state/display';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
 import { StageViewport } from '../../src/components/StageViewport';
-import { QuestionCountdown, QuestionView } from '../../src/components/QuestionView';
+import { QuestionView } from '../../src/components/QuestionView';
+import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../../src/components/stage-hud';
 import { SurvivalStage } from '../../src/components/survival';
 import { DuelStage, DuelTopicPicker } from '../../src/components/duel';
 import {
   duelCue,
   duelEventLine,
   duelResultText,
+  parseDuelResult,
+  type DuelOutcome,
   parseDuelLegs,
   parseDuelTopics,
   parseDuelUpdate,
@@ -62,16 +61,14 @@ import {
   type DuelTopicPick,
   type DuelView,
 } from '../../src/lib/duel.logic';
-import { Banner, Body, Button, CloseButton, Screen } from '../../src/components/ui';
+import type { Voter } from '../../src/components/battle-question';
+import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
 import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
 import { battleMusic, cue, resultMusic } from '../../src/lib/feedback';
-import { rankTierLabel } from '../../src/lib/leaderboard.logic';
-import { RankBadge } from '../../src/components/rank-badge';
-import type { RankedSeasonView } from '../../src/lib/history.logic';
 import {
   categoryName,
   cuesFor,
@@ -97,7 +94,7 @@ import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
 import { useMatchTicket } from '../../src/state/match';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
-import { DISPLAY_FONT, font, makeThemedStyles, usePalette } from '../../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
 import { MatchIntro, ResultBanner } from '../../src/components/battle-stage';
 import { MotionSprite } from '../../src/components/MotionSprite';
@@ -200,7 +197,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const qc = useQueryClient();
   const router = useRouter();
   const outfit = useCosmeticEquipment();
-  const palette = usePalette();
   const battleBg = sceneUri('battle_background', outfit.data?.battle_background, outfit.data?.cdn);
 
   const ticket = useMatchTicket((s) => s.t);
@@ -244,7 +240,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
   const [duelTicker, setDuelTicker] = useState<string[]>([]);
-  const [duelEnd, setDuelEnd] = useState<DuelView | null>(null);
+  const [duelEnd, setDuelEnd] = useState<DuelOutcome | null>(null);
   // ranked 極限攻防 topic pick: the pick while the room waits, then the topic of every leg
   const [duelTopics, setDuelTopics] = useState<DuelTopicPick | null>(null);
   const [duelLegs, setDuelLegs] = useState<DuelLegTopic[]>([]);
@@ -276,6 +272,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const friendsOn = useDisplay((s) => s.display.friendsEnabled);
   const { height: viewportHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const topicCatalog = useQuery({
     queryKey: ['topics'],
     queryFn: () => api<TopicCatalog>('/v1/topics'),
@@ -366,11 +363,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const showResult = (result: Record<string, unknown>) => {
       const status = String(result.status ?? '');
       if (result.mode === 'QUIZ_DUEL') {
-        const final = parseDuelUpdate(result);
-        if (final) {
-          setDuel(final.view);
-          setDuelEnd(final.view);
-        }
+        const final = parseDuelResult(result.duel);
+        if (final) setDuelEnd(final);
       }
       if (result.mode === 'CATEGORY_SURVIVAL') {
         resultMusic(true);
@@ -693,7 +687,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     [lobby, totals],
   );
   const voters = useMemo(() => {
-    const groups = new Map<string, { userId: string; nickname: string; color: string }[]>();
+    const groups = new Map<string, Voter[]>();
     for (const result of reveal?.results ?? []) {
       if (!result.optionId) continue;
       const player = board.find((p) => p.userId === result.userId);
@@ -702,12 +696,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
       group.push({
         userId: player.userId,
         nickname: player.nickname,
-        color: player.userId === me?.userId ? '#D34B2E' : '#2F6BDD',
+        color: player.userId === me?.userId ? '#FF4350' : '#2F7BFF',
+        outfit: player.userId === me?.userId ? outfit.data : outfits.get(player.userId),
       });
       groups.set(result.optionId, group);
     }
     return groups;
-  }, [board, me?.userId, reveal]);
+  }, [board, me?.userId, outfit.data, outfits, reveal]);
   const myRank = end?.standings.find((s) => s.userId === me?.userId)?.rank;
   // the battle score runs from the VS screen to the last reveal, and speeds up on multiplied questions
   const fighting = !end && !csEnd && !duelEnd && (!!question || !!duel || lobby?.phase === 'COUNTDOWN');
@@ -888,7 +883,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
       params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
     });
 
-  const stageBackdrop = <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.42} scrimColor={ink.shell} />;
+  // the built-in stage is already dark in the middle, where the words stand
+  const stageBackdrop = (
+    <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+  );
 
   if (!ticket)
     return (
@@ -917,19 +915,14 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (csEnd) {
     const mine = csEnd.standings.find((s) => s.userId === me?.userId);
     const done = csEnd.status === 'COMPLETED';
+    const csRival = csEnd.standings.length === 2 ? csEnd.standings.find((s) => s !== mine) : undefined;
     const tied = csEnd.standings.length > 1 && csEnd.standings.every((x) => x.rank === mine?.rank);
     const outcome = done && mine ? (tied ? 'draw' : mine.won ? 'win' : 'lose') : null;
     const reason = done ? settledText(cs?.settledReason ?? null) : '';
     return (
       <Screen
         onClose={onClose}
-        backdrop={
-          <SceneBackdrop
-            uri={STAGE_DEFAULT}
-            scrim={outcome === 'lose' ? 0.78 : 0.5}
-            scrimColor={outcome === 'win' ? '#3A2106' : ink.shell}
-          />
-        }
+        backdrop={<SceneBackdrop uri={STAGE_DEFAULT} scrim={outcome === 'lose' ? 0.72 : 0.3} scrimColor={ink.shell} />}
       >
         {outcome ? (
           <ResultBanner outcome={outcome} />
@@ -943,18 +936,29 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <Text style={styles.reason}>大家一共說了 {cs?.accepted.length ?? 0} 個答案</Text>
           {reason ? <Text style={styles.reason}>{reason}</Text> : null}
         </View>
-        <Standings
-          unit="個"
-          meId={me?.userId}
-          outfitOf={outfitOf}
-          onOpen={setProfileOf}
-          rows={csEnd.standings.map((s) => ({
-            userId: s.userId,
-            nickname: s.nickname || nickname(s.userId),
-            total: s.accepted,
-            rank: s.rank || csEnd.standings.length,
-          }))}
-        />
+        {csRival && mine ? (
+          <VersusReview
+            unit="個"
+            mine={{ ...mine, nickname: mine.nickname || nickname(mine.userId), total: mine.accepted }}
+            rival={{ ...csRival, nickname: csRival.nickname || nickname(csRival.userId), total: csRival.accepted }}
+            mineOutfit={outfitOf(mine.userId)}
+            rivalOutfit={outfitOf(csRival.userId)}
+            onOpenRival={() => setProfileOf(csRival.userId)}
+          />
+        ) : (
+          <Standings
+            unit="個"
+            meId={me?.userId}
+            outfitOf={outfitOf}
+            onOpen={setProfileOf}
+            rows={csEnd.standings.map((s) => ({
+              userId: s.userId,
+              nickname: s.nickname || nickname(s.userId),
+              total: s.accepted,
+              rank: s.rank || csEnd.standings.length,
+            }))}
+          />
+        )}
         {survivalRecord ? <Text style={styles.record}>你的新紀錄：{mine?.accepted ?? 0} 個！</Text> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
@@ -970,11 +974,16 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (cs && cs.phase !== 'LOBBY')
     return (
-      <Screen scroll={false} onClose={onClose} backdrop={stageBackdrop}>
+      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={[]}>
         {leaveDialog}
-        {connection}
-        {err && <Banner kind="error" text={err} />}
+        {connection || err ? (
+          <View style={styles.overNotice}>
+            {connection}
+            {err && <Banner kind="error" text={err} />}
+          </View>
+        ) : null}
         <SurvivalStage
+          onClose={onClose}
           view={cs}
           category={categoryName(cs, csCategories)}
           meId={me?.userId}
@@ -1012,11 +1021,16 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duel && !end && !duelEnd)
     return (
-      <Screen scroll={false} backdrop={stageBackdrop} onClose={onClose}>
+      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={[]}>
         {leaveDialog}
-        {connection}
-        {err && <Banner kind="error" text={err} />}
+        {connection || err ? (
+          <View style={styles.overNotice}>
+            {connection}
+            {err && <Banner kind="error" text={err} />}
+          </View>
+        ) : null}
         <DuelStage
+          onClose={onClose}
           view={duel}
           questions={duelQuestions}
           meId={me?.userId}
@@ -1041,13 +1055,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     return (
       <Screen
         onClose={onClose}
-        backdrop={
-          <SceneBackdrop
-            uri={STAGE_DEFAULT}
-            scrim={outcome === 'lose' ? 0.78 : 0.5}
-            scrimColor={outcome === 'win' ? '#3A2106' : ink.shell}
-          />
-        }
+        backdrop={<SceneBackdrop uri={STAGE_DEFAULT} scrim={outcome === 'lose' ? 0.72 : 0.3} scrimColor={ink.shell} />}
       >
         <LevelUpMoment user={me?.userId} />
         {outcome && end.standings.length === 2 ? <ResultBanner outcome={outcome} /> : null}
@@ -1072,6 +1080,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
         ) : (
           <Standings rows={end.standings} meId={me?.userId} outfitOf={outfitOf} onOpen={setProfileOf} />
         )}
+        {/* what a ranked player looks for first */}
+        {ranked && done && receipt?.rating ? <RatingChange rating={receipt.rating} /> : null}
         {done ? (
           <MatchRecap
             matchId={end.matchId}
@@ -1082,7 +1092,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
         ) : null}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
-        {ranked && done && receipt?.rating ? <RatingChange rating={receipt.rating} /> : null}
         {receipt && (receipt.coins || receipt.bonus) ? (
           <View style={styles.earned}>
             {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
@@ -1128,50 +1137,57 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const timer = <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} />;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
-      <Screen scroll={false} compactStage backdrop={stageBackdrop} edges={['top', 'bottom']}>
+      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={['bottom']}>
         {leaveDialog}
         <StageViewport
           fixed
           pageKey={question?.questionId}
-          keyboardHud={reveal ? undefined : timer}
+          keyboardHud={reveal ? undefined : <View style={{ paddingTop: insets.top }}>{timer}</View>}
           hud={
-            <View style={{ gap: 6, zIndex: 20 }}>
-              <View style={styles.topRow}>
-                <CloseButton onPress={onClose} label="離開比賽" />
-                <View style={{ flex: 1 }}>
+            <View style={{ zIndex: 20 }}>
+              <StageBand
+                clash={board.length === 2}
+                onClose={onClose}
+                closeLabel="離開比賽"
+                progress={
                   <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
-                </View>
-                <MatchEmotes
-                  reveal={!!reveal}
-                  questionIndex={question.questionIndex}
-                  sendable={!!reveal && status === 'open'}
-                  onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+                }
+                trailing={
+                  <MatchEmotes
+                    reveal={!!reveal}
+                    questionIndex={question.questionIndex}
+                    sendable={!!reveal && status === 'open'}
+                    onSend={(emoteId) => sock.current?.send('EMOTE', { emoteId })}
+                  />
+                }
+              >
+                <ScoreStrip
+                  players={board}
+                  outfit={outfit.data}
+                  outfits={outfits}
+                  meId={me?.userId}
+                  answered={
+                    settings.hideOthersEffects
+                      ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : [])
+                      : lockedIds
+                  }
+                  revealed={!!reveal}
+                  points={myReveal?.points}
+                  burst={turn}
+                  gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
+                  question={question.questionIndex}
+                  tenths={climaxTenths}
+                  tugHeight={pitHeight(viewportHeight)}
+                  impact={
+                    rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                      ? null
+                      : rankedLock
+                  }
+                  sticker={visibleSticker}
                 />
-              </View>
-              <ScoreStrip
-                players={board}
-                outfit={outfit.data}
-                outfits={outfits}
-                meId={me?.userId}
-                answered={
-                  settings.hideOthersEffects ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : []) : lockedIds
-                }
-                revealed={!!reveal}
-                points={myReveal?.points}
-                burst={turn}
-                gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
-                question={question.questionIndex}
-                tenths={climaxTenths}
-                tugHeight={pitHeight(viewportHeight)}
-                impact={
-                  rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
-                    ? null
-                    : rankedLock
-                }
-                sticker={visibleSticker}
-              />
+              </StageBand>
               {/* the bar keeps its place after the reveal, so the page never jumps */}
-              <View style={reveal ? { opacity: 0 } : null}>{timer}</View>
+              {reveal ? <View style={styles.spentClock} /> : timer}
             </View>
           }
         >
@@ -1180,7 +1196,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
             streak={streak}
             total={rules?.questionCount ?? lobby?.settings?.questionCount}
             voters={voters}
-            answerCorrect={myReveal?.correct}
             question={question}
             locked={locked}
             reveal={
@@ -1233,8 +1248,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const mine = introPlayers.find((p) => p.userId === me?.userId) ?? introPlayers[0]!;
     const rival = introPlayers.find((p) => p !== mine)!;
     return (
-      <Screen scroll={false} backdrop={stageBackdrop} edges={['top', 'bottom']}>
-        {connection}
+      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={[]}>
+        {connection ? <View style={styles.overNotice}>{connection}</View> : null}
         <MatchIntro
           me={{ userId: mine.userId, nickname: mine.nickname, outfit: outfit.data }}
           rival={{ userId: rival.userId, nickname: rival.nickname, outfit: outfits.get(rival.userId) }}
@@ -1332,7 +1347,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     <Screen
       onClose={onClose}
       footer={footer}
-      backdrop={<SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={0.72} scrimColor={ink.shell} />}
+      backdrop={battleBg ? <SceneBackdrop uri={battleBg} scrim={0.6} scrimColor={ink.deep} /> : undefined}
     >
       {connection}
       {err && <Banner kind="error" text={err} />}
@@ -1395,13 +1410,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         </View>
       ) : null}
       {set?.mode === 'CATEGORY_SURVIVAL' && set.survival ? (
-        <View style={{ gap: 2 }}>
-          {survivalLobbyLines(set.survival, csLobbyCategories).map((l) => (
-            <Body key={l} small>
-              {l}
-            </Body>
-          ))}
-        </View>
+        <RuleLines lines={survivalLobbyLines(set.survival, csLobbyCategories)} />
       ) : null}
 
       {entry && (
@@ -1460,10 +1469,10 @@ function Earned({ kind, value }: { kind: 'coins' | 'gems'; value: number }) {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    overNotice: { position: 'absolute', left: 0, right: 0, top: 52, zIndex: 30, gap: 6 },
-    topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9 },
+    overNotice: { position: 'absolute', left: 12, right: 12, top: 96, zIndex: 30, gap: 6 },
+    spentClock: { height: CLOCK_HEIGHT, backgroundColor: ink.deep, borderBottomWidth: 5, borderBottomColor: GOLD_LIP },
     verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
-    reason: { color: '#FFFFFF', fontSize: font.body, textAlign: 'center' },
+    reason: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: font.body, textAlign: 'center' },
     csCategory: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
     record: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     earned: {

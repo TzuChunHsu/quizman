@@ -7,31 +7,22 @@
  * Entering a code is two steps: the server names the inviter first, then the player confirms. Binding never makes the
  * two players friends and can never be changed afterwards, which the confirmation says plainly.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CutPanel, LeanTag } from '../src/components/block';
+import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Dialog, Tag } from '../src/components/game';
+import { Tag } from '../src/components/game';
 import { Banner, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../src/lib/api';
 import { shareFriendCode } from '../src/lib/social';
-import {
-  bindingStatusText,
-  friendCodeInput,
-  nextMilestone,
-  normalizeFriendCode,
-  progressText,
-  socialErrorText,
-  taipeiDate,
-} from '../src/lib/social.logic';
+import { bindingStatusText, nextMilestone, progressText, taipeiDate } from '../src/lib/social.logic';
 import { ResourceIcon } from '../src/components/icons';
 import { TitlePlate } from '../src/components/title-plate';
 import { ReferralEntry, referralError, useReferralStatus, type ReferralPrize } from '../src/components/referral-entry';
 import { useDisplay } from '../src/state/display';
-import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 const HERO = require('../assets/referral/hero.webp') as number;
 
@@ -123,7 +114,7 @@ export default function ReferralScreen() {
     <Screen>
       {bound && <Banner kind="success" text={`已綁定邀請人 ${bound}。完成條件後，獎勵會寄到官方信箱。`} />}
       {c ? (
-        <View style={styles.hero}>
+        <CutPanel gold cut={24} style={styles.hero}>
           <View style={styles.scene}>
             <Image
               source={HERO}
@@ -134,19 +125,22 @@ export default function ReferralScreen() {
             />
             <Text style={styles.heroTitle}>找朋友一起來{'\n'}兩邊都有獎</Text>
           </View>
-          <Text style={styles.until}>
-            {c.status === 'PAUSED'
-              ? '暫停中'
-              : c.status === 'NOT_STARTED'
-                ? `${taipeiDate(c.startsAt)} 開始`
-                : `到 ${taipeiDate(c.endsAt)}`}
-          </Text>
+          <LeanTag
+            tone="gold"
+            size={16}
+            style={styles.until}
+            text={
+              c.status === 'PAUSED'
+                ? '暫停中'
+                : c.status === 'NOT_STARTED'
+                  ? `${taipeiDate(c.startsAt)} 開始`
+                  : `到 ${taipeiDate(c.endsAt)}`
+            }
+          />
           <View style={styles.rules}>
             {['填你的好友碼', '綁定帳號', `分 ${c.qualify.days} 天玩滿 ${c.qualify.games} 場`].map((text, i) => (
               <View key={text} style={styles.rule}>
-                <Text style={styles.ruleNo} allowFontScaling={false}>
-                  {i + 1}
-                </Text>
+                <LeanTag text={`${i + 1}`} tone="gold" size={17} />
                 <Text style={styles.ruleText}>{text}</Text>
               </View>
             ))}
@@ -154,21 +148,21 @@ export default function ReferralScreen() {
           <Text style={styles.heroText}>
             朋友在 {c.qualify.windowDays} 天內做完這三件事才算成功，沒綁定帳號不計算。
           </Text>
-        </View>
+        </CutPanel>
       ) : (
         <EmptyView text="目前沒有進行中的好友集結活動。你的好友碼仍然可以分享給朋友。" />
       )}
 
-      <View style={styles.ticket}>
+      <CutPanel tone="blue" style={styles.ticket}>
         <Text style={styles.ticketLabel}>我的好友碼</Text>
         <Text style={styles.code} selectable>
           {s.display}
         </Text>
         <View style={styles.keys}>
           <Button label="分享給朋友" style={{ flex: 1 }} onPress={() => void shareFriendCode(s.code)} />
-          {friendsOn ? <Button label="好友名單" kind="secondary" onPress={() => router.push('/friends')} /> : null}
+          {friendsOn ? <Button label="好友名單" kind="quiet" onPress={() => router.push('/friends')} /> : null}
         </View>
-      </View>
+      </CutPanel>
 
       {c ? (
         <>
@@ -177,38 +171,39 @@ export default function ReferralScreen() {
             {c.milestones.map((m) => {
               const isNext = m.count === next;
               return (
-                <View
+                <CutPanel
                   key={m.count}
-                  style={[styles.step, isNext && styles.stepNext, m.granted && { opacity: 0.62 }]}
-                  accessible
-                  accessibilityLabel={`第 ${m.count} 位，${prizeText(m.prize, names)}，${m.granted ? '已寄到信箱' : m.reached ? '達成' : '未達成'}`}
+                  cut={14}
+                  lip={5}
+                  gold={isNext}
+                  style={[styles.step, m.granted && { opacity: 0.62 }]}
+                  label={`第 ${m.count} 位，${prizeText(m.prize, names)}，${m.granted ? '已寄到信箱' : m.reached ? '達成' : '未達成'}`}
                 >
-                  <View style={[styles.count, (isNext || m.reached) && styles.countOn]}>
-                    <Text style={[styles.countText, (isNext || m.reached) && { color: '#3B2500' }]}>{m.count}</Text>
-                    <Text style={[styles.countUnit, (isNext || m.reached) && { color: '#3B2500' }]}>位</Text>
-                  </View>
+                  <Text style={[styles.countText, (isNext || m.reached) && { color: '#FFE27A' }]}>
+                    {m.count}
+                    <Text style={styles.countUnit}> 位</Text>
+                  </Text>
                   <View style={{ flex: 1, gap: 6 }}>
                     <Prize prize={m.prize} />
                     {isNext ? (
                       <ProgressBar
                         fraction={Math.min(1, capped / m.count)}
                         label={`再 ${Math.max(0, m.count - capped)} 位`}
-                        tone="corgi"
                       />
                     ) : null}
                   </View>
-                  {m.granted ? <Text style={styles.sent}>已寄信箱</Text> : null}
-                </View>
+                  {m.granted ? <LeanTag text="已寄信箱" tone="green" size={14} /> : null}
+                </CutPanel>
               );
             })}
           </View>
           {c.inviteePrize ? (
-            <View style={[styles.step, styles.stepFriend]}>
+            <CutPanel cut={14} lip={5} tone="teal" style={styles.step}>
               <Text style={styles.friendGets}>朋友也拿</Text>
               <View style={{ flex: 1 }}>
                 <Prize prize={c.inviteePrize} />
               </View>
-            </View>
+            </CutPanel>
           ) : null}
         </>
       ) : null}
@@ -216,7 +211,7 @@ export default function ReferralScreen() {
       {s.myInviter ? (
         <>
           <SectionTitle>邀請我的人</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             <View style={styles.item}>
               <Text style={styles.title}>
                 {s.myInviter.nickname}　<Text style={styles.meta}>{bindingStatusText(s.myInviter.status)}</Text>
@@ -226,7 +221,7 @@ export default function ReferralScreen() {
                 <Text style={styles.meta}>{progressText(s.myInviter.progress, c?.qualify ?? null)}</Text>
               ) : null}
             </View>
-          </View>
+          </CutPanel>
         </>
       ) : s.canBind.allowed ? (
         <>
@@ -252,7 +247,7 @@ export default function ReferralScreen() {
       {s.records.length > 0 && (
         <>
           <SectionTitle>邀請紀錄</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             {s.records.map((r, i) => (
               <View key={`${r.nickname}-${r.boundAt}`} style={[styles.item, i > 0 && styles.itemRule]}>
                 <Text style={styles.title}>
@@ -264,7 +259,7 @@ export default function ReferralScreen() {
                 </Text>
               </View>
             ))}
-          </View>
+          </CutPanel>
         </>
       )}
     </Screen>
@@ -273,99 +268,51 @@ export default function ReferralScreen() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    hero: {
-      borderRadius: 22,
-      borderWidth: 2,
-      borderColor: '#FFC93C',
-      overflow: 'hidden',
-      padding: 16,
-      paddingTop: 0,
-      gap: 6,
-      backgroundColor: '#14294F',
-    },
+    hero: { gap: 8, padding: 14 },
     // the painting keeps its left half calm for the title
-    scene: { height: 178, marginHorizontal: -16, marginBottom: 6, justifyContent: 'flex-end', padding: 14 },
-    until: {
-      position: 'absolute',
-      top: 12,
-      left: 12,
-      color: '#4A2300',
-      backgroundColor: '#FFC93C',
-      fontWeight: '800',
-      fontSize: 13,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 999,
+    scene: {
+      height: 178,
+      marginBottom: 4,
+      justifyContent: 'flex-end',
+      padding: 14,
+      borderRadius: 6,
       overflow: 'hidden',
     },
+    until: { position: 'absolute', top: 22, left: 26 },
     heroTitle: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: 21,
-      lineHeight: 28,
+      fontSize: 26,
+      lineHeight: 35,
       textShadowColor: '#050B18',
       textShadowRadius: 8,
     },
     rules: { gap: 6 },
     rule: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    ruleNo: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
-      overflow: 'hidden',
-      backgroundColor: '#FFC93C',
-      color: '#4A2300',
-      textAlign: 'center',
-      fontFamily: DISPLAY_FONT,
-      fontSize: 16,
-      lineHeight: 26,
-    },
-    ruleText: { color: '#FFFFFF', fontSize: 17, lineHeight: 24, fontWeight: '800' },
-    heroText: { color: '#E4ECFA', fontSize: 15, lineHeight: 22, fontWeight: '600' },
-    ticket: { borderRadius: 20, backgroundColor: '#2A5BC4', padding: 14, gap: 8, alignItems: 'center' },
-    ticketLabel: { color: '#D5E3FF', fontWeight: '800', fontSize: 14 },
+    ruleText: { color: '#FFFFFF', fontSize: 20, lineHeight: 28, fontFamily: DISPLAY_FONT },
+    heroText: { fontFamily: DISPLAY_FONT, color: '#E4ECFA', fontSize: 15, lineHeight: 22 },
+    ticket: { gap: 6, alignItems: 'center' },
+    ticketLabel: { color: '#D5E3FF', fontFamily: DISPLAY_FONT, fontSize: 14 },
     keys: { flexDirection: 'row', gap: 8, alignSelf: 'stretch' },
-    step: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      borderRadius: 18,
-      backgroundColor: '#1C3568',
-      padding: 10,
+    step: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+    countText: {
+      minWidth: 62,
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      fontSize: 32,
+      lineHeight: 42,
+      textAlign: 'center',
     },
-    stepNext: { backgroundColor: '#4A3410', borderWidth: 2, borderColor: '#FFC93C' },
-    stepFriend: { backgroundColor: '#14594F' },
-    count: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: '#0D1B38',
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      justifyContent: 'center',
-      paddingTop: 10,
-      gap: 2,
-    },
-    countOn: { backgroundColor: '#FFC93C' },
-    countText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
-    countUnit: { color: '#C9D6EC', fontSize: 13, fontWeight: '800' },
+    countUnit: { fontSize: 16, fontFamily: DISPLAY_FONT },
     friendGets: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 24 },
     prize: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
     loot: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     prizeText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 24 },
-    sent: { color: '#9BE7C0', fontWeight: '800', fontSize: 13 },
-    panel: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-    },
+    panel: { paddingHorizontal: space.md },
     item: { paddingVertical: space.sm, gap: space.xs },
     itemRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '400' },
+    title: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    meta: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.caption },
     code: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 30, lineHeight: 40, letterSpacing: 3 },
   }),
 );

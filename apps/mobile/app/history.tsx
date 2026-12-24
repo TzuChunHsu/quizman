@@ -2,6 +2,7 @@
  * Play history and ranked summary (handoff D, NEW-PROF-02). Presentation only: rows come from GET /v1/me/history
  * (keyset pages, newest first) and season lines from GET /v1/me/ranked. Times are shown in Taipei time.
  */
+import { CutPanel } from '../src/components/block';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -25,7 +26,7 @@ import { rankProgressText } from '../src/lib/experience';
 import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 export default function History() {
   const styles = useStyles();
@@ -69,7 +70,7 @@ export default function History() {
         <>
           <SectionTitle>排位賽季</SectionTitle>
           {orderSeasons(ranked.data.seasons).map((s) => (
-            <View key={`${s.seasonId}:${s.answerMode}`} style={styles.season}>
+            <CutPanel cut={14} lip={5} key={`${s.seasonId}:${s.answerMode}`} style={styles.season}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.seasonName}>
                   {s.seasonName}・{rankedLabels[s.answerMode]}
@@ -84,7 +85,7 @@ export default function History() {
                   最高 {s.peakRating}・{s.games} 場
                 </Text>
               </View>
-            </View>
+            </CutPanel>
           ))}
         </>
       )}
@@ -110,21 +111,19 @@ export default function History() {
         />
       ) : (
         <>
-          <View style={styles.book}>
+          <View style={{ gap: 9 }}>
             {tab === 'SOLO'
-              ? runs.map((r, i) => (
+              ? runs.map((r) => (
                   <Entry
                     key={r.run_id}
-                    first={i === 0}
                     when={whenText(r.ended_at ?? r.started_at)}
                     title={runTitle(r, labels, topicName(r.topic_id))}
                     result={runResult(r)}
                   />
                 ))
-              : matches.map((m, i) => (
+              : matches.map((m) => (
                   <Entry
                     key={m.match_id}
-                    first={i === 0}
                     when={whenText(m.ended_at)}
                     title={matchTitle(m, labels)}
                     result={matchResult(m)}
@@ -145,56 +144,33 @@ export default function History() {
   );
 }
 
-/** One line in the record book: when on the margin, what was played, how it ended. */
-function Entry({ when, title, result, first }: { when: string; title: string; result: string; first: boolean }) {
+/** One finished game: what was played and when, and how it ended. */
+function Entry({ when, title, result }: { when: string; title: string; result: string }) {
   const styles = useStyles();
+  // a plain score is worth large figures; a longer outcome gets a line of its own
+  const short = Array.from(result).length <= 9;
   return (
-    <View style={[styles.entry, !first && styles.rule]} accessible accessibilityLabel={`${when}，${title}，${result}`}>
-      <Text style={styles.when}>{when}</Text>
-      <View style={{ flex: 1, gap: 2 }}>
+    <CutPanel cut={12} lip={5} style={styles.entry} label={`${when}，${title}，${result}`}>
+      <View style={{ flex: 1, gap: 1 }}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.result}>{result}</Text>
+        {short ? null : <Text style={styles.result}>{result}</Text>}
+        <Text style={styles.when}>{when}</Text>
       </View>
-    </View>
+      {short ? <Text style={styles.score}>{result}</Text> : null}
+    </CutPanel>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    season: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-    },
-    seasonName: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-    seasonLine: { color: palette.inkSoft, fontSize: font.small },
+    season: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+    seasonName: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    seasonLine: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
     seasonNum: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.title },
-    book: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      overflow: 'hidden',
-    },
-    entry: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm + 2, paddingRight: space.md },
-    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    when: {
-      width: 96,
-      paddingLeft: space.md,
-      color: palette.buzzerDeep,
-      fontSize: font.caption,
-      fontWeight: '700',
-      borderRightWidth: 1.5,
-      borderRightColor: palette.buzzerSoft,
-    },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '800' },
-    result: { color: palette.inkSoft, fontSize: font.small },
+    entry: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 9 },
+    title: { color: '#FFFFFF', fontSize: 19, lineHeight: 26, fontFamily: DISPLAY_FONT },
+    when: { color: '#DCE6FF', fontSize: 14, lineHeight: 20, fontFamily: DISPLAY_FONT },
+    result: { color: '#FFE27A', fontSize: 16, lineHeight: 23, fontFamily: DISPLAY_FONT },
+    score: { color: '#FFE27A', fontSize: 25, lineHeight: 34, fontFamily: DISPLAY_FONT },
   }),
 );

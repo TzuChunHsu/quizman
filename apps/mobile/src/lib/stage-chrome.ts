@@ -1,16 +1,18 @@
-/** The broadcast overlays stay high-contrast independently of the player's background/theme. */
+/** Colours of the arena (docs/DESIGN_SYSTEM.md): a bright blue stage, gold for what matters, red and blue for sides. */
 export const stageChrome = {
-  shell: '#0C1422',
-  panel: '#162235',
-  panelInset: '#101A2B',
-  seam: 'rgba(223, 194, 141, 0.28)',
-  ink: '#F5EFE4',
-  soft: '#C1CAD7',
-  gold: '#E5C483',
-  selected: '#22314A',
-  deep: '#080E18',
-  ice: '#9CCDD8',
-  flame: '#E4AFA5',
-  action: '#C8401F',
+  /** behind every page; the top edge of the stage picture has the same colour */
+  shell: '#142A82',
+  panel: '#1F43B4',
+  panelInset: '#0B1B5E',
+  seam: '#4A78EC',
+  ink: '#FFFFFF',
+  soft: '#CEDAFF',
+  gold: '#FFD24A',
+  selected: '#2C5CD0',
+  deep: '#081652',
+  ice: '#A5E6FF',
+  flame: '#FFC0B4',
+  action: '#D8243C',
   onAction: '#FFFFFF',
 } as const;
+export const GOLD_LIP = '#7F4905';

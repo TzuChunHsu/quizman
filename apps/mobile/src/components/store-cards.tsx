@@ -4,7 +4,6 @@
  */
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ARENA_MAIN } from '../lib/battle-art';
 import { CLUB_BADGE } from '../lib/badge-art';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import { cue } from '../lib/feedback';
@@ -14,6 +13,8 @@ import { DISPLAY_FONT } from '../theme';
 import { CosmeticImage } from './cosmetics';
 import { ResourceIcon } from './icons';
 import { TitlePlate } from './title-plate';
+import { CutPanel, LeanFace, LeanTag, type Tone } from './block';
+import { rarityPlate } from './shop-card';
 import { Button } from './ui';
 
 /** The seven pictures drawn for the 汪鑽 packs (art folder 11_shop_visual): the bigger the pack, the richer the pile. */
@@ -36,12 +37,8 @@ const COVERS: Readonly<Record<string, number>> = {
 };
 const CLUB_ART = require('../../assets/round2/studio-club-pass.webp') as number;
 
-type Tone = 'starter' | 'club' | 'bundle';
-const TONE: Record<Tone, { back: string; edge: string; flag: string; flagText: string }> = {
-  starter: { back: '#7A2418', edge: '#FFC93C', flag: '#FFC93C', flagText: '#4A2300' },
-  club: { back: '#1F3F7E', edge: '#8FC0FF', flag: '#CFE4FF', flagText: '#132B57' },
-  bundle: { back: '#4A2A78', edge: '#D9B0FF', flag: '#EBD6FF', flagText: '#341858' },
-};
+type Kind = 'starter' | 'club' | 'bundle';
+const TONE: Record<Kind, Tone> = { starter: 'red', club: 'panel', bundle: 'purple' };
 const n = (v: number) => v.toLocaleString('zh-TW');
 
 export function StoreTitle() {
@@ -53,7 +50,7 @@ export function StoreTitle() {
 }
 
 /** The animals of a pack, side by side on the floor. */
-function Stage({ row, tone }: { row: GemPackRow; tone: Tone }) {
+function Stage({ row, tone }: { row: GemPackRow; tone: Kind }) {
   const pets = (row.extras?.items ?? []).filter((i) => i.type === 'tug_pet');
   if (tone === 'club')
     return (
@@ -73,8 +70,6 @@ function Stage({ row, tone }: { row: GemPackRow; tone: Tone }) {
   const size = cover ? (pets.length > 2 ? 76 : pets.length > 1 ? 96 : 128) : pets.length > 2 ? 104 : 126;
   return (
     <View style={[s.stage, cover ? { height: 196 } : null]}>
-      <Image source={ARENA_MAIN} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: TONE[tone].back, opacity: 0.55 }]} />
       <Image source={RANK_UP_BURST} style={s.burst} contentFit="contain" accessible={false} />
       <View style={[s.pets, !cover && pets.length > 1 && { gap: pets.length > 2 ? 4 : 18 }]}>
         {cover ? <Image source={cover} style={s.cover} contentFit="contain" accessible={false} /> : null}
@@ -97,7 +92,7 @@ function Thing({ item, cdn }: { item: StoreItem; cdn?: string }) {
         style={[
           s.thingArt,
           item.type === 'nameplate' && { width: 84, height: 40, marginVertical: 6 },
-          title && { width: 260 },
+          title && { width: 260, flexDirection: 'row' },
         ]}
       >
         {art ? (
@@ -112,7 +107,7 @@ function Thing({ item, cdn }: { item: StoreItem; cdn?: string }) {
         )}
       </View>
       <Text style={s.thingName} numberOfLines={1}>
-        {item.type === 'title' ? '稱號' : item.name}
+        {title ? '稱號' : item.name}
       </Text>
     </View>
   );
@@ -123,7 +118,7 @@ function Amount({ kind, value, label }: { kind: 'gems' | 'coins' | 'credits'; va
   return (
     <View style={s.thing} accessible accessibilityLabel={`${value} ${label}`}>
       <View style={s.thingArt}>
-        <ResourceIcon kind={kind === 'credits' ? 'play_credit' : kind} size={44} />
+        <ResourceIcon kind={kind === 'credits' ? 'play_credit' : kind} size={54} />
       </View>
       <Text style={s.amount}>{n(value)}</Text>
     </View>
@@ -146,14 +141,13 @@ export function PackCard({
   disabled,
   busy,
   onBuy,
-}: BuyProps & { tone: Tone; kicker: string }) {
+}: BuyProps & { tone: Kind; kicker: string }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const x = row.extras!;
-  const t = TONE[tone];
   return (
-    <View style={[s.card, { backgroundColor: t.back, borderColor: t.edge }]}>
+    <CutPanel gold cut={26} tone={TONE[tone]} style={s.card}>
       <Stage row={row} tone={tone} />
-      <Text style={[s.flag, { backgroundColor: t.flag, color: t.flagText }]}>{kicker}</Text>
+      <LeanTag text={kicker} tone="gold" size={17} style={s.flag} />
       <View style={s.body}>
         <Text style={s.name}>{x.label}</Text>
         {x.note ? <Text style={s.note}>{x.note}</Text> : null}
@@ -183,7 +177,7 @@ export function PackCard({
           onPress={onBuy}
         />
       </View>
-    </View>
+    </CutPanel>
   );
 }
 
@@ -202,12 +196,11 @@ export function ClubPassCard({
 }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const x = row.extras!;
-  const t = TONE.club;
   const total = passTotal(row, perks);
   return (
-    <View style={[s.card, { backgroundColor: t.back, borderColor: t.edge }]}>
+    <CutPanel gold cut={26} tone={TONE.club} style={s.card}>
       <Stage row={row} tone="club" />
-      <Text style={[s.flag, { backgroundColor: t.flag, color: t.flagText }]}>{x.passDays} 天</Text>
+      <LeanTag text={`${x.passDays} 天`} tone="gold" size={17} style={s.flag} />
       <View style={s.body}>
         <View style={s.crestRow}>
           <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
@@ -253,7 +246,7 @@ export function ClubPassCard({
         />
         <Text style={s.small}>每天的要自己領，沒領的不會補。期間內再買會接在後面延長。</Text>
       </View>
-    </View>
+    </CutPanel>
   );
 }
 
@@ -287,12 +280,15 @@ export function GemPackGrid({
               disabled={off}
               onPressIn={() => cue('ui_tap')}
               onPress={() => onBuy(r)}
-              style={({ pressed }) => [
-                s.gem,
-                r.recommended && { borderColor: '#FFC93C' },
-                pressed && { transform: [{ translateY: 3 }] },
-              ]}
+              style={({ pressed }) => [s.gem, off && { opacity: 0.6 }, pressed && { transform: [{ translateY: 3 }] }]}
             >
+              <Image
+                source={rarityPlate(r.recommended ? 'legendary' : 'common')}
+                style={s.plate}
+                contentFit="fill"
+                transition={0}
+                accessible={false}
+              />
               <Image
                 source={GEM_PILES.find(([atLeast]) => r.gems >= atLeast)![1]}
                 style={s.chest}
@@ -305,9 +301,10 @@ export function GemPackGrid({
               </View>
               <Text style={[s.first, !bonus && { opacity: 0 }]}>首購 +{n(bonus)}</Text>
               <View style={s.priceKey}>
+                <LeanFace tone="gold" depth={4} round={7} />
                 <Text style={s.priceText}>{price(r) || '—'}</Text>
               </View>
-              {r.recommended ? <Text style={s.pick}>推薦</Text> : null}
+              {r.recommended ? <LeanTag text="推薦" tone="red" size={15} style={s.pick} /> : null}
             </Pressable>
           );
         })}
@@ -319,102 +316,48 @@ export function GemPackGrid({
 const s = StyleSheet.create({
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 30, lineHeight: 40, paddingRight: 56 },
   section: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
-  card: { borderRadius: 24, borderWidth: 3, overflow: 'hidden' },
-  stage: { height: 156, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
+  card: { padding: 12, gap: 4 },
+  stage: { height: 156, overflow: 'hidden', borderRadius: 6, alignItems: 'center', justifyContent: 'flex-end' },
   burst: { position: 'absolute', width: 300, height: 300, top: -70, opacity: 0.55 },
   crestRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   crest: { width: 38, height: 38 },
   clubGlow: { position: 'absolute', width: 210, height: 210, left: -32, top: 14, opacity: 0.9 },
   pets: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginBottom: 6 },
   cover: { width: 176, height: 184 },
-  flag: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    fontFamily: DISPLAY_FONT,
-    fontSize: 15,
-    lineHeight: 28,
-    paddingHorizontal: 14,
-    borderBottomRightRadius: 16,
-    overflow: 'hidden',
-  },
-  body: { padding: 14, gap: 10 },
+  flag: { position: 'absolute', left: 26, top: 12 },
+  body: { paddingHorizontal: 6, paddingTop: 6, gap: 10 },
   name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 27, lineHeight: 34 },
-  note: { color: '#FFEBC9', fontWeight: '800', fontSize: 15, lineHeight: 21, marginTop: -6 },
-  have: {
-    color: '#3E2100',
-    backgroundColor: '#FFE9A8',
-    borderRadius: 12,
-    overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '800',
-  },
+  note: { color: '#FFEBC9', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21, marginTop: -6 },
+  have: { color: '#FFE27A', fontSize: 15, lineHeight: 22, fontFamily: DISPLAY_FONT },
   things: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  thing: {
-    flexGrow: 1,
-    flexBasis: 84,
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 16,
-    backgroundColor: 'rgba(8, 12, 26, 0.38)',
-  },
-  thingArt: { width: 56, height: 52, alignItems: 'center', justifyContent: 'center' },
-  thingName: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, lineHeight: 20 },
-  amount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 22 },
+  thing: { flexGrow: 1, flexBasis: 84, alignItems: 'center', gap: 2 },
+  thingArt: { width: 66, height: 60, alignItems: 'center', justifyContent: 'center' },
+  thingName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
+  amount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 30 },
   split: { flexDirection: 'row', gap: 8 },
-  half: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 9,
-    borderRadius: 16,
-    backgroundColor: 'rgba(8, 12, 26, 0.38)',
-    gap: 2,
-  },
-  when: { color: '#D8E8FF', fontWeight: '800', fontSize: 14 },
+  half: { flex: 1, gap: 2 },
+  when: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: 14 },
   pay: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   big: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 38 },
   mid: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
   total: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
-  perks: { color: '#D8E8FF', fontWeight: '700', fontSize: 14, lineHeight: 21 },
-  small: { color: '#BFD3F2', fontSize: 13, lineHeight: 19 },
+  perks: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 21 },
+  small: { fontFamily: DISPLAY_FONT, color: '#DCE6FF', fontSize: 14, lineHeight: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  gem: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    minWidth: 100,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 2,
-    paddingTop: 14,
-    paddingBottom: 10,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#5F82C4',
-    backgroundColor: '#1C3260',
-  },
+  gem: { width: '31.3%', alignItems: 'center', justifyContent: 'flex-end', gap: 1, paddingTop: 6, paddingBottom: 15 },
+  plate: { position: 'absolute', left: 0, right: 0, top: 22, bottom: 0 },
   chest: { width: '100%', height: 96 },
   gemRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   gemCount: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 30 },
-  first: { color: '#FFD36B', fontWeight: '800', fontSize: 13, lineHeight: 18 },
-  priceKey: { alignSelf: 'stretch', marginTop: 4, borderRadius: 13, backgroundColor: '#FFC93C', paddingVertical: 6 },
-  priceText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, textAlign: 'center' },
-  pick: {
-    position: 'absolute',
-    top: -1,
-    right: -1,
-    color: '#4A2300',
-    backgroundColor: '#FFC93C',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 13,
-    lineHeight: 22,
-    paddingHorizontal: 9,
-    borderBottomLeftRadius: 12,
-    borderTopRightRadius: 17,
-    overflow: 'hidden',
+  first: { color: '#FFD36B', fontFamily: DISPLAY_FONT, fontSize: 13, lineHeight: 18 },
+  priceKey: {
+    alignSelf: 'stretch',
+    marginTop: 2,
+    marginHorizontal: 9,
+    height: 38,
+    paddingBottom: 4,
+    justifyContent: 'center',
   },
+  priceText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, textAlign: 'center' },
+  pick: { position: 'absolute', top: 12, right: -2 },
 });

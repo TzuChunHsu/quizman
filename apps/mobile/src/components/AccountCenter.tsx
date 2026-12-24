@@ -13,7 +13,7 @@ import { ACCOUNT_CENTER, addableProviders, canUnlink, maskEmail, type IdentityRo
 import { linkProviders } from '../lib/link-reminder.logic';
 import { linkProvider, listIdentities, unlinkProvider } from '../lib/supabase';
 import { useDisplay } from '../state/display';
-import { font, makeThemedStyles, space } from '../theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../theme';
 import { Dialog } from './game';
 import { TransientNotice, Body, Button } from './ui';
 
@@ -131,9 +131,9 @@ export function AccountCenter() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    header: { color: palette.inkSoft, fontSize: font.small, marginTop: space.xs },
+    header: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small, marginTop: space.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-    name: { color: palette.ink, fontSize: font.body, fontWeight: '600' },
-    detail: { color: palette.inkSoft, fontSize: font.small },
+    name: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.body },
+    detail: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
   }),
 );

@@ -1,3 +1,4 @@
+import { CutPanel } from '../src/components/block';
 import { RewardChest } from '../src/components/RewardChest';
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { loginSupply } from '../src/lib/lobby.logic';
@@ -20,7 +21,7 @@ import { Body, Button, Floor, PageHeader, Title } from '../src/components/ui';
 import { api, ApiError, fetchPublicConfig } from '../src/lib/api';
 import { computeBackoffMs } from '../src/lib/request-optimizer';
 import { publicConfigKey, publicConfigOptions } from '../src/lib/public-config-refresh';
-import { bootstrapProfile } from '../src/lib/profile-query';
+import { bootstrapProfile, profileQueryOptions } from '../src/lib/profile-query';
 import { APP_CONFIG } from '../src/lib/config';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
@@ -249,6 +250,23 @@ function AuthGate() {
   return null;
 }
 
+/**
+ * Keeps the player on screen (coins, 汪鑽, level) equal to the last answer of the server. Every purchase, claim and
+ * match only marks the profile as old; with no page watching it, the shop kept showing the balance from before.
+ */
+function ProfileSync() {
+  const { me, setMe } = useSession();
+  const { data } = useQuery({
+    ...profileQueryOptions((signal) => api<Me>('/v1/me', { signal })),
+    enabled: !!me,
+  });
+  const userId = me?.userId;
+  useEffect(() => {
+    if (data && data.userId === userId) setMe(data);
+  }, [data, userId, setMe]);
+  return null;
+}
+
 /** NEW-UI-13: a too-old app gets one clear screen instead of failing request by request. */
 function UpdateGateScreen() {
   const gate = useUpdateGate((x) => x.gate);
@@ -301,7 +319,7 @@ function MaintenanceScreen() {
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 26, gap: 18, alignItems: 'center' }}
         >
-          <View style={styles.notice}>
+          <CutPanel cut={14} lip={5} style={styles.notice}>
             <Text style={styles.noticeHead}>維護公告</Text>
             <Image
               source={require('../assets/stage/corgi-stagehand.webp')}
@@ -315,7 +333,7 @@ function MaintenanceScreen() {
             <Text style={{ textAlign: 'center', color: '#E6EFFF', fontSize: 16, lineHeight: 24 }}>
               我們正在調整舞台。稍後再回來，你的戰績和已入帳的獎勵都會保留。
             </Text>
-          </View>
+          </CutPanel>
           <TrialEntry />
           <Button
             label="重新連線"
@@ -351,16 +369,7 @@ function OfflineStrip() {
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    notice: {
-      alignSelf: 'stretch',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: '#0C1B31CA',
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: '#B88A51',
-      padding: 24,
-    },
+    notice: { alignSelf: 'stretch', alignItems: 'center', gap: 10, padding: 24 },
     noticeHead: { fontFamily: DISPLAY_FONT, fontSize: 15, color: palette.chalk, letterSpacing: 5 },
     offline: {
       position: 'absolute',
@@ -369,11 +378,11 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       gap: 6,
       backgroundColor: palette.inkFill,
-      borderRadius: 999,
+      borderRadius: 8,
       paddingHorizontal: 14,
       paddingVertical: 6,
     },
-    offlineText: { color: palette.white, fontSize: 13, fontWeight: '700' },
+    offlineText: { color: palette.white, fontSize: 13, fontFamily: DISPLAY_FONT },
   }),
 );
 
@@ -383,7 +392,7 @@ export default function RootLayout() {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
-  const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManRound.ttf') });
+  const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManBlock.ttf') });
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsLoaded, fontError]);
@@ -396,6 +405,7 @@ export default function RootLayout() {
           <StatusBar style="light" />
           <PublicConfig />
           <AuthGate />
+          <ProfileSync />
           <PresenceHeartbeat />
           <QueryPolicy />
           <AppNavigationShell>

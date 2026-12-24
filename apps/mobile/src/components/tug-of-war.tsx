@@ -1,19 +1,19 @@
 /**
  * 拔河: each player's own animal on one rope of fixed length. A small simulation (lib/tug.logic.ts) moves the knot and
  * picks the poses, so an animal only strains when the rope really moves its way. The rope is one piece from mouth to
- * mouth, drawn behind both animals, and shivers when they pull. With reduced motion the animals hold one pose and only
+ * mouth, drawn behind both animals, and shivers when they pull. It stands on the match's red and blue stage. With reduced motion the animals hold one pose and only
  * the position changes.
  */
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ropeShare } from '../lib/battle-stage.logic';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { RANK_UP_BURST } from '../lib/brand-art';
-import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, petPose, tugPet, tugPit, type TugPet } from '../lib/tug-pets';
+import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, petPose, tugPet, type TugPet } from '../lib/tug-pets';
 import { hitTug, ropeSegments, stepTug, TUG_START, tugPose, type TugPhase, type TugWorld } from '../lib/tug.logic';
-import { DISPLAY_FONT } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
+import { LeanTag } from './block';
 
 export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3 };
 
@@ -48,7 +48,6 @@ export function TugOfWar({
   height = 104,
   outfit,
   rivalOutfit,
-  ground = '',
 }: {
   mine: number;
   theirs: number;
@@ -57,13 +56,11 @@ export function TugOfWar({
   pull?: TugPull | null;
   /** both sides strain while a question is open */
   heave: boolean;
-  /** score multiplier of this question; the pit lights up on a climax question */
+  /** score multiplier of this question */
   tenths?: number;
   height?: number;
   outfit?: EquipmentArt;
   rivalOutfit?: EquipmentArt;
-  /** picks the painted ground; pass the match id */
-  ground?: string;
 }) {
   const motion = useArenaMotion();
   const [width, setWidth] = useState(0);
@@ -125,27 +122,15 @@ export function TugOfWar({
   const flash = strength > 1 && phase === 'result' ? Math.max(0, 1 - now.since / 0.7) : 0;
   const glow = height * 1.5;
   const bow = height * 0.5;
-  const heat = tenths >= 20 ? '#FF6A3C' : hot ? '#FFB84A' : null;
   return (
     <View
-      style={[styles.pit, { height }, heat ? { borderColor: heat } : null]}
+      style={{ height }}
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       testID="tug-of-war"
     >
-      <Image
-        source={tugPit(ground)}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        contentPosition="bottom"
-        accessible={false}
-      />
-      <View style={[StyleSheet.absoluteFill, styles.shade]} />
-      <View style={[styles.half, styles.halfMine]} />
-      <View style={[styles.half, styles.halfRival]} />
-      <View style={[styles.line, { height: height * 0.24 }]} />
       {width > 0 ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <Paws at={a.x - grips[0].x * size + size * 0.16} way={-1} top={height * 0.93} w={now} on={poses[0] === 5} />
@@ -208,10 +193,10 @@ export function TugOfWar({
           ) : null}
         </View>
       ) : null}
-      {heat ? (
-        <Text style={[styles.hot, { backgroundColor: heat }]} accessible={false}>
-          分數 ×{tenths / 10}
-        </Text>
+      {hot ? (
+        <View style={styles.hot} accessible={false}>
+          <LeanTag text={`分數 ×${tenths / 10}`} tone={tenths >= 20 ? 'red' : 'gold'} size={15} />
+        </View>
       ) : null}
     </View>
   );
@@ -247,30 +232,5 @@ function Paws({ at, way, top, w, on }: { at: number; way: 1 | -1; top: number; w
 }
 
 const styles = StyleSheet.create({
-  pit: { borderRadius: 16, overflow: 'hidden', borderWidth: 1.5, borderColor: '#48628C', backgroundColor: '#1A2A47' },
-  // the painted ground steps back, so the animals and the rope stand out
-  shade: { backgroundColor: 'rgba(8, 14, 28, 0.3)' },
-  half: { position: 'absolute', top: 0, bottom: 0, width: '50%' },
-  halfMine: { left: 0, backgroundColor: 'rgba(196, 84, 58, 0.2)' },
-  halfRival: { right: 0, backgroundColor: 'rgba(62, 120, 214, 0.24)' },
-  line: {
-    position: 'absolute',
-    bottom: 0,
-    left: '50%',
-    width: 4,
-    marginLeft: -2,
-    backgroundColor: '#FFFFFFB8',
-  },
-  hot: {
-    position: 'absolute',
-    top: 5,
-    alignSelf: 'center',
-    color: '#3A1A00',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 13,
-    paddingHorizontal: 9,
-    paddingVertical: 1,
-    borderRadius: 9,
-    overflow: 'hidden',
-  },
+  hot: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
 });

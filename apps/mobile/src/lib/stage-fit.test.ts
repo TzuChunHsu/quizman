@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  answerText,
   balancedWidth,
   battleLayout,
   fitPrompt,
   fitText,
   keyboardCover,
   OPTION_GAP,
+  OPTION_LIP,
   pitHeight,
   promptParts,
   TEXT_ONLY_MAX,
@@ -20,7 +22,7 @@ const LONG = [
   '因為地心引力變大，熱水比較容易沉到鍋子的底部',
 ];
 const used = (l: ReturnType<typeof battleLayout>, n = 4) => {
-  return l.board + 9 + n * l.optionHeight + (n - 1) * OPTION_GAP;
+  return l.board + n * l.optionHeight + (n - 1) * OPTION_GAP;
 };
 
 describe('a battle page that never scrolls', () => {
@@ -28,17 +30,17 @@ describe('a battle page that never scrolls', () => {
   it.each(heights)('fits %i px with short and long answers, with and without a picture', (height) => {
     for (const options of [SHORT, LONG])
       for (const media of [null, { width: 1200, height: 800 }, { width: 800, height: 1200 }]) {
-        const l = battleLayout({ width: 366, height, prompt: '高山上煮飯為什麼常常煮不熟？', options, media });
+        const l = battleLayout({ width: 390, height, prompt: '高山上煮飯為什麼常常煮不熟？', options, media });
         expect(used(l)).toBeLessThanOrEqual(height + 1);
         // no answer loses a word: its lines fit the key it is drawn on
-        expect(l.option.lines * l.option.line).toBeLessThanOrEqual(l.optionHeight - 8);
-        expect(l.option.size).toBeGreaterThanOrEqual(11);
+        expect(l.option.lines * l.option.line).toBeLessThanOrEqual(l.optionHeight - OPTION_LIP);
+        expect(l.option.size).toBeGreaterThanOrEqual(12);
         if (media) expect(l.picture).toBeGreaterThanOrEqual(48);
       }
   });
   it('draws the same four rows for every question of a match', () => {
     const at = (options: string[], media: { width: number; height: number } | null) =>
-      battleLayout({ width: 366, height: 520, prompt: '哪一個？', options, media });
+      battleLayout({ width: 390, height: 520, prompt: '哪一個？', options, media });
     const all = [
       at(SHORT, null),
       at(LONG, null),
@@ -47,20 +49,20 @@ describe('a battle page that never scrolls', () => {
     ];
     expect(new Set(all.map((l) => l.optionHeight)).size).toBe(1);
     expect(new Set(all.map((l) => l.board)).size).toBe(1);
-    expect(at(SHORT, null).option.size).toBe(20);
+    expect(at(SHORT, null).option.size).toBe(25);
   });
   it('gives a picture the larger half of a normal phone', () => {
     const l = battleLayout({
-      width: 366,
+      width: 390,
       height: 560,
       prompt: '這是哪一種小吃？',
       options: SHORT,
       media: { width: 800, height: 800 },
     });
-    expect(l.picture).toBeGreaterThan(260);
+    expect(l.picture).toBeGreaterThan(235);
   });
   it('shrinks the pit on short screens, never the answers', () => {
-    expect([900, 780, 700, 640].map(pitHeight)).toEqual([92, 76, 58, 46]);
+    expect([900, 780, 700, 640].map(pitHeight)).toEqual([98, 80, 60, 46]);
   });
   it('shrinks text to its box and says when it cannot', () => {
     const box = { width: 200, height: 60, max: 24, min: 12 };
@@ -70,6 +72,23 @@ describe('a battle page that never scrolls', () => {
     expect(long.lines * long.line).toBeLessThanOrEqual(60);
     expect(fitText('很'.repeat(400), box).fits).toBe(false);
     expect(textLines('一二三四五六', 20, 60)).toBe(3);
+  });
+});
+
+describe('an answer in two languages', () => {
+  it('breaks before its bracket, and only when it needs a second line', () => {
+    expect(answerText('頭層皮（Full-Grain Leather）', true)).toBe('頭層皮\n（Full\u2011Grain Leather）');
+    expect(answerText('頭層皮（Full-Grain Leather）', false)).toBe('頭層皮（Full\u2011Grain Leather）');
+    // a bracket in the middle belongs to its sentence
+    expect(answerText('古希臘（希臘化）寫實人體與衣褶雕塑傳統', true)).not.toContain('\n');
+    const l = battleLayout({
+      width: 390,
+      height: 520,
+      prompt: '哪一種皮最耐用？',
+      options: ['再生壓合皮（Bonded Leather）', '頭層皮（Full-Grain Leather）', '牛皮', '羊皮'],
+    });
+    expect(l.answers.slice(2)).toEqual(['牛皮', '羊皮']);
+    expect(l.option.size).toBeGreaterThanOrEqual(20);
   });
 });
 
@@ -91,7 +110,15 @@ describe('a question without a picture', () => {
         expect(width).toBeLessThanOrEqual(338);
         expect(textLines(text, size, width)).toBe(lines);
       }
-    expect(balancedWidth('Home Alone 的台灣片名是什麼呢？', 30, 2, 338)).toBe(338);
+    // no question ends with one or two characters on a line of their own
+    const long =
+      '衣索比亞與厄利垂亞的傳統主食，以苔麩粉加水發酵製成酸香海綿狀薄餅，並同時充當盛菜的餐盤與餐具，稱為何？';
+    const lines = textLines(long, 26, 338);
+    const width = balancedWidth(long, 26, lines, 338);
+    expect(textLines(long.slice(0, -3), 26, width)).toBe(lines);
+    // a quoted name stays whole with both its marks
+    const name = '哪一個歐洲國家的傳統點心「Stroopwafel」以兩片薄脆華夫餅夾焦糖糖漿？';
+    expect(balancedWidth(name, 34, textLines(name, 34, 324), 324)).toBeGreaterThan(8.4 * 34);
   });
   it('breaks after a comma when every clause then fits on one large line', () => {
     const film = fitPrompt('中國片名《肖申克的救贖》，台灣叫什麼？', box(200));

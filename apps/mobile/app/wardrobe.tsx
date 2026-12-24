@@ -3,24 +3,25 @@
  * dressing room: the stage stays put at the top, the categories are one swipeable row, and only the shelf scrolls. Tap
  * an item to try it on; the stage changes at once and nothing is sent until 穿上. Items not owned yet can be tried on
  * too and link to the 造型館; the wardrobe itself never sells. Presets save the current look by item id, and the
- * server checks ownership again whenever one is applied.
+ * server checks ownership again whenever one is applied. What I own is shown first; what I do not is one tab away.
  */
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo, useState } from 'react';
+import { Dimensions, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LeanChip, LeanTabs, LeanTag } from '../src/components/block';
 import { ErrorView, SkeletonRows } from '../src/components/campus';
-import { CosmeticImage } from '../src/components/cosmetics';
-import { FittingRoomPreview, fittingColors as c } from '../src/components/FittingRoomPreview';
 import { Sheet } from '../src/components/game';
-import { Icon } from '../src/components/icons';
-import { Button, TransientNotice, Screen } from '../src/components/ui';
+import { Icon, ResourceIcon } from '../src/components/icons';
+import { ItemScene, ItemShowcase } from '../src/components/item-scene';
+import { stickers } from '../src/components/match';
+import { ItemArt, ITEM_TYPE as SLOT_LABEL, rarityPlate } from '../src/components/shop-card';
+import { Button, Screen, TransientNotice } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
+import { AVATAR_DEFAULT } from '../src/lib/brand-art';
 import { useItemArt } from '../src/lib/cosmetics';
 import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
-import { artworkForPreview } from '../src/lib/shop-sections.logic';
-import { setFittingItem, stageSelection } from '../src/lib/fitting-room';
 import {
   outfitChanges,
   slotItems,
@@ -29,26 +30,13 @@ import {
   type Wardrobe,
   type WardrobeItem,
 } from '../src/lib/experience';
-import { AVATAR_DEFAULT } from '../src/lib/brand-art';
-import { TitlePlate } from '../src/components/title-plate';
-import { PET_STILL_CORGI } from '../src/lib/tug-pets';
-import { DISPLAY_FONT } from '../src/theme';
 import { cue } from '../src/lib/feedback';
+import { setFittingItem, stageSelection } from '../src/lib/fitting-room';
+import { artworkForPreview, sourceText } from '../src/lib/shop-sections.logic';
+import { tapFeedback } from '../src/lib/tap';
+import { PET_STILL_CORGI } from '../src/lib/tug-pets';
 import { useSession } from '../src/state/session';
-
-const SLOT_LABEL: Record<string, string> = {
-  avatar: '頭像',
-  frame: '頭像框',
-  nameplate: '個人名牌',
-  title: '稱號',
-  tug_pet: '拔河動物',
-  emote_pack: '表情包',
-  profile_background: '個人頁背景',
-  battle_background: '對戰背景',
-  vs_banner: 'VS 橫幅',
-  answer_effect: '答題特效',
-  victory_animation: '勝利動畫',
-};
+import { DISPLAY_FONT } from '../src/theme';
 
 /** what other players notice first comes first */
 const TAB_ORDER = Object.keys(SLOT_LABEL);
@@ -66,6 +54,8 @@ export default function WardrobeScreen() {
   const w = wardrobe.data;
   const { category } = useLocalSearchParams<{ category?: string }>();
   const [presetsOpen, openPresets] = useState(false);
+  const [showcase, setShowcase] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [slot, setSlot] = useState<string | null>(null);
   const [trying, setTrying] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -188,40 +178,46 @@ export default function WardrobeScreen() {
       </Screen>
     );
 
-  // what the player owns comes first, so dressing up never means hunting past locked pieces
-  const items = [...slotItems(w, current)].sort((a, b) => Number(b.owned) - Number(a.owned));
-  const lockedSelection = toBuy.find((i) => i.type === current && !!i.price) ?? toBuy.find((i) => !!i.price);
+  const inSlot = slotItems(w, current);
+  const mine = inSlot.filter((i) => i.owned);
+  const missing = inSlot.filter((i) => !i.owned);
+  const lockedSelection = toBuy.find((i) => i.type === current) ?? toBuy[0];
   const canApply = Object.keys(changes).length > 0;
   const selectItem = (id: string | null) => {
     setMsg(null);
     setTrying((currentLook) => setFittingItem(w, currentLook, current, id));
   };
-
   const slots = [...w.slots].sort((a, b) => TAB_ORDER.indexOf(a) - TAB_ORDER.indexOf(b));
   const worn = selection?.state === 'equipped' || (selection?.state === 'default' && !w.equipped[current]);
   const count = Object.keys(changes).length;
+  // the default look stands among what I own; a wide item needs a wide tile
+  const tiles: (WardrobeItem | null)[] = locked ? missing : [null, ...mine];
+  const columns = /title|nameplate|background|banner/.test(current) ? 2 : 3;
+  const name = me?.nickname ?? '玩家';
+  const itemName = selection?.item?.name ?? '預設造型';
+  const outfit = selection?.item || current !== 'avatar' ? art : { ...art, avatar: undefined };
 
   return (
     <Screen
       scroll={false}
-      backdrop={<View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop]} />}
+      bleed
       footer={
         <View style={styles.dock}>
-          <View style={styles.dockCopy}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.dockName} numberOfLines={1}>
-              {selection?.item?.name ?? '預設造型'}
+              {itemName}
             </Text>
             <Text style={styles.dockNote} numberOfLines={1}>
               {lockedSelection
-                ? '還沒擁有，先試穿看看'
+                ? sourceText(lockedSelection.acquisition) || '還沒擁有，先試穿看看'
                 : count > 1
                   ? `一次換 ${count} 件`
                   : worn
-                    ? '正在使用'
+                    ? '穿著中'
                     : '點「穿上」就換好'}
             </Text>
           </View>
-          {lockedSelection ? (
+          {lockedSelection?.price ? (
             <Button
               label="去造型館"
               compact
@@ -247,71 +243,77 @@ export default function WardrobeScreen() {
         </View>
       }
     >
-      <TransientNotice notice={msg} />
-      <FittingRoomPreview
-        key={current + ':' + (selection?.item?.itemId ?? 'default')}
+      <ItemScene
+        key={`${current}:${selection?.item?.itemId ?? 'default'}`}
         slot={current}
-        name={me?.nickname ?? '玩家'}
-        itemName={selection?.item?.name}
-        outfit={art}
-        state={selection?.state ?? 'default'}
-        loading={detail.isFetching}
-      >
-        <View style={styles.stageTools}>
-          {dirty ? <StageTool label="還原" onPress={() => setTrying({})} /> : null}
-          {w.presetLimit > 0 ? <StageTool label="我的套裝" onPress={() => openPresets(true)} /> : null}
-        </View>
-      </FittingRoomPreview>
-
+        name={name}
+        outfit={outfit}
+        loading={detail.isLoading}
+        height={SCENE}
+      />
+      <View style={styles.tools}>
+        <Button label="看實際畫面" kind="secondary" compact style={{ flex: 1 }} onPress={() => setShowcase(true)} />
+        {w.presetLimit > 0 ? (
+          <Button label="我的套裝" kind="secondary" compact style={{ flex: 1 }} onPress={() => openPresets(true)} />
+        ) : null}
+        {dirty ? <Button label="還原" kind="quiet" compact onPress={() => setTrying({})} /> : null}
+      </View>
       <View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabs}
+          contentContainerStyle={styles.slots}
           accessibilityRole="tablist"
         >
-          {slots.map((s) => {
-            const on = s === current;
-            const owned = w.items.filter((i) => i.type === s && i.owned).length;
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${SLOT_LABEL[s] ?? s}，擁有 ${owned} 件`}
-                style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && styles.pressed]}
-                onPress={() => {
-                  setSlot(s);
-                }}
-              >
-                <Text style={[styles.tabText, on && styles.tabTextOn]}>{SLOT_LABEL[s] ?? s}</Text>
-                <Text style={[styles.tabCount, on && styles.tabTextOn]}>{owned}</Text>
-              </Pressable>
-            );
-          })}
+          {slots.map((x) => (
+            <LeanChip key={x} label={SLOT_LABEL[x] ?? x} selected={x === current} onPress={() => setSlot(x)} />
+          ))}
         </ScrollView>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.grid}>
-        <FittingTile
-          label="預設"
-          selected={!look[current]}
-          worn={!w.equipped[current]}
-          still={DEFAULT_STILL[current]}
-          onPress={() => selectItem(null)}
+      <View style={{ paddingHorizontal: 14 }}>
+        <LeanTabs
+          label="顯示"
+          options={[
+            { value: 'mine', label: `已擁有 ${mine.length}` },
+            { value: 'locked', label: `未解鎖 ${missing.length}` },
+          ]}
+          value={locked ? 'locked' : 'mine'}
+          onChange={(v) => setLocked(v === 'locked')}
         />
-        {items.map((i) => (
+      </View>
+      <FlatList
+        key={`${current}:${columns}:${locked}`}
+        style={{ flex: 1 }}
+        data={tiles}
+        numColumns={columns}
+        keyExtractor={(i) => i?.itemId ?? 'default'}
+        columnWrapperStyle={{ gap: 10 }}
+        contentContainerStyle={styles.grid}
+        initialNumToRender={9}
+        maxToRenderPerBatch={9}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+        renderItem={({ item: i }) => (
           <FittingTile
-            key={i.itemId}
-            label={i.name}
-            selected={look[current] === i.itemId}
-            locked={!i.owned}
-            worn={w.equipped[current] === i.itemId}
-            art={i}
+            item={i}
+            slot={current}
+            columns={columns}
+            selected={(look[current] ?? null) === (i?.itemId ?? null)}
+            worn={(w.equipped[current] ?? null) === (i?.itemId ?? null)}
             cdn={w.cdn}
-            onPress={() => selectItem(i.itemId)}
+            onPick={selectItem}
           />
-        ))}
-      </ScrollView>
+        )}
+        ListEmptyComponent={<Text style={styles.empty}>這一類全部都是你的了！</Text>}
+      />
+      <TransientNotice notice={msg} floating />
+      <ItemShowcase
+        visible={showcase}
+        slot={current}
+        itemName={itemName}
+        outfit={outfit}
+        onClose={() => setShowcase(false)}
+      />
       <Sheet visible={presetsOpen} title="我的套裝" onClose={() => openPresets(false)}>
         {Array.from({ length: w.presetLimit }, (_, k) => k + 1).map((n) => {
           const p = w.presets.find((x) => x.presetNo === n);
@@ -368,146 +370,139 @@ export default function WardrobeScreen() {
 
 /** what a player wears before choosing anything */
 const DEFAULT_STILL: Record<string, number> = { avatar: AVATAR_DEFAULT, tug_pet: PET_STILL_CORGI };
+/** the scene keeps one height for every kind, so switching never moves the shelf below */
+const SCENE = Dimensions.get('window').height < 720 ? 176 : 214;
 
-function StageTool({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={6}
-      style={({ pressed }) => [styles.stageTool, pressed && styles.pressed]}
-      onPress={onPress}
-    >
-      <Text style={styles.stageToolText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function FittingTile({
-  label,
+const FittingTile = memo(function FittingTile({
+  item,
+  slot,
+  columns,
   selected,
-  locked,
   worn,
-  art,
   cdn,
-  still,
-  onPress,
+  onPick,
 }: {
-  label: string;
+  /** null: the default look */
+  item: WardrobeItem | null;
+  slot: string;
+  columns: number;
   selected: boolean;
-  locked?: boolean;
-  worn?: boolean;
-  art?: WardrobeItem;
+  worn: boolean;
   cdn?: string;
-  still?: number;
-  onPress: () => void;
+  onPick: (id: string | null) => void;
 }) {
+  const label = item?.name ?? '預設';
+  const locked = !!item && !item.owned;
+  const size = columns === 3 ? 84 : 92;
+  const source = locked ? sourceText(item.acquisition) : '';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={`試穿${label}${locked ? '，未擁有' : ''}${worn ? '，穿著中' : ''}`}
-      style={({ pressed }) => [styles.tile, selected && styles.selected, pressed && styles.pressed]}
-      onPress={onPress}
+      onPressIn={tapFeedback}
+      onPress={() => onPick(item?.itemId ?? null)}
+      style={({ pressed }) => [
+        styles.tile,
+        { maxWidth: columns === 3 ? '31.5%' : '48.5%' },
+        pressed && { transform: [{ translateY: 2 }], opacity: 0.92 },
+      ]}
     >
-      <View style={[styles.art, locked && { opacity: 0.6 }]}>
-        {art?.type === 'title' ? (
-          <TitlePlate assetId={art.assetId} name={art.name} height={18} maxWidth={104} />
-        ) : art && isArtType(art.type) ? (
-          <CosmeticImage
-            type={art.type}
-            assetId={art.assetId}
-            art={art.art}
-            cdn={cdn}
-            fit={/background|banner/.test(art.type) ? 'cover' : 'contain'}
+      <Image
+        source={rarityPlate(item?.rarity ?? 'common')}
+        style={StyleSheet.absoluteFill}
+        contentFit="fill"
+        transition={0}
+        accessible={false}
+      />
+      {selected ? <View style={styles.chosen} /> : null}
+      <View style={styles.tileArt}>
+        {item ? (
+          <ItemArt item={item} cdn={cdn} size={size} />
+        ) : slot === 'emote_pack' ? (
+          <Image
+            source={stickers.clap.image}
+            style={{ width: 80, height: 80 }}
+            contentFit="contain"
+            accessible={false}
           />
-        ) : still ? (
-          <Image source={still} style={{ width: 72, height: 72 }} contentFit="contain" accessible={false} />
+        ) : DEFAULT_STILL[slot] ? (
+          <Image
+            source={DEFAULT_STILL[slot]}
+            style={[{ width: 80, height: 80 }, slot === 'avatar' && styles.defaultFace]}
+            contentFit="contain"
+            accessible={false}
+          />
         ) : (
           <Text style={styles.none}>不使用</Text>
         )}
       </View>
-      <Text style={styles.tileName} numberOfLines={1}>
-        {label}
-      </Text>
-      {worn ? <Text style={styles.worn}>穿著中</Text> : null}
+      {/* a title already carries its name on the ribbon */}
+      {item?.type === 'title' ? null : (
+        <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {label}
+        </Text>
+      )}
+      {locked ? (
+        <View style={styles.price}>
+          {item.price && item.currency ? (
+            <>
+              <ResourceIcon kind={item.currency} size={18} />
+              <Text style={styles.priceText}>{item.price.toLocaleString('zh-TW')}</Text>
+            </>
+          ) : (
+            <Text style={styles.priceText} numberOfLines={1}>
+              {source || '限定'}
+            </Text>
+          )}
+        </View>
+      ) : null}
+      {worn ? <LeanTag text="穿著中" tone="green" size={13} style={styles.worn} /> : null}
       {locked ? (
         <View style={styles.lock}>
-          <Icon name="lock" size={20} color={c.brass} />
+          <Icon name="lock" size={22} color="#FFE27A" />
         </View>
       ) : null}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   mid: { alignSelf: 'center' },
-  backdrop: { backgroundColor: c.floor },
-  pressed: { opacity: 0.8 },
   dock: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dockCopy: { flex: 1, minWidth: 0 },
-  dockName: { color: c.text, fontFamily: DISPLAY_FONT, fontSize: 18 },
-  dockNote: { color: c.sub, fontSize: 13 },
-  stageTools: { position: 'absolute', right: 10, top: 8, flexDirection: 'row', gap: 6 },
-  stageTool: {
-    minHeight: 30,
-    justifyContent: 'center',
-    paddingHorizontal: 11,
-    borderRadius: 15,
-    backgroundColor: '#0D182BD9',
-    borderWidth: 1,
-    borderColor: '#6E88B4',
-  },
-  stageToolText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  tabs: { gap: 7, paddingVertical: 2 },
-  tab: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: c.panel,
-  },
-  tabOn: { backgroundColor: '#FFC93C' },
-  tabText: { color: '#C9D6EC', fontFamily: DISPLAY_FONT, fontSize: 15 },
-  tabCount: { color: '#8CA2C6', fontWeight: '800', fontSize: 12 },
-  tabTextOn: { color: '#3E2100' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 },
-  tile: {
-    width: '31.6%',
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    backgroundColor: c.panel,
-    overflow: 'hidden',
-    paddingBottom: 7,
-  },
-  selected: { borderColor: '#FFC93C', backgroundColor: c.raised },
-  art: { width: '100%', height: 88, alignItems: 'center', justifyContent: 'center' },
-  none: { color: '#8CA2C6', fontFamily: DISPLAY_FONT, fontSize: 15 },
-  lock: { position: 'absolute', top: 5, right: 5 },
-  worn: {
+  dockName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30 },
+  dockNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
+  tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 10 },
+  slots: { paddingHorizontal: 10, paddingVertical: 8 },
+  grid: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 20 },
+  empty: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: 18, textAlign: 'center', paddingTop: 30 },
+  tile: { flex: 1, minHeight: 128, paddingTop: 8, paddingBottom: 13, paddingHorizontal: 7, alignItems: 'center' },
+  tileArt: { flex: 1, alignSelf: 'stretch', minHeight: 84, alignItems: 'center', justifyContent: 'center' },
+  chosen: {
     position: 'absolute',
-    top: 5,
-    left: 5,
-    color: '#0B2130',
-    backgroundColor: c.aqua,
-    fontSize: 11,
-    fontWeight: '800',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 7,
-    overflow: 'hidden',
+    left: 3,
+    right: 3,
+    top: 3,
+    bottom: 6,
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
+    borderRadius: 6,
   },
-  tileName: { color: c.text, fontSize: 13, fontWeight: '800', textAlign: 'center', paddingHorizontal: 4 },
-  preset: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 60,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: c.floor,
+  defaultFace: { borderRadius: 40 },
+  none: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18 },
+  tileName: {
+    color: '#FFFFFF',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 15,
+    lineHeight: 21,
+    textShadowColor: 'rgba(8, 12, 40, 0.75)',
+    textShadowRadius: 2,
+    textShadowOffset: { width: 0, height: 1 },
   },
-  presetName: { flex: 1, color: c.text, fontSize: 16, fontFamily: DISPLAY_FONT },
+  price: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  priceText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 20 },
+  worn: { position: 'absolute', left: 2, top: -5 },
+  lock: { position: 'absolute', right: 6, top: 6 },
+  preset: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52 },
+  presetName: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18 },
 });

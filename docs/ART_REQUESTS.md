@@ -1,4 +1,4 @@
-# Art requests (updated 2026-12-23)
+# Art requests (updated 2026-12-24)
 
 Owner decision: the code draws no icons. Where there is no commissioned art the screen shows words or nothing, and
 every control keeps its label, so nothing below is blocking. To add a delivered icon, put the file in
@@ -15,7 +15,17 @@ every control keeps its label, so nothing below is blocking. To add a delivered 
 
 ## Open requests
 
-None. Everything asked for in round 7 has arrived.
+No screen is missing a picture. Before the store release:
+
+1. **Nameplate masters** (200 files, no new drawing). 172 plates still carry a number instead of a name, because a name
+   has to match the picture. Six of the eleven plates checked were cut off-centre and show a black band or the edge of
+   the next plate: `amber-moment`, `city-nightwalk`, `common-013`, `014`, `017`, `018`.
+2. **20 avatar frames** with dark patches left by the cut-out: `legendary-170`, `172`; `epic-107`, `111`, `121`, `128`,
+   `131`, `133`, `135`, `136`, `141`, `150`; `rare-050`, `052`, `061`, `063`, `069`, `071`, `074`, `098`. The masters are
+   enough; redraw only where the master is gone. 1024×1024, transparent, a perfectly round centred hole of about 70%.
+3. **Google Play feature graphic**, 1024×500, no transparency.
+
+Optional: a host corgi for 逛三園 (listening, cheering, puzzled) and more achievement emblems (120 achievements share 28).
 
 ## Not needed
 

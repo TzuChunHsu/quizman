@@ -11,6 +11,7 @@ import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import { cue } from '../lib/feedback';
+import { GOLD_LIP } from '../lib/stage-chrome';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT, font } from '../theme';
 import { Ribbon } from './battle-stage';
@@ -236,22 +237,22 @@ function Gift({ label, amount, kind }: { label: string; amount: number; kind: 'c
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#0A1226', overflow: 'hidden' },
+  page: { flex: 1, backgroundColor: '#0B1B5E', overflow: 'hidden' },
   medal: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   medalText: { color: '#6B2F00', fontFamily: DISPLAY_FONT, textAlign: 'center', includeFontPadding: false },
   floor: {
     alignItems: 'center',
     paddingTop: 14,
     paddingHorizontal: 18,
-    backgroundColor: '#13224A',
-    borderTopWidth: 4,
-    borderTopColor: '#FFC93C',
+    backgroundColor: '#142A82',
+    borderTopWidth: 5,
+    borderTopColor: GOLD_LIP,
   },
   gifts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 22, rowGap: 4 },
   gift: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  giftName: { color: '#D5E0F2', fontWeight: '800', fontSize: font.small },
+  giftName: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: font.small },
   amount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 32, lineHeight: 38, fontVariant: ['tabular-nums'] },
-  error: { color: '#FFB4A2', fontSize: font.small, textAlign: 'center' },
+  error: { fontFamily: DISPLAY_FONT, color: '#FFB4A2', fontSize: font.small, textAlign: 'center' },
   later: { alignSelf: 'center', minHeight: 36, justifyContent: 'center', paddingHorizontal: 16 },
-  laterText: { color: '#C9D6EC', fontWeight: '800', fontSize: font.body },
+  laterText: { color: '#D5E0FF', fontFamily: DISPLAY_FONT, fontSize: font.body },
 });

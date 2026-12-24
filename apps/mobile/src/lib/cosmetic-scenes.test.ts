@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { frameAt, frameOffset, packStickers, safeAreaOf, sceneUri, spriteOf } from './cosmetic-scenes.logic';
+import {
+  frameAt,
+  frameOffset,
+  packStickers,
+  safeAreaOf,
+  sceneUri,
+  spriteOf,
+  stickerTray,
+} from './cosmetic-scenes.logic';
 
 const cdn = 'https://quizman-cdn.codegi.org';
 const sha = (c: string) => c.repeat(64);
@@ -68,5 +76,24 @@ describe('cosmetic scenes', () => {
     );
     expect(Object.keys(out)).toEqual(['clap']);
     expect(out.clap?.label).toBe('拍手');
+  });
+  it('puts every sticker of a pack on the tray, whatever it is called', () => {
+    const ids = ['boba', 'chicken', 'gg', 'tofu', 'qqballs', 'full'];
+    const tray = stickerTray(
+      {
+        assetId: 'p',
+        name: 'p',
+        art: {
+          av: 'v',
+          f: Object.fromEntries(ids.map((id, i) => [`sticker_${id}_thumb`, sha(String(i))])),
+          render: { stickers: ids.map((id) => ({ id, labelZh: `貼圖${id}` })) },
+        },
+      },
+      cdn,
+    );
+    expect(tray.gg?.label).toBe('貼圖gg');
+    expect(new Set(Object.values(tray).map((x) => x.label)).size).toBe(6);
+    expect(tray.surprised?.label).toBe('貼圖boba');
+    expect(stickerTray(undefined, cdn)).toEqual({});
   });
 });

@@ -7,20 +7,32 @@ import type { ArenaBeat } from '../lib/arena-motion.logic';
  */
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
-import { CosmeticAvatar, PlateFill } from './cosmetics';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { DISPLAY_FONT, font, lip, makeThemedStyles, radius } from '../theme';
+import { CutPanel, LEAN, LeanFace, LeanTag } from './block';
+import { hasNameplate, PlateFill } from './cosmetics';
 import type { EquipmentArt, PlayerLooks } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
-import { packStickers } from '../lib/cosmetic-scenes.logic';
+import { stickerTray, type StickerSlot } from '../lib/cosmetic-scenes.logic';
 import { useSession } from '../state/session';
-import { AvatarRing } from './game';
 import { Icon } from './icons';
 import { multiplierLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
-import { AnimatedNumber, GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
-import { bestRank, PlayerBanner, PlayerFace, SIDE, TitleChip, usePlayer } from './player-card';
+import { nameFont } from '../lib/stage-fit.logic';
+import { AnimatedNumber, Pop, useGameplayReduceMotion } from './play-feedback';
+import { bestRank, PlayerBanner, PlayerFace, TitleChip, usePlayer } from './player-card';
+import { CLOCK_HEIGHT } from './stage-hud';
 import { TugOfWar, type TugPull } from './tug-of-war';
 
 export interface SeatPlayer {
@@ -36,7 +48,8 @@ export interface SeatPlayer {
 /** Other players' outfits by user id (useOpponentOutfits); empty while the room shares none. */
 export type Outfits = ReadonlyMap<string, EquipmentArt>;
 
-const stickers = {
+/** The six stickers everybody has. A pack redraws them. */
+export const stickers: Record<StickerSlot, { title: string; image: number }> = {
   surprised: { title: '驚訝', image: require('../../assets/feedback/set02_corgi_daily--shocked.thumb.png') },
   sweat: { title: '冒汗', image: require('../../assets/feedback/set02_corgi_daily--helpless.thumb.png') },
   clap: { title: '鼓掌', image: require('../../assets/feedback/set05_blackcat_prestige--applause.thumb.png') },
@@ -54,28 +67,76 @@ export type MatchSticker = { userId: string; id: keyof typeof stickers; sequence
 /** The equipped emote pack's pictures by standard emote id (operations-ready §5); empty without a pack. */
 function usePackStickers() {
   const e = useCosmeticEquipment().data;
-  return packStickers(e?.emote_pack, e?.cdn);
+  return stickerTray(e?.emote_pack, e?.cdn);
 }
 
-function StickerBubble({ sticker, outfit }: { sticker: MatchSticker; outfit?: EquipmentArt }) {
+/** The picture of a sticker as its sender wears it: their pack's drawing, else the standard one. */
+export function stickerSource(id: keyof typeof stickers, pack: ReturnType<typeof stickerTray>) {
+  return pack[id] ? { uri: pack[id].uri, cacheKey: pack[id].uri } : stickers[id].image;
+}
+
+/** A sticker in a speech bubble; the tail points at whoever sent it. */
+export function EmoteBubble({
+  source,
+  label,
+  event,
+  tail,
+  size = 58,
+  style,
+}: {
+  source: number | { uri: string; cacheKey: string };
+  label: string;
+  event: string | number;
+  tail: 'left' | 'right';
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
   const styles = useStyles();
-  const pack = usePackStickers();
-  const meId = useSession((x) => x.me?.userId);
-  // your own sticker in your pack's style; another player's in their pack when the room shares outfits, else standard
-  const own = sticker.userId === meId ? pack[sticker.id] : packStickers(outfit?.emote_pack, outfit?.cdn)[sticker.id];
   return (
-    <Pop event={sticker.sequence} style={styles.stickerBubble}>
-      <View accessible accessibilityRole="image" accessibilityLabel={stickers[sticker.id].title}>
-        <Image
-          source={own ? { uri: own.uri, cacheKey: own.uri } : stickers[sticker.id].image}
-          style={{ width: 40, height: 40 }}
-          contentFit="contain"
-        />
-      </View>
+    <Pop event={event} style={[styles.bubble, style]}>
+      <View style={[styles.bubbleTail, tail === 'left' ? { left: -6 } : { right: -6 }]} />
+      <Image
+        source={source}
+        style={{ width: size, height: size }}
+        contentFit="contain"
+        transition={0}
+        accessible
+        accessibilityLabel={label}
+      />
     </Pop>
   );
 }
 
+function StickerBubble({
+  sticker,
+  outfit,
+  tail,
+  size,
+  style,
+}: {
+  sticker: MatchSticker;
+  outfit?: EquipmentArt;
+  tail: 'left' | 'right';
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const own = usePackStickers();
+  const meId = useSession((x) => x.me?.userId);
+  // my own sticker in my pack's style; another player's in theirs when the room shares outfits, else standard
+  const pack = sticker.userId === meId ? own : stickerTray(outfit?.emote_pack, outfit?.cdn);
+  return (
+    <EmoteBubble
+      event={sticker.sequence}
+      source={stickerSource(sticker.id, pack)}
+      label={pack[sticker.id]?.label ?? stickers[sticker.id].title}
+      tail={tail}
+      size={size}
+      style={style}
+    />
+  );
+}
+
+/** Six stickers on one tray under the scoreboard: one tap opens it, one more sends. */
 export function MatchEmotes({
   reveal,
   sendable,
@@ -91,9 +152,10 @@ export function MatchEmotes({
   const [expanded, setExpanded] = useState(false);
   const styles = useStyles();
   const pack = usePackStickers();
+  const width = Math.min(useWindowDimensions().width, 680) - 20;
   useEffect(() => setExpanded(false), [questionIndex, reveal]);
   return (
-    <View style={styles.emoteDock}>
+    <View style={{ zIndex: 9 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -104,32 +166,47 @@ export function MatchEmotes({
           setExpanded(!expanded);
         }}
       >
-        <Icon name="chat" size={30} />
+        {({ pressed }) => (
+          <>
+            <LeanFace tone={expanded ? 'gold' : 'blue'} depth={4} pressed={pressed} />
+            <Icon name="chat" size={25} />
+          </>
+        )}
       </Pressable>
       {expanded && (
-        <View style={styles.stickerPicker}>
-          {!sendable && <Text style={styles.stickerHint}>揭曉後可以送出表情</Text>}
-          {Object.entries(stickers).map(([id, sticker]) => (
-            <Pressable
-              key={id}
-              accessibilityRole="button"
-              accessibilityLabel={`送出表情 ${sticker.title}`}
-              accessibilityState={{ disabled: !sendable }}
-              disabled={!sendable}
-              onPress={() => {
-                cue('ui_tap');
-                onSend(id);
-                setExpanded(false);
-              }}
-              style={[styles.stickerButton, !sendable && { opacity: 0.55 }]}
-            >
-              <Image
-                source={pack[id] ? { uri: pack[id].uri, cacheKey: pack[id].uri } : sticker.image}
-                style={{ width: 31, height: 31 }}
-                contentFit="contain"
-              />
-            </Pressable>
-          ))}
+        <View style={[styles.tray, { width }]}>
+          <CutPanel gold tone="cream" cut={14} lip={5} style={styles.trayInside}>
+            <View style={styles.trayRow}>
+              {(Object.keys(stickers) as (keyof typeof stickers)[]).map((id) => (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`送出表情 ${pack[id]?.label ?? stickers[id].title}`}
+                  accessibilityState={{ disabled: !sendable }}
+                  disabled={!sendable}
+                  onPress={() => {
+                    cue('ui_tap');
+                    onSend(id);
+                    setExpanded(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.stickerButton,
+                    !sendable && { opacity: 0.45 },
+                    pressed && { transform: [{ scale: 0.88 }] },
+                  ]}
+                >
+                  <Image
+                    source={stickerSource(id, pack)}
+                    style={styles.stickerArt}
+                    contentFit="contain"
+                    transition={0}
+                    accessible={false}
+                  />
+                </Pressable>
+              ))}
+            </View>
+            {!sendable && <Text style={styles.stickerHint}>公布答案後就能送出</Text>}
+          </CutPanel>
         </View>
       )}
     </View>
@@ -155,12 +232,17 @@ export function MatchProgress({ count, index, climax }: { count: number; index: 
             event={current ? index : undefined}
             style={[
               styles.roundCell,
-              reached && styles.roundReached,
+              LEAN,
               label && styles.roundGold,
+              reached && styles.roundReached,
               current && styles.roundActive,
             ]}
           >
-            {label ? <Text style={styles.roundMultiplier}>{label}</Text> : null}
+            {label ? (
+              <Text allowFontScaling={false} style={[styles.roundMultiplier, reached && { color: '#4A2300' }]}>
+                {label}
+              </Text>
+            ) : null}
           </Pop>
         );
       })}
@@ -233,16 +315,17 @@ export function SeatChart({
         />
       ))}
       {Array.from({ length: open }, (_, i) => (
-        <Pressable
+        <CutPanel
           key={`open-${i}`}
-          disabled={!onInvite}
-          accessibilityRole="button"
-          accessibilityLabel="空位，邀請好友"
+          tone="deep"
+          cut={12}
+          lip={4}
+          style={styles.openSeat}
           onPress={onInvite}
-          style={({ pressed }) => [styles.openSeat, pressed && { opacity: 0.75 }]}
+          label="空位，邀請好友"
         >
           <Text style={styles.openSeatText}>{onInvite ? '＋ 邀請好友入座' : '等人入座'}</Text>
-        </Pressable>
+        </CutPanel>
       ))}
     </View>
   );
@@ -291,20 +374,18 @@ function LobbySeat({
         right={
           state ? (
             <Pop event={state}>
-              <Text
-                style={[
-                  styles.seatState,
-                  host && styles.seatHost,
-                  !host && player.ready && player.connected && styles.seatReady,
-                ]}
-              >
-                {state}
-              </Text>
+              <LeanTag
+                text={state}
+                size={15}
+                tone={!player.connected ? 'deep' : host ? 'gold' : player.ready ? 'green' : 'deep'}
+              />
             </Pop>
           ) : null
         }
       />
-      {sticker?.userId === player.userId && <StickerBubble sticker={sticker} outfit={me ? undefined : outfit} />}
+      {sticker?.userId === player.userId && (
+        <StickerBubble sticker={sticker} outfit={outfit} tail="left" size={50} style={{ left: 84, top: -6 }} />
+      )}
     </View>
   );
 }
@@ -348,7 +429,6 @@ export function ScoreStrip({
   /** other players' outfits (opponent cosmetic sync) */
   outfits?: Outfits;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   const first = players.find((p) => p.userId === meId) ?? players[0];
   const second = players.find((p) => p !== first);
@@ -384,7 +464,7 @@ export function ScoreStrip({
                   ? '被拉走了！'
                   : '兩邊都落空！';
     return (
-      <View testID="duel-stage" style={styles.duel}>
+      <View testID="duel-stage" style={{ zIndex: 3 }}>
         <View style={styles.duelRow}>
           <DuelSide
             player={first}
@@ -392,37 +472,47 @@ export function ScoreStrip({
             outfit={outfit}
             leading={Math.sign(gap)}
             tick={!revealed && answered.has(first.userId)}
-            sticker={sticker}
           />
           <DuelSide
             player={second}
             outfit={outfits?.get(second.userId)}
             leading={-Math.sign(gap)}
             tick={!revealed && answered.has(second.userId)}
+          />
+        </View>
+        <TugOfWar
+          mine={first.total}
+          theirs={second.total}
+          label={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
+          pull={pull}
+          heave={!revealed}
+          outfit={outfit}
+          rivalOutfit={outfits?.get(second.userId)}
+          tenths={tenths}
+          height={tugHeight}
+        />
+        {sticker?.userId === first.userId ? (
+          <StickerBubble
             sticker={sticker}
-          />
-        </View>
-        <View>
-          <TugOfWar
-            mine={first.total}
-            theirs={second.total}
-            label={`拔河：${first.nickname} ${first.total} 分，${second.nickname} ${second.total} 分`}
-            pull={pull}
-            heave={!revealed}
             outfit={outfit}
-            rivalOutfit={outfits?.get(second.userId)}
-            tenths={tenths}
-            height={tugHeight}
-            // the same ground on both phones
-            ground={[first.userId, second.userId].sort().join()}
+            tail="left"
+            style={{ left: '31%', bottom: tugHeight * 0.26 }}
           />
-          {callout ? (
-            <Slam event={`reveal:${question ?? 0}`} style={styles.callout}>
-              <Text style={[styles.calloutText, gainMine < gainRival && styles.calloutCold]}>{callout}</Text>
-              {points ? <Text style={styles.calloutPoints}>+{points.toLocaleString('zh-TW')}</Text> : null}
-            </Slam>
-          ) : null}
-        </View>
+        ) : null}
+        {sticker?.userId === second.userId ? (
+          <StickerBubble
+            sticker={sticker}
+            outfit={outfits?.get(second.userId)}
+            tail="right"
+            style={{ right: '31%', bottom: tugHeight * 0.26 }}
+          />
+        ) : null}
+        {callout ? (
+          <Slam event={`reveal:${question ?? 0}`} style={styles.callout}>
+            <Text style={[styles.calloutText, gainMine < gainRival && styles.calloutCold]}>{callout}</Text>
+            {points ? <Text style={styles.calloutPoints}>+{points.toLocaleString('zh-TW')}</Text> : null}
+          </Slam>
+        ) : null}
         {children}
       </View>
     );
@@ -433,33 +523,35 @@ export function ScoreStrip({
         {players.map((p) => {
           const mine = p.userId === meId;
           const tick = !revealed && answered.has(p.userId);
-          const other = mine ? undefined : outfits?.get(p.userId);
-          const ring = <AvatarRing size={18} frame={mine ? GOLD : palette.navy} />;
+          const wear = mine ? outfit : outfits?.get(p.userId);
           return (
             <View
               key={p.userId}
-              style={[styles.plate, mine && styles.plateMe, !p.connected && { opacity: 0.5 }]}
+              style={[styles.plate, !p.connected && { opacity: 0.5 }]}
               accessible
               accessibilityLabel={`${p.nickname}${mine ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}`}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                {other ? <CosmeticAvatar size={18} use="match" outfit={other} fallback={ring} /> : ring}
-                <Text style={[styles.plateName, mine && { color: palette.white }]} numberOfLines={1}>
+              <View style={[StyleSheet.absoluteFill, LEAN, styles.plateFace, mine && styles.plateMe]} />
+              <PlayerFace outfit={wear} size={34} />
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.plateName} numberOfLines={1}>
                   {p.nickname}
                 </Text>
+                <Text style={styles.plateScore}>
+                  {p.total.toLocaleString('zh-TW')}
+                  {mine && points !== undefined ? (
+                    <Text style={styles.groupPoints}>　+{points.toLocaleString('zh-TW')}</Text>
+                  ) : null}
+                </Text>
               </View>
-              <Text style={[styles.plateScore, mine && { color: palette.chalk }]}>
-                {p.total.toLocaleString('zh-TW')}
-              </Text>
-              {mine && points !== undefined && (
-                <Text style={styles.groupPoints}>+{points.toLocaleString('zh-TW')}</Text>
-              )}
               {tick && (
                 <View style={styles.tick}>
-                  <Icon name="check" size={11} color={palette.white} strokeWidth={3.5} />
+                  <Icon name="check" size={13} color="#FFFFFF" />
                 </View>
               )}
-              {sticker?.userId === p.userId && <StickerBubble sticker={sticker} outfit={other} />}
+              {sticker?.userId === p.userId && (
+                <StickerBubble sticker={sticker} outfit={wear} tail="left" size={40} style={{ left: 44, top: 2 }} />
+              )}
             </View>
           );
         })}
@@ -496,53 +588,59 @@ function Slam({ event, style, children }: { event: string; style?: object; child
   );
 }
 
-/** One fighter's plate: red is always me, blue the rival. The leader's plate is lit, a locked-in player's is stamped. */
-function DuelSide({
+/**
+ * One player on their half of the band: red is always me, blue the rival. The words stand straight on the colour; only
+ * a nameplate the player wears is drawn behind them. The leader's score is gold.
+ */
+export function DuelSide({
   player,
   mine,
-  leading,
+  leading = 0,
   tick,
-  sticker,
   outfit,
 }: {
-  player: SeatPlayer;
+  player: Pick<SeatPlayer, 'userId' | 'nickname' | 'total' | 'connected'>;
   mine?: boolean;
   outfit?: EquipmentArt;
-  leading: number;
-  tick: boolean;
-  sticker?: MatchSticker | null;
+  leading?: number;
+  tick?: boolean;
 }) {
   const styles = useStyles();
   const name = player.connected ? player.nickname : `${player.nickname}（離線）`;
-  const tone = SIDE[mine ? 'red' : 'blue'];
+  const plated = hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId);
   return (
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <View
-        style={[
-          styles.fighter,
-          { backgroundColor: tone.back, borderColor: leading > 0 ? '#FFD36B' : tone.edge },
-          !mine && { flexDirection: 'row-reverse' },
-          !player.connected && { opacity: 0.58 },
-        ]}
-        accessible
-        accessibilityLabel={`${mine ? '你' : '對手'} ${name}${outfit?.title ? `，${outfit.title.name}` : ''} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
-      >
-        <PlateFill outfit={outfit} height={82} shade={0.34} mirror={!mine} />
-        <PlayerFace outfit={outfit} size={54} />
-        <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
-          <Text style={styles.fighterName} numberOfLines={1}>
-            {name}
-          </Text>
-          <TitleChip outfit={outfit} small />
-          <AnimatedNumber value={player.total} skip={false} fromCurrent style={styles.fighterScore} />
+    <View
+      style={[styles.fighter, !mine && { flexDirection: 'row-reverse' }, !player.connected && { opacity: 0.58 }]}
+      accessible
+      accessibilityLabel={`${mine ? '你' : '對手'} ${name}${outfit?.title ? `，${outfit.title.name}` : ''} ${player.total} 分${leading > 0 ? '，領先' : leading < 0 ? '，落後' : ''}${tick ? '，已作答' : ''}`}
+    >
+      {plated ? (
+        <View style={styles.fighterPlate}>
+          <PlateFill outfit={outfit} height={64} shade={0.3} mirror={!mine} />
         </View>
-      </View>
-      {sticker?.userId === player.userId ? (
-        <StickerBubble sticker={sticker} outfit={mine ? undefined : outfit} />
       ) : null}
+      <View style={!outfit?.frame && styles.ring}>
+        <PlayerFace outfit={outfit} size={outfit?.frame ? 56 : 48} />
+      </View>
+      <View style={[styles.fighterCopy, !mine && { alignItems: 'flex-end' }]}>
+        <Text
+          allowFontScaling={false}
+          style={[styles.fighterName, nameFont(name, 16), !mine && { textAlign: 'right' }]}
+          numberOfLines={2}
+        >
+          {name}
+        </Text>
+        <TitleChip outfit={outfit} small align={mine ? 'flex-start' : 'flex-end'} />
+        <AnimatedNumber
+          value={player.total}
+          skip={false}
+          fromCurrent
+          style={[styles.fighterScore, leading > 0 && { color: '#FFE27A' }]}
+        />
+      </View>
       {tick ? (
-        <Pop event={player.userId} style={[styles.lockStamp, mine ? { right: 6 } : { left: 6 }]}>
-          <Text style={styles.lockText}>{mine ? '鎖定' : '搶答'}</Text>
+        <Pop event={player.userId} style={[styles.lockStamp, mine ? { left: 4 } : { right: 4 }]}>
+          <LeanTag text={mine ? '鎖定' : '搶答'} tone="gold" />
         </Pop>
       ) : null}
     </View>
@@ -589,14 +687,14 @@ export function Standings({
                 onPress={onOpen && !me ? () => onOpen(s.userId) : undefined}
                 right={
                   <View style={styles.placeScore} accessible accessibilityLabel={`${s.total} ${unit}`}>
-                    <Text style={[styles.placeTotal, first && { fontSize: 28, color: '#FFE27A' }]}>
+                    <Text style={[styles.placeTotal, first && { fontSize: 34, color: '#FFE27A' }]}>
                       {s.total.toLocaleString('en-US')}
                     </Text>
                     <Text style={styles.placeUnit}>{unit}</Text>
                   </View>
                 }
               />
-              {first ? <Text style={styles.winnerTag}>本場勝者</Text> : null}
+              {first ? <LeanTag text="本場勝者" tone="gold" size={14} style={styles.winnerTag} /> : null}
             </View>
           );
         })}
@@ -606,30 +704,11 @@ export function Standings({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    winnerTag: {
-      position: 'absolute',
-      top: -10,
-      left: 18,
-      paddingHorizontal: 10,
-      borderRadius: 10,
-      overflow: 'hidden',
-      backgroundColor: '#FFE27A',
-      color: '#4A2300',
-      fontSize: 13,
-      lineHeight: 20,
-      fontWeight: '800',
-    },
-    placeNote: { color: '#DCE8FF', fontSize: font.small, fontWeight: '700' },
-    placeScore: {
-      minWidth: 62,
-      alignItems: 'center',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 12,
-      backgroundColor: 'rgba(9,18,34,0.62)',
-    },
-    placeTotal: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, fontVariant: ['tabular-nums'] },
-    placeUnit: { color: '#DCE8FF', fontSize: font.caption, fontWeight: '700' },
+    winnerTag: { position: 'absolute', top: -10, left: 18 },
+    placeNote: { color: '#DCE6FF', fontSize: font.small, fontFamily: DISPLAY_FONT },
+    placeScore: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+    placeTotal: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 26, fontVariant: ['tabular-nums'] },
+    placeUnit: { color: '#DCE6FF', fontSize: font.small, fontFamily: DISPLAY_FONT },
     code: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
     codeTile: {
       width: 44,
@@ -643,203 +722,140 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
     },
     codeChar: { fontFamily: DISPLAY_FONT, fontSize: font.display - 4, color: palette.navy },
-    duel: { gap: 6, zIndex: 3 },
-    duelRow: { flexDirection: 'row', gap: 8 },
-    fighter: {
-      minHeight: 82,
+    duelRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 26, paddingHorizontal: 12 },
+    fighter: { flex: 1, minWidth: 0, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 9 },
+    fighterPlate: {
+      position: 'absolute',
+      left: -6,
+      right: -6,
+      top: 0,
+      bottom: 0,
+      borderRadius: 6,
       overflow: 'hidden',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 16,
-      borderWidth: 2,
     },
+    ring: { borderWidth: 3, borderColor: '#FFFFFF', borderRadius: 27, backgroundColor: '#FFFFFF' },
     openSeat: {
       minHeight: 58,
-      borderRadius: 18,
-      borderWidth: 2,
-      borderStyle: 'dashed',
-      borderColor: '#4B658F',
+      opacity: 0.85,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    openSeatText: { color: '#A9C0E4', fontFamily: DISPLAY_FONT, fontSize: font.body },
-    seatState: {
-      color: '#D5E0F2',
-      backgroundColor: '#0D182B',
-      fontFamily: DISPLAY_FONT,
-      fontSize: font.small,
-      paddingHorizontal: 9,
-      paddingVertical: 4,
-      borderRadius: 10,
-      overflow: 'hidden',
-    },
-    seatHost: { backgroundColor: '#FFC02E', color: '#4A2300' },
-    seatReady: { backgroundColor: '#1E8A4C', color: '#FFFFFF' },
+    openSeatText: { color: '#C3D1FF', fontFamily: DISPLAY_FONT, fontSize: font.body },
     fighterCopy: { flex: 1, minWidth: 0, gap: 1 },
     fighterName: {
       color: '#FFFFFF',
-      fontWeight: '800',
-      fontSize: 13,
+      fontFamily: DISPLAY_FONT,
+      fontSize: 15,
+      lineHeight: 18,
       maxWidth: '100%',
-      textShadowColor: '#000000AA',
+      textShadowColor: 'rgba(8, 12, 40, 0.7)',
       textShadowRadius: 3,
+      textShadowOffset: { width: 0, height: 1 },
     },
     fighterScore: {
       color: '#FFFFFF',
       fontFamily: DISPLAY_FONT,
-      fontSize: 26,
-      lineHeight: 30,
-      textShadowColor: '#000000AA',
+      fontSize: 28,
+      lineHeight: 32,
+      textShadowColor: 'rgba(8, 12, 40, 0.7)',
       textShadowRadius: 3,
+      textShadowOffset: { width: 0, height: 1 },
       fontVariant: ['tabular-nums'],
     },
-    lockStamp: {
-      position: 'absolute',
-      top: -8,
-      backgroundColor: '#FFC02E',
-      borderRadius: 8,
-      paddingHorizontal: 7,
-      paddingVertical: 1,
-      borderWidth: 1.5,
-      borderColor: '#4A2300',
-      zIndex: 4,
-    },
-    lockText: { color: '#4A2300', fontSize: 12, fontFamily: DISPLAY_FONT },
+    lockStamp: { position: 'absolute', bottom: -7, zIndex: 4 },
+    // on the clock's place: the time is over, so nothing covers an animal that was pulled across
     callout: {
       position: 'absolute',
       left: 0,
       right: 0,
-      // under the rope, where the spent timer was: over it the words covered an animal that had been pulled across
       top: '100%',
-      height: 34,
+      height: CLOCK_HEIGHT,
+      paddingBottom: 5,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 10,
+      gap: 12,
     },
-    calloutText: {
-      color: '#FFE27A',
-      fontFamily: DISPLAY_FONT,
-      fontSize: 22,
-      lineHeight: 30,
-      textShadowColor: '#5A1300',
-      textShadowRadius: 5,
-      textShadowOffset: { width: 0, height: 2 },
-    },
-    calloutCold: { color: '#CFE2FF', textShadowColor: '#0A1F4C' },
-    calloutPoints: {
-      color: '#FFFFFF',
-      fontFamily: DISPLAY_FONT,
-      fontSize: 22,
-      lineHeight: 30,
-      textShadowColor: '#000000CC',
-      textShadowRadius: 5,
-      textShadowOffset: { width: 0, height: 2 },
-    },
-    groupPoints: { color: palette.chalk, fontSize: 11, fontWeight: '900' },
-    groupScore: { paddingRight: 34, zIndex: 3 },
-    roundTrack: { flexDirection: 'row', height: 18, gap: 3 },
+    calloutText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
+    calloutCold: { color: '#CFE2FF' },
+    calloutPoints: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
+    groupPoints: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 14 },
+    groupScore: { paddingTop: 4, paddingBottom: 8, zIndex: 3 },
+    roundTrack: { flexDirection: 'row', height: 18, gap: 4, paddingHorizontal: 2 },
     roundCell: {
       flex: 1,
-      backgroundColor: palette.navySoft,
+      backgroundColor: 'rgba(8, 20, 70, 0.6)',
       borderRadius: 3,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    roundReached: { backgroundColor: palette.navyFill },
-    roundGold: { backgroundColor: GOLD },
-    roundActive: { borderWidth: 1, borderColor: '#FFFFFF' },
-    roundMultiplier: { fontSize: 9, lineHeight: 11, fontWeight: '800', color: ink.shell },
-    emoteDock: { width: 38, alignSelf: 'flex-end', zIndex: 9 },
-    emoteTrigger: {
-      width: 36,
-      height: 36,
-      alignSelf: 'flex-end',
+    roundGold: { backgroundColor: '#7A1B2A' },
+    roundReached: { backgroundColor: '#FFD24A' },
+    roundActive: { backgroundColor: '#FFFFFF' },
+    roundMultiplier: {
+      fontSize: 11,
+      lineHeight: 15,
+      fontFamily: DISPLAY_FONT,
+      color: '#FFE27A',
+      transform: [{ skewX: '9deg' }],
+    },
+    emoteTrigger: { width: 46, height: 40, paddingBottom: 4, justifyContent: 'center', alignItems: 'center' },
+    tray: { position: 'absolute', right: 0, top: 46, zIndex: 30, elevation: 8 },
+    trayInside: { paddingHorizontal: 10, paddingVertical: 8, gap: 2 },
+    trayRow: { flexDirection: 'row', justifyContent: 'space-between' },
+    stickerHint: { color: '#6A4300', fontFamily: DISPLAY_FONT, textAlign: 'center', fontSize: 14 },
+    stickerButton: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 56 },
+    stickerArt: { width: 52, height: 52 },
+    bubble: {
+      position: 'absolute',
+      zIndex: 8,
+      elevation: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 5,
       borderRadius: 18,
-      backgroundColor: palette.navyFill,
-      justifyContent: 'center',
-      alignItems: 'center',
+      backgroundColor: '#FFFFFF',
+      borderBottomWidth: 5,
+      borderBottomColor: '#B9C8EE',
     },
-    stickerPicker: {
+    bubbleTail: {
       position: 'absolute',
-      top: 37,
-      right: 0,
-      width: 184,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: 2,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderRadius: radius.tile,
-      padding: 5,
-      backgroundColor: palette.plaster,
+      bottom: 14,
+      width: 17,
+      height: 17,
+      borderRadius: 3,
+      backgroundColor: '#FFFFFF',
+      transform: [{ rotate: '45deg' }],
     },
-    stickerHint: { width: '100%', color: palette.inkSoft, textAlign: 'center', fontSize: 12 },
-    stickerButton: { width: 53, height: 44, alignItems: 'center', justifyContent: 'center' },
-    stickerBubble: {
-      zIndex: 6,
-      elevation: 4,
-      backgroundColor: palette.plaster,
-      borderRadius: 13,
-      position: 'absolute',
-      top: -1,
-      left: 32,
-      borderWidth: 1,
-      borderColor: palette.line,
-    },
-    plates: { gap: space.xs, paddingVertical: 2 },
+    plates: { gap: 14, paddingVertical: 4, paddingHorizontal: 16 },
     plate: {
-      minWidth: 76,
-      maxWidth: 120,
-      paddingHorizontal: space.sm,
-      paddingVertical: 6,
-      borderRadius: radius.md,
-      backgroundColor: palette.plaster,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
+      minWidth: 112,
+      maxWidth: 170,
+      minHeight: 50,
+      flexDirection: 'row',
       alignItems: 'center',
+      gap: 7,
+      paddingHorizontal: 9,
     },
-    plateMe: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-    plateName: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    plateScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
+    plateFace: { borderRadius: 7, backgroundColor: palette.navyDeep },
+    plateMe: { backgroundColor: palette.teamRed },
+    plateName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
+    plateScore: {
+      fontFamily: DISPLAY_FONT,
+      color: '#FFFFFF',
+      fontSize: 19,
+      lineHeight: 23,
+      fontVariant: ['tabular-nums'],
+    },
     tick: {
       position: 'absolute',
       top: -5,
       right: -5,
-      width: 18,
-      height: 18,
-      borderRadius: 9,
+      width: 22,
+      height: 22,
+      borderRadius: 6,
       backgroundColor: palette.correctFill,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    stand: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      paddingVertical: space.xs + 2,
-      paddingHorizontal: space.sm,
-      borderRadius: radius.sm + 2,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: palette.line,
-    },
-    standMe: { backgroundColor: palette.navyFill, borderBottomColor: palette.navy },
-    rankDisc: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      backgroundColor: palette.navySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    rankText: { fontFamily: DISPLAY_FONT, color: palette.navy, fontSize: font.body },
-    standName: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    standNote: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    standScore: { fontFamily: DISPLAY_FONT, color: palette.ink, fontSize: font.lead, fontVariant: ['tabular-nums'] },
   }),
 );
