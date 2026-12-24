@@ -1,7 +1,7 @@
 /** Seasonal ranked leaderboards per answer mode. The server remains authoritative for tier and position. */
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ArenaBackdrop } from '../src/components/arena-stage';
 import { CutPanel } from '../src/components/block';
@@ -10,16 +10,9 @@ import { Segmented } from '../src/components/game';
 import { BoardRow, MyPlace, ROW_STEP, SlideIn, TopPlace } from '../src/components/rank-board';
 import { Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
-import { useCosmeticEquipment, useOpponentOutfits } from '../src/lib/cosmetics';
-import type { PlayerLooks } from '../src/lib/cosmetics.logic';
-import {
-  chaseText,
-  myRankPath,
-  myRankUpdatedText,
-  placeLabel,
-  smallBoard,
-  type MyRankEntry,
-} from '../src/lib/leaderboard.logic';
+import { useCosmeticEquipment } from '../src/lib/cosmetics';
+import { outfitsFromLooks, type LooksResponse, type PlayerLooks } from '../src/lib/cosmetics.logic';
+import { chaseText, ownStanding, playersOn, smallBoard, type Ladder } from '../src/lib/leaderboard.logic';
 import { seasonRemaining } from '../src/lib/lobby.logic';
 import { rankedModeLabels } from '../src/lib/remote-config.logic';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
@@ -37,6 +30,13 @@ interface Entry {
   looks?: PlayerLooks;
 }
 
+interface Board {
+  entries: Entry[];
+  /** missing only from a server older than this page */
+  ladder?: Ladder;
+  cosmetics?: LooksResponse | null;
+}
+
 const TOP = [1, 2, 3] as const;
 
 export default function Leaderboard() {
@@ -44,33 +44,38 @@ export default function Leaderboard() {
   const baseLabels = useDisplay((x) => x.display.ui.answerModeLabels);
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const me = useSession((x) => x.me);
-  const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
+  const lowData = useSession((s) => !!s.settings.lowDataMode);
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
+  // one answer for everybody, read by the server about once a minute; the own place comes out of it below
   const path = `/v1/leaderboards/ranked?answerMode=${mode}&top=100`;
   const q = useQuery({
     queryKey: ['board', path],
-    staleTime,
-    queryFn: ({ signal }) => api<{ entries: Entry[] }>(path, { auth: false, signal }),
-  });
-  const minePath = myRankPath('ranked', mode);
-  const mine = useQuery({
-    queryKey: ['board-mine', me?.userId, minePath],
-    enabled: !!me && !me.isGuest,
-    staleTime,
-    queryFn: ({ signal }) => api<{ entry: MyRankEntry | null }>(minePath, { signal }),
+    staleTime: lowData ? 300_000 : 60_000,
+    queryFn: ({ signal }) => api<Board>(path, { auth: false, signal }),
   });
   const entries = q.data?.entries ?? [];
+  const ladder = q.data?.ladder;
   const labels = rankedModeLabels(baseLabels, quizDuel);
   // the board never names a user id, so the place on it is the key
-  const worn = useOpponentOutfits(
-    entries.filter((e) => e.looks).map((e) => ({ userId: String(e.rank), looks: e.looks })),
-    undefined,
+  const worn = useMemo(
+    () =>
+      outfitsFromLooks(
+        (q.data?.entries ?? []).map((e) => ({ userId: String(e.rank), looks: e.looks })),
+        q.data?.cosmetics ?? undefined,
+      ),
+    [q.data],
   );
   const outfit = useCosmeticEquipment();
-  const own = mine.data?.entry;
-  const isMine = (e?: Entry) => !!own && !own.rankFloor && e?.rank === own.rank && e.rating === own.rating;
+  const name = me ? (me.settings.leaderboardAlias === true ? me.publicAlias : me.nickname) : '';
+  const own = me?.isGuest
+    ? null
+    : ownStanding(
+        me?.ratings.find((r) => r.answerMode === mode),
+        name,
+        q.data,
+      );
+  const isMine = (e?: Entry) => !!own && e?.rank === own.rank && e.rating === own.rating && e.name === name;
   const left = seasonRemaining(me?.rankedSeason?.endsAt, Date.now());
-  const updated = myRankUpdatedText(own);
   const list = useRef<FlatList<Entry>>(null);
   const header = useRef(0);
   const { width, height } = useWindowDimensions();
@@ -160,16 +165,20 @@ export default function Leaderboard() {
           />
         )}
         ListFooterComponent={
-          entries.length > 3 ? <Text style={styles.foot}>{updated ?? `本季前 ${entries.length} 名`}</Text> : undefined
+          entries.length > 3 ? (
+            <Text style={styles.foot}>
+              {ladder ? `本季 ${playersOn(ladder).toLocaleString('zh-TW')} 人上榜，` : ''}每分鐘更新
+            </Text>
+          ) : undefined
         }
       />
-      {mine.data && me ? (
+      {ladder && me && !me.isGuest ? (
         <View style={styles.mine}>
           {own ? (
             <MyPlace
-              place={placeLabel(own.rank, own.rankFloor)}
+              place={own.rank.toLocaleString('zh-TW')}
               name={me.nickname}
-              note={chaseText(own, entries)}
+              note={chaseText(own, ladder)}
               rating={own.rating}
               outfit={outfit.data}
               onPress={entries.some(isMine) ? () => toMine(own.rank) : undefined}

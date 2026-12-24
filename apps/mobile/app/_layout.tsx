@@ -75,10 +75,17 @@ function QueryPolicy() {
 /** One active observer for server-owned labels, maintenance and the update gate. */
 function PublicConfig() {
   const setDisplay = useDisplay((d) => d.setFromServer);
-  const lowData = useSession((x) => !!x.settings.lowDataMode);
+  const maintenance = useService((x) => x.maintenance);
   const [active, setActive] = useState(() => AppState.currentState === 'active');
   const { data, dataUpdatedAt, error } = useQuery(
-    publicConfigOptions(queryClient, APP_CONFIG.appVersion, APP_CONFIG.protocol, fetchPublicConfig, active, lowData),
+    publicConfigOptions(
+      queryClient,
+      APP_CONFIG.appVersion,
+      APP_CONFIG.protocol,
+      fetchPublicConfig,
+      active,
+      maintenance,
+    ),
   );
 
   useEffect(() => {
@@ -115,6 +122,7 @@ function PublicConfig() {
  * server about once per presenceIntervalS (default 120 s) whether they are idle or in a game. The server drops writes
  * that come too often and skips players who hide their presence; nothing is sent from the background or for guests.
  */
+let presenceQuietUntil = 0;
 function PresenceHeartbeat() {
   const segments = useSegments();
   const signedIn = useSession((x) => x.signedIn);
@@ -128,9 +136,16 @@ function PresenceHeartbeat() {
     let stopped = false;
     const beat = () => {
       if (stopped || AppState.currentState !== 'active') return;
+      const quiet = presenceQuietUntil - Date.now();
+      if (quiet > 0) {
+        timer = setTimeout(beat, quiet);
+        return;
+      }
       void api<{ nextInS?: number }>('/v1/social/presence', { method: 'POST', body: { state } })
         .then((r) => {
           if (typeof r.nextInS === 'number' && r.nextInS >= 30 && r.nextInS <= 3600) interval = r.nextInS;
+          // much longer than usual: nobody would see it (no friends yet, or hidden), so no change is worth a request
+          if (interval >= 600) presenceQuietUntil = Date.now() + interval * 1000;
         })
         .catch(() => undefined);
       timer = setTimeout(beat, interval * 1000);
@@ -193,6 +208,7 @@ function AuthGate() {
         queryClient.removeQueries(privateQueries);
         setMe(null);
         // a room ticket belongs to the account that joined; a pending invite is kept for whoever signs in next
+        presenceQuietUntil = 0;
         if (previousUser !== undefined) useMatchTicket.getState().set(null);
       }
       setSignedIn(!!session);

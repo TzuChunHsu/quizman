@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { placeLabel, rankTierLabel, ratingLine, topNameLeast, topStrips } from '../lib/leaderboard.logic';
+import { rankTierLabel, ratingLine, topNameLeast, topStrips } from '../lib/leaderboard.logic';
 import { fitName, textEm } from '../lib/stage-fit.logic';
 import { tapFeedback } from '../lib/tap';
 import { DISPLAY_FONT } from '../theme';
@@ -189,7 +189,7 @@ export function BoardRow({ player: p, outfit, mine }: { player: BoardPlayer; out
   const letters = fitName(p.name, room, 21, 13);
   return (
     <View style={s.row} accessible accessibilityLabel={`${spoken(p)}${mine ? '，你在這裡' : ''}`}>
-      <Numeral text={placeLabel(p.rank)} width={NUMERAL} base={28} />
+      <Numeral text={p.rank.toLocaleString('zh-TW')} width={NUMERAL} base={28} />
       <PlateStrip
         outfit={outfit}
         side={mine ? 'red' : 'blue'}

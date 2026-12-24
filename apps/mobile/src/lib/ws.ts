@@ -14,11 +14,16 @@ import { ApiError, serverClock } from './api';
 import { backoffMs, isStale, queueProbe, renewalIsFinal, requestId, SeqTracker } from './ws.logic';
 import type { ServerEnvelope } from './types';
 
+/** WS_KEEPALIVE.ask of @ka/shared */
+const KEEPALIVE = 'ping';
+
 export type Listener = (msg: ServerEnvelope) => void;
 
 export class MatchSocket {
   static readonly PING_MS = 15_000;
   static readonly STALE_MS = 45_000;
+  /** one keep-alive in this many is a PING frame, which also measures the clock; the others do not wake the room */
+  static readonly CLOCK_EVERY = 4;
   private ws: WebSocket | null = null;
   private seq = new SeqTracker();
   private attempt = 0;
@@ -27,6 +32,7 @@ export class MatchSocket {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnecting = false;
   private lastHeardAt = 0;
+  private beats = 0;
 
   constructor(
     private readonly url: string,
@@ -34,6 +40,8 @@ export class MatchSocket {
     private readonly onMessage: Listener,
     private readonly onStatus: (s: 'connecting' | 'open' | 'reconnecting' | 'closed') => void,
     private readonly renew?: () => Promise<string>,
+    /** a room answers a plain keep-alive in its sleep; the ranked queue reads the network quality from its PINGs */
+    private readonly quietBeats = false,
   ) {}
 
   connect() {
@@ -50,7 +58,8 @@ export class MatchSocket {
       this.onStatus('open');
       this.send(this.seq.lastSeq > 0 ? 'RESUME' : 'JOIN', this.seq.lastSeq > 0 ? { lastSeq: this.seq.lastSeq } : {});
       this.stopPing();
-      this.pingTimer = setInterval(() => this.heartbeat(ws), MatchSocket.PING_MS);
+      this.beats = 0;
+      this.pingTimer = setInterval(() => this.heartbeat(ws, this.quietBeats), MatchSocket.PING_MS);
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
@@ -100,7 +109,7 @@ export class MatchSocket {
   }
 
   /** Sends a PING, or drops a socket that has been silent too long. False when it dropped the socket. */
-  private heartbeat(ws: WebSocket): boolean {
+  private heartbeat(ws: WebSocket, quiet = false): boolean {
     if (this.ws !== ws) return false;
     if (isStale(this.lastHeardAt, Date.now(), MatchSocket.STALE_MS)) {
       this.ws = null;
@@ -113,7 +122,8 @@ export class MatchSocket {
       this.dropped();
       return false;
     }
-    this.send('PING', { clientTime: Date.now() });
+    if (quiet && this.beats++ % MatchSocket.CLOCK_EVERY !== 0) ws.send(KEEPALIVE);
+    else this.send('PING', { clientTime: Date.now() });
     return true;
   }
 

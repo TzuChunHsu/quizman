@@ -70,6 +70,7 @@ export default function HomeScreen() {
   const mailCount = useQuery({
     queryKey: ['mail-count'],
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
+    enabled: !!me.data?.userId,
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   // operations-ready §3: the red dot counts rewards waiting; the entry hides while missions are off

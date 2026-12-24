@@ -40,8 +40,7 @@ The CMS mapper refuses an unknown board, status or currency rather than show it 
 
 ## Economy fold (migration 0054)
 
-`analytics.economy_daily` is filled by the scheduled step `economyFold` (every 5 minutes with the other analytics
-steps). It reads `economy.ledger` and `economy.play_credit_ledger` by primary key from a cursor kept in
+`analytics.economy_daily` is filled by the scheduled step `economyFold` (every 15 minutes). It reads `economy.ledger` and `economy.play_credit_ledger` by primary key from a cursor kept in
 `analytics.job_state` (`economy_daily`), adds each row into its day, currency and source, and moves the cursor in the
 same transaction, so a row is never counted twice and a failed step changes nothing.
 

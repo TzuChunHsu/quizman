@@ -199,7 +199,7 @@ A player is **active** on a Taipei calendar day when they started a solo run of 
 (ranked, friend room or Category Survival) that day. Opening the app without playing is not recorded and does not
 count, so these figures measure play.
 
-- **Source.** Every 5 minutes the scheduled job (`services/api/src/services/activity.ts`) folds the players of the day
+- **Source.** Every 15 minutes the scheduled job (`services/api/src/services/activity.ts`) folds the players of the day
   before its last finished day and every later day up to today into `analytics.player_activity_days` (one row per
   player and day: day, user id, guest flag; nothing else). It reads `game.solo_runs` by start time (new index
   `solo_runs_started`), `game.matches` by end time and `game.cs_match_history` by end time. Refolds are idempotent.

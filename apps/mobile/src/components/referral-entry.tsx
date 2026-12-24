@@ -166,11 +166,29 @@ export function ReferralEntry({
 export function ReferralPrompt({ allowed, onOpenChange }: { allowed: boolean; onOpenChange: (open: boolean) => void }) {
   const enabled = useDisplay((x) => x.display.referralsEnabled);
   const userId = useSession((x) => x.me?.userId);
-  const status = useReferralStatus(enabled).data;
+  const key = userId ? `quizman:referral-asked:${userId}` : null;
+  // once this device has asked (or a code can no longer be entered), no launch asks the server about it again
+  const [unasked, setUnasked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (live && seen === null) setUnasked(key);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  const status = useReferralStatus(enabled && !!key && unasked === key).data;
   const can = !!status?.canBind.allowed && !status.myInviter;
   const [open, setOpen] = useState(false);
   const [bound, setBound] = useState<string | null>(null);
-  const key = userId ? `quizman:referral-asked:${userId}` : null;
+  const never = !!status && !can;
+  useEffect(() => {
+    if (never && key) void AsyncStorage.setItem(key, '1').catch(() => undefined);
+  }, [never, key]);
   useEffect(() => {
     if (!allowed || !can || !key) return;
     let live = true;

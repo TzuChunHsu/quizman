@@ -627,6 +627,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       },
       setStatus,
       async () => (await api<{ ws: { ticket: string } }>(`/v1/rooms/${roomId}/ticket`, { method: 'POST' })).ws.ticket,
+      true,
     );
     sock.current = s;
     s.connect();

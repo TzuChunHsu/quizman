@@ -1,10 +1,7 @@
 /**
- * Own place on a leaderboard (NEW-UI-10 個人名次); the server applies the board's own filters and tie order.
- * 2026Q4: the public topic board is gone (topic progress stays on the topic page); the classic board is PURE-only
- * (runs with no revive of any kind); ranked has separate 選擇題 and 打字 boards.
+ * The ranked leaderboard. Everybody gets the same answer from the server: the first 100 and how many players stand on
+ * each rating (`ladder`). The phone finds its own player's place in it, so the server never counts for one player.
  */
-export type BoardKind = 'ranked' | 'classic';
-type Mode = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
 
 const TIER: Record<string, string> = {
   BRONZE: '銅',
@@ -28,62 +25,42 @@ export function earnedRankings<T extends { tier: string; games: number }>(
   return guest ? [] : (ratings ?? []).filter((r) => r.games > 0 && rankTierLabel(r.tier) !== null);
 }
 
-export interface MyRankEntry {
-  topPct?: number;
+/** Players standing on each rating, highest first. */
+export type Ladder = readonly (readonly [rating: number, players: number])[];
+
+export interface Standing {
   rank: number;
-  /** The given place is only a lower bound when no recent snapshot exists. */
-  rankFloor?: boolean;
-  rating?: number;
-  games?: number;
-  score?: number;
-  levels?: number;
-  correct?: number;
-  stars?: number;
-  /** when the place was true (ISO 8601); places below 1,000 come from a snapshot at most 5 minutes old */
-  rankAsOf?: string;
-  rankRealtime?: boolean;
+  rating: number;
 }
 
-/** GET path for the caller's rank on a board. */
-export function myRankPath(kind: BoardKind, mode: Mode): string {
-  return `/v1/me/leaderboard-rank?board=${kind}&answerMode=${mode}${kind === 'ranked' ? '&precision=bounded' : ''}`;
+/**
+ * Where a player stands. Equal ratings share a place, except on the list itself, where the row with their name tells it.
+ * Null before the first ranked game of the season.
+ */
+export function ownStanding(
+  mine: { rating: number; games: number } | undefined,
+  name: string,
+  board: { entries: readonly { rank: number; name: string; rating?: number }[]; ladder?: Ladder | null } | undefined,
+): Standing | null {
+  if (!mine || mine.games < 1 || !board?.ladder) return null;
+  const { rating } = mine;
+  const row = board.entries.find((e) => e.rating === rating && e.name === name);
+  return { rank: row?.rank ?? playersAbove(board.ladder, rating) + 1, rating };
 }
 
-/** The line under the classic board that says what counts. */
-export const PURE_NOTE = '經典榜只收沒有復活過的紀錄（PURE）。用過汪鑽或廣告復活的局，只算進你的個人紀錄。';
+const playersAbove = (ladder: Ladder, rating: number) => ladder.reduce((n, [r, k]) => (r > rating ? n + k : n), 0);
+export const playersOn = (ladder: Ladder) => ladder.reduce((n, [, k]) => n + k, 0);
 
-/** The numeral on a row; a floor says "more than", never an exact place. */
-export const placeLabel = (rank: number, floor = false) =>
-  floor ? `${(rank - 1).toLocaleString('zh-TW')}+` : rank.toLocaleString('zh-TW');
-
-/** "名次更新於 14:05" for a place taken from a snapshot (below the top 1,000), null for a live place. */
-export function myRankUpdatedText(entry: MyRankEntry | null | undefined): string | null {
-  if (!entry || entry.rankRealtime !== false || !entry.rankAsOf) return null;
-  const at = new Date(entry.rankAsOf);
-  if (Number.isNaN(at.getTime())) return null;
-  const hh = String(at.getHours()).padStart(2, '0');
-  const mm = String(at.getMinutes()).padStart(2, '0');
-  return `名次更新於 ${hh}:${mm}（前 1,000 名即時更新，其他每 5 分鐘更新）`;
-}
-
-/** 100 entries are shown; whoever is below them aims for the last one */
-const BOARD_SIZE = 100;
-/** a goal further away than this is no goal, so the share of players is said instead */
-const REACH = 200;
-
-/** What the player is after, for the bar at the foot of the board: the points to the place above, or how they stand. */
-export function chaseText(own: MyRankEntry, entries: readonly { rank: number; rating?: number }[]): string {
-  if (own.rank === 1 && !own.rankFloor) return '榜首是你，守住這一席';
-  const listed = own.rank <= BOARD_SIZE && !own.rankFloor;
-  const goal = entries.find((e) => e.rank === (listed ? own.rank - 1 : BOARD_SIZE));
-  if (goal?.rating !== undefined && own.rating !== undefined) {
-    const gap = goal.rating - own.rating;
-    // the board is up to half a minute older than the own place, so the one above may already be passed
-    if (listed && gap > 0) return `再 ${gap.toLocaleString('zh-TW')} 分追上第 ${goal.rank} 名`;
-    if (listed && gap === 0) return `和第 ${goal.rank} 名同分，再贏就超車`;
-    if (!listed && gap >= 0 && gap <= REACH) return `再 ${(gap + 1).toLocaleString('zh-TW')} 分進前 ${BOARD_SIZE} 名`;
-  }
-  return own.topPct ? `約前 ${own.topPct}%` : '再打幾場，往上衝';
+/** What the player is after, for the bar at the foot of the board: the points to the next place above. */
+export function chaseText({ rank, rating }: Standing, ladder: Ladder): string {
+  const above = ladder.filter(([r]) => r > rating);
+  const shared = playersAbove(ladder, rating) + 1;
+  // somebody with the same rating stands above them on the list
+  if (rank > shared) return `和第 ${shared.toLocaleString('zh-TW')} 名同分，再贏就超車`;
+  const next = above.at(-1);
+  if (!next) return '榜首是你，守住這一席';
+  const place = playersAbove(ladder, next[0]) + 1;
+  return `再 ${(next[0] - rating).toLocaleString('zh-TW')} 分追上第 ${place.toLocaleString('zh-TW')} 名`;
 }
 
 export interface TopStripSize {

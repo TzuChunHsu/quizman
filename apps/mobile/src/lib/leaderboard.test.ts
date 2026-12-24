@@ -2,52 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   chaseText,
   earnedRankings,
-  myRankPath,
-  myRankUpdatedText,
-  placeLabel,
-  PURE_NOTE,
+  ownStanding,
+  playersOn,
   ratingLine,
   topNameLeast,
   topStrips,
+  type Ladder,
 } from './leaderboard.logic';
 
-describe('own leaderboard rank (NEW-UI-10)', () => {
-  it('builds the path for each board (no public topic board since 2026Q4)', () => {
-    expect(myRankPath('ranked', 'TEXT_ENTRY')).toBe(
-      '/v1/me/leaderboard-rank?board=ranked&answerMode=TEXT_ENTRY&precision=bounded',
-    );
-    expect(myRankPath('classic', 'MULTIPLE_CHOICE')).toBe(
-      '/v1/me/leaderboard-rank?board=classic&answerMode=MULTIPLE_CHOICE',
-    );
-  });
-
-  it('explains the PURE rule in the new currency name', () => {
-    expect(PURE_NOTE).toContain('PURE');
-    expect(PURE_NOTE).toContain('汪鑽');
-  });
-});
-
-describe('when a place was last updated', () => {
-  it('shows the snapshot time for places below the top 1,000 and nothing for live places', () => {
-    const asOf = '2026-12-11T06:05:00.000Z';
-    const d = new Date(asOf);
-    const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    expect(myRankUpdatedText({ rank: 1500, rankAsOf: asOf, rankRealtime: false })).toBe(
-      `名次更新於 ${hhmm}（前 1,000 名即時更新，其他每 5 分鐘更新）`,
-    );
-    expect(myRankUpdatedText({ rank: 12, rankAsOf: asOf, rankRealtime: true })).toBeNull();
-    expect(myRankUpdatedText({ rank: 12 })).toBeNull();
-    expect(myRankUpdatedText(null)).toBeNull();
-    expect(myRankUpdatedText({ rank: 1500, rankAsOf: 'nope', rankRealtime: false })).toBeNull();
-  });
-});
-
-describe('bounded rank presentation', () => {
-  it('never presents a rank floor as an exact place', () => {
-    expect(placeLabel(1001, true)).toBe('1,000+');
-    expect(placeLabel(1316)).toBe('1,316');
-  });
-
+describe('rank badges', () => {
   it('uses earned, known rank badges only, never a guest or unplayed rating', () => {
     expect(
       earnedRankings(
@@ -63,21 +26,48 @@ describe('bounded rank presentation', () => {
   });
 });
 
-describe('the bar with the own place', () => {
-  const board = Array.from({ length: 100 }, (_, i) => ({ rank: i + 1, rating: 2000 - i * 10 }));
-  it('names the points to the place above', () => {
-    expect(chaseText({ rank: 9, rating: 1912 }, board)).toBe('再 18 分追上第 8 名');
-    expect(chaseText({ rank: 9, rating: 1930 }, board)).toBe('和第 8 名同分，再贏就超車');
-    expect(chaseText({ rank: 1, rating: 2000 }, board)).toBe('榜首是你，守住這一席');
+describe('the own place, worked out on the phone', () => {
+  const ladder: Ladder = [
+    [1950, 1],
+    [1730, 2],
+    [1400, 1],
+    [1042, 30],
+    [990, 5],
+  ];
+  const entries = [
+    { rank: 1, name: '小籠包王', rating: 1950 },
+    { rank: 2, name: '阿哲', rating: 1730 },
+    { rank: 3, name: '夜貓考官', rating: 1730 },
+    { rank: 4, name: '柯基隊長', rating: 1400 },
+  ];
+  const board = { entries, ladder };
+  const place = (rating: number, name = '柯基隊長') => ownStanding({ rating, games: 5 }, name, board)?.rank;
+
+  it('counts who is above, and takes the row with their name when ratings are equal', () => {
+    expect(place(1950, '小籠包王')).toBe(1);
+    expect(place(1730, '阿哲')).toBe(2);
+    expect(place(1730, '夜貓考官')).toBe(3);
+    expect(place(1042)).toBe(5);
+    // a rating the board does not know yet: the match ended after it was read
+    expect(place(1000)).toBe(35);
+    expect(place(2000)).toBe(1);
+    expect(playersOn(ladder)).toBe(39);
   });
-  it('names the way into the top 100 only when it is near', () => {
-    expect(chaseText({ rank: 130, rating: 960, topPct: 12 }, board)).toBe('再 51 分進前 100 名');
-    expect(chaseText({ rank: 900, rating: 700, topPct: 48 }, board)).toBe('約前 48%');
-    expect(chaseText({ rank: 1001, rankFloor: true, rating: 700 }, board)).toBe('再打幾場，往上衝');
+
+  it('has no place before the first ranked game or without the numbers', () => {
+    expect(ownStanding(undefined, 'a', board)).toBeNull();
+    expect(ownStanding({ rating: 1000, games: 0 }, 'a', board)).toBeNull();
+    expect(ownStanding({ rating: 1000, games: 3 }, 'a', { entries })).toBeNull();
+    expect(ownStanding({ rating: 1000, games: 3 }, 'a', undefined)).toBeNull();
   });
-  it('never promises a wrong gap when the board is older than the own place', () => {
-    expect(chaseText({ rank: 9, rating: 1960, topPct: 1 }, board)).toBe('約前 1%');
-    expect(chaseText({ rank: 9, rating: 1912, topPct: 1 }, [])).toBe('約前 1%');
+
+  it('names the points to the next place above', () => {
+    expect(chaseText({ rank: 1, rating: 1950 }, ladder)).toBe('榜首是你，守住這一席');
+    expect(chaseText({ rank: 2, rating: 1730 }, ladder)).toBe('再 220 分追上第 1 名');
+    expect(chaseText({ rank: 3, rating: 1730 }, ladder)).toBe('和第 2 名同分，再贏就超車');
+    expect(chaseText({ rank: 5, rating: 1042 }, ladder)).toBe('再 358 分追上第 4 名');
+    expect(chaseText({ rank: 35, rating: 1000 }, ladder)).toBe('再 42 分追上第 5 名');
+    expect(chaseText({ rank: 1, rating: 2000 }, ladder)).toBe('榜首是你，守住這一席');
   });
 });
 

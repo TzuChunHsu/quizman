@@ -59,7 +59,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 
 ## 各類資料的保存規則（0030）
 
-除非另外註明，每項清理都在每分鐘的排程裡執行，每句最多刪 5,000 列、每次最多 10 句，並有時間預算；積壓會在之後的排程逐步清完，不會形成長交易或長時間鎖表。資料庫也用 RESTRICTIVE 的 DELETE 政策限制 API 角色只能刪到期的列（`supabase/checks/security_validation.sql` 檢查）。0030 還沒套用時，這些清理都不做任何事。
+除非另外註明，清理由排程每 10 分鐘執行一次（題目計畫與社交資料 30 分鐘，帳本與分析明細 60 分鐘，見 [SERVER_LOAD.md](SERVER_LOAD.md)），每句最多刪 5,000 列、每次最多 10 句，並有時間預算；積壓會在之後的排程逐步清完，不會形成長交易或長時間鎖表。資料庫也用 RESTRICTIVE 的 DELETE 政策限制 API 角色只能刪到期的列（`supabase/checks/security_validation.sql` 檢查）。0030 還沒套用時，這些清理都不做任何事。
 
 ### DBL-03 單人作答明細 `game.solo_answers` 與題目計畫 `game.solo_question_plan`：結算後 7 天刪除
 
@@ -73,7 +73,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 - **保留**：`game.solo_runs` 的結果、分數、星數、結算明細，以及歷史、戰績、最高分、成就、獎勵、帳本、分析事實與彙總。
 - **COMPACT**：已結束的經典局在同一個交易裡刪除引擎狀態中只在遊玩時使用的 `segment`、`levelMultTenths`、`pendingLevelClear`（每局約少 30 位元組到數百位元組，隨關卡數增加）。局的 API、歷史、戰績與個人最佳讀不到這些欄位，測試比對清理前後的回應完全相同。
 - **不影響**：進行中或尚未結算的局（遊戲重連）、未完成的局、客服調查（保留標記）。
-- **做法**：`services/api/src/jobs/lifecycle.ts` 的 `purgeSoloRuns`。依 run_id 順序每頁 1,000 局，每個交易最多 100 局，每分鐘最多 10 頁、6 秒。
+- **做法**：`services/api/src/jobs/lifecycle.ts` 的 `purgeSoloRuns`。依 run_id 順序每頁 1,000 局，每個交易最多 100 局，每次最多 10 頁、6 秒。
 
 ### 後台的對戰列表 `ops_matches`：只留最新 20,000 筆
 
@@ -177,7 +177,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 
 - **規則**：30 天內的紀錄全部保留。30 到 90 天之間的紀錄，只要出題程式還會讀到就保留，讀不到的才刪。超過 90 天的照舊刪除。
 - **為什麼不影響防重複抽題**：出題時只讀每位玩家最新的 `pool.recentGlobal` 筆（預設 50），以及同主題、同作答方式、同難度最新的 `pool.recentPerTopic` 筆（預設 30）（`services/api/src/services/plans.ts` 的 `recentExposure`）。清理只刪「比這些都舊」的列，同時間的列一律保留。所以出題程式讀到的內容，和舊的 90 天規則下完全相同；停玩超過 90 天的玩家，紀錄照舊全部清掉。
-- **做法**：`services/api/src/jobs/tasks.ts` 的 `pruneExposures`。依 user_id 順序每次處理 2,000 位玩家，用 `ops.job_cursors` 記住上次的位置，下一分鐘從那裡繼續，走到底再從頭開始。每批最多 5,000 列，每分鐘最多 10 頁、8 秒。90 天規則每分鐘照舊執行。
+- **做法**：`services/api/src/jobs/tasks.ts` 的 `pruneExposures`。依 user_id 順序每次處理 2,000 位玩家，用 `ops.job_cursors` 記住上次的位置，下一次從那裡繼續，走到底再從頭開始。每批最多 5,000 列，每分鐘最多 10 頁、8 秒。90 天規則每分鐘照舊執行。
 - **套用前**：0028 還沒貼上時，只跑原本的 90 天規則，程式照常運作。
 - **測試**：`services/api/test/scheduler.db.test.ts`。清理前後 `recentExposure` 的結果逐筆相同；30 天內保留、出題還會讀的保留、超過 90 天的刪除；分頁游標與從頭開始；0028 套用前的退回行為。
 

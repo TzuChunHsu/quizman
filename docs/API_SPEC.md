@@ -76,6 +76,8 @@ Envelope `{v:1, type, requestId, payload}`; max 8 KiB inbound.
   (friend rooms with the shared entry; the room answers with `LOBBY`, whose `entry` shows `OPEN`, `CLAIMING`,
   `HELD` or `COMMITTED`, and `START` is refused with `ENTRY_REQUIRED` until it is `HELD`).
   Category Survival rooms add `CS_SUBMIT {text}` (current player only, judged on the server) and `CS_PASS`.
+  The bare text `ping` is answered with the bare text `pong` by the platform while the room sleeps; a client sends it as
+  its keep-alive and the `PING` frame, which wakes the room, only once a minute to measure the clock.
   With `flags.opponentCosmetics` on, each `LOBBY` player may carry `looks` (`{avatar?, frame?, nameplate?, title?,
 emote_pack?}` item ids); clients that do not know the field ignore it.
 - Server → client (each with `matchId`, monotonically increasing `seq`, `serverTime`): `SNAPSHOT`, `LOBBY`,
@@ -108,7 +110,11 @@ Changed: `POST /v1/solo/runs/:runId/revive` takes `{method: "GEMS" \| "AD", adSe
 `COOLDOWN` (429).
 
 The ranked board accepts `top=100` on its first page and returns each entry's tier.
-The mobile ranked board calls `GET /v1/me/leaderboard-rank?board=ranked&answerMode=…&precision=bounded`.
+With `top=100` the answer also carries what a phone needs to work out the player's own place, so nobody asks for it:
+`ladder` (every rating of the season with its number of players, highest first: `[[1950,1],[1730,2],…]`), `asOf` and
+`cosmetics` (names and pictures of what the first rows wear, the format of `GET /v1/cosmetics/looks`). The board is the
+same for everybody and is read once per `leaderboard.cacheTtlS` in each isolate, however many players look at it.
+`GET /v1/me/leaderboard-rank?board=ranked&answerMode=…&precision=bounded` stays for builds made before that.
 The first 1,000 positions are live. Below that, a fresh shared sample supplies an estimate
 (`rankRealtime: false`, `rankAsOf`) and a percentile only if a recent population is also available. If no
 sample covers that position or the interval exceeds the bounded scan, `rankFloor: true` means the given rank is a lower bound, not an exact place;
