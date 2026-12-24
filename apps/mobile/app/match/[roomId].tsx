@@ -1275,7 +1275,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           caption={
             lobby?.settings?.mode === 'QUIZ_DUEL'
               ? '極限攻防'
-              : `${ranked ? '排位賽' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
+              : `${ranked ? '排位競技' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
           }
         />
       </Screen>
@@ -1291,12 +1291,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
           caption={ticket.queue.caption}
           mode={ticket.queue.mode}
           title="對手找到了！"
-          note="正在進場…"
+          note={status === 'reconnecting' ? '重新連線中…' : '正在進場…'}
           searching
         >
           <Button label="離開" kind="secondary" onPress={leave} />
         </QueueStage>
-        {connection ? <View style={styles.overNotice}>{connection}</View> : null}
       </View>
     );
 

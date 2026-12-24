@@ -291,10 +291,10 @@ function Board({
           </View>
         </View>
         <LeanBar
-          fraction={done / Math.max(1, b.missions.length)}
-          steps={b.missions.length}
+          fraction={Math.min(1, done / Math.max(1, b.chest.needs))}
+          steps={b.chest.needs}
           height={14}
-          label={`完成 ${done} / ${b.missions.length}`}
+          label={`寶箱進度 ${Math.min(done, b.chest.needs)} / ${b.chest.needs}`}
         />
         {b.chest.claimable ? (
           <Button
