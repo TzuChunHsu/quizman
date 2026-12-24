@@ -1,3 +1,25 @@
+/** The parts of an expo-audio player that stop and free it. */
+export interface RetirablePlayer {
+  pause(): void;
+  remove(): void;
+  release?(): void;
+}
+
+/**
+ * Stops a player for good. In expo-audio `remove()` only takes the player off the module's list: the native player
+ * keeps playing (a looping score forever, and no longer paused in the background) until its JavaScript object is
+ * garbage collected. So it is paused first and its native object released at once.
+ */
+export function retirePlayer(player: RetirablePlayer): void {
+  for (const step of [() => player.pause(), () => player.remove(), () => player.release?.()]) {
+    try {
+      step();
+    } catch {
+      // a player that is already gone needs nothing more
+    }
+  }
+}
+
 /**
  * A bounded pool of sound-effect players. Up to `cap` players stay loaded; using one marks it most recent, and
  * creating one past the cap disposes the least recently used player that is not pinned. Pinned cues (the ones a

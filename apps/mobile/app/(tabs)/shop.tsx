@@ -404,6 +404,7 @@ export default function ShopScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.chipRow}
           contentContainerStyle={styles.chips}
           accessibilityRole="tablist"
         >
@@ -713,13 +714,17 @@ export default function ShopScreen() {
         {confirm && (
           <>
             <View style={styles.confirmItem}>
-              {isArtType(confirm.type) && (
+              {isArtType(confirm.type) && confirm.type !== 'title' && (
                 <View style={styles.confirmArt}>
                   <CosmeticImage type={confirm.type} assetId={confirm.item.assetId} art={confirm.item.art} cdn={cdn} />
                 </View>
               )}
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.itemName}>{confirm.name}</Text>
+                {confirm.type === 'title' ? (
+                  <TitlePlate assetId={confirm.item.assetId ?? undefined} name={confirm.name} height={30} />
+                ) : (
+                  <Text style={styles.itemName}>{confirm.name}</Text>
+                )}
                 <Body muted small>
                   {TYPES[confirm.type]?.label ?? confirm.type}
                 </Body>
@@ -931,7 +936,9 @@ const useStyles = makeThemedStyles((palette) =>
       textAlign: 'center',
       paddingHorizontal: 8,
     },
-    chips: { gap: 7 },
+    // as tall as its chips: without this the row takes the free height while the shelf below is still loading
+    chipRow: { flexGrow: 0, flexShrink: 0 },
+    chips: { gap: 7, alignItems: 'center' },
     chip: {
       minHeight: 44,
       justifyContent: 'center',

@@ -331,15 +331,20 @@ function RunScreen({ runId }: { runId: string }) {
   const next = async () => {
     if (!run) return;
     setBusy(true);
-    setGain(0);
-    setResult(null);
-    setMyOption(null);
-    setTimeUp(false);
+    // The answered question stays on screen until the next one is here: clearing it first showed an empty page with
+    // the score for as long as the request took.
+    const clearReveal = () => {
+      setGain(0);
+      setResult(null);
+      setMyOption(null);
+      setTimeUp(false);
+    };
     try {
       const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
         `/v1/solo/runs/${runId}/next`,
         { method: 'POST', body: { expectedRevision: run.revision }, replaySafe: true },
       );
+      clearReveal();
       setRun(r.run);
       setQuestion(r.question);
       if (r.question) cue('question');
@@ -348,6 +353,7 @@ function RunScreen({ runId }: { runId: string }) {
       }
     } catch (e) {
       setErr(errorText(e));
+      clearReveal();
       await load();
     } finally {
       setBusy(false);

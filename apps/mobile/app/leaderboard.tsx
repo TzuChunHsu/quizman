@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   stateTitle: { color: score.text, fontFamily: DISPLAY_FONT, fontSize: font.title },
   stateDetail: { color: score.muted, fontSize: font.body },
   empty: { minHeight: 152, justifyContent: 'flex-end' },
-  emptyArt: { position: 'absolute', height: '100%', width: '61%', right: 0 },
+  emptyArt: { position: 'absolute', top: 0, height: '100%', width: '61%', right: 0 },
   retry: {
     minHeight: 44,
     alignSelf: 'flex-start',

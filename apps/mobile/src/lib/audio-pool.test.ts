@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LruPool } from './audio-pool.logic';
+import { LruPool, retirePlayer } from './audio-pool.logic';
 
 const pool = (cap: number, pinned: string[] = []) => {
   const disposed: string[] = [];
@@ -51,5 +51,28 @@ describe('sound-effect pool', () => {
     p.get('a');
     expect(() => p.get('b')).not.toThrow();
     expect(p.size).toBe(1);
+  });
+});
+
+describe('retiring a player', () => {
+  it('stops the sound before it lets go of the native player', () => {
+    const steps: string[] = [];
+    retirePlayer({
+      pause: () => steps.push('pause'),
+      remove: () => steps.push('remove'),
+      release: () => steps.push('release'),
+    });
+    expect(steps).toEqual(['pause', 'remove', 'release']);
+  });
+  it('still releases a player that refuses to pause', () => {
+    const steps: string[] = [];
+    retirePlayer({
+      pause: () => {
+        throw new Error('already released');
+      },
+      remove: () => steps.push('remove'),
+      release: () => steps.push('release'),
+    });
+    expect(steps).toEqual(['remove', 'release']);
   });
 });
