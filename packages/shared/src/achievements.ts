@@ -106,6 +106,26 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS_VERSION = 3;
 
+/**
+ * Titles are earned, never sold (Owner 2026-12-24). These achievements give the 13 titles the shop used to sell, on top
+ * of their coins and 汪鑽.
+ */
+export const TITLE_REWARDS: Readonly<Record<string, string>> = {
+  login_7: 'title-studied-today', // 今天有讀書
+  questions_1000: 'title-almost-there', // 差一點就會了
+  classic_chain_10: 'title-i-know-this', // 這題我真的會
+  topic_runs_25: 'title-mrt-map', // 捷運活地圖
+  garden_words_100: 'title-night-market-foodie', // 夜市美食家
+  days_played_14: 'title-boba-lover', // 珍奶續命
+  topic_right_500: 'title-geography', // 地圖行家
+  classic_games_50: 'title-last-second', // 最後一秒才作答
+  topic_games_50: 'title-movie-buff', // 電影迷
+  rank_games_25: 'title-calm-player', // 淡定作答
+  topic_choice_500: 'title-guess-master', // 猜題高手
+  topic_right_2500: 'title-history-buff', // 歷史通
+  solo_50: 'title-trivia-fan', // 冷知識迷
+};
+
 const a = (
   id: string,
   category: AchievementCategory,
@@ -125,7 +145,7 @@ const a = (
   iconAssetId: `badge-${id.replace(/_/g, '-')}`,
   hidden,
   condition,
-  reward,
+  reward: TITLE_REWARDS[id] ? { ...reward, items: [...(reward?.items ?? []), TITLE_REWARDS[id]] } : reward,
 });
 const c = (metric: Metric, scope: StatScope, target: number): Condition => ({ metric, scope, target });
 

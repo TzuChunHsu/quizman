@@ -1435,9 +1435,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     products: DEFAULT_STORE_PRODUCTS.map(({ gems: _, ...p }) => ({ ...p, itemIds: [...p.itemIds] })),
     recommendedProductIds: ['quizman.gems.600'],
     rotation: {
-      dailySlots: 6,
-      weeklySlots: 3,
-      featuredSlots: 2,
+      dailySlots: 12,
+      weeklySlots: 12,
+      featuredSlots: 4,
       sections: { daily: true, weekly: true, featured: true, all: true },
       eligibleTypes: [
         'avatar',

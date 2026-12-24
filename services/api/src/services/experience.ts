@@ -57,6 +57,7 @@ interface WardrobeRow {
   owned: boolean;
   bundle_items: string[];
   sort: number;
+  acquisition: string[] | null;
 }
 
 /** Everything the wardrobe screen shows, in one read. */
@@ -66,7 +67,7 @@ export async function wardrobeView(sql: Sql, cfg: GameConfig, releaseId: string,
   const at = new Date(now);
   const rows = await sql<WardrobeRow[]>`
     SELECT i.item_id, i.item_type, i.name, i.rarity, i.asset_id, i.currency, i.price, i.is_default, i.bundle_items, i.sort,
-           (i.is_default OR inv.item_id IS NOT NULL) AS owned
+           to_jsonb(i) -> 'acquisition' AS acquisition, (i.is_default OR inv.item_id IS NOT NULL) AS owned
     FROM content.release_shop_items i
     LEFT JOIN economy.inventory inv ON inv.user_id = ${userId}::uuid AND inv.item_id = i.item_id
     WHERE i.release_id = ${releaseId}
@@ -88,9 +89,10 @@ export async function wardrobeView(sql: Sql, cfg: GameConfig, releaseId: string,
       assetId: r.asset_id,
       owned: r.owned,
       isDefault: r.is_default,
-      // unowned items link to the shop; the wardrobe never sells
-      price: r.owned ? null : r.price,
-      currency: r.owned ? null : r.currency,
+      // unowned items link to the shop; the wardrobe never sells, and a title is never for sale at all
+      price: r.owned || r.item_type === 'title' ? null : r.price,
+      currency: r.owned || r.item_type === 'title' ? null : r.currency,
+      acquisition: r.owned ? null : (r.acquisition?.filter((a) => a !== 'SHOP' || r.item_type !== 'title') ?? null),
     })),
     equipped: Object.fromEntries(equipped.map((e) => [e.slot, e.item_id])),
     collection: collectionProgress(items, rows, owned, slots),
@@ -268,6 +270,38 @@ export function rotateWeighted(
     .map((x) => x.id);
 }
 
+/**
+ * A shelf of n items with something for every slot: the weighted order decides, but no type takes more than a quarter
+ * of the shelf while another type still has items. (Most of the catalog is avatars, frames and name plates; without
+ * this a day could be avatars only.)
+ */
+export function shelf(
+  entries: readonly { id: string; weight: number; type: string }[],
+  period: string,
+  seed: number,
+  n: number,
+): string[] {
+  const typeOf = new Map(entries.map((e) => [e.id, e.type]));
+  const order = rotateWeighted(entries, period, seed, entries.length);
+  const most = Math.max(1, Math.ceil(n / 4));
+  const used = new Map<string, number>();
+  const picked: string[] = [];
+  for (const id of order) {
+    if (picked.length >= n) break;
+    const type = typeOf.get(id)!;
+    const count = used.get(type) ?? 0;
+    if (count >= most) continue;
+    used.set(type, count + 1);
+    picked.push(id);
+  }
+  // too few types: the rest of the shelf follows the plain order
+  for (const id of order) {
+    if (picked.length >= n) break;
+    if (!picked.includes(id)) picked.push(id);
+  }
+  return picked;
+}
+
 interface RotationRow {
   item_id: string;
   item_type: string;
@@ -290,20 +324,21 @@ async function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, no
       to_jsonb(i) ->> 'shop_section' AS shop_section, (to_jsonb(i) ->> 'rotation_weight')::int AS rotation_weight
     FROM content.release_shop_items i
     WHERE i.release_id = ${releaseId} AND NOT i.is_default AND i.price IS NOT NULL
-      AND i.item_type = ANY(${r.eligibleTypes}::text[])
+      AND i.item_type = ANY(${r.eligibleTypes}::text[]) AND i.item_type <> 'title'
       AND (i.available_from IS NULL OR i.available_from <= ${at})
       AND (i.available_to IS NULL OR i.available_to > ${at})
     ORDER BY i.item_id`;
   const sectioned = rows.some((x) => x.shop_section !== null);
   const pool = (sectioned ? rows.filter((x) => x.shop_section === 'ROTATION') : rows).map((x) => ({
     id: x.item_id,
+    type: x.item_type,
     weight: x.rotation_weight ?? 10,
   }));
   const day = dayKey(now, cfg.global.rewardTimezone);
   const week = isoWeekKey(day);
-  const featured = r.sections.featured ? rotateWeighted(pool, `F:${week}`, r.seed, r.featuredSlots) : [];
+  const featured = r.sections.featured ? shelf(pool, `F:${week}`, r.seed, r.featuredSlots) : [];
   const weekly = r.sections.weekly
-    ? rotateWeighted(
+    ? shelf(
         pool.filter((e) => !featured.includes(e.id)),
         `W:${week}`,
         r.seed,
@@ -311,7 +346,7 @@ async function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, no
       )
     : [];
   const daily = r.sections.daily
-    ? rotateWeighted(
+    ? shelf(
         pool.filter((e) => !featured.includes(e.id) && !weekly.includes(e.id)),
         `D:${day}`,
         r.seed,

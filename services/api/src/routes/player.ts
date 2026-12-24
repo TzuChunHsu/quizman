@@ -72,7 +72,7 @@ import {
   renewRoomTicket,
 } from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
-import { lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
+import { BOARD_LOOKS_ROWS, boardLooks, lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
@@ -980,6 +980,9 @@ export function playerRoutes() {
           .string()
           .regex(/^[a-z_]{1,40}$/)
           .optional(),
+        currency: z.enum(['coins', 'gems']).optional(),
+        /** the permanent shelf: what anybody can buy any day; older apps leave it out and get everything visible */
+        sale: z.literal('1').optional(),
         limit: z.coerce.number().int().min(1).max(50).default(24),
         releaseId: z
           .string()
@@ -1001,6 +1004,8 @@ export function playerRoutes() {
     const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
       limit: input.limit,
       ...(input.type ? { type: input.type } : {}),
+      ...(input.currency ? { currency: input.currency } : {}),
+      ...(input.sale ? { forSale: true, rotating: active.config.flags.shopRotation } : {}),
       ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
         ? { cursor: { releaseId: input.releaseId, sort: input.sort, itemId: input.itemId } }
         : {}),
@@ -1689,7 +1694,14 @@ export function playerRoutes() {
   r.get('/friends', async (c) => {
     const config = await socialConfig(c);
     const d = c.get('deps');
-    return ok(c, await social.listFriends(d.sql, config, c.get('profile'), c.req.query('cursor') ?? null, d.now()));
+    const page = await social.listFriends(d.sql, config, c.get('profile'), c.req.query('cursor') ?? null, d.now());
+    const active = await loadActiveConfig(d.sql, d.now());
+    const looks = await boardLooks(
+      d.sql,
+      active,
+      page.friends.slice(0, BOARD_LOOKS_ROWS).map((f) => f.userId),
+    );
+    return ok(c, { ...page, friends: page.friends.map((f) => ({ ...f, looks: looks.get(f.userId) })) });
   });
   r.get('/friends/requests', async (c) => {
     const config = await socialConfig(c);

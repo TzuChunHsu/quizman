@@ -29,8 +29,16 @@ interface ItemRow {
 const withDiscount = (price: number, type: string, pct: number) =>
   pct > 0 && type !== 'bundle' ? Math.max(1, Math.round((price * (100 - pct)) / 100)) : price;
 
+/**
+ * Titles are earned (achievements, events, top-up packs) and never sold (Owner 2026-12-24). A price left on a title in
+ * an older release is ignored: it is not listed in the shop, not quoted and not charged.
+ */
+const EARNED_ONLY = 'title';
+
 const available = (i: ItemRow, now: number) =>
-  (!i.available_from || i.available_from.getTime() <= now) && (!i.available_to || i.available_to.getTime() > now);
+  i.item_type !== EARNED_ONLY &&
+  (!i.available_from || i.available_from.getTime() <= now) &&
+  (!i.available_to || i.available_to.getTime() > now);
 
 interface CatalogCursor {
   releaseId: string;
@@ -41,6 +49,11 @@ interface CatalogCursor {
 interface CatalogPageRequest {
   limit: number;
   type?: string;
+  currency?: 'coins' | 'gems';
+  /** leave out what no player can buy */
+  forSale?: boolean;
+  /** items that take turns on the daily and weekly shelves are left out too */
+  rotating?: boolean;
   cursor?: CatalogCursor;
 }
 
@@ -69,17 +82,19 @@ function catalogItem(i: CatalogRow) {
     name: i.name,
     description: i.description,
     rarity: i.rarity,
-    currency: i.currency,
-    price: i.price,
+    currency: i.item_type === EARNED_ONLY ? null : i.currency,
+    price: i.item_type === EARNED_ONLY ? null : i.price,
     assetId: i.asset_id,
     bundleItems: i.bundle_items,
     owned: i.owned,
     isDefault: i.is_default,
     availableTo: i.available_to?.toISOString() ?? null,
     /** operations-ready: never sold; obtained from achievements, missions, events, codes or mail */
-    unlockOnly: i.unlock_only,
+    unlockOnly: i.unlock_only || i.item_type === EARNED_ONLY,
     /** where players can get it (shown on the item page); null = the shop only (older releases) */
-    acquisition: i.acquisition ?? (i.is_default ? ['DEFAULT'] : i.price ? ['SHOP'] : null),
+    acquisition:
+      (i.item_type === EARNED_ONLY ? i.acquisition?.filter((a) => a !== 'SHOP') : i.acquisition) ??
+      (i.is_default ? ['DEFAULT'] : i.price ? ['SHOP'] : null),
     shopSection: i.shop_section,
   };
 }
@@ -101,7 +116,15 @@ async function catalogRows(
       to_jsonb(i) -> 'acquisition' AS acquisition, to_jsonb(i) ->> 'shop_section' AS shop_section
     ${visibleCatalog(sql, releaseId, userId, now)}
     ${selectedIds ? sql`AND i.item_id = ANY(${selectedIds}::text[])` : sql``}
+    ${page || selectedIds ? sql`AND i.item_type <> ${EARNED_ONLY}` : sql``}
     ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
+    ${page?.currency ? sql`AND i.currency = ${page.currency}` : sql``}
+    ${
+      page?.currency || page?.forSale
+        ? sql`AND i.price IS NOT NULL AND NOT coalesce((to_jsonb(i) ->> 'unlock_only')::boolean, false)`
+        : sql``
+    }
+    ${page?.rotating ? sql`AND coalesce(to_jsonb(i) ->> 'shop_section', '') <> 'ROTATION'` : sql``}
     ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
     ORDER BY i.sort, i.item_id
     ${page ? sql`LIMIT ${page.limit + 1}` : sql``}`;
@@ -138,7 +161,8 @@ export async function listCatalogPage(
     ? []
     : (
         await sql<{ item_type: string }[]>`
-        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now)} ORDER BY i.item_type`
+        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now)}
+          AND i.item_type <> ${EARNED_ONLY} ORDER BY i.item_type`
       ).map((r) => r.item_type);
   return {
     items: rows.slice(0, page.limit).map(catalogItem),

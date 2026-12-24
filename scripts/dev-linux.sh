@@ -59,11 +59,11 @@ seed() {
   psql "$url" -v ON_ERROR_STOP=1 -qc "ALTER ROLE ka_api LOGIN PASSWORD '$pw'"
 }
 
-accounts() { # two local players with scrypt hashes (same format as scripts/provision-local.mjs)
+accounts() { # three local players (a room of three needs them) with scrypt hashes (same format as scripts/provision-local.mjs)
   node -e '
     const { randomBytes, scryptSync, createHash } = require("node:crypto");
     const seed = process.argv[1];
-    const out = [1, 2].map((i) => {
+    const out = [1, 2, 3].map((i) => {
       const email = `player${i}@local.test`;
       const salt = randomBytes(16);
       const id = createHash("sha256").update(seed + email).digest("hex").replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*/, "$1-$2-4$3-8$4-$5");

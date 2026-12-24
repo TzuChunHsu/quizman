@@ -238,6 +238,14 @@ export async function publishSynthetic(
   return { ...r, manifest: b.manifest };
 }
 
+/** An avatar for 50 汪鑽 in the active release: the synthetic one has no 汪鑽 item on sale besides a title. */
+export async function sellGemAvatar(h: Harness) {
+  await h.admin`INSERT INTO content.release_shop_items
+      (release_id, item_id, item_type, name, description, rarity, currency, price, asset_id, sort, bundle_items)
+    SELECT release_id, 'avatar_gem', 'avatar', '汪鑽頭像', '', 'rare', 'gems', 50, 'avatar_gem', 3, ${[]}
+    FROM content.active_release WHERE id = 1 ON CONFLICT DO NOTHING`;
+}
+
 let counter = 0;
 export function uid(): string {
   counter++;

@@ -9,12 +9,13 @@ import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
 import { activate } from '../src/services/releases';
 import { credit } from '../src/services/wallet';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness, storeEvent } from './helpers';
+import { call, idemKey, publishSynthetic, sellGemAvatar, setup, token, uid, type Harness, storeEvent } from './helpers';
 
 let h: Harness;
 beforeAll(async () => {
   h = await setup('economy');
   await publishSynthetic(h, { releaseId: 'r-eco-1', seq: 1 });
+  await sellGemAvatar(h);
 });
 afterAll(async () => h?.close());
 
@@ -53,7 +54,7 @@ describe('store settlement', () => {
     expect(me.body.data.wallet.gems).toBe(60);
 
     // spend 50 gems on a cosmetic
-    const q = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'title_scholar' } });
+    const q = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'avatar_gem' } });
     const p = await call(h, 'POST', '/v1/shop/purchases', {
       token: tok,
       body: { quoteId: q.body.data.quoteId },

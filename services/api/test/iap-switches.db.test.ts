@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { newId } from '../src/lib/ids';
 import { credit } from '../src/services/wallet';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness, storeEvent } from './helpers';
+import { call, idemKey, publishSynthetic, sellGemAvatar, setup, token, uid, type Harness, storeEvent } from './helpers';
 
 let h: Harness;
 let seq = 1;
@@ -16,6 +16,7 @@ async function publishWith(purchases: boolean, iap: Record<string, unknown>) {
   const prev = seq === 1 ? null : `r-sw-${seq - 1}`;
   const config = { ...TEST_CONFIG_LAYER, flags: { ...TEST_CONFIG_LAYER.flags, purchases }, shop: { iap } };
   await publishSynthetic(h, { releaseId: `r-sw-${seq}`, seq, config: config as never }, prev);
+  await sellGemAvatar(h);
   seq++;
 }
 
@@ -47,7 +48,7 @@ const delivery = async (txId: string) =>
     SELECT status FROM economy.store_transactions WHERE store_transaction_id = ${txId}`
   )[0]?.status ?? 'NONE';
 async function buyCosmetic(tok: string) {
-  const q = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'title_scholar' } });
+  const q = await call(h, 'POST', '/v1/shop/quotes', { token: tok, body: { itemId: 'avatar_gem' } });
   if (q.status !== 201) return q;
   return call(h, 'POST', '/v1/shop/purchases', { token: tok, body: { quoteId: q.body.data.quoteId }, idem: idemKey() });
 }

@@ -139,11 +139,35 @@ describe('launch cosmetic catalog', () => {
     expect((await call(h, 'GET', '/v1/me/equipment')).status).toBe(401);
   });
 
+  it('never sells a title, whatever price its row carries', async () => {
+    const { id, tok } = await player();
+    const title = art.find((i) => i.type === 'title')!;
+    const refused = await call(h, 'POST', '/v1/shop/quotes', {
+      token: tok,
+      body: { itemId: title.id },
+      idem: idemKey(),
+    });
+    expect(refused.status).toBe(404);
+    expect(await h.admin`SELECT 1 FROM economy.price_quotes WHERE user_id = ${id}`).toHaveLength(0);
+    const listed = (await call(h, 'GET', '/v1/shop', { token: tok })).body.data.items as {
+      type: string;
+      price: number | null;
+      unlockOnly: boolean;
+      acquisition: string[] | null;
+    }[];
+    for (const i of listed.filter((x) => x.type === 'title')) {
+      expect(i).toMatchObject({ price: null, unlockOnly: true });
+      expect(i.acquisition ?? []).not.toContain('SHOP');
+    }
+  });
+
   it('each equippable type fits only its own slot', async () => {
-    const { tok } = await player();
+    const { id, tok } = await player();
     for (const type of TYPES.filter((t) => t !== 'bundle')) {
       const item = art.find((i) => i.type === type)!;
-      expect((await buy(tok, item.id)).status).toBe(200);
+      if (type === 'title')
+        await h.admin`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${id}, ${item.id}, 'REWARD')`;
+      else expect((await buy(tok, item.id)).status).toBe(200);
       const ok = await call(h, 'POST', '/v1/me/equipment', {
         token: tok,
         body: { slot: type, itemId: item.id },
@@ -174,7 +198,10 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
 
   const original = await call(h, 'GET', '/v1/shop', { token: tok });
   expect(original.status).toBe(200);
-  const expected = original.body.data.items as { itemId: string; type: string; owned: boolean }[];
+  // titles are earned, never bought: the shop pages leave them out
+  const expected = (original.body.data.items as { itemId: string; type: string; owned: boolean }[]).filter(
+    (i) => i.type !== 'title',
+  );
   expect(expected.find((i) => i.itemId === 'test-expired-avatar')?.owned).toBe(true);
   expect(expected.some((i) => i.itemId === 'test-expired-hidden')).toBe(false);
   const items = [];
@@ -189,19 +216,52 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
     const page = await call(h, 'GET', `/v1/shop/catalog?${q}`, { token: tok });
     expect(page.status).toBe(200);
     expect(page.body.data.items.length).toBeLessThanOrEqual(11);
-    if (!cursor) expect(new Set(page.body.data.types)).toEqual(new Set(TYPES));
+    if (!cursor) expect(new Set(page.body.data.types)).toEqual(new Set(TYPES.filter((t) => t !== 'title')));
     items.push(...page.body.data.items);
     cursor = page.body.data.nextCursor;
   } while (cursor && items.length <= expected.length);
   expect(items).toEqual(expected);
   const avatars = await call(h, 'GET', '/v1/shop/catalog?type=avatar&limit=50', { token: tok });
   expect(avatars.body.data.items).toEqual(expected.filter((i) => i.type === 'avatar'));
+  const titles = await call(h, 'GET', '/v1/shop/catalog?type=title&limit=50', { token: tok });
+  expect(titles.body.data.items).toEqual([]);
   expect((await call(h, 'GET', '/v1/shop/catalog?sort=0', { token: tok })).status).toBe(400);
   expect(
     (await call(h, 'GET', '/v1/shop/catalog?releaseId=old-release&sort=0&itemId=old-item', { token: tok })).status,
   ).toBe(409);
   const store = await call(h, 'GET', '/v1/shop?includeItems=false', { token: tok });
   expect(store.body.data).toEqual({ ...original.body.data, items: [] });
+});
+
+it('filters a shop page by currency and leaves out what nobody can buy', async () => {
+  const { tok } = await player();
+  const [gem, gift] = art.filter((i) => i.type === 'avatar').slice(0, 2);
+  await h.admin`UPDATE content.release_shop_items SET currency = 'gems' WHERE release_id = ${rel} AND item_id = ${gem!.id}`;
+  await h.admin`UPDATE content.release_shop_items SET unlock_only = true, price = NULL, currency = NULL WHERE release_id = ${rel} AND item_id = ${gift!.id}`;
+  const ids = async (q: string) =>
+    (
+      (await call(h, 'GET', `/v1/shop/catalog?type=avatar&limit=50&${q}`, { token: tok })).body.data.items as {
+        itemId: string;
+        currency: string;
+      }[]
+    ).map((i) => i.itemId);
+  expect(await ids('currency=gems')).toEqual([gem!.id]);
+  const coins = await ids('currency=coins');
+  expect(coins).not.toContain(gem!.id);
+  expect(coins).not.toContain(gift!.id);
+  const all = await ids('');
+  expect(all).toContain(gift!.id);
+  expect(new Set(await ids('sale=1'))).toEqual(new Set(all.filter((x) => x !== gift!.id)));
+  // with the daily shelves on, an item that takes turns there is not on the permanent one
+  await h.admin`UPDATE content.release_shop_items SET shop_section = 'ROTATION', rotation_weight = 10
+    WHERE release_id = ${rel} AND item_id = ${gem!.id}`;
+  expect(await ids('sale=1')).not.toContain(gem!.id);
+  expect(await ids('')).toContain(gem!.id);
+  await h.admin`UPDATE content.release_shop_items SET shop_section = NULL, rotation_weight = NULL
+    WHERE release_id = ${rel} AND item_id = ${gem!.id}`;
+  expect((await call(h, 'GET', '/v1/shop/catalog?currency=twd', { token: tok })).status).toBe(400);
+  await h.admin`UPDATE content.release_shop_items SET currency = 'coins', price = 10, unlock_only = false
+    WHERE release_id = ${rel} AND item_id = ANY(${[gem!.id, gift!.id]}::text[])`;
 });
 
 it('quotes and purchases a partially owned bundle through the existing inventory and ledger', async () => {

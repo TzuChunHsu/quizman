@@ -103,7 +103,9 @@ export type TitleChannel =
   | 'MAIL'
   | 'STARTER_PACK'
   | 'REFERRAL'
-  | 'SEASON';
+  | 'SEASON'
+  /** everybody has it from the start */
+  | 'DEFAULT';
 export interface SeedTitle {
   id: string;
   name: string;
@@ -142,92 +144,104 @@ export const TITLE_CATALOG: readonly SeedTitle[] = [
     acquisition: ['LEVEL'],
     description: '經典闖關寶箱限定稱號',
   },
-  // the shop (13, the free default included)
+  // the free title everybody starts with, then 13 from achievements (TITLE_REWARDS; the shop sold them before 2026-12-24)
   {
     id: 'title-quiz-you',
     name: '我來考考你',
     rarity: 'common',
-    acquisition: ['SHOP'],
+    acquisition: ['DEFAULT'],
     description: '每位玩家都有的起手稱號',
   },
   {
     id: 'title-studied-today',
     name: '今天有讀書',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '有讀書，有底氣',
+    acquisition: ['ACHIEVEMENT'],
+    description: '連續 7 天上線遊玩',
   },
   {
     id: 'title-almost-there',
     name: '差一點就會了',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '下一題一定會',
+    acquisition: ['ACHIEVEMENT'],
+    description: '累計作答 1,000 題',
   },
-  { id: 'title-i-know-this', name: '這題我真的會', rarity: 'rare', acquisition: ['SHOP'], description: '自信滿點' },
+  {
+    id: 'title-i-know-this',
+    name: '這題我真的會',
+    rarity: 'rare',
+    acquisition: ['ACHIEVEMENT'],
+    description: '經典闖關單場連續答對 10 題',
+  },
   {
     id: 'title-mrt-map',
     name: '捷運活地圖',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '哪一站轉乘都難不倒',
+    acquisition: ['ACHIEVEMENT'],
+    description: '完成主題挑戰 25 場',
   },
   {
     id: 'title-night-market-foodie',
     name: '夜市美食家',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '逛夜市也在累積知識',
+    acquisition: ['ACHIEVEMENT'],
+    description: '逛三園累計通過 100 個答案',
   },
   {
     id: 'title-boba-lover',
     name: '珍奶續命',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '靠一杯珍奶撐完全場',
+    acquisition: ['ACHIEVEMENT'],
+    description: '累計活躍 14 天',
   },
   {
     id: 'title-guess-master',
     name: '猜題高手',
     rarity: 'rare',
-    acquisition: ['SHOP'],
-    description: '不會也能猜對的直覺',
+    acquisition: ['ACHIEVEMENT'],
+    description: '主題挑戰選擇題累計答對 500 題',
   },
   {
     id: 'title-last-second',
     name: '最後一秒才作答',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '心臟很大顆',
+    acquisition: ['ACHIEVEMENT'],
+    description: '完成 50 場經典模式',
   },
   {
     id: 'title-calm-player',
     name: '淡定作答',
     rarity: 'rare',
-    acquisition: ['SHOP'],
-    description: '再難的題目也面不改色',
+    acquisition: ['ACHIEVEMENT'],
+    description: '完成排位競技 25 場',
   },
   {
     id: 'title-trivia-fan',
     name: '冷知識迷',
     rarity: 'rare',
-    acquisition: ['SHOP'],
-    description: '最愛沒人知道的小知識',
+    acquisition: ['ACHIEVEMENT'],
+    description: '完成單人挑戰 50 場',
   },
-  { id: 'title-history-buff', name: '歷史通', rarity: 'rare', acquisition: ['SHOP'], description: '朝代年份倒背如流' },
+  {
+    id: 'title-history-buff',
+    name: '歷史通',
+    rarity: 'rare',
+    acquisition: ['ACHIEVEMENT'],
+    description: '主題挑戰累計答對 2,500 題',
+  },
   {
     id: 'title-movie-buff',
     name: '電影迷',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '片名台詞一聽就知道',
+    acquisition: ['ACHIEVEMENT'],
+    description: '完成 50 場主題挑戰',
   },
   {
     id: 'title-geography',
     name: '地圖行家',
     rarity: 'common',
-    acquisition: ['SHOP'],
-    description: '縣市首都一清二楚',
+    acquisition: ['ACHIEVEMENT'],
+    description: '主題挑戰累計答對 500 題',
   },
   // achievements (14; achievements.ts rewards these ids)
   {

@@ -22,7 +22,7 @@ beforeAll(async () => {
   const r = await publishSynthetic(h, {
     releaseId: 'r-oc-1',
     seq: 1,
-    config: { flags: { opponentCosmetics: true } },
+    config: { flags: { opponentCosmetics: true, friends: true } },
   } as never);
   topicId = r.manifest.topics[0]!.topicId;
   const [active] = await h.admin<{ release_id: string }[]>`SELECT release_id FROM content.active_release WHERE id = 1`;
@@ -55,6 +55,19 @@ async function claims(ticket: string) {
 }
 
 describe('opponent cosmetics (flag on)', () => {
+  it('shows what a friend wears in the friend list, by item id only', async () => {
+    const [mine, friend] = [uid(), uid()];
+    const tok = await token(h, mine);
+    await call(h, 'GET', '/v1/me', { token: tok });
+    await call(h, 'GET', '/v1/me', { token: await token(h, friend) });
+    await wear(friend, { avatar: 'oc-av-1', frame: 'oc-fr-1' });
+    await h.admin`INSERT INTO game.friendships (user_lo, user_hi)
+      VALUES (least(${mine}::uuid, ${friend}::uuid), greatest(${mine}::uuid, ${friend}::uuid))`;
+    const r = await call(h, 'GET', '/v1/friends', { token: tok });
+    expect(r.status, JSON.stringify(r.body.error)).toBe(200);
+    expect(r.body.data.friends).toMatchObject([{ userId: friend, looks: { avatar: 'oc-av-1', frame: 'oc-fr-1' } }]);
+  });
+
   it('puts the host and a joining friend’s equipped look items on their room tickets', async () => {
     const host = uid();
     const friend = uid();
