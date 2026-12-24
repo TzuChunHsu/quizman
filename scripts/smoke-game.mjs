@@ -87,6 +87,12 @@ function answerFor(question, correct = true) {
   return { answerMode: MC, optionId: option.id };
 }
 
+// Every read signs the picture link again, so only the path can be compared.
+function unsigned(question) {
+  if (!question?.media?.url) return question;
+  return { ...question, media: { ...question.media, url: question.media.url.split('?')[0] } };
+}
+
 async function solo(token, payload, questionCount, firstTopicCoins) {
   const before = await api(token, '/me');
   const quote = await api(token, '/solo/entry-quotes', payload);
@@ -100,6 +106,7 @@ async function solo(token, payload, questionCount, firstTopicCoins) {
   const path = `/solo/runs/${run.runId}`;
   let checkpointCoins = 0;
   let checkpointCount = 0;
+  let levelCoins = 0;
   let xp = 0;
   let settlement;
   for (let i = 0; i < questionCount; i++) {
@@ -110,7 +117,7 @@ async function solo(token, payload, questionCount, firstTopicCoins) {
     if (i === 0) {
       const resumed = await api(token, path);
       assertQuestionSafe(resumed.question, `${run.mode} open run readback`);
-      assert.deepEqual(resumed.question, question);
+      assert.deepEqual(unsigned(resumed.question), unsigned(question));
     }
     const answer = answerFor(question);
     const judged = await api(token, `${path}/answers`, {
@@ -129,7 +136,10 @@ async function solo(token, payload, questionCount, firstTopicCoins) {
         checkpointCount++;
         checkpointCoins += event.awarded;
       }
-      if (event.type === 'LEVEL_CLEARED') xp += event.xp;
+      if (event.type === 'LEVEL_CLEARED') {
+        xp += event.xp;
+        levelCoins += event.awarded ?? 0;
+      }
     }
     run = judged.run;
     settlement = judged.settlement;
@@ -151,8 +161,10 @@ async function solo(token, payload, questionCount, firstTopicCoins) {
     assert.equal(tier?.stars, 3);
     assert.equal(tier?.bestCorrect, questionCount);
   }
-  const reward = checkpointCoins + (settlement?.firstClearCoins ?? 0) + (settlement?.firstThreeStarCoins ?? 0);
-  if (firstTopicCoins !== undefined) assert.equal(reward, firstTopicCoins);
+  const firstCoins =
+    (settlement?.firstClearCoins ?? 0) + (settlement?.secondCoins ?? 0) + (settlement?.firstThreeStarCoins ?? 0);
+  if (firstTopicCoins !== undefined) assert.equal(firstCoins, firstTopicCoins);
+  const reward = checkpointCoins + levelCoins + firstCoins + (settlement?.repeatCoins ?? 0);
   xp += settlement?.xp ?? 0;
   const [stored, after, history] = await Promise.all([api(token, path), api(token, '/me'), api(token, '/me/history')]);
   assert.equal(run.state, 'FINISHED');
@@ -225,7 +237,9 @@ function socket(ticket, label) {
     throw new Error(`${label} timed out waiting for ${type} (recent messages: ${recentTypes})`);
   }
 
-  return { send, wait, close: () => ws.close() };
+  const latest = (type) => messages.findLast((message) => message.type === type);
+
+  return { send, wait, latest, close: () => ws.close() };
 }
 
 async function settleMatch(tokens, profiles, end, kind, answerMode, config) {
@@ -367,6 +381,47 @@ async function playMatch(tokens, config, tickets, profiles, { kind, answerMode, 
   }
 }
 
+// 極限攻防 has no shared question list: each player picks a topic, then they answer in turn against their own clock.
+async function playDuel(tokens, config, tickets, profiles, winner) {
+  const clients = tickets.map((ticket, i) => socket(ticket, `DUEL player ${i + 1}`));
+  try {
+    if (config.quizDuel.rankedTopicPick) {
+      const offers = await Promise.all(clients.map((client) => client.wait('DUEL_TOPICS')));
+      clients.forEach((client, i) =>
+        client.send('DUEL_PICK_TOPIC', {
+          topicId: offers[i].payload.options[i % offers[i].payload.options.length].topicId,
+        }),
+      );
+    }
+    await Promise.all(clients.map((client) => client.wait('MATCH_START', undefined, 40_000)));
+    const deadline = Date.now() + 240_000;
+    let answeredRev = -1;
+    let turns = 0;
+    while (!clients[0].latest('MATCH_END') && Date.now() < deadline) {
+      const update = clients[0].latest('DUEL_UPDATE')?.payload;
+      if (update?.duel.phase === 'TURN' && update.duel.rev > answeredRev) {
+        const { duel, questions } = update;
+        const index = profiles.findIndex((player) => player.userId === duel.active);
+        const question = questions[duel.current[duel.active]];
+        assertQuestionSafe(question, 'duel question');
+        answeredRev = duel.rev;
+        turns++;
+        const { answerText } = answerFor(question, index === winner);
+        clients[index].send('DUEL_ANSWER', { rev: duel.rev, answerText });
+      }
+      await delay(100);
+    }
+    const [end, opponentEnd] = await Promise.all(clients.map((client) => client.wait('MATCH_END')));
+    assert.deepEqual(end.payload, opponentEnd.payload);
+    assert.equal(end.payload.status, 'COMPLETED');
+    assert.equal(end.payload.standings.find((row) => row.rank === 1)?.userId, profiles[winner].userId);
+    console.log(`Duel finished after ${turns} answers`);
+    await settleMatch(tokens, profiles, end.payload, 'RANKED', TEXT, config);
+  } finally {
+    clients.forEach((client) => client.close());
+  }
+}
+
 async function waitForRankedSeason(answerMode) {
   const deadline = Date.now() + 70_000;
   do {
@@ -390,18 +445,18 @@ async function playRanked(tokens, config, profiles, answerMode) {
     const found = await Promise.all(queues.map((queue) => queue.wait('MATCH_FOUND', undefined, 75_000)));
     assert.equal(found[0].payload.matchId, found[1].payload.matchId);
     console.log(`Both players matched in ${answerMode}`);
-    await playMatch(
-      tokens,
-      config,
-      found.map((message) => message.payload.ws),
-      profiles,
-      {
-        kind: 'RANKED',
-        answerMode,
-        questionCount: (answerMode === MC ? config.pvp.mc : config.pvp.text).questionCount,
-        winner: tickets[0].rating <= tickets[1].rating ? 0 : 1,
-      },
-    );
+    const matchTickets = found.map((message) => message.payload.ws);
+    const winner = tickets[0].rating <= tickets[1].rating ? 0 : 1;
+    if (answerMode === TEXT && config.flags.quizDuel) {
+      await playDuel(tokens, config, matchTickets, profiles, winner);
+      return;
+    }
+    await playMatch(tokens, config, matchTickets, profiles, {
+      kind: 'RANKED',
+      answerMode,
+      questionCount: (answerMode === MC ? config.pvp.mc : config.pvp.text).questionCount,
+      winner,
+    });
   } finally {
     queues.forEach((queue) => queue.close());
   }

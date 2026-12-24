@@ -322,7 +322,7 @@ export default function HomeScreen() {
               }}
             >
               <Text style={{ color: palette.chalk, fontWeight: '800' }}>
-                今日里程碑　{m.milestones.today.count} / {m.milestones.caps.count}
+                今日里程碑　{Math.min(m.milestones.today.count, m.milestones.caps.count)} / {m.milestones.caps.count}
               </Text>
               <ProgressBar
                 label="今日里程碑進度"
