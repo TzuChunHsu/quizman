@@ -45,6 +45,14 @@ of the round 6 battle and profile backgrounds. The 200 avatars and 200 frames of
 re-cut (no new drawing): the avatars to their own coloured disc, the frames cleaned and brought to a round, centred
 opening. They are delivered as CMS import packs, not in git.
 
+## Round 7 (2026-12-23)
+
+Delivered by the Owner for this project (made with Gemini) and bundled with the app: 15 topic covers in
+`apps/mobile/assets/topics/`, 45 title emblems (4 new, 41 redrawn) in `apps/mobile/assets/titles/` and the referral
+painting `apps/mobile/assets/referral/hero.webp`. 11 avatar frames ship with the CMS hook
+(`infra/directus/extensions/ka-publish/packs/frames-round-7.zip.b64`) and are added to the CMS on its first start. 46 of
+the files were taken from Drive's own preview at 640 or 960 px, with their transparency worked out from two views.
+
 ## Regenerating the brand sizes
 
 ```sh

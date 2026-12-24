@@ -137,6 +137,12 @@ deploy). Applied through the Supabase connector before that code was merged:
 | Schema after | ledger 59 rows ending at 0061 with the repo checksum; fingerprints identical to the local dry run (7 of 7)                                                                                                                                                           |
 | Security     | Supabase security advisor: only the intended policy-less `public.schema_migrations` notice                                                                                                                                                                           |
 
+### Hosted apply record for 0068 (2026-12-23)
+
+The Owner approved it together with the merge of PR #105. It ran in one transaction that checked the ledger position (65
+rows through 0067) and wrote its own row. Read back: 66 rows and the repository checksum of 0068
+(`176668ceb4dca6e6bc2e879942ffb2532a6c49dd9eaec3d57699fd401d33c2a5`).
+
 ### Hosted apply record for 0067 (2026-12-23)
 
 The Owner approved it together with the merge of PR #102. It ran in one transaction that checked the ledger position (64

@@ -149,7 +149,7 @@ Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). S
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, ranked-score.ts, selection.ts, player.ts +1 | READ |
 | `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +53 | READ |
-| `rating.softResetFactor` | `0.75` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
+| `rating.softResetFactor` | `0.4` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `rating.performance.placementGames` | `5` | integer 0…20 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.placementKPct` | `150` | integer 100…300 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
@@ -170,7 +170,7 @@ Summary: 529 keys in 31 groups; 517 statically read; 12 not read (known gaps). S
 | `rating.performance.leavePenalty` | `8` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.maxBonus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: ranked-score.ts, ads.ts, liveops.logic.ts | READ |
 | `rating.performance.maxMalus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.highTierPct` | `50` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.highTierPct` | `25` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, ranked-score.ts, public.ts, experience.ts +1 | READ |
 | `tiers.legendTopN` | `100` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server+app: elo.ts, season-rewards.ts, season-rewards.tsx | READ |
 | `tiers.legendMinGames` | `20` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server: elo.ts | READ |

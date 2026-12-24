@@ -49,3 +49,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0041](0041-duel-text-questions.md)                | One rule puts a question into ranked 極限攻防                         | accepted (Owner 2026-12-23)                    |
 | [0042](0042-survival-one-tick-publishing.md)       | 逛三園 categories go live with one tick in the CMS                    | accepted (Owner 2026-12-23)                    |
 | [0043](0043-prelaunch-rules.md)                    | Duel bank in rooms, refunds take looks back, packs, recap             | accepted (Owner 2026-12-23)                    |
+| [0044](0044-ledger-retention.md)                   | Currency ledgers: purchases for good, 汪鑽 120 days, the rest 14      | accepted (Owner 2026-12-23)                    |

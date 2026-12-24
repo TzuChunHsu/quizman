@@ -498,6 +498,24 @@ export async function pruneDeletedSupply(sql: Sql): Promise<number | null> {
   return deletedSupply;
 }
 
+/** Rows of each kind one tick may delete; at 100,000 daily players a day writes about 1.3 million rows. */
+export const LEDGER_PURGE_BATCH = 20_000;
+
+/**
+ * Expired currency ledger rows (Owner 2026-12-23, ADR 0044): 汪鑽 rows after 120 days, 柯基幣 and 靈感 after 14.
+ * Purchase, pass and refund rows never expire. Only through the cleanup function of migration 0069, which holds the ages itself.
+ */
+export async function purgeLedgers(sql: Sql) {
+  // a database that has not run 0069 yet keeps every row
+  const [has] = await sql<
+    { ok: boolean }[]
+  >`SELECT to_regprocedure('cleanup.purge_ledgers(integer)') IS NOT NULL AS ok`;
+  if (!has?.ok) return { coins: 0, gems: 0, credits: 0 };
+  const [r] = await sql<{ gone: { coins: number; gems: number; credits: number } }[]>`
+    SELECT cleanup.purge_ledgers(${LEDGER_PURGE_BATCH}) AS gone`;
+  return r!.gone;
+}
+
 /**
  * Projection outbox rows the CMS has stored (cursor at or below every consumer's acknowledged cursor) are deleted 14
  * days after they were written. With no consumer registered nothing is deleted.

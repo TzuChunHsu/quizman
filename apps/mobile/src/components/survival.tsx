@@ -8,6 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { ClockTag } from './clock-tag';
 import { seatColour, type BannerSide } from './player-card';
+import { CorrectBurst } from './correct-burst';
 import { PlaySprite } from './play-feedback';
 import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
@@ -75,6 +76,9 @@ function AnswerWall({
   const [room, setRoom] = useState(0);
   const rows = Math.max(1, Math.floor((room + WORD_GAP) / (WORD_HEIGHT + WORD_GAP)));
   const newest = [...accepted].reverse();
+  // my newest answer plays my answer effect; the ones that were here when the page opened do not
+  const mineCount = accepted.filter((a) => a.playerId === meId).length;
+  const [seen] = useState(mineCount);
   const word = (item: CsView['accepted'][number], i: number) => (
     <Text
       key={`${item.canonical}-${i}`}
@@ -113,6 +117,7 @@ function AnswerWall({
       ) : (
         <Text style={styles.wallEmpty}>還沒有人答對，第一個答案會貼在這裡。</Text>
       )}
+      {mineCount > seen ? <CorrectBurst key={mineCount} size={180} /> : null}
       <Sheet visible={open} title={`已說過 ${accepted.length} 個`} onClose={() => setOpen(false)}>
         <TextInput
           value={q}

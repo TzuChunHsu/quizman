@@ -13,6 +13,7 @@ import { cue } from '../lib/feedback';
 import { rankName } from '../lib/ranked-result.logic';
 import { DISPLAY_FONT, font } from '../theme';
 import { useArenaMotion } from './ArenaMotion';
+import { useEquippedScene } from './cosmetic-scenes';
 import { GOLD, Pop } from './play-feedback';
 import { bestRank, PlayerBanner, usePlayer } from './player-card';
 import { RankPlaceBadge } from './rating-change';
@@ -44,6 +45,7 @@ export function MatchIntro({
 }) {
   const motion = useArenaMotion();
   const { width } = useWindowDimensions();
+  const banner = useEquippedScene('vs_banner');
   const [end] = useState(() => startsAt ?? serverClock.now() + 3000);
   const enter = useRef(new Animated.Value(0)).current;
   const slam = useRef(new Animated.Value(0)).current;
@@ -70,7 +72,13 @@ export function MatchIntro({
         <Fighter player={rival} side="blue" mode={mode} />
       </Animated.View>
       <View style={styles.clash}>
-        <Image source={VS_STAGE} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <Image
+          source={banner ? { uri: banner, cacheKey: banner } : VS_STAGE}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          accessible={false}
+        />
         <Animated.Text
           style={[
             styles.vs,

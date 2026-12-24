@@ -36,9 +36,9 @@ describe('Elo (plan §03)', () => {
   it('floor clamps at 0', () => {
     expect(eloUpdate(RR, 10, 10, 'WIN')).toMatchObject({ newA: 26, newB: 0 });
   });
-  it('soft reset 0.75', () => {
-    expect(softReset(RR, 1400)).toBe(1300);
-    expect(softReset(RR, 800)).toBe(850);
+  it('soft reset 0.4', () => {
+    expect(softReset(RR, 1400)).toBe(1160);
+    expect(softReset(RR, 800)).toBe(920);
     expect(softReset(RR, 1000)).toBe(1000);
   });
 });

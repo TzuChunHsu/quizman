@@ -147,7 +147,7 @@ checks AS (
          count(*) = 4,
          'append-only triggers on: ' || coalesce(string_agg(tgrelid::regclass::text, ', ' ORDER BY tgrelid::regclass::text), 'none')
   FROM pg_trigger
-  WHERE NOT tgisinternal AND tgfoid = 'ops.forbid_mutation()'::regprocedure
+  WHERE NOT tgisinternal AND tgfoid IN ('ops.forbid_mutation()'::regprocedure, to_regprocedure('economy.ledger_guard()'))
     AND tgrelid IN ('economy.ledger'::regclass, 'economy.play_credit_ledger'::regclass, 'ops.audit_log'::regclass,
                     'ops.action_approvals'::regclass)
 
@@ -348,7 +348,9 @@ checks AS (
                  AND NOT (pv = 'DELETE' AND t.name = 'economy.ad_sessions'
                           AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0034_liveops_retention.sql'))
                  AND NOT (pv = 'DELETE' AND t.name = 'economy.supply_progress'
-                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0035_deleted_supply_cleanup.sql')))
+                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0035_deleted_supply_cleanup.sql'))
+                 AND NOT (pv = 'DELETE' AND t.name IN ('economy.ledger', 'economy.play_credit_ledger')
+                          AND EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0069_ledger_retention.sql')))
              AND NOT has_schema_privilege('ka_cleanup', 'cleanup', 'CREATE')
            FROM pg_roles r WHERE r.rolname = 'ka_cleanup'),
          CASE WHEN to_regrole('ka_cleanup') IS NULL THEN 'not created yet (0032)'
@@ -370,10 +372,12 @@ checks AS (
                    + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations
                                        WHERE name='0038_retention_v3_history_cleanup.sql')
                           THEN 2 ELSE 0 END
+                   + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0069_ledger_retention.sql')
+                          THEN 1 ELSE 0 END
                  AND bool_and(p.oid::regprocedure::text IN ('cleanup.purge_solo_runs(uuid[])',
                               'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)',
                               'cleanup.forget_deleted_supply(uuid[])','cleanup.purge_solo_runs_v3(uuid[])',
-                              'cleanup.purge_matches_v3(uuid[])')
+                              'cleanup.purge_matches_v3(uuid[])','cleanup.purge_ledgers(integer)')
                               AND has_function_privilege('ka_api', p.oid, 'EXECUTE')
                               AND p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
                                             AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']

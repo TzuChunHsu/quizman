@@ -119,7 +119,7 @@ export class FakeContainer implements ContainerLike {
           return new Response(this.pingBody);
         }
         this.forwarded.push(new URL(url).pathname);
-        if (this.answer && typeof input !== 'string') return this.answer(input);
+        if (this.answer) return this.answer(typeof input === 'string' ? new Request(input) : input);
         return new Response(`directus ${new URL(url).pathname}`);
       },
     };

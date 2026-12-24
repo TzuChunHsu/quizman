@@ -56,7 +56,7 @@ The Owner revoked the earlier no-merge rule. `main` is the single authoritative,
 1. The client never sends score, balance, price, actor, role or user id. The server derives them.
 2. Every balance or entitlement change goes through `services/api/src/services/wallet.ts` / `credits.ts` inside one
    transaction with a unique source id. `economy.ledger`, `ops.audit_log` and `ops.action_approvals` are append-only
-   (DB triggers).
+   (DB triggers); only the expiry function of migration 0069 may remove old ledger rows.
 3. Correct answers, aliases and explanations are never sent before reveal (solo: after judging; rooms: `REVEAL`).
 4. Formal randomness uses Web Crypto with rejection sampling (`packages/game-engine/src/rng.ts`). `Math.random` is
    banned in game, economy and security code.

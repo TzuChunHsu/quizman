@@ -568,6 +568,36 @@ describe('CMS boot report endpoint (2026-12-12 audit: tie a report to a deploy, 
     expect(storage.alarm).toBeNull(); // ready: no next alarm
     expect(await storage.get('cms_boot_state')).toMatchObject({ failures: 0 });
   });
+
+  it('stays awake while pictures are rendered, then sleeps; an alarm never starts a stopped container', async () => {
+    const container = new FakeContainer(Date.now);
+    let busy = true;
+    container.answer = (req) =>
+      new URL(req.url).pathname === '/ka-publish/work' ? Response.json({ busy }) : new Response('ok');
+    const storage = memoryStorage();
+    const d = durableObject(container, env(), storage);
+    await d.fetch(page());
+    storage.alarm = null; // the look that follows the boot
+    await d.fetch(page());
+    expect(storage.alarm! - Date.now()).toBeGreaterThan(500_000); // one look, ten minutes after a request
+    const alarm = async () => {
+      storage.alarm = null;
+      await d.alarm();
+    };
+    const before = container.timeouts.length;
+    await alarm();
+    expect(container.timeouts.length).toBe(before + 1);
+    expect(storage.alarm).not.toBeNull();
+    busy = false;
+    await alarm();
+    expect(container.timeouts.length).toBe(before + 1);
+    expect(storage.alarm).toBeNull();
+    container.stop();
+    await settle();
+    await alarm();
+    expect(container.running).toBe(false);
+    expect(container.startCalls).toBe(1);
+  });
 });
 
 describe('CMS forwarding to Directus (2026-12-12 report: ping answered, every page got "Directus did not answer")', () => {

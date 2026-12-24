@@ -102,6 +102,16 @@ describe('a question without a picture', () => {
     expect(fitPrompt('海角＿號', box(200)).text).toBe('海角＿號');
     expect(fitPrompt('中國片名《肖申克的救贖》，台灣叫什麼？', box(40)).text).not.toContain('\n');
   });
+  it('never makes a short question small just to keep a clause on one line', () => {
+    const q = fitPrompt('在日本發生交通事故或竊盜案件，緊急聯繫當地警察應撥幾號？', {
+      width: 334,
+      height: 250,
+      max: TEXT_ONLY_MAX,
+      min: 12,
+    });
+    expect(q.size).toBeGreaterThanOrEqual(30);
+    expect(q.fits).toBe(true);
+  });
   it('finds the blanks', () => {
     expect(promptParts('海角＿號')).toEqual([
       { text: '海角', blank: false },

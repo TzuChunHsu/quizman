@@ -1373,7 +1373,7 @@
       "kind": "number",
       "min": 0,
       "max": 1,
-      "default": 0.75
+      "default": 0.4
     },
     {
       "key": "rating.seasonDays",
@@ -1583,7 +1583,7 @@
       "kind": "integer",
       "min": 0,
       "max": 200,
-      "default": 50
+      "default": 25
     },
     {
       "key": "tiers.thresholds",

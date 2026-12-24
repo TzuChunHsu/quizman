@@ -31,6 +31,7 @@ import { CoinToss } from './coin-toss';
 import { useGameplayReduceMotion } from './play-feedback';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { ClockTag } from './clock-tag';
+import { CorrectBurst } from './correct-burst';
 import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
 
@@ -194,6 +195,7 @@ export function DuelStage(p: DuelStageProps) {
   const hint = q ? lengthHintText(q.lengthHint) : null;
   const wrong = view.phase === 'TURN' ? view.wrongOnCurrent : 0;
   const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
+  const opening = view.leg === 0 && Object.values(view.clocks).every((ms) => ms === view.rules.initialMs);
   const landsAt = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? 0, view.coinFlipMs ?? 0) : null;
   return (
     <View ref={ref} onLayout={onLayout} style={[styles.wrap, { paddingBottom: keyboardUp ? cover + 6 : 0 }]}>
@@ -221,6 +223,10 @@ export function DuelStage(p: DuelStageProps) {
         ) : (
           <View style={styles.textQuestion}>{q?.promptText ? <FittedPrompt text={q.promptText} /> : null}</View>
         )}
+        {/* a turn passes on only after a right answer, so a handoff to the rival is mine */}
+        {duelBeatKind(view.phase, view.active === meId, !!toss) === 'their-handoff' && !opening ? (
+          <CorrectBurst key={`hit-${view.leg}-${view.rev}`} />
+        ) : null}
         <Text style={styles.kicker} numberOfLines={1} allowFontScaling={false}>
           第 {Math.min(view.leg + 1, view.legs)} / {view.legs} 局{topic ? `　${topic}` : ''}
         </Text>

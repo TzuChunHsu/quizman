@@ -8,6 +8,7 @@ import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewS
 import { battleLayout, OPTION_GAP, type PromptFit } from '../lib/stage-fit.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
+import { CorrectBurst } from './correct-burst';
 import { GradeMark } from './icons';
 import { Pop } from './play-feedback';
 import { QuestionPicture } from './question-picture';
@@ -53,6 +54,7 @@ export function QuestionCard({
           <StagePrompt fit={prompt} width={width - 28} balance={!q.media} />
         </View>
       ) : null}
+      {graded === true ? <CorrectBurst key={q.questionId} size={Math.min(260, height, width)} /> : null}
       {/* the verdict takes the number's corner, so it never lies on the words or the picture */}
       <Pop
         event={judged ? `${q.questionId}:${graded}` : undefined}

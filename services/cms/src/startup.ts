@@ -522,6 +522,16 @@ export class ContainerStarter {
     if (first && inspect) this.d.waitUntil(inspect().catch(() => null));
   }
 
+  /** Whether Directus answers in the container that runs now. */
+  get ready(): boolean {
+    return this.d.container.running && this.readySince !== null;
+  }
+
+  /** Starts the idle time again, for a container that still has work of its own to finish. */
+  async extend(): Promise<void> {
+    if (this.d.container.running) await this.applyIdleTimeout();
+  }
+
   private async applyIdleTimeout(): Promise<void> {
     try {
       await this.d.container.setInactivityTimeout(this.d.idleMinutes * 60_000);

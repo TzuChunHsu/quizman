@@ -111,14 +111,14 @@ npx.cmd --yes eas-cli@28.2.0 build --platform ios --profile development
 
 ## 故障排除
 
-| 症狀                        | 檢查方式                                                                                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Docker 無法啟動             | 啟動 Docker Desktop 並切到 Linux containers，跑 `docker info` 與 `docker compose version`。                                                                                         |
-| 埠被占用                    | 執行 `Get-NetTCPConnection -State Listen` 找到占用程序。保留其他開發程序時，在停止此 stack 後，設定 `.local-dev/settings.json` 內同名 port 再啟動。                                 |
-| Expo 找不到 API / WebSocket | 確認 ADB reverse 三個埠都已對應，或確認 LAN 地址、Windows 私人防火牆與 Wi-Fi 裝置隔離。更換 host 模式後須重新啟動 Metro。                                                           |
-| 建置在 Ninja 路徑失敗       | 使用 SDK 的 CMake 3.22.1 並設定上方 `cmakeObjectPathMax`。使用短的 checkout 路徑可降低 Windows 路徑長度問題。                                                                       |
-| Directus 發布失敗           | 用 `docker ps --filter name=ka-windows` 找容器，再用 `docker logs <Directus容器名> --tail 80`，確認有另一位 reviewer、`expected_active` 仍是當前 release、CMS 可連到 `KA_API_URL`。 |
-| API 或 Worker 啟動失敗      | 查看 `.local-dev/api.error.log` 和 `.local-dev/realtime.error.log`。預設 API port 是 `8797`，Worker port 是 `8798`。                                                                |
-| 登入一直失敗                | 確認 Metro 已讀取 `.local-dev/mobile.env`，以 `.test` 測試帳號登入。驗證 `/auth/v1/health` 正常。                                                                                   |
+| 症狀                        | 檢查方式                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker 無法啟動             | 啟動 Docker Desktop 並切到 Linux containers，跑 `docker info` 與 `docker compose version`。                                                                               |
+| 埠被占用                    | 執行 `Get-NetTCPConnection -State Listen` 找到占用程序。保留其他開發程序時，在停止此 stack 後，設定 `.local-dev/settings.json` 內同名 port 再啟動。                       |
+| Expo 找不到 API / WebSocket | 確認 ADB reverse 三個埠都已對應，或確認 LAN 地址、Windows 私人防火牆與 Wi-Fi 裝置隔離。更換 host 模式後須重新啟動 Metro。                                                 |
+| 建置在 Ninja 路徑失敗       | 使用 SDK 的 CMake 3.22.1 並設定上方 `cmakeObjectPathMax`。使用短的 checkout 路徑可降低 Windows 路徑長度問題。                                                             |
+| Directus 發布失敗           | 用 `docker ps --filter name=ka-windows` 找容器，再用 `docker logs <Directus容器名> --tail 80`，確認有另一位 reviewer、送審後沒有別的版本先發布、CMS 可連到 `KA_API_URL`。 |
+| API 或 Worker 啟動失敗      | 查看 `.local-dev/api.error.log` 和 `.local-dev/realtime.error.log`。預設 API port 是 `8797`，Worker port 是 `8798`。                                                      |
+| 登入一直失敗                | 確認 Metro 已讀取 `.local-dev/mobile.env`，以 `.test` 測試帳號登入。驗證 `/auth/v1/health` 正常。                                                                         |
 
 `pnpm test:db` 的測試 fixture 會設定 `ka_api` 的密碼，請使用獨立的測試 PostgreSQL container，避免把 `TEST_DATABASE_URL` 指向正在服務 App 的 DB instance。詳見 [測試計畫](TEST_PLAN.md)。

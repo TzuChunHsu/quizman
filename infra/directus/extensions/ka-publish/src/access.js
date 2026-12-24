@@ -241,6 +241,8 @@ const RELEASE_STAMPED = [
   'seq',
   'manifest_hash',
   'publish_result',
+  'result_text',
+  'review_text',
   'user_created',
   'user_updated',
   'review_started_at',
