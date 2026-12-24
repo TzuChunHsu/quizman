@@ -67,10 +67,10 @@ interface Lookup {
 
 type Section = 'friends' | 'requests' | 'add' | 'blocked';
 const SECTIONS: [Section, string][] = [
-  ['friends', '我的好友'],
-  ['requests', '好友申請'],
-  ['add', '新增好友'],
-  ['blocked', '封鎖名單'],
+  ['friends', '好友'],
+  ['requests', '申請'],
+  ['add', '新增'],
+  ['blocked', '封鎖'],
 ];
 
 const fail = (e: unknown) => (e instanceof ApiError ? socialErrorText(e.code, e.details, errorText(e)) : errorText(e));
@@ -224,7 +224,7 @@ function FriendsList({
         </Body>
       ) : null}
       {list.length === 0 ? (
-        <EmptyView text="還沒有好友。到「新增好友」輸入朋友的好友碼吧！" />
+        <EmptyView text="還沒有好友。到「新增」輸入朋友的好友碼吧！" />
       ) : (
         <View style={{ gap: 12 }}>
           {list.map((f) => (

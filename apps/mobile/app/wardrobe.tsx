@@ -197,6 +197,16 @@ export default function WardrobeScreen() {
   const itemName = selection?.item?.name ?? '預設造型';
   const outfit = selection?.item || current !== 'avatar' ? art : { ...art, avatar: undefined };
 
+  const tools = (
+    <View style={styles.tools}>
+      <Button label="看實際畫面" kind="secondary" compact style={{ flex: 1 }} onPress={() => setShowcase(true)} />
+      {w.presetLimit > 0 ? (
+        <Button label="我的套裝" kind="secondary" compact style={{ flex: 1 }} onPress={() => openPresets(true)} />
+      ) : null}
+      {dirty ? <Button label="還原" kind="quiet" compact onPress={() => setTrying({})} /> : null}
+    </View>
+  );
+
   return (
     <Screen
       scroll={false}
@@ -251,13 +261,7 @@ export default function WardrobeScreen() {
         loading={detail.isLoading}
         height={SCENE}
       />
-      <View style={styles.tools}>
-        <Button label="看實際畫面" kind="secondary" compact style={{ flex: 1 }} onPress={() => setShowcase(true)} />
-        {w.presetLimit > 0 ? (
-          <Button label="我的套裝" kind="secondary" compact style={{ flex: 1 }} onPress={() => openPresets(true)} />
-        ) : null}
-        {dirty ? <Button label="還原" kind="quiet" compact onPress={() => setTrying({})} /> : null}
-      </View>
+      {SHORT ? null : tools}
       <View>
         <ScrollView
           horizontal
@@ -289,6 +293,7 @@ export default function WardrobeScreen() {
         keyExtractor={(i) => i?.itemId ?? 'default'}
         columnWrapperStyle={{ gap: 10 }}
         contentContainerStyle={styles.grid}
+        ListHeaderComponent={SHORT ? tools : undefined}
         initialNumToRender={9}
         maxToRenderPerBatch={9}
         windowSize={5}
@@ -371,7 +376,9 @@ export default function WardrobeScreen() {
 /** what a player wears before choosing anything */
 const DEFAULT_STILL: Record<string, number> = { avatar: AVATAR_DEFAULT, tug_pet: PET_STILL_CORGI };
 /** the scene keeps one height for every kind, so switching never moves the shelf below */
-const SCENE = Dimensions.get('window').height < 720 ? 176 : 214;
+/** a short phone: the two tools scroll away with the pictures, so that the pictures get the room */
+const SHORT = Dimensions.get('window').height < 720;
+const SCENE = SHORT ? 158 : 214;
 
 const FittingTile = memo(function FittingTile({
   item,
@@ -472,7 +479,7 @@ const styles = StyleSheet.create({
   dock: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dockName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30 },
   dockNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
-  tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 10 },
+  tools: { flexDirection: 'row', gap: 8, paddingHorizontal: SHORT ? 0 : 14, paddingTop: SHORT ? 0 : 10 },
   slots: { paddingHorizontal: 10, paddingVertical: 8 },
   grid: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 20 },
   empty: { color: '#DCE6FF', fontFamily: DISPLAY_FONT, fontSize: 18, textAlign: 'center', paddingTop: 30 },

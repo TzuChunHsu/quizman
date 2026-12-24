@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isRoomCode,
+  keyName,
   normalizeRoomCode,
   playerSteps,
   roomSettingsRequest,
@@ -72,5 +73,17 @@ describe('極限攻防 rooms and 回到房間', () => {
         questionCount: 10,
       },
     );
+  });
+});
+
+describe('names in the topic grid', () => {
+  it('keeps a short name on one line and breaks a long one in the middle', () => {
+    expect(keyName('海鮮', 100)).toEqual({ text: '海鮮', size: 16 });
+    expect(keyName('漫威電影角色', 100)).toEqual({ text: '漫威電影角色', size: 16 });
+    expect(keyName('我的英雄學院角色', 100)).toEqual({ text: '我的英雄\n學院角色', size: 14 });
+    expect(keyName('遊樂園與主題樂園', 100).text).toBe('遊樂園與\n主題樂園');
+  });
+  it('never breaks inside a Latin word', () => {
+    expect(keyName('Minecraft 生物', 80).text).toBe('Minecraft\n生物');
   });
 });

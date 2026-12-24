@@ -94,6 +94,6 @@ export function badgeCount(id: string): string | null {
   return n >= 10_000 ? `${n / 10_000}萬` : n >= 1000 ? `${n / 1000}千` : String(n);
 }
 
-/** What makes a badge look the way it does; equal keys would be equal pictures. */
+/** What makes a badge look the way it does; equal keys would be equal pictures (achievement-badges.test.ts in shared). */
 export const badgeLook = (a: { id: string; category: string; rarity: string }) =>
   `${emblemOf(a)}|${a.rarity}|${badgeCount(a.id) ?? ''}`;

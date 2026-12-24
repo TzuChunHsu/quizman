@@ -1731,18 +1731,6 @@
       "origin": "round3"
     },
     {
-      "path": "round3/arena-queue-alert.sprite.webp",
-      "sha256": "76b6ac58877d2e05ef4fcd8d81d195437d1a5707059cc80a352eef3428e59a6c",
-      "bytes": 41138,
-      "origin": "round3"
-    },
-    {
-      "path": "round3/arena-queue-alert.still.webp",
-      "sha256": "acadea52fe25cc7ac7a53a45fd844efac6e44a10a89e8d5731273f2d470ed90b",
-      "bytes": 6216,
-      "origin": "round3"
-    },
-    {
       "path": "round3/topic-corgi-run.sprite.webp",
       "sha256": "8741b5cf0a15193f72f19f0cbe7a08f7c3291eff77a13dd540460c9fe20edc57",
       "bytes": 20462,

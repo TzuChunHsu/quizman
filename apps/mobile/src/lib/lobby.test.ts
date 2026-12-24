@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seasonRemaining, loginWindow, resolveScheme } from './lobby.logic';
+import { seasonRemaining, loginWindow } from './lobby.logic';
 import { parseExperience, shouldShowSupplyPopup } from './experience';
 
 describe('P0 lobby', () => {
@@ -12,12 +12,6 @@ describe('P0 lobby', () => {
     expect(at(1)).toBe('剩 1 分鐘');
     expect(at(3600000)).toBe('剩 1 小時');
     expect(at(86400001)).toBe('剩 2 天');
-  });
-  it('resolves appearance on launch, system change and manual override', () => {
-    expect(resolveScheme(undefined, null)).toBe('light');
-    expect(resolveScheme('system', 'dark')).toBe('dark');
-    expect(resolveScheme('dark', 'light')).toBe('dark');
-    expect(resolveScheme('light', 'dark')).toBe('light');
   });
   it('consumes just one opportunity per authenticated launch', () => {
     const gate = loginWindow();

@@ -432,7 +432,10 @@ export function ScoreStrip({
   outfits?: Outfits;
 }) {
   const styles = useStyles();
-  const { width } = useWindowDimensions();
+  // a match fills the screen; a preview on a sheet is narrower
+  const screen = useWindowDimensions().width;
+  const [box, setBox] = useState<number | null>(null);
+  const width = box ?? screen;
   const first = players.find((p) => p.userId === meId) ?? players[0];
   const second = players.find((p) => p !== first);
   const gainMine = gains?.mine ?? 0;
@@ -443,7 +446,7 @@ export function ScoreStrip({
   if (players.length === 2 && first && second) {
     const gap = first.total - second.total;
     const rivalOutfit = outfits?.get(second.userId);
-    const fit = arenaFit(arena);
+    const fit = arenaFit(arena, width);
     // the line leans: it stands right of the middle beside the names
     const lean = seamShift((arena - fit.header) / 2);
     const clear = seamGap(fit.header, width) / 2;
@@ -472,8 +475,15 @@ export function ScoreStrip({
                   ? '被拉走了！'
                   : '兩邊都落空！';
     return (
-      <View testID="duel-stage" style={{ zIndex: 3 }}>
-        <ArenaFloor height={arena} mine={outfit} rival={rivalOutfit} />
+      <View
+        testID="duel-stage"
+        style={{ zIndex: 3 }}
+        onLayout={(e) => {
+          const seen = Math.round(e.nativeEvent.layout.width);
+          if (seen > 0 && Math.abs(seen - width) > 1) setBox(seen);
+        }}
+      >
+        <ArenaFloor width={width} height={arena} mine={outfit} rival={rivalOutfit} />
         <View style={{ height: fit.header, flexDirection: 'row' }}>
           <View style={{ width: width / 2 + lean - clear, paddingLeft: 7 }}>
             <DuelSide

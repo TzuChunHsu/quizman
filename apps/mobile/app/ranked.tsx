@@ -47,6 +47,7 @@ export default function Ranked() {
   const setTicket = useMatchTicket((s) => s.set);
   const params = useLocalSearchParams<{ mode?: string; start?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
+  const caption = `排位競技　${labels[mode]}`;
   const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
   const [autoResolved, setAutoResolved] = useState(false);
   const autoConsumed = useRef(false);
@@ -76,7 +77,7 @@ export default function Ranked() {
     sock.current?.close();
     sock.current = null;
     cue('match_found');
-    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket, matchedAt: Date.now() });
+    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket, queue: { mode, caption } });
     router.replace(`/match/${roomId}`);
   };
 
@@ -203,7 +204,7 @@ export default function Ranked() {
     return (
       <QueueStage
         me={{ userId: me?.userId ?? '', nickname: me?.nickname ?? '你', outfit: outfit.data }}
-        caption={`排位競技　${labels[mode]}`}
+        caption={caption}
         mode={mode}
         title={searching ? '尋找對手中' : '準備進入配對'}
         note={err ?? (searching ? info : null)}

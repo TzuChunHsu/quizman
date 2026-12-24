@@ -1,4 +1,3 @@
-import { stageChrome as ink } from './lib/stage-chrome';
 import { PALETTE, type Palette } from './lib/theme.logic';
 
 const palette: Palette = PALETTE;

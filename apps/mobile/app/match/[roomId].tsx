@@ -40,6 +40,8 @@ import {
   type MatchSticker,
 } from '../../src/components/match';
 import { duelTurn, speedZones, topSpeedBonus, type RevealedPlayer } from '../../src/lib/gameplay-feedback.logic';
+import { TodayChest } from '../../src/components/today-chest';
+import { pickLine } from '../../src/lib/feedback-copy.logic';
 import { useDisplay } from '../../src/state/display';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
@@ -96,8 +98,7 @@ import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
-import { MatchIntro, ResultBanner } from '../../src/components/battle-stage';
-import { MotionSprite } from '../../src/components/MotionSprite';
+import { MatchIntro, QueueStage, ResultBanner } from '../../src/components/battle-stage';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { lockBeat } from '../../src/lib/arena-motion.logic';
@@ -269,6 +270,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     lastThree: false,
     ownBeat: -1,
   });
+  const deck = useDisplay((s) => s.display.copy);
   const feverThreshold = useDisplay((s) => s.display.presentation.feverTiers[0]);
   const friendsOn = useDisplay((s) => s.display.friendsEnabled);
   const { height: viewportHeight } = useWindowDimensions();
@@ -713,6 +715,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
     battleMusic(fighting && !cs ? (finalStretch ? 'final' : 'fight') : null);
   }, [cs, fighting, finalStretch]);
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
+  // the room reports a finished 逛三園 to the API by itself, a moment after the players see the result
+  const survivalDone = csEnd?.status === 'COMPLETED';
+  useEffect(() => {
+    if (!survivalDone) return;
+    const timer = setTimeout(() => void qc.invalidateQueries({ queryKey: ['missions'] }), 1500);
+    return () => clearTimeout(timer);
+  }, [survivalDone, qc]);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     const uid = me?.userId;
@@ -741,6 +750,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
       const move = paid?.rating && rankMove(paid.rating.before, paid.rating.after);
       if (move === 'TIER_UP' || move === 'STEP_UP') cue('rank_up');
       if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
+      // the game moved the missions and today's chest
+      void qc.invalidateQueries({ queryKey: ['missions'] });
+      void qc.invalidateQueries({ queryKey: ['liveops'] });
       const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
       const chest = bonus?.chest;
       // a match over the daily limits pays nothing: the result page is enough, an empty prize window is not
@@ -961,6 +973,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
         )}
         {survivalRecord ? <Text style={styles.record}>你的新紀錄：{mine?.accepted ?? 0} 個！</Text> : null}
+        {done ? <TodayChest /> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
           {roomAgain}
@@ -1060,6 +1073,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
       >
         <LevelUpMoment user={me?.userId} />
         {outcome && end.standings.length === 2 ? <ResultBanner outcome={outcome} /> : null}
+        {outcome && end.standings.length === 2 ? (
+          <Text style={styles.quip}>{pickLine(deck, outcome, end.matchId ?? roomId)}</Text>
+        ) : null}
         {!done ? (
           <Text accessibilityRole="header" style={styles.verdict}>
             {end.status === 'NO_CONTEST' ? '這一場不列入計算' : '比賽中止了'}
@@ -1101,6 +1117,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             {receipt.bonus ? <Text style={styles.earnedText}>勳章 +{receipt.bonus.medals}</Text> : null}
           </View>
         ) : null}
+        {done ? <TodayChest /> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
           {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : roomAgain}
@@ -1265,20 +1282,29 @@ function MatchScreen({ roomId }: { roomId: string }) {
     );
   }
 
+  // a found rival who is still on the way: the queue page simply goes on until both are in, then the VS page starts
+  if (ticket.queue && !err && status !== 'closed' && (!lobby || lobby.phase === 'WAITING'))
+    return (
+      <View style={{ flex: 1 }}>
+        <QueueStage
+          me={{ userId: me?.userId ?? '', nickname: me?.nickname ?? '你', outfit: outfit.data }}
+          caption={ticket.queue.caption}
+          mode={ticket.queue.mode}
+          title="對手找到了！"
+          note="正在進場…"
+          searching
+        >
+          <Button label="離開" kind="secondary" onPress={leave} />
+        </QueueStage>
+        {connection ? <View style={styles.overNotice}>{connection}</View> : null}
+      </View>
+    );
+
   // before the room's first state arrives: the loading scene instead of an empty page
   if (!lobby && !entry && !err && status !== 'closed')
     return (
       <View style={{ flex: 1 }}>
-        <LoadingScene
-          title={ranked ? '對手找到了，正在進場…' : '正在進入房間…'}
-          onCancel={leave}
-          cancelLabel="離開"
-          art={
-            ranked && ticket.matchedAt !== undefined ? (
-              <MotionSprite kind="queue" size={88} play startAt={ticket.matchedAt} />
-            ) : undefined
-          }
-        />
+        <LoadingScene title="正在進入房間…" onCancel={leave} cancelLabel="離開" />
       </View>
     );
 
@@ -1473,6 +1499,7 @@ const useStyles = makeThemedStyles((palette) =>
     spentClock: { height: CLOCK_HEIGHT, backgroundColor: ink.deep, borderBottomWidth: 5, borderBottomColor: GOLD_LIP },
     verdict: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.display, textAlign: 'center' },
     reason: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: font.body, textAlign: 'center' },
+    quip: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: font.lead, textAlign: 'center' },
     csCategory: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
     record: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
     earned: {

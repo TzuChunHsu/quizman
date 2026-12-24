@@ -1,5 +1,4 @@
 import { CutPanel, LeanTag } from '../src/components/block';
-import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';

@@ -20,8 +20,3 @@ export function frameTrack(size: number) {
   }
   return { inRange, x, y };
 }
-
-export function spriteTime(now: number, startAt: number | undefined) {
-  const elapsed = startAt === undefined ? 0 : Math.min(SPRITE_MS, Math.max(0, now - startAt));
-  return { progress: (elapsed * SPRITE_FRAMES) / SPRITE_MS, remaining: SPRITE_MS - elapsed };
-}

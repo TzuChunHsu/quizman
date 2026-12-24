@@ -258,7 +258,13 @@ export default function AchievementsScreen() {
         value={filter === 'unlocked' ? 'unlocked' : 'locked'}
         onChange={setFilter}
       />
-      <View style={styles.tiers} accessibilityRole="radiogroup" accessibilityLabel="成就等級">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingRight: 10 }}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="成就等級"
+      >
         {[null, ...TIERS].map((t) => (
           <LeanChip
             key={t ?? '*'}
@@ -267,7 +273,7 @@ export default function AchievementsScreen() {
             onPress={() => setTier(t)}
           />
         ))}
-      </View>
+      </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 10 }}>
         {[null, ...categoryStats.map((c) => c.category)].map((c) => (
           <LeanChip
@@ -465,7 +471,6 @@ const useStyles = makeThemedStyles((palette) =>
     header: { gap: space.md, paddingTop: space.sm },
     claimBar: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     claimText: { flex: 1, color: '#FFE27A', fontSize: 20, lineHeight: 28, fontFamily: DISPLAY_FONT },
-    tiers: { flexDirection: 'row', flexWrap: 'wrap' },
     heading: { fontFamily: DISPLAY_FONT, fontSize: font.title, lineHeight: 32, color: palette.white },
     headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
     count: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: '#FFE27A' },

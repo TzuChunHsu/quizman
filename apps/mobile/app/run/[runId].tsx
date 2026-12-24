@@ -1,3 +1,4 @@
+import { TodayChest } from '../../src/components/today-chest';
 import { CutPanel } from '../../src/components/block';
 import { RunRecap } from '../../src/components/match-recap';
 import { showPrize } from '../../src/components/RewardChest';
@@ -574,12 +575,6 @@ function RunScreen({ runId }: { runId: string }) {
     );
 
   const totalClassic = settlement?.classicCoins ?? checkpointCoins;
-  const earnedCoins =
-    (settlement?.secondCoins ?? 0) +
-    (settlement?.repeatCoins ?? 0) +
-    (settlement?.firstClearCoins ?? 0) +
-    (settlement?.firstThreeStarCoins ?? 0) +
-    (run.mode === 'CLASSIC' ? totalClassic + (settlement?.duplicateCoins ?? 0) : 0);
   const ten = run.classic?.format === 'TEN';
   const total = ten ? 10 : run.classic ? run.classic.questionsPerLevel : (run.topic?.questionCount ?? 10);
   const current = ten ? run.questionIndex : run.classic ? run.classic.indexInLevel : (run.topic?.answered ?? 0);
@@ -607,9 +602,14 @@ function RunScreen({ runId }: { runId: string }) {
   if (settlement?.duplicateCoins)
     rewards.push({ label: '重複外觀補償', value: `+${settlement.duplicateCoins} ${names.coins}`, resource: 'coins' });
   if (totalClassic > 0 && run.mode === 'CLASSIC')
-    rewards.push({ label: '關卡里程碑', value: `+${totalClassic} ${names.coins}`, resource: 'coins' });
+    rewards.push({
+      // the survival game pays with chests; everything else pays for right answers
+      label: ten || checkpointCoins === 0 ? '答對獎勵' : '關卡寶箱',
+      value: `+${totalClassic} ${names.coins}`,
+      resource: 'coins',
+    });
   if (settlement?.repeatCoins)
-    rewards.push({ label: '挑戰獎勵', value: `+${settlement.repeatCoins} ${names.coins}`, resource: 'coins' });
+    rewards.push({ label: '答對獎勵', value: `+${settlement.repeatCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.secondCoins)
     rewards.push({ label: '首次二星', value: `+${settlement.secondCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.firstClearCoins)
@@ -852,13 +852,6 @@ function RunScreen({ runId }: { runId: string }) {
           {summaryVisible && readyForBadges && settlement && (
             <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} />
           )}
-          {summaryVisible && (settlement?.missionsCompleted ?? 0) > 0 && (
-            <Banner
-              kind="success"
-              text={`完成 ${settlement!.missionsCompleted} 個任務，獎勵在任務頁等你領`}
-              action={{ label: '去領取', onPress: () => router.push('/missions' as never) }}
-            />
-          )}
           {summaryVisible && (
             <Certificate
               heading={run.topic ? '主題挑戰回顧' : run.classic?.format === 'TEN' ? '經典十題' : '生存挑戰'}
@@ -898,20 +891,9 @@ function RunScreen({ runId }: { runId: string }) {
                       ]
               }
               rewards={rewards}
-              emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
             >
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
-              <RunRecap runId={runId} />
-
-              <ProgressHook
-                liveops={liveops.data}
-                profile={resultProfile}
-                starGoal={
-                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
-                }
-                coinName={names.coins}
-                creditName={names.play_credit}
-              />
+              <TodayChest />
               <ResultActionDeck>
                 {challenge && harder && (
                   <ResultAction
@@ -993,6 +975,16 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 </ResultActionRow>
               </ResultActionDeck>
+              <RunRecap runId={runId} />
+              <ProgressHook
+                liveops={liveops.data}
+                profile={resultProfile}
+                starGoal={
+                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
+                }
+                coinName={names.coins}
+                creditName={names.play_credit}
+              />
             </Certificate>
           )}
         </StageViewport>
@@ -1033,10 +1025,10 @@ function ReviveSheet({
   const styles = useStyles();
   const r = run.revive!;
   return (
-    <CutPanel cut={14} lip={5} style={styles.revive}>
+    <CutPanel gold cut={18} lip={6} style={styles.revive}>
       <CorgiArt pose="classicExhausted" size={150} style={{ alignSelf: 'center' }} />
       <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
-      <Text style={styles.reviveBody}>已經拿到的{names.coins}不會被收回。復活後這局只算個人紀錄，不進經典公開榜。</Text>
+      <Text style={styles.reviveBody}>已經拿到的{names.coins}都還在，復活後從下一題接著闖。</Text>
       {r.price ? (
         <View style={{ gap: 4 }}>
           <Button
@@ -1056,7 +1048,7 @@ function ReviveSheet({
         </View>
       ) : null}
       {/* no advert to watch right now: the option is not shown at all */}
-      {r.ad && adOption && adOption.kind !== 'off' ? (
+      {r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
         <View style={{ gap: 4 }}>
           <Button
             label={
@@ -1197,7 +1189,7 @@ const useStyles = makeThemedStyles((palette) =>
       textAlign: 'center',
       lineHeight: 24,
     },
-    revive: { alignItems: 'stretch', gap: space.md, padding: space.xl },
+    revive: { alignItems: 'stretch', gap: space.md, padding: space.xl, marginVertical: 'auto' },
     reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
     reviveBody: {
       fontFamily: DISPLAY_FONT,

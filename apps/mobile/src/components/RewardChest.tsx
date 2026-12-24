@@ -16,7 +16,7 @@ import { useSession } from '../state/session';
 import { DISPLAY_FONT } from '../theme';
 import { Icon, ResourceIcon, type ResourceKind } from './icons';
 import { AnimatedNumber, useGameplayReduceMotion } from './play-feedback';
-import { CutPanel } from './block';
+import { CutPanel, LeanTag } from './block';
 import { Button } from './ui';
 
 const CHEST = {
@@ -65,6 +65,8 @@ interface PrizeLook {
   chest?: keyof typeof RANKED_CHEST;
   /** one line under the rows, e.g. how far the next chest is */
   note?: string;
+  /** the daily chest paid its 柯基幣 this many times over */
+  times?: number;
 }
 type Prize = PrizeLook & { at: number; text: string; paid: Paid; title: string; user?: string; done?: () => void };
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
@@ -101,11 +103,13 @@ function RewardRow({
   kind,
   label,
   amount,
+  times,
   delay,
 }: {
   kind: ResourceKind | 'xp' | 'medal';
   label: string;
   amount: number;
+  times?: number;
   delay: number;
 }) {
   const reduce = useGameplayReduceMotion();
@@ -140,7 +144,12 @@ function RewardRow({
           <ResourceIcon kind={kind} size={34} />
         )}
       </View>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowLabel, times ? { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' } : null]}>{label}</Text>
+      {times ? (
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          <LeanTag text={`×${times}`} tone="red" size={20} />
+        </View>
+      ) : null}
       <Text style={styles.rowPlus}>+</Text>
       <AnimatedNumber value={amount} skip={false} style={styles.rowAmount} />
     </Animated.View>
@@ -176,6 +185,7 @@ export function RewardChest() {
     const timer = setTimeout(() => {
       setOpened(true);
       cue('gift_open');
+      if ((prize?.times ?? 1) > 1) cue('level_up');
     }, 420);
     // the chest shakes harder and harder, then bursts open
     const shake = Animated.sequence([
@@ -225,7 +235,8 @@ export function RewardChest() {
       <View style={styles.scrim}>
         <CutPanel gold={!quiet} cut={24} style={styles.panel}>
           <Text accessibilityRole="header" style={[styles.title, quiet && styles.titleQuiet]}>
-            {prize.title}
+            {/* the luck is a surprise until the lid is open */}
+            {prize.times && prize.times > 1 && !opened ? '開寶箱！' : prize.title}
           </Text>
           <ScrollView contentContainerStyle={styles.content}>
             <View style={{ height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -249,7 +260,12 @@ export function RewardChest() {
             {opened ? (
               <View style={{ alignSelf: 'stretch', gap: 7 }} accessibilityLiveRegion="polite">
                 {rows.map((r, i) => (
-                  <RewardRow key={r.kind} {...r} delay={i * 130} />
+                  <RewardRow
+                    key={r.kind}
+                    {...r}
+                    times={r.kind === 'coins' && (prize.times ?? 1) > 1 ? prize.times : undefined}
+                    delay={i * 130}
+                  />
                 ))}
               </View>
             ) : null}

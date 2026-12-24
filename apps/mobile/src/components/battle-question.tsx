@@ -16,7 +16,9 @@ import {
   PROMPT_SIDE,
   type PromptFit,
 } from '../lib/stage-fit.logic';
+import { answerCategory, reactionLine } from '../lib/feedback-copy.logic';
 import type { PublicQuestion } from '../lib/types';
+import { useDisplay } from '../state/display';
 import { DISPLAY_FONT } from '../theme';
 import { LeanTag, TONE, type Tone } from './block';
 import { CorrectBurst } from './correct-burst';
@@ -55,6 +57,11 @@ export function QuestionBoard({
   onSkip?: () => void;
 }) {
   const judged = graded === true || graded === false;
+  const deck = useDisplay((x) => x.display.copy);
+  const feverFrom = useDisplay((x) => x.display.presentation.feverTiers[1]);
+  const verdict = judged
+    ? reactionLine(deck, answerCategory(graded, streak ?? 0, feverFrom), q.questionId) || (graded ? '答對了' : '答錯了')
+    : '';
   return (
     <View style={{ height, width }}>
       {q.media ? <QuestionPicture media={q.media} height={picture} live={live} /> : null}
@@ -68,7 +75,9 @@ export function QuestionBoard({
         {/* the verdict takes the number's corner, so it never lies on the words or the picture */}
         <Pop event={judged ? `${q.questionId}:${graded}` : undefined}>
           {judged ? (
-            <LeanTag text={graded ? '答對了 ✓' : '答錯了 ✕'} tone={graded ? 'green' : 'red'} size={16} />
+            <View accessible accessibilityLabel={`${graded ? '答對了' : '答錯了'}，${verdict}`}>
+              <LeanTag text={`${graded ? '✓' : '✕'} ${verdict}`} tone={graded ? 'green' : 'red'} size={17} />
+            </View>
           ) : (
             <Text style={[s.position, q.media && s.onPicture]} allowFontScaling={false}>
               {position}

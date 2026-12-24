@@ -302,7 +302,8 @@ export function StudentId({
   outfit,
 }: {
   name: string;
-  alias: string;
+  /** a line under the name, for a player who has no account yet */
+  alias?: string;
   level: number;
   xpFraction: number;
   xpLabel: string;
@@ -345,9 +346,11 @@ export function StudentId({
           {outfit?.title?.name ? (
             <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={21} />
           ) : null}
-          <Text style={styles.aliasDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
-            {alias}
-          </Text>
+          {alias ? (
+            <Text style={styles.aliasDark} numberOfLines={1}>
+              {alias}
+            </Text>
+          ) : null}
         </View>
         {onEdit ? (
           <Pressable

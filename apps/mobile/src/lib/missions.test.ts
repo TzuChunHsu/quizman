@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardTitle,
+  leftoverTitle,
+  luckText,
+  nextMission,
   endsInText,
-  homeLine,
   missionFraction,
   missionsBadge,
   missionState,
@@ -29,15 +30,36 @@ const board = (missions: MissionView[], periodKey = 'D:2026-12-18'): BoardView =
   periodKey,
   endsAt: '2026-12-18T16:00:00.000Z',
   missions,
-  chest: { reward: { coins: 100, gems: 3 }, designatedItem: null, unlocked: false, claimed: false, claimable: false },
+  chest: {
+    reward: { coins: 100, gems: 3 },
+    designatedItem: null,
+    needs: 2,
+    luck: [],
+    unlocked: false,
+    claimed: false,
+    claimable: false,
+  },
   gemsLinkedOnly: false,
 });
 
 describe('missions view', () => {
-  it('names boards', () => {
-    expect(boardTitle(board([]), true)).toBe('今日任務');
-    expect(boardTitle(board([], 'W:2026-W51'), true)).toBe('本週任務');
-    expect(boardTitle(board([], 'W:2026-W50'), false)).toContain('上週');
+  it('names what is left of the last period, and the chances of the chest', () => {
+    expect(leftoverTitle(board([]))).toBe('昨天還沒領的');
+    expect(leftoverTitle(board([], 'W:2026-W50'))).toBe('上週還沒領的');
+    expect(
+      luckText([
+        { times: 5, pct: 5 },
+        { times: 2, pct: 25 },
+      ]),
+    ).toBe('25% 變 2 倍，5% 變 5 倍');
+    expect(luckText([])).toBe('');
+  });
+  it('points at the unfinished mission that is closest to done', () => {
+    const far = m('far', { progress: 1, target: 10 });
+    const near = m('near', { progress: 2, target: 3 });
+    const done = m('done', { progress: 3, target: 3, completed: true });
+    expect(nextMission(board([far, done, near]))?.missionId).toBe('near');
+    expect(nextMission(board([done]))).toBeUndefined();
   });
   it('says time left', () => {
     const now = Date.parse('2026-12-18T10:48:00.000Z');
@@ -55,18 +77,12 @@ describe('missions view', () => {
     const out = sortMissions([m('c', { claimed: true }), m('u'), m('k', { claimable: true })]);
     expect(out.map((x) => x.missionId)).toEqual(['k', 'u', 'c']);
   });
-  it('badge and home line', () => {
-    expect(missionsBadge({ enabled: false })).toBeNull();
-    expect(missionsBadge({ enabled: true, daily: null, weekly: null, previous: [], claimable: 12 })).toBe('9+');
-    expect(
-      homeLine({
-        enabled: true,
-        daily: board([m('a', { completed: true }), m('b')]),
-        weekly: null,
-        previous: [],
-        claimable: 0,
-      }),
-    ).toBe('今日任務 1/2');
-    expect(homeLine({ enabled: true, daily: null, weekly: null, previous: [], claimable: 2 })).toBe('2 份獎勵可以領');
+});
+
+describe('the badge', () => {
+  it('is empty without missions and stops at 9+', () => {
+    expect(missionsBadge(0)).toBeNull();
+    expect(missionsBadge(3)).toBe('3');
+    expect(missionsBadge(12)).toBe('9+');
   });
 });

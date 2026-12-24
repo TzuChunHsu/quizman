@@ -8,10 +8,10 @@
  * - Transaction Recovery Banner protects against double-charging on client timeout (pending webhook / AdMob SSV).
  */
 import { CutPanel } from './block';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { pickLoadingTrivia } from '../lib/loading-trivia';
 import { computeRealProgress, resolveLoadingTier } from '../lib/loading.logic';
-import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space } from '../theme';
 import { LoadingView } from './campus';
 import { Button } from './ui';
 
@@ -69,38 +69,6 @@ export function FullScreenLoading({
   );
 }
 
-export function GamePrepScreen({
-  modeLabel,
-  topicLabel,
-  ruleTip,
-  statusLabel = '正在準備題目…',
-  triviaSeed = 0,
-}: {
-  modeLabel: string;
-  topicLabel?: string;
-  ruleTip?: string;
-  statusLabel?: string;
-  triviaSeed?: number;
-}) {
-  const styles = useStyles();
-  const palette = usePalette();
-  return (
-    <View style={styles.centerBox} accessibilityLiveRegion="polite">
-      <Text style={styles.kicker}>{modeLabel}</Text>
-      {topicLabel ? <Text style={styles.title}>{topicLabel}</Text> : null}
-      {ruleTip ? <Text style={styles.body}>{ruleTip}</Text> : null}
-      <CutPanel cut={14} lip={5} style={styles.triviaBox}>
-        <Text style={styles.triviaLabel}>冷知識</Text>
-        <Text style={styles.triviaText}>{pickLoadingTrivia(triviaSeed)}</Text>
-      </CutPanel>
-      <View style={styles.inlineRow}>
-        <ActivityIndicator size="small" color={palette.buzzer} />
-        <Text style={styles.inlineText}>{statusLabel}</Text>
-      </View>
-    </View>
-  );
-}
-
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     centerBox: {
@@ -111,12 +79,8 @@ const useStyles = makeThemedStyles((palette) =>
       backgroundColor: palette.floor,
       borderRadius: radius.md,
     },
-    kicker: { fontSize: font.small, fontFamily: DISPLAY_FONT, color: palette.buzzer },
-    title: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
     body: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.inkSoft, textAlign: 'center' },
     hint: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.inkSoft, textAlign: 'center' },
-    inlineRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-    inlineText: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.inkSoft },
     progressTrack: {
       width: '100%',
       height: 8,
@@ -128,7 +92,6 @@ const useStyles = makeThemedStyles((palette) =>
     recoveryActions: { alignItems: 'center', gap: space.sm, marginTop: space.sm },
     btnRow: { flexDirection: 'row', gap: space.sm },
     triviaBox: { width: '100%', padding: space.md, gap: space.xs },
-    triviaLabel: { fontSize: font.caption, fontFamily: DISPLAY_FONT, color: palette.buzzer },
     triviaText: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: palette.ink },
   }),
 );

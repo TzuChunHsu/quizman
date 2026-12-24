@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { frameTrack, SPRITE_COLUMNS, SPRITE_FRAMES, SPRITE_ROWS, spriteTime } from '../lib/motion-sprite.logic';
+import { frameTrack, SPRITE_COLUMNS, SPRITE_FRAMES, SPRITE_MS, SPRITE_ROWS } from '../lib/motion-sprite.logic';
 import { useArenaMotion } from './ArenaMotion';
 
 const ART = {
@@ -12,10 +12,6 @@ const ART = {
   run: {
     sprite: require('../../assets/round3/topic-corgi-run.sprite.webp'),
     still: require('../../assets/round3/topic-corgi-run.still.webp'),
-  },
-  queue: {
-    sprite: require('../../assets/round3/arena-queue-alert.sprite.webp'),
-    still: require('../../assets/round3/arena-queue-alert.still.webp'),
   },
   coin: {
     sprite: require('../../assets/round3/arena-coin-flip.sprite.webp'),
@@ -30,7 +26,6 @@ export const MotionSprite = memo(function MotionSprite({
   loop = false,
   event,
   mirror = false,
-  startAt,
 }: {
   kind: keyof typeof ART;
   size: number;
@@ -38,14 +33,12 @@ export const MotionSprite = memo(function MotionSprite({
   loop?: boolean;
   event?: string | number;
   mirror?: boolean;
-  /** A real match assignment can cross from the loading view into the existing intro. */
-  startAt?: number;
 }) {
   const enabled = useArenaMotion();
   const active = play && enabled;
   const [loaded, setLoaded] = useState<keyof typeof ART | null>(null);
   const ready = active && loaded === kind;
-  const phase = useRef(new Animated.Value(spriteTime(Date.now(), startAt).progress)).current;
+  const phase = useRef(new Animated.Value(0)).current;
   const track = useMemo(() => frameTrack(size), [size]);
   const [x, y] = useMemo(
     () => [
@@ -59,12 +52,10 @@ export const MotionSprite = memo(function MotionSprite({
       phase.setValue(0);
       return;
     }
-    const { progress, remaining } = spriteTime(Date.now(), loop ? undefined : startAt);
-    phase.setValue(progress);
-    if (remaining <= 0) return;
+    phase.setValue(0);
     const step = Animated.timing(phase, {
       toValue: SPRITE_FRAMES,
-      duration: remaining,
+      duration: SPRITE_MS,
       easing: Easing.linear,
       useNativeDriver: Platform.OS !== 'web',
       isInteraction: false,
@@ -72,7 +63,7 @@ export const MotionSprite = memo(function MotionSprite({
     const playback = loop ? Animated.loop(step) : step;
     playback.start();
     return () => playback.stop();
-  }, [event, kind, loop, phase, ready, startAt]);
+  }, [event, kind, loop, phase, ready]);
 
   return (
     <View

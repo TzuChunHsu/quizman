@@ -25,28 +25,6 @@ export function sceneUri(
   return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? null;
 }
 
-export interface SafeArea {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
-const clamp01 = (n: unknown, d: number) =>
-  typeof n === 'number' && Number.isFinite(n) ? Math.min(0.45, Math.max(0, n)) : d;
-
-/** Insets (as fractions of the picture) where text may sit; bad values fall back to the registry defaults. */
-export function safeAreaOf(type: 'profile_background' | 'battle_background', art?: CosmeticArt): SafeArea {
-  const d = COSMETIC_RENDER_DEFAULTS[type].safeArea as SafeArea;
-  const s = (renderOf(type, art).safeArea ?? {}) as Partial<SafeArea>;
-  return {
-    top: clamp01(s.top, d.top),
-    bottom: clamp01(s.bottom, d.bottom),
-    left: clamp01(s.left, d.left),
-    right: clamp01(s.right, d.right),
-  };
-}
-
 export interface SpriteSpec {
   sheet: string;
   still: string;
@@ -92,17 +70,6 @@ export function spriteOf(
     fps: int(a.fps, 1, 60, d.fps as number),
     durationMs: int(a.durationMs, 100, 3000, d.durationMs as number),
   };
-}
-
-/** Where frame `n` sits in the sheet, as an offset in multiples of the frame size. */
-export function frameOffset(n: number, columns: number): { col: number; row: number } {
-  const i = Math.max(0, Math.floor(n));
-  return { col: i % columns, row: Math.floor(i / columns) };
-}
-
-/** Frame to show `elapsedMs` after the start; `frames` means finished. */
-export function frameAt(elapsedMs: number, spec: Pick<SpriteSpec, 'frames' | 'fps'>): number {
-  return Math.min(spec.frames, Math.max(0, Math.floor((elapsedMs * spec.fps) / 1000)));
 }
 
 /** Sticker pictures of the equipped pack by emote id: `{ clap: uri }`. Ids the pack does not list are left out. */

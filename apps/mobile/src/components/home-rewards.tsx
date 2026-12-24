@@ -1,9 +1,11 @@
 /** What waits for the player: one strip on the home page, and the rewards themselves on the missions page. */
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLiveOps } from '../lib/liveops';
 import type { LiveOps } from '../lib/liveops.logic';
+import { missionsQuery } from '../lib/missions-query';
 import { tapFeedback } from '../lib/tap';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT } from '../theme';
@@ -58,10 +60,15 @@ function useWaiting(liveops: LiveOps | undefined) {
   return { levels, season, supply, club, count: [levels, season, supply, club].filter(Boolean).length };
 }
 
+/** Every reward that waits on the missions page: the missions and chests and what stands above them. One number everywhere. */
+export function useRewardCount(liveops: LiveOps | undefined): number {
+  const missions = useQuery({ ...missionsQuery, enabled: false }).data;
+  return useWaiting(liveops).count + (missions?.enabled ? missions.claimable : 0);
+}
+
 /** On the home page: how many rewards wait, which leads to them; with none, whatever the page has to say instead. */
-export function HomeRewards({ liveops, children }: { liveops: LiveOps | undefined; children?: ReactNode }) {
+export function HomeRewards({ count, children }: { count: number; children?: ReactNode }) {
   const router = useRouter();
-  const { count } = useWaiting(liveops);
   if (!count) return children;
   return <Strip tone="green" text={`有 ${count} 份獎勵等你領`} onPress={() => router.push('/missions')} />;
 }

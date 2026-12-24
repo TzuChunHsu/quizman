@@ -66,16 +66,15 @@ export default function ShopScreen() {
     ] as const
   ).filter(({ which, pending }) => {
     if (pending) return true; // Preserve recovery even when the placement is now disabled.
-    return (
-      adButton(
-        placement(liveops.data, which),
-        { coins: names.coins, gems: names.gems, credits: names.play_credit },
-        {
-          canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit(which)),
-          now: Date.now(),
-        },
-      ).kind !== 'off'
+    const { kind } = adButton(
+      placement(liveops.data, which),
+      { coins: names.coins, gems: names.gems, credits: names.play_credit },
+      {
+        canPlay: canPlayAd(liveops.data?.ads.provider ?? 'none', __DEV__, rewardUnit(which)),
+        now: Date.now(),
+      },
     );
+    return kind === 'ad' || kind === 'ticket';
   });
   const me = useSession((s) => s.me);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);

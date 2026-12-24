@@ -76,7 +76,7 @@ export default function Profile() {
       <StudentId
         name={me.nickname}
         outfit={outfit.data}
-        alias={me.isGuest ? '訪客（尚未綁定）' : me.publicAlias}
+        alias={me.isGuest ? '訪客（尚未綁定）' : undefined}
         level={me.xp.level}
         xpFraction={xpFraction(me.xp.intoLevel, me.xp.toNext)}
         xpLabel={xpLabel}

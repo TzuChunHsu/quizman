@@ -120,7 +120,10 @@ Shares of the height between the safe areas (`arenaHeight`, `arenaFit`, `battleL
 
 Two whole plates (`versus-review.tsx`): the winner on top and larger, the loser under it, each with the total at the right
 end. The winner's own victory animation plays in their place first, then the winner steps in. The table below says whose
-column is whose. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
+column is whose. Under the ribbon stands one line from the CMS copy deck. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
+
+A solo result runs in this order: what was won, today's chest (`today-chest.tsx`: how far it is, or that it can be opened),
+the key for the next game, the recap, the longer goals. The thing to do next is always on the first page.
 
 ## Leaderboard
 
@@ -142,6 +145,9 @@ No icon is drawn in code. An icon is one of the Owner's pictures or a character 
 ## Motion, touch and sound
 
 - One staged moment per page: the VS page, the reveal, the result, a level-up. Everything else only answers a touch.
+- A reveal says something back: a short line from the CMS copy deck, 「✓ 太神啦」 or 「✕ 差一點點」, never the same twice in a
+  row.
+- The free daily chest keeps its luck to itself until the lid is open, then the ×2 or ×5 stands beside the 柯基幣.
 - Animations sit on top of server state; they never delay a clock or a score. Reduced motion shows the last frame.
 - Clocks are their own components, so a page is not drawn again ten times a second. Long lists are virtualized.
 

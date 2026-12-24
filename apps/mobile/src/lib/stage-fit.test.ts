@@ -78,6 +78,14 @@ describe('a battle page that never scrolls', () => {
       expect((u - 42 - 34 - height) / u).toBeGreaterThan(0.64);
     }
   });
+  it('shrinks what stands beside the line when a preview is narrower than a phone', () => {
+    const phone = arenaFit(180);
+    expect(arenaFit(180, 360)).toEqual(phone);
+    const sheet = arenaFit(180, 290);
+    // half the preview without the line and the edge still holds the face and a three-digit score
+    expect(sheet.face + sheet.score * 1.8).toBeLessThan(290 / 2 - 36);
+    expect(sheet.height).toBe(phone.height);
+  });
   it('never cuts a name: smaller letters first, then two lines', () => {
     expect(fitName('柯基隊長', 120, 25)).toMatchObject({ numberOfLines: 1, font: { fontSize: 25 } });
     expect(fitName('台北知識王', 100, 25)).toMatchObject({ numberOfLines: 1, font: { fontSize: 19 } });

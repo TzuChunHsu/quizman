@@ -122,7 +122,11 @@ export function PlayerRecord() {
               </View>
               <View style={styles.tiles}>
                 <ScoreCell value={count(all.correct)} label="答對題數" />
-                <ScoreCell value={pctText(all.accuracyPct)} label="正確率" accuracy={all.accuracyPct} />
+                <ScoreCell
+                  value={pctText(all.accuracyPct === null ? null : Math.round(all.accuracyPct))}
+                  label="正確率"
+                  accuracy={all.accuracyPct}
+                />
                 <ScoreCell value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" />
               </View>
             </>

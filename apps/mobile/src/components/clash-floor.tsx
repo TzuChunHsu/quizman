@@ -37,8 +37,18 @@ const UNDER = 24;
  * The ground of a 1v1 match: each half is that player's own name plate, tinted in their colour down to the floor the
  * animals stand on. A player without a plate has the plain floor. It fills its box; the line crosses the middle of it.
  */
-export function ArenaFloor({ height, mine, rival }: { height: number; mine?: EquipmentArt; rival?: EquipmentArt }) {
-  const { width } = useWindowDimensions();
+export function ArenaFloor({
+  width,
+  height,
+  mine,
+  rival,
+}: {
+  /** of its box: the screen in a match, less in a preview on a sheet */
+  width: number;
+  height: number;
+  mine?: EquipmentArt;
+  rival?: EquipmentArt;
+}) {
   const half = width / 2;
   const side = (outfit: EquipmentArt | undefined, team: keyof typeof TEAM) => {
     if (!hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId)) return null;

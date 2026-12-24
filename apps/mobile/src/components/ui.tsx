@@ -57,6 +57,7 @@ export function Screen({
   bleed = false,
   backdrop,
   onClose,
+  title,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -69,15 +70,18 @@ export function Screen({
   backdrop?: ReactNode;
   /** full-screen game pages have no header, only a floating ✕ over their own art */
   onClose?: () => void;
+  /** a page that scrolls keeps its name and the ✕ on a bar of their own, or they would lie on what passes under them */
+  title?: string;
 }) {
   const styles = useStyles();
   const pad = bleed ? null : padded ? styles.content : styles.contentFlush;
   const tabsOwnBottom = useAppTabsOwnBottomInset();
   const top = useSafeAreaInsets().top;
-  const own: Edge[] = onClose && !edges.includes('top') ? ['top', ...edges] : edges;
+  const own: Edge[] = onClose && !title && !edges.includes('top') ? ['top', ...edges] : edges;
   return (
     <Floor stage={!backdrop}>
       {backdrop}
+      {title ? <PageHeader title={title} onClose={onClose} /> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
         <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? own.filter((edge) => edge !== 'bottom') : own}>
           {scroll ? (
@@ -94,7 +98,7 @@ export function Screen({
           {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
         </SafeAreaView>
       </KeyboardAvoidingView>
-      {onClose ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
+      {onClose && !title ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
     </Floor>
   );
 }

@@ -259,12 +259,15 @@ export interface ArenaFit {
 const between = (n: number, low: number, high: number) => Math.round(Math.max(low, Math.min(high, n)));
 
 /** Splits a given height between who plays and the tug of war. */
-export function arenaFit(height: number): ArenaFit {
-  const face = between(height * 0.38, 44, 70);
-  const name = between(height * 0.118, 15, 21);
-  const score = between(height * 0.17, 21, 31);
+export function arenaFit(height: number, width = 390): ArenaFit {
+  // narrower than a phone (a preview on a sheet): everything beside the slanted line shrinks, so nothing touches it
+  const k = width < 350 ? width / 370 : 1;
+  const face = Math.round(between(height * 0.38, 44, 70) * k);
+  const name = Math.round(between(height * 0.118, 15, 21) * k);
+  const score = Math.round(between(height * 0.17, 21, 31) * k);
   // the name, the title under it and the score stand beside the face
-  const header = Math.max(face + 8, Math.round(name * 1.25 + 18 + score * 1.12) + 5);
+  const air = between((height - 150) * 0.2, 0, 8);
+  const header = Math.max(face + 8, Math.round(name * 1.25 + 18 + score * 1.12) + 5 + air);
   return { height, header, face, name, score, tug: height - header };
 }
 

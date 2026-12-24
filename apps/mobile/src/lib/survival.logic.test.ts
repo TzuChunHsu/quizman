@@ -11,7 +11,6 @@ import {
   pickerCategories,
   parseCsView,
   parseStandings,
-  secondsLeft,
   survivalRoomRequest,
   survivalLobbyLines,
   survivalSeatSteps,
@@ -74,15 +73,6 @@ describe('category survival stage', () => {
   it('drops malformed server views', () => {
     expect(parseCsView({ phase: 'TURN' })).toBeNull();
     expect(parseCsView(view())?.categoryId).toBe('fruits');
-  });
-
-  it('reads turn ownership and the countdown from the server state', () => {
-    expect(isMyTurn(view(), 'c')).toBe(true);
-    expect(isMyTurn(view(), 'a')).toBe(false);
-    expect(isMyTurn(view({ phase: 'CATEGORY_REVEAL' }), 'c')).toBe(false);
-    expect(secondsLeft(view(), 4_100)).toBe(6);
-    expect(secondsLeft(view(), 20_000)).toBe(0);
-    expect(secondsLeft(view({ phase: 'SETTLED', turnDeadline: null }), 0)).toBeNull();
   });
 
   it('lines up who answers and the two after them, without the ones who are out', () => {
@@ -204,5 +194,13 @@ describe('the host corgi', () => {
     expect(hostSize(260, 81)).toBe(167);
     expect(hostSize(260, 400)).toBe(84);
     expect(hostSize(150, 0)).toBe(0);
+  });
+});
+
+describe('whose turn', () => {
+  it('comes from the server state', () => {
+    expect(isMyTurn(view(), 'c')).toBe(true);
+    expect(isMyTurn(view(), 'a')).toBe(false);
+    expect(isMyTurn(view({ phase: 'CATEGORY_REVEAL' }), 'c')).toBe(false);
   });
 });

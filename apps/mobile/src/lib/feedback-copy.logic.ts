@@ -80,6 +80,19 @@ export function pickLine(deck: FeedbackDeck, category: FeedbackCategory, salt: s
 }
 
 /**
+ * What the page says about one judged answer. The line belongs to the question (`salt`), so it stays the same while the
+ * page is drawn again, and it is never the line of the question before.
+ */
+let last: { salt: string; line: string; before?: string } | undefined;
+export function reactionLine(deck: FeedbackDeck, category: FeedbackCategory, salt: string): string {
+  if (last?.salt === salt) return pickLine(deck, category, salt, last.before);
+  const before = last?.line;
+  const line = pickLine(deck, category, salt, before);
+  last = { salt, line, before };
+  return line;
+}
+
+/**
  * Which category an answer reveal belongs to: Fever beats a streak, a streak beats a plain correct answer. The
  * thresholds are the presentation tiers from config, never a scoring rule.
  */

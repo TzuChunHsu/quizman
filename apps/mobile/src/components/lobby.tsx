@@ -68,7 +68,7 @@ const s = StyleSheet.create({
   band: { width: '100%', aspectRatio: 390 / 268 },
   corgi: { position: 'absolute', right: '-1%', top: '-13%', width: '72.5%', aspectRatio: 1 },
   mark: { position: 'absolute', left: '4.6%', top: '17%', width: '39%' },
-  start: { position: 'absolute', left: '5.5%', bottom: '-1%', width: '62%' },
+  start: { position: 'absolute', left: '5.5%', bottom: '-1%', minWidth: '62%' },
   cost: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 21 },
   // the picture is wider than its place in the row, because it leans over its neighbours
   poster: { flex: 1, aspectRatio: 104 / 185 },

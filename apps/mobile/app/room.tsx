@@ -2,12 +2,12 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
-import { CutPanel, RuleLines } from '../src/components/block';
+import { CutPanel, LEAN, RuleLines } from '../src/components/block';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
-import { Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
@@ -15,6 +15,7 @@ import { activeRunOf, api, errorText } from '../src/lib/api';
 import { type TopicCatalog } from '../src/lib/topics.logic';
 import {
   isRoomCode,
+  keyName,
   normalizeRoomCode,
   playerSteps,
   roomTopics,
@@ -34,6 +35,7 @@ import {
   validationModeHint,
   validationModeLabel,
 } from '../src/lib/survival.logic';
+import { tapFeedback } from '../src/lib/tap';
 import type { AnswerMode } from '../src/lib/types';
 import { quizDuelRuleLines } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
@@ -190,12 +192,13 @@ export default function Room() {
 
   if (!enabled)
     return (
-      <Screen onClose={() => router.dismissTo('/battle')}>
+      <Screen title="好友房" onClose={() => router.dismissTo('/battle')}>
         <Banner kind="info" text="好友房暫停開放，請稍後再試。" />
       </Screen>
     );
   return (
     <Screen
+      title="好友房"
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
         <Button
@@ -338,10 +341,9 @@ export default function Room() {
                   ) : null}
                 </View>
               ) : null}
-              <View style={styles.chips}>
-                <Chip label="隨機" selected={categoryId === 'random'} onPress={() => setCategoryId('random')} />
-                {csShown.map((c) => (
-                  <Chip
+              <View style={styles.topicGrid}>
+                {[{ id: 'random', nameZhTW: '隨機' }, ...csShown].map((c) => (
+                  <GridKey
                     key={c.id}
                     label={c.nameZhTW}
                     selected={categoryId === c.id}
@@ -456,17 +458,15 @@ export default function Room() {
                       : `找不到「${topicQuery.trim()}」，換個字試試。`
                     : '目前沒有支援這種作答方式的主題，請切換模式。'}
               </Body>
-              <View style={styles.chips}>
-                {found.map((t) => {
-                  return (
-                    <Chip
-                      key={t.topicId}
-                      label={t.name}
-                      selected={false}
-                      onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
-                    />
-                  );
-                })}
+              <View style={styles.topicGrid}>
+                {found.map((t) => (
+                  <GridKey
+                    key={t.topicId}
+                    label={t.name}
+                    hint="加入這個主題"
+                    onPress={() => setTopicIds(topicIds.length >= MAX_TOPICS ? topicIds : [...topicIds, t.topicId])}
+                  />
+                ))}
               </View>
             </>
           )}
@@ -479,6 +479,43 @@ export default function Room() {
 
 export async function shareInvite(code: string, url: string) {
   await Share.share({ message: `來 考考你一起比賽！房號 ${code}\n${url}` });
+}
+
+/** One topic or category in the three-column grid. */
+function GridKey({
+  label,
+  hint,
+  selected,
+  onPress,
+}: {
+  label: string;
+  hint?: string;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const name = keyName(label, (width - 2 * space.lg - 8) * 0.314 - 10);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ selected: !!selected }}
+      onPressIn={tapFeedback}
+      onPress={onPress}
+      style={({ pressed }) => [styles.topicKey, pressed && { opacity: 0.7 }]}
+    >
+      <View style={[StyleSheet.absoluteFill, LEAN, styles.topicFace, selected && styles.topicFaceOn]} />
+      <Text
+        allowFontScaling={false}
+        numberOfLines={2}
+        style={[styles.topicText, { fontSize: name.size, lineHeight: name.size + 5 }, selected && styles.topicTextOn]}
+      >
+        {name.text}
+      </Text>
+    </Pressable>
+  );
 }
 
 const useStyles = makeThemedStyles((palette) =>
@@ -518,12 +555,19 @@ const useStyles = makeThemedStyles((palette) =>
     codeFilled: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 5 },
     panel: { padding: space.md, gap: space.md },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+    topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, paddingHorizontal: 4 },
+    topicKey: { width: '31.4%', minHeight: 46, justifyContent: 'center', paddingHorizontal: 5, paddingBottom: 3 },
+    topicFace: { borderRadius: 7, backgroundColor: '#1B3CA8', borderBottomWidth: 4, borderBottomColor: '#0B1B5E' },
+    topicFaceOn: { backgroundColor: '#FFC636', borderBottomColor: '#A85B00' },
+    topicText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, textAlign: 'center' },
+    topicTextOn: { color: '#4A2300' },
     search: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     searchInput: {
       fontFamily: DISPLAY_FONT,
       borderBottomWidth: 4,
       borderBottomColor: '#4A78EC',
       flex: 1,
+      minWidth: 0,
       minHeight: 48,
       borderRadius: 8,
       backgroundColor: '#0B1B5E',

@@ -33,7 +33,7 @@ export function Certificate({
   stars,
   stats,
   rewards,
-  emptyRewards = '這局沒有新的獎勵入帳',
+  emptyRewards = '這場一題都沒中，看看復盤，下一場扳回來',
   note,
   children,
   outcome = 'neutral',

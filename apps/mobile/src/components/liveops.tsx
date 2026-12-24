@@ -96,6 +96,7 @@ export function AdRewardButton({
       void pending.refetch();
     }
   };
+  if (!pending.data && b.kind === 'none') return null;
   return (
     <View style={{ gap: 4 }}>
       <Button
@@ -134,7 +135,6 @@ export function SupplyCard({
     <View style={{ width: '100%' }}>
       <Button
         label="領取今日補給"
-        kind="secondary"
         busy={busy}
         onPress={() => {
           if (busy) return;

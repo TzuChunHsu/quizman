@@ -80,7 +80,7 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
     title: '隱私與流量',
     toggles: [
       { key: 'leaderboardAlias', label: '排行榜使用匿名代號', effect: '排行榜顯示你的代號，不顯示暱稱' },
-      { key: 'lowDataMode', label: '省流量模式', effect: '不在背景每 30 秒更新資料，已載入的資料 2 分鐘內不重新下載' },
+      { key: 'lowDataMode', label: '省流量模式', effect: '不在背景更新資料，已載入的資料 2 分鐘內不重新下載' },
       {
         key: 'prefetchArt',
         label: '在行動網路下預先載入',

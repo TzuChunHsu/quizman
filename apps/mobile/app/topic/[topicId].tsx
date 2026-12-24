@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CostLine, Sheet } from '../../src/components/game';
 import { GradeMark, ResourceIcon, StarMark } from '../../src/components/icons';
-import { CoverArt, TOPIC_STAGE as stage, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
+import { CoverArt, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
 import { Banner, Body, Button, Display, Screen } from '../../src/components/ui';
 import { activeRunOf, errorText, newKey } from '../../src/lib/api';
 import { publicTopicDescription } from '../../src/lib/topic-display';

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   cueChannels,
   eventText,
-  isFever,
   FALLBACK_DISPLAY,
   FALLBACK_QUIZ_DUEL,
   mergeQuizDuel,
@@ -12,7 +11,6 @@ import {
   mergeDisplayConfig,
   queueOpenNow,
   resourceErrorText,
-  resourceLabel,
 } from './remote-config.logic';
 import { shouldShowEmote } from './emote.logic';
 import { clampTextScale, scaleFont } from './text-scale.logic';
@@ -30,19 +28,6 @@ describe('display config (resources.displayNames / ui / presentation)', () => {
     const d = mergeDisplayConfig(undefined);
     expect(d.resources.displayNames).toEqual({ play_credit: '靈感', coins: '柯基幣', gems: '汪鑽' });
     expect(JSON.stringify(d)).not.toMatch(/入場券|金幣|鑽石|寶箱|愛的小手|好寶寶貼紙|滿分考卷/);
-  });
-  it('applies server values (config effect) and ignores malformed ones', () => {
-    const d = mergeDisplayConfig({
-      resources: { displayNames: { play_credit: '小手手', coins: '', gems: 42 }, iconIds: { coins: 'unknown-id' } },
-      ui: { answerModeLabels: { TEXT_ENTRY: '打字' }, stickerGridPerRow: 8 },
-      presentation: { feverTiers: [4, 6] },
-    });
-    expect(d.resources.displayNames).toEqual({ play_credit: '小手手', coins: '柯基幣', gems: '汪鑽' });
-    expect(resourceLabel(d, 'coins')).toBe('🪙 柯基幣'); // unknown icon id → default glyph
-    expect(d.ui.answerModeLabels.TEXT_ENTRY).toBe('打字');
-    expect(d.presentation.feverTiers).toEqual([4, 6]);
-    expect(resourceErrorText(d, 'INSUFFICIENT_PLAY_CREDIT')).toContain('小手手');
-    expect(resourceErrorText(d, 'SOMETHING_ELSE')).toBeNull();
   });
   it('checkpoint banner shows the deterministic breakdown and the capped amount', () => {
     const e = {
@@ -79,17 +64,6 @@ describe('text size', () => {
     expect(clampTextScale(0.1)).toBe(0.8);
     expect(scaleFont(16, 1.3)).toBe(21);
     expect(scaleFont(16, Number.NaN)).toBe(16);
-  });
-});
-
-describe('presentation config', () => {
-  it('fever threshold and audio/haptic defaults follow config; player choice wins', () => {
-    const d = mergeDisplayConfig({ presentation: { feverTiers: [4, 6], audioDefault: false, hapticsDefault: false } });
-    expect(isFever(d, 3)).toBe(false);
-    expect(isFever(d, 4)).toBe(true);
-    expect(cueChannels({}, d, 'correct')).toEqual({ sound: false, haptic: false });
-    expect(cueChannels({ sfx: true, haptics: true }, d, 'correct')).toEqual({ sound: true, haptic: true });
-    expect(cueChannels({ sfx: true, lockSfx: false }, d, 'lock').sound).toBe(false);
   });
 });
 
@@ -240,5 +214,24 @@ describe('極限攻防 display (flags.quizDuel)', () => {
     expect(ranked[1]).toContain('第三局隨機抽主題');
     // friend rooms keep the host's topics: no pick line there
     expect(quizDuelRuleLines(q).some((l) => l.includes('選一個主題'))).toBe(false);
+  });
+});
+
+describe('server values', () => {
+  it('apply, and malformed ones are ignored', () => {
+    const d = mergeDisplayConfig({
+      resources: { displayNames: { play_credit: '小手手', coins: '', gems: 42 } },
+      ui: { answerModeLabels: { TEXT_ENTRY: '打字' } },
+    });
+    expect(d.resources.displayNames).toEqual({ play_credit: '小手手', coins: '柯基幣', gems: '汪鑽' });
+    expect(d.ui.answerModeLabels.TEXT_ENTRY).toBe('打字');
+    expect(resourceErrorText(d, 'INSUFFICIENT_PLAY_CREDIT')).toContain('小手手');
+    expect(resourceErrorText(d, 'SOMETHING_ELSE')).toBeNull();
+  });
+  it('set the sound and haptic defaults; the player choice wins', () => {
+    const d = mergeDisplayConfig({ presentation: { audioDefault: false, hapticsDefault: false } });
+    expect(cueChannels({}, d, 'correct')).toEqual({ sound: false, haptic: false });
+    expect(cueChannels({ sfx: true, haptics: true }, d, 'correct')).toEqual({ sound: true, haptic: true });
+    expect(cueChannels({ sfx: true, lockSfx: false }, d, 'lock').sound).toBe(false);
   });
 });

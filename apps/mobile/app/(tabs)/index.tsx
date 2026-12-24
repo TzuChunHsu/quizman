@@ -10,7 +10,7 @@ import { ArenaTile } from '../../src/components/arena-stage';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
 import { ErrorView } from '../../src/components/campus';
 import { Dialog, HudIconButton, PlayerHud, Sheet, type HudResource } from '../../src/components/game';
-import { HomeRewards, Strip } from '../../src/components/home-rewards';
+import { HomeRewards, Strip, useRewardCount } from '../../src/components/home-rewards';
 import { LevelUpMoment } from '../../src/components/level-up';
 import { DailyChest, LowSparksSheet, SupplyPopup } from '../../src/components/liveops';
 import { LoadingScene } from '../../src/components/loading-scene';
@@ -80,6 +80,7 @@ export default function HomeScreen() {
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   const liveops = useLiveOps();
+  const rewards = useRewardCount(liveops.data);
   const [chooseRank, setChooseRank] = useState(false);
   const rankAfterLowSparks = useRef(false);
 
@@ -180,7 +181,7 @@ export default function HomeScreen() {
                 <HudIconButton
                   label="任務"
                   icon="mission"
-                  badge={missionsBadge(missions.data)}
+                  badge={missionsBadge(rewards)}
                   onPress={() => router.push('/missions')}
                 />
               ) : null}
@@ -209,10 +210,9 @@ export default function HomeScreen() {
             ))}
         </View>
         <View style={styles.foot}>
-          <HomeRewards liveops={liveops.data}>
-            {home.data?.maintenance ? (
-              <Strip tone="red" text="系統維護中，部分功能暫停；已開始的對局不受影響" />
-            ) : c && noCredits ? (
+          {home.data?.maintenance ? <Strip tone="red" text="系統維護中，部分功能暫停；已開始的對局不受影響" /> : null}
+          <HomeRewards count={rewards}>
+            {home.data?.maintenance ? null : c && noCredits ? (
               <Strip
                 text={
                   c.nextCreditAt

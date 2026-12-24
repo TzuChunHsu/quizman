@@ -20,73 +20,14 @@ import { stageChrome as broadcast } from '../lib/stage-chrome';
 import { CORGI_POSE, type CorgiPose } from '../lib/brand-art';
 
 import { useSession } from '../state/session';
-import { useFont } from '../state/text-scale';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { Icon } from './icons';
-import { CutPanel, LeanBar, LeanChip } from './block';
+import { LeanBar, LeanChip } from './block';
 import { Button, Display } from './ui';
-import { GOLD, Pop, useGameplayReduceMotion } from './play-feedback';
+import { useGameplayReduceMotion } from './play-feedback';
 import { TopicProgressRunner } from './topic-progress';
 
 const mascot = require('../../assets/brand/mascot-256.png');
-
-// ---------------------------------------------------------------- surfaces
-
-/**
- * Dark stage surface with a warm light strip. (Named Chalkboard for source compatibility.)
- */
-export function Chalkboard({
-  title,
-  subtitle,
-  right,
-  children,
-}: {
-  title?: string;
-  subtitle?: string;
-  right?: ReactNode;
-  children?: ReactNode;
-}) {
-  const palette = usePalette();
-  const s = useStyles();
-  const fSub = useFont(font.small + 1, 20);
-  return (
-    <CutPanel cut={14} lip={5} style={s.boardFrame}>
-      <View style={s.lightStrip} pointerEvents="none" />
-      <View style={s.board}>
-        {!!(title || right) && (
-          <View style={s.boardHead}>
-            {title ? (
-              <Display size={font.title + 2} color={palette.boardText} header style={{ flex: 1 }}>
-                {title}
-              </Display>
-            ) : (
-              <View />
-            )}
-            {right}
-          </View>
-        )}
-        {subtitle ? <Text style={[s.boardSub, fSub]}>{subtitle}</Text> : null}
-        {children}
-      </View>
-    </CutPanel>
-  );
-}
-
-/** Chalk-coloured text for use inside a Chalkboard. */
-export function Chalk({
-  children,
-  size = font.body,
-  yellow,
-}: {
-  children: ReactNode;
-  size?: number;
-  yellow?: boolean;
-}) {
-  const palette = usePalette();
-  const s = useStyles();
-  const f = useFont(size, Math.round(size * 1.45));
-  return <Text style={[s.chalkText, f, yellow && { color: palette.chalk }]}>{children}</Text>;
-}
 
 /** Section heading, straight on the stage. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {

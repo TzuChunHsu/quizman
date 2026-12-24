@@ -25,6 +25,10 @@ export interface BoardView {
   chest: {
     reward: RewardView;
     designatedItem: string | null;
+    /** finished missions that open it */
+    needs: number;
+    /** chances of a multiple of its 柯基幣, for the daily chest */
+    luck: { times: number; pct: number }[];
     unlocked: boolean;
     claimed: boolean;
     claimable: boolean;
@@ -39,11 +43,16 @@ export type MissionsView =
 
 export const isWeekly = (periodKey: string) => periodKey.startsWith('W:');
 
-/** "今日任務" / "本週任務", or the ended period's label for leftovers still claimable. */
-export function boardTitle(b: BoardView, current: boolean): string {
-  if (isWeekly(b.periodKey)) return current ? '本週任務' : '上週任務（還能領）';
-  return current ? '今日任務' : '昨日任務（還能領）';
-}
+/** The last period's rewards that nobody collected yet. */
+export const leftoverTitle = (b: Pick<BoardView, 'periodKey'>): string =>
+  isWeekly(b.periodKey) ? '上週還沒領的' : '昨天還沒領的';
+
+/** "25% 變 2 倍，5% 變 5 倍": the chances as the server draws them, the likely one first. */
+export const luckText = (luck: BoardView['chest']['luck']): string =>
+  [...luck]
+    .sort((a, b) => b.pct - a.pct)
+    .map((l) => `${l.pct}% 變 ${l.times} 倍`)
+    .join('，');
 
 /** Time left in words: "還有 5 小時 12 分" / "還有 2 天 3 小時" / "即將重置". */
 export function endsInText(endsAt: string, now: number): string {
@@ -91,18 +100,12 @@ export function completedCount(b: BoardView): number {
   return b.missions.filter((m) => m.completed).length;
 }
 
-/** The red dot on the home entry: rewards waiting, or nothing. */
-export function missionsBadge(v: MissionsView | undefined): string | null {
-  if (!v || !v.enabled || v.claimable <= 0) return null;
-  return v.claimable > 9 ? '9+' : String(v.claimable);
-}
+/** The unfinished mission that is closest to done. */
+export const nextMission = (b: BoardView): MissionView | undefined =>
+  b.missions.filter((m) => !m.completed).sort((a, x) => missionFraction(x) - missionFraction(a))[0];
 
-/** The home tile's line: progress of today's board, or a short call to open it. */
-export function homeLine(v: MissionsView | undefined): string {
-  if (!v || !v.enabled) return '';
-  if (v.claimable > 0) return `${v.claimable} 份獎勵可以領`;
-  if (!v.daily) return '今日任務';
-  const done = completedCount(v.daily);
-  const total = v.daily.missions.length;
-  return done >= total ? '今日任務全部完成' : `今日任務 ${done}/${total}`;
+/** The red dot on the home entry: rewards waiting, or nothing. */
+export function missionsBadge(waiting: number): string | null {
+  if (waiting <= 0) return null;
+  return waiting > 9 ? '9+' : String(waiting);
 }

@@ -41,14 +41,6 @@ type Kind = 'starter' | 'club' | 'bundle';
 const TONE: Record<Kind, Tone> = { starter: 'red', club: 'panel', bundle: 'purple' };
 const n = (v: number) => v.toLocaleString('zh-TW');
 
-export function StoreTitle() {
-  return (
-    <Text accessibilityRole="header" style={s.title}>
-      儲值與禮包
-    </Text>
-  );
-}
-
 /** The animals of a pack, side by side on the floor. */
 function Stage({ row, tone }: { row: GemPackRow; tone: Kind }) {
   const pets = (row.extras?.items ?? []).filter((i) => i.type === 'tug_pet');
@@ -314,7 +306,6 @@ export function GemPackGrid({
 }
 
 const s = StyleSheet.create({
-  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 30, lineHeight: 40, paddingRight: 56 },
   section: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
   card: { padding: 12, gap: 4 },
   stage: { height: 156, overflow: 'hidden', borderRadius: 6, alignItems: 'center', justifyContent: 'flex-end' },

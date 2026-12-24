@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  frameAt,
-  frameOffset,
-  packStickers,
-  safeAreaOf,
-  sceneUri,
-  spriteOf,
-  stickerTray,
-} from './cosmetic-scenes.logic';
+import { packStickers, sceneUri, spriteOf, stickerTray } from './cosmetic-scenes.logic';
 
 const cdn = 'https://quizman-cdn.codegi.org';
 const sha = (c: string) => c.repeat(64);
@@ -18,17 +10,6 @@ describe('cosmetic scenes', () => {
     expect(sceneUri('profile_background', slot, cdn)).toBe(`${cdn}/${sha('a')}.webp`);
     expect(sceneUri('profile_background', slot, 'https://evil.example')).toBeNull();
     expect(sceneUri('battle_background', undefined, cdn)).toBeNull();
-  });
-  it('clamps safe areas to sane values', () => {
-    const s = safeAreaOf('profile_background', {
-      av: 'v',
-      f: {},
-      render: { safeArea: { top: 2, bottom: -1, left: 0.1 } },
-    });
-    expect(s.top).toBe(0.45);
-    expect(s.bottom).toBe(0);
-    expect(s.left).toBe(0.1);
-    expect(s.right).toBe(0.05);
   });
   it('needs both sheet and still for a sprite and reads the grid', () => {
     expect(
@@ -49,11 +30,6 @@ describe('cosmetic scenes', () => {
     );
     expect(sp?.frames).toBe(16);
     expect(sp?.fps).toBe(20);
-  });
-  it('steps frames', () => {
-    expect(frameOffset(5, 4)).toEqual({ col: 1, row: 1 });
-    expect(frameAt(250, { frames: 12, fps: 24 })).toBe(6);
-    expect(frameAt(10_000, { frames: 12, fps: 24 })).toBe(12);
   });
   it('maps pack stickers by id', () => {
     const out = packStickers(

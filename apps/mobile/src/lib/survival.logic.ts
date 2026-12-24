@@ -262,12 +262,6 @@ export function categoryName(
 export const isMyTurn = (view: CsView | null, me: string | undefined) =>
   !!view && !!me && view.phase === 'TURN' && view.currentPlayerId === me;
 
-/** Whole seconds left on the open turn, by the server's clock; never negative. */
-export function secondsLeft(view: CsView | null, serverNow: number): number | null {
-  if (!view?.turnDeadline || view.phase !== 'TURN') return null;
-  return Math.max(0, Math.ceil((view.turnDeadline - serverNow) / 1000));
-}
-
 /** Who answers now and the two after them, as the plates of the page show it. */
 export function turnLine(view: CsView): { now: string; next: string | null; after: string | null } {
   const alive = new Set(view.players.filter((p) => p.alive).map((p) => p.id));

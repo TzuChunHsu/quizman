@@ -132,9 +132,6 @@ export function frameOpening(art?: CosmeticArt): number {
   return Number.isFinite(r) && r > 0 && r < 0.5 ? r * 2 : 0.78125;
 }
 
-/** The default frame opening, for layout that has no art in hand. */
-export const FRAME_OPENING = frameOpening();
-
 export interface NineSlice {
   left: number;
   right: number;

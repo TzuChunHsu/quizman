@@ -257,32 +257,6 @@ export const collectionText = (c: { owned: number; total: number }) => `${c.owne
 
 // ------------------------------------------------------------------ share card (§16)
 
-export interface ShareProfile {
-  nickname: string;
-  level: number;
-  title?: string | null;
-  rank?: string | null;
-  achievements?: number;
-  collection?: { owned: number; total: number } | null;
-}
-
-/**
- * The text that goes with the on-device share image. Only public fields the server allows and the player picked;
- * no id, e-mail, balance, purchase or friend list can ever be added here.
- */
-export function shareText(s: ExperienceSettings['shareCard'], p: ShareProfile, picked: readonly ShareField[]) {
-  if (!s) return '';
-  const on = (f: ShareField) => s.fields.includes(f) && picked.includes(f);
-  const lines = [`${on('nickname') ? p.nickname : '我'} 在 考考你`];
-  if (on('title') && p.title) lines.push(`稱號：${p.title}`);
-  if (on('level')) lines.push(`等級 ${p.level}`);
-  if (on('rank') && p.rank) lines.push(`排位：${p.rank}`);
-  if (on('achievements') && p.achievements !== undefined) lines.push(`已解鎖 ${p.achievements} 個成就`);
-  if (on('collection') && p.collection) lines.push(`收藏 ${collectionText(p.collection)}`);
-  lines.push('一起來挑戰！');
-  return lines.join('\n');
-}
-
 // ------------------------------------------------------------------ rotating shop (§8)
 
 export interface Rotation {
