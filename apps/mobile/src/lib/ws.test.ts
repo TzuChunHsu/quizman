@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchSocket } from './ws';
-import { WS_KEEPALIVE } from '../../../../packages/shared/src/contracts/ws';
+import { WS_KEEPALIVE } from '../../../../packages/shared/src/contracts/ws-keepalive';
 
 vi.mock('expo-crypto', () => ({
   getRandomBytes: () => new Uint8Array([255]),
