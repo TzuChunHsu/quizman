@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError, errorText } from '../lib/api';
-import { presenceText, socialErrorText, type Presence } from '../lib/social.logic';
+import { presenceText, sentText, socialErrorText, type Presence } from '../lib/social.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT, font } from '../theme';
@@ -99,7 +99,13 @@ export function InviteFriends({
               <Text style={s.friendName} numberOfLines={1}>
                 {f.nickname}
               </Text>
-              <Text style={s.friendNote}>{failed ? state : `等級 ${f.level}　${presenceText(f.presence)}`}</Text>
+              <Text style={s.friendNote}>
+                {failed
+                  ? state
+                  : state === 'sent'
+                    ? sentText(f.presence)
+                    : `等級 ${f.level}　${presenceText(f.presence)}`}
+              </Text>
             </View>
             <Button
               label={state === 'sent' ? '已邀請' : f.acceptsInvites ? '邀請' : '不收邀請'}

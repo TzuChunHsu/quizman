@@ -46,8 +46,9 @@ Counted in the web build with a signed-in player.
   (`boardTtlMs`: never more than 1/400 of the time).
 - **Config.** Asked every 5 minutes and when the app comes back to the front, every minute only while the maintenance
   page is up. The server refuses a switched-off feature itself, and says in any answer that maintenance began.
-- **Presence.** Every 2 minutes with friends. A player nobody can see (no friends, or hidden) is told to come back
-  after 10 minutes, also when they start or end a game.
+- **Presence.** Every 2 minutes with friends. The answer also brings the room invitations that wait for the
+  player, in the same statement. A player nobody can see or invite (no friends and no open request, or hidden and closed
+  to invitations) is told to come back after 10 minutes, also when they start or end a game.
 - **Referral.** Asked once per device after signing up, not on every launch.
 - **Room sockets.** A plain `ping` is answered by Cloudflare while the room's Durable Object sleeps
   (`setWebSocketAutoResponse`). Once a minute a `PING` frame measures the clock.

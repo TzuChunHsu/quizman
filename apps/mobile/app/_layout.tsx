@@ -42,6 +42,8 @@ import { stageChrome as stage } from '../src/lib/stage-chrome';
 import { DISPLAY_FONT, usePalette, makeThemedStyles } from '../src/theme';
 import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
+import { useRoomInvites } from '../src/state/room-invite';
+import { RoomInviteCard } from '../src/components/room-invite';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -121,6 +123,7 @@ function PublicConfig() {
  * Friends presence (SOC-04): while flags.friends is on and a linked player has the app in the foreground, tell the
  * server about once per presenceIntervalS (default 120 s) whether they are idle or in a game. The server drops writes
  * that come too often and skips players who hide their presence; nothing is sent from the background or for guests.
+ * The answer brings the room invitations that wait for the player (components/room-invite.tsx).
  */
 let presenceQuietUntil = 0;
 function PresenceHeartbeat() {
@@ -129,6 +132,10 @@ function PresenceHeartbeat() {
   const linked = useSession((x) => !!x.me && !x.me.isGuest);
   const enabled = useDisplay((x) => x.display.friendsEnabled) && signedIn && linked;
   const state = segments[0] === 'match' || segments[0] === 'run' ? 'IN_GAME' : 'ONLINE';
+  const wake = useRoomInvites((x) => x.wake);
+  useEffect(() => {
+    if (wake) presenceQuietUntil = 0;
+  }, [wake]);
   useEffect(() => {
     if (!enabled) return;
     let interval = 120;
@@ -141,8 +148,9 @@ function PresenceHeartbeat() {
         timer = setTimeout(beat, quiet);
         return;
       }
-      void api<{ nextInS?: number }>('/v1/social/presence', { method: 'POST', body: { state } })
+      void api<{ nextInS?: number; invites?: unknown }>('/v1/social/presence', { method: 'POST', body: { state } })
         .then((r) => {
+          useRoomInvites.getState().take(r.invites);
           if (typeof r.nextInS === 'number' && r.nextInS >= 30 && r.nextInS <= 3600) interval = r.nextInS;
           // much longer than usual: nobody would see it (no friends yet, or hidden), so no change is worth a request
           if (interval >= 600) presenceQuietUntil = Date.now() + interval * 1000;
@@ -161,7 +169,7 @@ function PresenceHeartbeat() {
       if (timer !== undefined) clearTimeout(timer);
       sub.remove();
     };
-  }, [enabled, state]);
+  }, [enabled, state, wake]);
   return null;
 }
 
@@ -209,6 +217,7 @@ function AuthGate() {
         setMe(null);
         // a room ticket belongs to the account that joined; a pending invite is kept for whoever signs in next
         presenceQuietUntil = 0;
+        useRoomInvites.getState().reset();
         if (previousUser !== undefined) useMatchTicket.getState().set(null);
       }
       setSignedIn(!!session);
@@ -466,6 +475,7 @@ export default function RootLayout() {
               <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
             </Stack>
           </AppNavigationShell>
+          <RoomInviteCard />
           <RewardChest />
           <LinkReminder />
           <StoreRecovery />

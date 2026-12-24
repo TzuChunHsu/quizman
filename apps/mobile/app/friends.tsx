@@ -32,6 +32,7 @@ import {
 } from '../src/lib/social.logic';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
+import { useRoomInvites } from '../src/state/room-invite';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
@@ -88,12 +89,15 @@ export default function FriendsScreen() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const social = useSocialMe(enabled);
 
-  const refresh = () =>
-    Promise.all(
+  const refresh = () => {
+    // a new friend may invite right away: the heartbeat must not be in its long pause
+    useRoomInvites.getState().stir();
+    return Promise.all(
       ['social-me', 'friends', 'friend-requests', 'friend-invitations', 'blocks'].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     );
+  };
   const act = async (fn: () => Promise<unknown>, success?: string) => {
     setMsg(null);
     try {
