@@ -21,6 +21,7 @@ import {
 import { z } from 'zod';
 import { loadPrivateCategoryBankFromR2, type PrivateBankBucket } from './cs-candidates';
 import { ApiError, sha256, type GameConfig } from '@ka/shared';
+import { SharedCache } from './shared-cache';
 import { PUBLISHED_CATEGORY_BANKS } from '../content/category-banks.generated';
 
 export interface PinnedBank {
@@ -287,7 +288,7 @@ export async function publishCategoryBanks(
     const { answers, confusables: _c, banned: _b, ...head } = bank;
     rows.push({ bank, head, answers: answers.length, sha: await sha256(JSON.stringify(input)) });
   }
-  return sql.begin(async (tx) => {
+  const result = await sql.begin(async (tx) => {
     const published: string[] = [];
     const unchanged: string[] = [];
     for (const r of rows) {
@@ -311,13 +312,19 @@ export async function publishCategoryBanks(
     }
     return { published, unchanged };
   });
+  headsCache.clear();
+  return result;
 }
+
+/** What the picker shows of the published banks: 100 KB for about 100 categories, and the same for every player. */
+const headsCache = new SharedCache<{ heads: BankHead[] | undefined }>(60_000, 1);
 
 /** Takes categories out of the picker. Rooms that already started keep the version they pinned. */
 export async function retireCategoryBanks(sql: AnySql, ids: readonly string[]): Promise<string[]> {
   const rows = await sql<{ category_id: string }[]>`
     UPDATE content.category_banks SET current = false WHERE current AND category_id = ANY(${[...ids]}::text[])
     RETURNING category_id`;
+  headsCache.clear();
   return rows.map((r) => r.category_id);
 }
 
@@ -327,12 +334,14 @@ export function createDbCategoryBankSource(sql: Sql, rng: Rng): CategoryBankSour
     if (tableMissing(e)) return undefined;
     throw e;
   };
-  const heads = async (): Promise<BankHead[] | undefined> => {
+  const readHeads = async (): Promise<BankHead[] | undefined> => {
     const rows = await sql<{ head: Omit<BankHead, 'answers'>; answers: number }[]>`
       SELECT head, answers FROM content.category_banks WHERE current ORDER BY category_id`.catch(none);
     if (rows?.length) return rows.map((r) => ({ ...r.head, answers: { length: r.answers } }));
     return undefined;
   };
+  const heads = async () =>
+    (await headsCache.get('current', Date.now(), async () => ({ heads: await readHeads() }))).heads;
   const load = async (id: string) => {
     const rows = await sql<{ bank: CategoryBank }[]>`
       SELECT bank FROM content.category_banks WHERE current AND category_id = ${id}`.catch(none);

@@ -6,6 +6,7 @@
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, COSMETIC_SLOTS, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
+import { ownedItems, releaseItems, visibleTo, type ReleaseItem } from './release-items';
 import { debit } from './wallet';
 
 interface ItemRow {
@@ -57,23 +58,7 @@ interface CatalogPageRequest {
   cursor?: CatalogCursor;
 }
 
-type CatalogRow = Omit<ItemRow, 'price_version' | 'available_from'> & {
-  owned: boolean;
-  unlock_only: boolean;
-  acquisition: string[] | null;
-  shop_section: string | null;
-};
-
-function visibleCatalog(sql: Sql, releaseId: string, userId: string | null, now: number) {
-  const at = new Date(now);
-  return sql`
-    FROM content.release_shop_items i
-    LEFT JOIN economy.inventory inventory ON inventory.user_id = ${userId}::uuid AND inventory.item_id = i.item_id
-    WHERE i.release_id = ${releaseId}
-      AND (i.is_default OR inventory.item_id IS NOT NULL
-        OR ((i.available_from IS NULL OR i.available_from <= ${at})
-          AND (i.available_to IS NULL OR i.available_to > ${at})))`;
-}
+type CatalogRow = ReleaseItem & { owned: boolean };
 
 function catalogItem(i: CatalogRow) {
   return {
@@ -99,39 +84,16 @@ function catalogItem(i: CatalogRow) {
   };
 }
 
-async function catalogRows(
-  sql: Sql,
-  releaseId: string,
-  userId: string | null,
-  now: number,
-  page?: CatalogPageRequest,
-  selectedIds?: readonly string[],
-) {
-  const cursor = page?.cursor;
-  return sql<CatalogRow[]>`
-    SELECT i.item_id, i.item_type, i.name, i.description, i.rarity, i.currency, i.price,
-      i.asset_id, i.sort, i.available_to, i.is_default, i.bundle_items,
-      (i.is_default OR inventory.item_id IS NOT NULL) AS owned,
-      coalesce((to_jsonb(i) ->> 'unlock_only')::boolean, false) AS unlock_only,
-      to_jsonb(i) -> 'acquisition' AS acquisition, to_jsonb(i) ->> 'shop_section' AS shop_section
-    ${visibleCatalog(sql, releaseId, userId, now)}
-    ${selectedIds ? sql`AND i.item_id = ANY(${selectedIds}::text[])` : sql``}
-    ${page || selectedIds ? sql`AND i.item_type <> ${EARNED_ONLY}` : sql``}
-    ${page?.type ? sql`AND i.item_type = ${page.type}` : sql``}
-    ${page?.currency ? sql`AND i.currency = ${page.currency}` : sql``}
-    ${
-      page?.currency || page?.forSale
-        ? sql`AND i.price IS NOT NULL AND NOT coalesce((to_jsonb(i) ->> 'unlock_only')::boolean, false)`
-        : sql``
-    }
-    ${page?.rotating ? sql`AND coalesce(to_jsonb(i) ->> 'shop_section', '') <> 'ROTATION'` : sql``}
-    ${cursor ? sql`AND (i.sort, i.item_id) > (${cursor.sort}::int, ${cursor.itemId})` : sql``}
-    ORDER BY i.sort, i.item_id
-    ${page ? sql`LIMIT ${page.limit + 1}` : sql``}`;
+/** The release's items this player can see, in the catalogue's order. */
+async function visibleRows(sql: Sql, releaseId: string, userId: string | null, now: number): Promise<CatalogRow[]> {
+  const [items, owned] = [await releaseItems(sql, releaseId, now), await ownedItems(sql, userId)];
+  return items
+    .filter((i) => visibleTo(i, owned, now))
+    .map((i) => ({ ...i, owned: i.is_default || owned.has(i.item_id) }));
 }
 
 export async function listShop(sql: Sql, releaseId: string, userId: string | null, now: number) {
-  return (await catalogRows(sql, releaseId, userId, now)).map(catalogItem);
+  return (await visibleRows(sql, releaseId, userId, now)).map(catalogItem);
 }
 
 /** The rotation supplies only its config-bounded picks (at most 30), never arbitrary client IDs. */
@@ -143,7 +105,10 @@ export async function listRotationCards(
   selectedIds: readonly string[],
 ) {
   if (!selectedIds.length) return [];
-  return (await catalogRows(sql, releaseId, userId, now, undefined, selectedIds)).map(catalogItem);
+  const picked = new Set(selectedIds);
+  return (await visibleRows(sql, releaseId, userId, now))
+    .filter((i) => picked.has(i.item_id) && i.item_type !== EARNED_ONLY)
+    .map(catalogItem);
 }
 
 export async function listCatalogPage(
@@ -155,19 +120,28 @@ export async function listCatalogPage(
 ) {
   if (page.cursor && page.cursor.releaseId !== releaseId)
     throw new ApiError('CONFLICT', 'catalog changed; start again from the first page');
-  const rows = await catalogRows(sql, releaseId, userId, now, page);
-  const last = rows.length > page.limit ? rows[page.limit - 1] : undefined;
-  const types = page.cursor
-    ? []
-    : (
-        await sql<{ item_type: string }[]>`
-        SELECT DISTINCT i.item_type ${visibleCatalog(sql, releaseId, userId, now)}
-          AND i.item_type <> ${EARNED_ONLY} ORDER BY i.item_type`
-      ).map((r) => r.item_type);
+  const { cursor } = page;
+  const shown = (await visibleRows(sql, releaseId, userId, now)).filter((i) => i.item_type !== EARNED_ONLY);
+  // the page goes on after the item it ended with; one that has left the shop since is passed by its sort
+  const last = cursor ? shown.findIndex((i) => i.sort === cursor.sort && i.item_id === cursor.itemId) : -1;
+  const from = !cursor
+    ? 0
+    : last >= 0
+      ? last + 1
+      : shown.findIndex((i) => i.sort > cursor.sort || (i.sort === cursor.sort && i.item_id > cursor.itemId));
+  const sold = !!page.currency || !!page.forSale;
+  const rows = (from < 0 ? [] : shown.slice(from)).filter(
+    (i) =>
+      (!page.type || i.item_type === page.type) &&
+      (!page.currency || i.currency === page.currency) &&
+      (!sold || (i.price !== null && !i.unlock_only)) &&
+      (!page.rotating || i.shop_section !== 'ROTATION'),
+  );
+  const next = rows.length > page.limit ? rows[page.limit - 1] : undefined;
   return {
     items: rows.slice(0, page.limit).map(catalogItem),
-    types,
-    nextCursor: last ? { releaseId, sort: last.sort, itemId: last.item_id } : null,
+    types: cursor ? [] : [...new Set(shown.map((i) => i.item_type))].sort(),
+    nextCursor: next ? { releaseId, sort: next.sort, itemId: next.item_id } : null,
   };
 }
 
@@ -334,11 +308,9 @@ export async function equippedArt(sql: Sql, releaseId: string, userId: string) {
 
 /** One item of the active release as the catalog shows it to this player (default, owned or on sale), or null. */
 export async function visibleItem(sql: Sql, releaseId: string, userId: string, itemId: string, now: number) {
-  const [row] = await sql<{ item_id: string; item_type: string }[]>`
-    SELECT i.item_id, i.item_type
-    ${visibleCatalog(sql, releaseId, userId, now)}
-    AND i.item_id = ${itemId}`;
-  return row ?? null;
+  const item = (await releaseItems(sql, releaseId, now)).find((i) => i.item_id === itemId);
+  if (!item || !visibleTo(item, await ownedItems(sql, userId), now)) return null;
+  return { item_id: item.item_id, item_type: item.item_type };
 }
 
 export async function equip(tx: TxSql, releaseId: string, userId: string, slot: string, itemId: string | null) {

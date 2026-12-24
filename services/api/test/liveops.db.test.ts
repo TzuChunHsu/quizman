@@ -12,7 +12,7 @@ import { grantXp } from '../src/services/rewards';
 import { credit } from '../src/services/wallet';
 import { verifyAdPlacement } from '../src/services/ads';
 import { loadActiveConfig } from '../src/services/config-provider';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness, storeEvent } from './helpers';
+import { call, idemKey, newIsolate, publishSynthetic, setup, token, uid, type Harness, storeEvent } from './helpers';
 
 let h: Harness;
 let seq = 1;
@@ -349,6 +349,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
                                                           asset_id, available_to)
                   VALUES (${rel}, 'frame-geo-neon-corgi', 'frame', '幾何霓虹柯基', 'epic', 'gems', 300,
                           'frame-geo-neon-corgi', '2026-01-01T00:00:00Z')`;
+    newIsolate();
     expect(await packs(tok)).not.toContain('quizman.starter.icebreaker'); // two of its three items are still missing
     await h.admin`INSERT INTO content.release_shop_items (release_id, item_id, item_type, name, rarity, asset_id, unlock_only)
                   VALUES (${rel}, 'tug-pet-golden', 'tug_pet', '黃金獵犬', 'rare', 'tug_pet-golden', true),
@@ -370,6 +371,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     expect(q.status).toBeGreaterThanOrEqual(400);
     await h.admin`DELETE FROM content.release_store_skus WHERE release_id = ${rel} AND product_id = 'quizman.starter.icebreaker'`;
     await h.admin`DELETE FROM content.release_shop_items WHERE release_id = ${rel} AND item_id IN ('frame-geo-neon-corgi', 'tug-pet-golden', 'title-quiz-buddy')`;
+    newIsolate();
   });
 
   it('doubles the first purchase of a gem pack, keeps it on sale after that, and a refund takes the double back', async () => {

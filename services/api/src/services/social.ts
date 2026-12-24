@@ -320,6 +320,9 @@ export function presenceState(
   return row.state === 'IN_GAME' ? 'IN_GAME' : 'ONLINE';
 }
 
+/** How long the app stays silent when nobody would see its player. */
+export const PRESENCE_QUIET_S = 600;
+
 /**
  * Record that the player is here. Writes only when the stored row is older than presenceWriteIntervalS or the state
  * changed, so a chatty client costs no extra writes.
@@ -332,14 +335,21 @@ export async function touchPresence(
   now: number,
 ) {
   if (p.is_guest) return { written: false };
-  const s = await settingsOf(sql, p.user_id);
-  if (!s.showPresence) return { written: false };
   const cutoff = new Date(now - cfg.social.presenceWriteIntervalS * 1000);
-  const res = await sql`
-    INSERT INTO game.presence (user_id, state, seen_at) VALUES (${p.user_id}, ${state}, ${new Date(now)})
-    ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, seen_at = EXCLUDED.seen_at
-    WHERE game.presence.seen_at < ${cutoff} OR game.presence.state <> EXCLUDED.state`;
-  return { written: res.count > 0, nextInS: cfg.social.presenceWriteIntervalS };
+  // nobody looks at the presence of a player without friends, or of one who hides it: nothing is stored
+  const [r] = await sql<{ seen: boolean; written: boolean }[]>`
+    WITH me AS (
+      SELECT coalesce((SELECT show_presence FROM game.social_settings WHERE user_id = ${p.user_id}), true)
+         AND (EXISTS (SELECT 1 FROM game.friendships WHERE user_lo = ${p.user_id})
+           OR EXISTS (SELECT 1 FROM game.friendships WHERE user_hi = ${p.user_id})) AS seen
+    ), up AS (
+      INSERT INTO game.presence (user_id, state, seen_at)
+      SELECT ${p.user_id}::uuid, ${state}, ${new Date(now)}::timestamptz FROM me WHERE seen
+      ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, seen_at = EXCLUDED.seen_at
+      WHERE game.presence.seen_at < ${cutoff} OR game.presence.state <> EXCLUDED.state
+      RETURNING 1)
+    SELECT seen, EXISTS (SELECT 1 FROM up) AS written FROM me`;
+  return { written: !!r?.written, nextInS: r?.seen ? cfg.social.presenceWriteIntervalS : PRESENCE_QUIET_S };
 }
 
 const encodeCursor = (at: Date, id: string) => Buffer.from(`${at.toISOString()}|${id}`).toString('base64url');

@@ -34,11 +34,14 @@ import { rateLimit } from '../lib/ratelimit';
 import type { ProfileRow } from './profiles';
 
 import { activeReleaseId, describeItems } from './reward-grant';
+import { SharedCache } from './shared-cache';
 import { ensureFriendCode } from './social';
 
 const DAY = 86_400_000;
 /** How far up the inviter chain a cycle is looked for; chains are short because invitees must be new accounts. */
 const CYCLE_DEPTH = 32;
+/** Friends listed on the activity page, the newest first. */
+const INVITEES_SHOWN = 100;
 
 interface Campaign {
   campaign_id: string;
@@ -66,11 +69,6 @@ async function liveCampaign(sql: AnySql): Promise<Campaign | null> {
 const running = (c: Campaign | null, now: number): boolean =>
   !!c && c.status === 'ACTIVE' && c.starts_at.getTime() <= now && now < c.ends_at.getTime();
 
-async function createdAt(sql: AnySql, userId: string): Promise<Date> {
-  const [r] = await sql<{ created_at: Date }[]>`SELECT created_at FROM game.profiles WHERE user_id = ${userId}`;
-  return r!.created_at;
-}
-
 export type BindRefusal =
   | 'DISABLED'
   | 'WINDOW_CLOSED'
@@ -81,17 +79,16 @@ export type BindRefusal =
   | 'NOT_FOUND';
 
 /** Whether this player may still enter a code, and until when. */
-async function bindWindow(sql: AnySql, cfg: GameConfig, p: ProfileRow, now: number) {
-  const [bound] = await sql<{ inviter_id: string }[]>`
-    SELECT inviter_id FROM game.referral_bindings WHERE invitee_id = ${p.user_id}`;
-  const deadline = new Date((await createdAt(sql, p.user_id)).getTime() + cfg.social.referralLateEntryDays * DAY);
+function bindWindow(cfg: GameConfig, p: ProfileRow, bound: boolean, now: number) {
+  const deadline = new Date(p.created_at.getTime() + cfg.social.referralLateEntryDays * DAY);
   const refusal: BindRefusal | null = bound ? 'ALREADY_BOUND' : now >= deadline.getTime() ? 'WINDOW_CLOSED' : null;
-  return { refusal, deadline, bound: !!bound };
+  return { refusal, deadline };
 }
 
 /** Resolve and check a code for binding; throws with a stable reason. */
 async function checkInviter(tx: AnySql, cfg: GameConfig, p: ProfileRow, code: string, now: number) {
-  const w = await bindWindow(tx, cfg, p, now);
+  const bound = await tx`SELECT 1 FROM game.referral_bindings WHERE invitee_id = ${p.user_id}`;
+  const w = bindWindow(cfg, p, bound.length > 0, now);
   if (w.refusal) throw new ApiError('INVALID_STATE', 'invite code cannot be entered', { reason: w.refusal });
   const [t] = await tx<{ user_id: string; nickname: string; level: number }[]>`
     SELECT pr.user_id, pr.nickname, pr.level FROM game.friend_codes f
@@ -293,16 +290,29 @@ async function rewardContents(sql: Sql, c: Campaign) {
   );
 }
 
-/** What the activity page shows. Evaluates the caller's own binding and milestones first (lazy, idempotent). */
+/** The prizes of a campaign are the same for everybody who opens the page. */
+const prizeCache = new SharedCache<Awaited<ReturnType<typeof rewardContents>>>(60_000, 4);
+
+/**
+ * What the activity page shows. The caller's own open binding and milestones are settled first (lazy, idempotent), but
+ * only when there is one to settle: for nearly every player this page is a handful of reads and no transaction.
+ */
 export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number) {
   const code = await ensureFriendCode(sql, p.user_id);
   const c = await liveCampaign(sql);
-  const mine = await evaluate(sql, cfg, p.user_id, now);
-  if (running(c, now) && !p.is_guest) await sql.begin((tx) => grantMilestones(tx, c!, p.user_id, now));
-  const w = await bindWindow(sql, cfg, p, now);
-  const [binding] = await sql<{ nickname: string; status: string; bound_at: Date }[]>`
-    SELECT pr.nickname, b.status, b.bound_at FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.inviter_id
-    WHERE b.invitee_id = ${p.user_id}`;
+  const readBinding = async () =>
+    (
+      await sql<{ nickname: string; status: string; bound_at: Date }[]>`
+      SELECT pr.nickname, b.status, b.bound_at FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.inviter_id
+      WHERE b.invitee_id = ${p.user_id}`
+    )[0];
+  let binding = await readBinding();
+  let mine: Evaluation = { state: 'NONE' };
+  if (binding?.status === 'PENDING') {
+    mine = await evaluate(sql, cfg, p.user_id, now);
+    if (mine.state === 'QUALIFIED' || mine.state === 'REVIEW') binding = await readBinding();
+  }
+  const w = bindWindow(cfg, p, !!binding, now);
   const invitees = c
     ? await sql<{ nickname: string; status: string; bound_at: Date; linked: boolean; games: number; days: number }[]>`
         SELECT CASE WHEN pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname, b.status, b.bound_at, NOT pr.is_guest AS linked,
@@ -310,14 +320,26 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
                (SELECT count(DISTINCT day_key)::int FROM game.referral_progress g WHERE g.invitee_id = b.invitee_id) AS days
         FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.invitee_id
         WHERE b.inviter_id = ${p.user_id} AND b.campaign_id = ${c.campaign_id}
-        ORDER BY b.bound_at DESC LIMIT 100`
+        ORDER BY b.bound_at DESC LIMIT ${INVITEES_SHOWN}`
     : [];
   const qualified = invitees.filter((i) => i.status === 'QUALIFIED').length;
-  const rewards = c
-    ? await sql<{ reward_key: string; created_at: Date }[]>`
-        SELECT reward_key, created_at FROM game.referral_rewards WHERE campaign_id = ${c.campaign_id} AND user_id = ${p.user_id}`
-    : [];
-  const prizes = c ? await rewardContents(sql, c) : null;
+  const readRewards = async () =>
+    c
+      ? [
+          ...(await sql<{ reward_key: string; created_at: Date }[]>`
+          SELECT reward_key, created_at FROM game.referral_rewards WHERE campaign_id = ${c.campaign_id} AND user_id = ${p.user_id}`),
+        ]
+      : [];
+  let rewards = await readRewards();
+  const owed = (m: { count: number }) =>
+    (qualified >= m.count || invitees.length === INVITEES_SHOWN) &&
+    m.count <= c!.max_rewarded_invites &&
+    !rewards.some((r) => r.reward_key === `MILESTONE:${m.count}`);
+  if (running(c, now) && !p.is_guest && c!.milestones.some(owed)) {
+    await sql.begin((tx) => grantMilestones(tx, c!, p.user_id, now));
+    rewards = await readRewards();
+  }
+  const prizes = c ? await prizeCache.get(`${c.campaign_id}|${c.revision}`, now, () => rewardContents(sql, c)) : null;
   return {
     code,
     display: formatFriendCode(code),

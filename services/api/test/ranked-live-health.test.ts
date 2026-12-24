@@ -13,8 +13,7 @@ describe('live ranked readiness', () => {
       const statement = query.join(' ');
       if (statement.includes('content.release_variants'))
         return [{ category: null, difficulty: null, families: 0, questions: 0 }];
-      if (statement.includes('content.releases'))
-        return [{ summary: { rankedReady: { MULTIPLE_CHOICE: { ok: true } } } }];
+      if (statement.includes('content.releases')) return [{ ready: { MULTIPLE_CHOICE: { ok: true } } }];
       return [{ season_id: 'season-1', ends_at: new Date('2027-01-01') }];
     });
     await expect(

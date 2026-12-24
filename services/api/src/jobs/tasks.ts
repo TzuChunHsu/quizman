@@ -20,9 +20,13 @@ import { loadActiveConfig } from '../services/config-provider';
 import { purgeTopicAnswers, reconcile, runAnalyticsJob } from '../services/analytics';
 import { eraseActivity, runActivityJob } from '../services/activity';
 import { runEconomyFoldJob } from '../services/dashboards';
-import { rebuildRankSnapshots } from '../services/leaderboards';
+import {
+  RANK_SNAPSHOT_ACTIVE_MS,
+  RANK_SNAPSHOT_REBUILD_AFTER_MS,
+  rebuildRankSnapshots,
+} from '../services/leaderboards';
 import { runResyncs } from '../services/projection';
-import { deliverRealtimeDeletions } from '../services/deletion-realtime-outbox';
+import { deliverRealtimeDeletions, MAX_ATTEMPTS } from '../services/deletion-realtime-outbox';
 import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
 import { backfillFriendCodes, eraseSocial, pruneSocial } from '../services/social';
@@ -30,7 +34,11 @@ import { referralTick } from '../services/referral';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
 import { seasonRewardsPresent, supportRequestsPresent } from '../services/schema-caps';
-import { revokeAppleTokensForDeletedAccounts } from '../services/apple-signin-tokens';
+import {
+  APPLE_REVOKE_MAX_ATTEMPTS,
+  APPLE_REVOKE_RETRY_MS,
+  revokeAppleTokensForDeletedAccounts,
+} from '../services/apple-signin-tokens';
 import type { AppleSignInClient } from '../services/apple/sign-in';
 import {
   activeRetention,
@@ -364,8 +372,6 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
   return { completed: jobs.length };
 }
 
-/** Every 5th minute. */
-export const analyticsDue = (now: number) => new Date(now).getUTCMinutes() % 5 === 0;
 /** Once a day at 03:10 Asia/Taipei (19:10 UTC), after the day has settled. */
 export const reconcileDue = (now: number) => {
   const d = new Date(now);
@@ -376,6 +382,73 @@ export const reconcileDue = (now: number) => {
 export const SCHEDULER_LEASE_MS = 5 * 60_000;
 /** Wall-clock budget per tick. Steps not started by then are recorded as SKIPPED and run on the next tick. */
 export const SCHEDULER_BUDGET_MS = 40_000;
+
+const MINUTE = 60_000;
+/**
+ * How often the steps run that no player waits for. The cron still ticks every minute, but running all of them every
+ * time was about 115,000 statements a day with nobody playing. They work in bounded batches (50,000 rows a table), so
+ * once in ten minutes keeps up with a million rows a day, and what is deleted a few minutes later is only deleted later.
+ */
+const EVERY = {
+  prune: 10 * MINUTE,
+  runPurge: 10 * MINUTE,
+  historyPurge: 10 * MINUTE,
+  matchPlanPurge: 30 * MINUTE,
+  lifecycle: 30 * MINUTE,
+  social: 30 * MINUTE,
+  referral: 5 * MINUTE,
+  analytics: 5 * MINUTE,
+  activity: 15 * MINUTE,
+  economyFold: 15 * MINUTE,
+  ledgerPurge: 60 * MINUTE,
+  analyticsDetailPurge: 60 * MINUTE,
+} as const;
+
+/** Steps that react to something: they run in the very minute there is work for them, and not at all otherwise. */
+type Work =
+  | 'sweepRuns'
+  | 'expire'
+  | 'season'
+  | 'realtimeDeletions'
+  | 'deletions'
+  | 'appleRevocations'
+  | 'rankSnapshots'
+  | 'projectionResync';
+
+/** What the tick has to do, in one statement: which steps ran when, and which of the others have work waiting. */
+async function plan(sql: Sql, now: number): Promise<(name: string) => boolean> {
+  const at = new Date(now);
+  const [r] = await sql<
+    ({ runs: Record<string, { ok: boolean; at: number | null }> | null } & Record<Work, boolean>)[]
+  >`
+    SELECT
+      (SELECT json_object_agg(name, json_build_object('ok', last_status = 'OK',
+         'at', (extract(epoch FROM last_finished_at) * 1000)::float8)) FROM ops.job_runs) AS runs,
+      EXISTS (SELECT 1 FROM game.solo_runs
+              WHERE state NOT IN ('FINISHED', 'CANCELLED') AND last_activity_at < ${new Date(now - MINUTE)}) AS "sweepRuns",
+      EXISTS (SELECT 1 FROM game.activity_reservations
+              WHERE state NOT IN ('COMPLETED', 'CANCELLED', 'ABANDONED') AND expires_at <= ${at})
+        OR EXISTS (SELECT 1 FROM game.rooms WHERE status <> 'CLOSED' AND expires_at <= ${at}) AS "expire",
+      NOT EXISTS (SELECT 1 FROM game.seasons WHERE status = 'ACTIVE' AND ends_at > ${at}) AS "season",
+      EXISTS (SELECT 1 FROM ops.account_deletion_realtime_outbox WHERE retry_at <= ${at} AND attempts < ${MAX_ATTEMPTS}) AS "realtimeDeletions",
+      EXISTS (SELECT 1 FROM ops.account_deletion_jobs WHERE status = 'PENDING') AS "deletions",
+      EXISTS (SELECT 1 FROM ops.apple_signin_tokens t JOIN ops.account_deletion_jobs j ON j.user_id = t.user_id
+              WHERE t.token_sealed IS NOT NULL AND t.revoke_attempts < ${APPLE_REVOKE_MAX_ATTEMPTS}
+                AND (t.last_attempt_at IS NULL OR t.last_attempt_at < ${new Date(now - APPLE_REVOKE_RETRY_MS)})) AS "appleRevocations",
+      EXISTS (SELECT 1 FROM game.leaderboard_rank_snapshots
+              WHERE requested_at >= ${new Date(now - RANK_SNAPSHOT_ACTIVE_MS)}
+                AND (as_of IS NULL OR as_of < ${new Date(now - RANK_SNAPSHOT_REBUILD_AFTER_MS)})) AS "rankSnapshots",
+      EXISTS (SELECT 1 FROM ops.projection_resyncs WHERE finished_at IS NULL) AS "projectionResync"`;
+  return (name) => {
+    const last = r?.runs?.[name];
+    // a step that failed or was cut off by the budget comes back in the next minute
+    if (last && !last.ok) return true;
+    if (name in EVERY)
+      // ten seconds of slack, so a tick that starts a little early does not wait for another minute
+      return !last?.at || now - last.at >= EVERY[name as keyof typeof EVERY] - 10_000;
+    return r?.[name as Work] ?? true;
+  };
+}
 
 type StepRecord = { status: 'OK' | 'ERROR' | 'SKIPPED'; ms: number; result?: unknown; error?: string };
 type LeaseState = 'acquired' | 'busy';
@@ -397,7 +470,7 @@ async function socialTick(sql: Sql, now: number) {
   const { config } = await loadActiveConfig(sql, now);
   const prune = await pruneSocial(sql, config, now);
   const codes = config.flags.friends || config.flags.referrals ? await backfillFriendCodes(sql) : { created: 0 };
-  return { prune, codes, referral: await referralTick(sql, config, now) };
+  return { prune, codes };
 }
 
 /** Record every step's outcome and free the lease, in one statement. Returns steps that keep failing. */
@@ -451,6 +524,8 @@ export async function runScheduled(
   const results: Record<string, unknown> = {};
   const records: Record<string, StepRecord> = {};
   const revoke = opts.revokeRealtimeAccount;
+  // these decide by the clock themselves whether they are in the list at all
+  const timed = new Set(['iapReconcile', 'iapHistory', 'iapVoided', 'analyticsReconcile']);
   // most important first, so a slow tick only ever postpones the cleanup and the analytics
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
@@ -477,9 +552,10 @@ export async function runScheduled(
     ['lifecycle', () => pruneLifecycle(sql, now)],
     ['historyPurge', () => purgeHistory(sql, now)],
     ['projectionResync', () => runResyncs(sql, now)],
-    // friends and referrals (migration 0059): retention, code backfill while either
-    // feature is on, and the bounded referral qualification pass
+    // friends (migration 0059): retention, and codes for players who have none yet
     ['social', () => socialTick(sql, now)],
+    // ended campaigns and the bounded qualification pass
+    ['referral', async () => referralTick(sql, (await loadActiveConfig(sql, now)).config, now)],
     // IAP-06: held native purchases every 5 minutes, Apple's notification history and Google's voided purchases hourly (iap-reconcile.ts)
     ...(opts.iap && reconcileHeldDue(now)
       ? ([['iapReconcile', () => reconcileHeld(sql, opts.iap!, now, log)]] as [string, () => Promise<unknown>][])
@@ -490,20 +566,16 @@ export async function runScheduled(
           ['iapVoided', () => sweepVoidedPurchases(sql, opts.iap!, now, log)],
         ] as [string, () => Promise<unknown>][])
       : []),
-    // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every 5 minutes, a nightly check of 3 days
-    ...(analyticsDue(now)
-      ? ([
-          ['analytics', () => runAnalyticsJob(sql, now)],
-          // daily and monthly active players (migration 0051)
-          ['activity', () => runActivityJob(sql, now)],
-          // per-day currency totals by source for the economy dashboard (migration 0054)
-          ['economyFold', () => runEconomyFoldJob(sql, now)],
-          // after the fold: a row leaves the ledgers only once the daily totals have counted it (migration 0069)
-          ['ledgerPurge', () => purgeLedgers(sql)],
-          // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
-          ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
-        ] as [string, () => Promise<unknown>][])
-      : []),
+    // analytics is not real time (docs/ANALYTICS_METRICS.md): facts every few minutes, a nightly check of 3 days
+    ['analytics', () => runAnalyticsJob(sql, now)],
+    // daily and monthly active players (migration 0051)
+    ['activity', () => runActivityJob(sql, now)],
+    // per-day currency totals by source for the economy dashboard (migration 0054)
+    ['economyFold', () => runEconomyFoldJob(sql, now)],
+    // after the fold: a row leaves the ledgers only once the daily totals have counted it (migration 0069)
+    ['ledgerPurge', () => purgeLedgers(sql)],
+    // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
+    ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
     ...(reconcileDue(now)
       ? ([['analyticsReconcile', () => reconcile(sql, dayKey(now - 3 * DAY), dayKey(now - DAY))]] as [
           string,
@@ -512,7 +584,13 @@ export async function runScheduled(
       : []),
   ];
   const t0 = clock();
+  // if the plan itself cannot be read, everything runs as if it were due
+  const due = await plan(sql, now).catch((e: unknown) => {
+    log('error', 'scheduled plan failed', { message: (e as Error).message });
+    return () => true;
+  });
   for (const [name, fn] of steps) {
+    if (!timed.has(name) && !due(name)) continue;
     const started = clock();
     if (started - t0 > budget) {
       records[name] = { status: 'SKIPPED', ms: 0 };

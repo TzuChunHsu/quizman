@@ -9,7 +9,7 @@ import { credit } from '../src/services/wallet';
 import { DEFAULT_CONFIG } from '@ka/shared';
 import { purchase, quote } from '../src/services/shop';
 import { newId } from '../src/lib/ids';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { call, idemKey, newIsolate, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 interface SeedRow {
   collection: string;
@@ -195,6 +195,7 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
             ${new Date(h.clock.now() - 1)})`;
   await h.admin`INSERT INTO economy.inventory (user_id, item_id, source)
     VALUES (${id}, 'test-expired-avatar', 'REWARD')`;
+  newIsolate();
 
   const original = await call(h, 'GET', '/v1/shop', { token: tok });
   expect(original.status).toBe(200);
@@ -238,6 +239,7 @@ it('filters a shop page by currency and leaves out what nobody can buy', async (
   const [gem, gift] = art.filter((i) => i.type === 'avatar').slice(0, 2);
   await h.admin`UPDATE content.release_shop_items SET currency = 'gems' WHERE release_id = ${rel} AND item_id = ${gem!.id}`;
   await h.admin`UPDATE content.release_shop_items SET unlock_only = true, price = NULL, currency = NULL WHERE release_id = ${rel} AND item_id = ${gift!.id}`;
+  newIsolate();
   const ids = async (q: string) =>
     (
       (await call(h, 'GET', `/v1/shop/catalog?type=avatar&limit=50&${q}`, { token: tok })).body.data.items as {
@@ -255,6 +257,7 @@ it('filters a shop page by currency and leaves out what nobody can buy', async (
   // with the daily shelves on, an item that takes turns there is not on the permanent one
   await h.admin`UPDATE content.release_shop_items SET shop_section = 'ROTATION', rotation_weight = 10
     WHERE release_id = ${rel} AND item_id = ${gem!.id}`;
+  newIsolate();
   expect(await ids('sale=1')).not.toContain(gem!.id);
   expect(await ids('')).toContain(gem!.id);
   await h.admin`UPDATE content.release_shop_items SET shop_section = NULL, rotation_weight = NULL
@@ -262,6 +265,7 @@ it('filters a shop page by currency and leaves out what nobody can buy', async (
   expect((await call(h, 'GET', '/v1/shop/catalog?currency=twd', { token: tok })).status).toBe(400);
   await h.admin`UPDATE content.release_shop_items SET currency = 'coins', price = 10, unlock_only = false
     WHERE release_id = ${rel} AND item_id = ANY(${[gem!.id, gift!.id]}::text[])`;
+  newIsolate();
 });
 
 it('quotes and purchases a partially owned bundle through the existing inventory and ledger', async () => {

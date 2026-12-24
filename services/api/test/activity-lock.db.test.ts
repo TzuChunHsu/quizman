@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { verifyToken, type WsTicketClaims } from '@ka/shared';
 import { expireReservationsAndRooms, rolloverSeason } from '../src/jobs/tasks';
-import { call, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
+import { call, newIsolate, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
 const answerMode = 'MULTIPLE_CHOICE';
@@ -116,11 +116,13 @@ it('does not overwrite a newer queue lock, converts both exact locks atomically,
   const waiting = [await queue(uid()), await queue(uid())];
   h.clock.advance(1);
   await h.admin`UPDATE game.seasons SET ends_at = ${new Date(h.clock.now())} WHERE season_id = ${seasonId}`;
+  newIsolate();
   const closed = await signedCall(h, 'POST', `${path}/ranked-state`, { answerMode }, SECRETS.serviceSigning);
   expect(closed.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE', details: { reason: 'NO_ACTIVE_SEASON' } });
   const lateReplay = await signedCall(h, 'POST', `${path}/match`, matching, SECRETS.serviceSigning);
   expect(lateReplay.body.data).toEqual({ ok: true });
   await rolloverSeason(h.api, h.clock.now());
+  newIsolate();
   const oldSeason = await signedCall(
     h,
     'POST',

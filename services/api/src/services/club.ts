@@ -12,6 +12,7 @@ import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { addCounter, readCounter } from './counters';
 import { grantCredits, policyFrom } from './credits';
+import type { LiveOpsDay } from './liveops-day';
 
 import { credit, ensureWallets } from './wallet';
 
@@ -63,24 +64,22 @@ export async function refundClubPass(tx: TxSql, passId: string, now: number): Pr
            WHERE pass_id = ${passId} AND status = 'ACTIVE'`;
 }
 
-export async function clubStatus(sql: AnySql, cfg: GameConfig, userId: string, now: number) {
+export function clubStatus(today: LiveOpsDay, cfg: GameConfig, now: number) {
   if (!cfg.flags.clubPass) return null;
-  const pass = await activePass(sql, userId, now);
+  const { pass } = today;
   if (!pass) return { active: false as const };
-  const day = dayKey(now, cfg.global.rewardTimezone);
-  const [claimed] = await sql`
-    SELECT 1 FROM economy.ledger WHERE source_type = 'PASS_DAILY' AND source_id = ${`${pass.passId}:${day}`} AND user_id = ${userId}`;
-  const [t] = await sql<{ value: number }[]>`
-    SELECT value FROM economy.daily_counters WHERE user_id = ${userId} AND day_key = ${day} AND counter = 'ad:ticket'`;
   return {
     active: true as const,
-    endsAt: pass.endsAt.toISOString(),
-    daysLeft: Math.max(1, Math.ceil((pass.endsAt.getTime() - now) / 86_400_000)),
+    endsAt: new Date(pass.endsAt).toISOString(),
+    daysLeft: Math.max(1, Math.ceil((pass.endsAt - now) / 86_400_000)),
     dailyGems: cfg.shop.clubPass.dailyGems,
     dailyCoins: cfg.shop.clubPass.dailyCoins,
-    dailyClaimed: Boolean(claimed),
+    dailyClaimed: pass.claimedToday,
     sparksCapBonus: cfg.shop.clubPass.sparksCapBonus,
-    adFreeTickets: { perDay: cfg.shop.clubPass.adFreeTicketsPerDay, usedToday: Number(t?.value ?? 0) },
+    adFreeTickets: {
+      perDay: cfg.shop.clubPass.adFreeTicketsPerDay,
+      usedToday: today.counters.get('ad:ticket') ?? 0,
+    },
     badge: true,
   };
 }
@@ -114,15 +113,10 @@ interface Supply {
   last_day_key: string | null;
 }
 
-export async function supplyStatus(sql: AnySql, cfg: GameConfig, userId: string, now: number) {
+export function supplyStatus(today: LiveOpsDay, cfg: GameConfig) {
   if (!cfg.flags.weeklySupply) return null;
-
-  const day = dayKey(now, cfg.global.rewardTimezone);
-  const [s] = await sql<
-    Supply[]
-  >`SELECT cycle, claimed_days, last_day_key FROM economy.supply_progress WHERE user_id = ${userId}`;
-  const claimedToday = s?.last_day_key === day;
-  const done = s?.claimed_days ?? 0;
+  const claimedToday = today.supply?.lastDay === today.day;
+  const done = today.supply?.claimedDays ?? 0;
   // after day 7 a new week starts on the next day
   const shown = claimedToday ? done : done >= 7 ? 0 : done;
   return {
@@ -188,24 +182,15 @@ export async function countPlay(tx: TxSql, cfg: GameConfig, userId: string, at: 
   await addCounter(tx, userId, dayKey(at, cfg.global.rewardTimezone), PLAYS_COUNTER, 1);
 }
 
-export async function dailyPlaysStatus(sql: AnySql, cfg: GameConfig, userId: string, now: number) {
+export function dailyPlaysStatus(today: LiveOpsDay, cfg: GameConfig, userId: string) {
   if (!cfg.flags.dailyPlays) return null;
-  const day = dayKey(now, cfg.global.rewardTimezone);
-  const [c] = await sql<{ value: number }[]>`
-    SELECT value FROM economy.daily_counters WHERE user_id = ${userId} AND day_key = ${day} AND counter = ${PLAYS_COUNTER}`;
-  const claimed = await sql<{ source_id: string }[]>`
-    SELECT DISTINCT source_id FROM economy.ledger WHERE user_id = ${userId} AND source_type = 'DAILY_PLAYS' AND day_key = ${day}`;
-  const claimedCredit = await sql<{ source_id: string }[]>`
-    SELECT DISTINCT source_id FROM economy.play_credit_ledger WHERE user_id = ${userId} AND source_type = 'DAILY_PLAYS'
-      AND source_id LIKE ${`${userId}:${day}:%`}`;
-  const done = new Set([...claimed, ...claimedCredit].map((r) => r.source_id));
-  const plays = Number(c?.value ?? 0);
+  const plays = today.counters.get(PLAYS_COUNTER) ?? 0;
   return {
     plays,
     tiers: cfg.rewards.dailyPlays.tiers.map((t) => ({
       ...t,
       reached: plays >= t.plays,
-      claimed: done.has(`${userId}:${day}:${t.plays}`),
+      claimed: today.playsPaid.has(`${userId}:${today.day}:${t.plays}`),
     })),
   };
 }

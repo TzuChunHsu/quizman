@@ -1,9 +1,10 @@
 import postgres from 'postgres';
+import { ARRAY_TYPES, arrayTypes, safeBigint } from './array-types';
 
 export type Sql = postgres.Sql;
 export type TxSql = postgres.TransactionSql;
 export type AnySql = Sql | TxSql;
-export { postgres };
+export { ARRAY_TYPES, postgres };
 
 export interface ConnectOptions {
   url: string;
@@ -23,16 +24,15 @@ export function connect(opts: ConnectOptions): Sql {
     idle_timeout: 20,
     connect_timeout: 10,
     onnotice: () => {},
+    // the array types are listed in array-types.ts instead of being read from the database on every connection
+    fetch_types: false,
     types: {
+      ...arrayTypes,
       bigint: {
         to: 20,
         from: [20],
         serialize: (x: number | bigint) => x.toString(),
-        parse: (x: string) => {
-          const n = Number(x);
-          if (!Number.isSafeInteger(n)) throw new RangeError(`bigint out of safe range: ${x}`);
-          return n;
-        },
+        parse: safeBigint,
       },
     },
   });

@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { classicPage, classicRank } from '../src/services/leaderboards';
-import { call, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { call, newIsolate, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
 let topicId: string;
@@ -81,6 +81,7 @@ describe('own leaderboard rank (NEW-UI-10)', () => {
     // d's best used a revive: it is a personal record (ANY) and never reaches the public board
     await h.admin`INSERT INTO game.personal_bests (user_id, mode, answer_mode, ruleset, kind, score, levels, revives, run_id, achieved_at)
       VALUES (${d}, 'CLASSIC', 'MULTIPLE_CHOICE', ${ruleset}, 'ANY', 99999, 30, 1, ${uid()}, ${at(2)})`;
+    newIsolate();
     for (const qs of ['', '&kind=ANY', '&kind=PURE']) {
       const page = await call(h, 'GET', `/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE${qs}`);
       expect(page.body.data.kind).toBe('PURE');

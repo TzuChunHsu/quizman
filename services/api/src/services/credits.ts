@@ -368,17 +368,55 @@ export async function claimPending(tx: TxSql, userId: string, policy: CreditPoli
   }
 }
 
-export async function creditProjection(sql: Sql, userId: string, policy: CreditPolicy, now: number, entryCost = 1) {
+/** Claims what is waiting for the player. Almost always nothing is, and then this is one read and no transaction. */
+export async function claimAnyPending(sql: Sql, userId: string, policy: CreditPolicy, now: number): Promise<void> {
+  const waiting = await sql`
+    SELECT 1 FROM economy.pending_entitlements WHERE user_id = ${userId} AND claimed_at IS NULL LIMIT 1`;
+  if (waiting.length) await sql.begin((tx) => claimPending(tx, userId, policy, now));
+}
+
+/** The credit rows of a page that reads more than the credits (services/profiles.ts). */
+export interface CreditFacts {
+  club: boolean;
+  state: Omit<Row, 'regen_anchor_at'> & { regen_anchor_at: Date | string };
+  pending: number;
+}
+
+export async function creditProjection(
+  sql: Sql,
+  userId: string,
+  policy: CreditPolicy,
+  now: number,
+  entryCost = 1,
+): Promise<ReturnType<typeof creditDto> | null> {
   policy = await effectivePolicy(sql, userId, policy, now);
   const [row] = await sql<
     Row[]
   >`SELECT free_balance, reserve_balance, regen_anchor_at, regen_policy_version, regen_policy FROM economy.play_credit_state WHERE user_id = ${userId}`;
   if (!row) return null;
   const s = await migrated(sql, row, policy, now);
-  const p = project(policy, s, now, entryCost);
   const [pending] = await sql<
     { n: number }[]
   >`SELECT coalesce(sum(amount), 0)::int AS n FROM economy.pending_entitlements WHERE user_id = ${userId} AND claimed_at IS NULL`;
+  return creditDto(policy, s, now, entryCost, pending?.n ?? 0);
+}
+
+/** creditProjection() from rows the caller has read already. */
+export async function creditsFrom(
+  sql: Sql,
+  facts: CreditFacts,
+  policy: ServerCreditPolicy,
+  now: number,
+  entryCost: number,
+) {
+  const { clubCapBonus, ...base } = policy;
+  const mine = facts.club && clubCapBonus ? clubPolicy(base, clubCapBonus) : base;
+  const row = { ...facts.state, regen_anchor_at: new Date(facts.state.regen_anchor_at) };
+  return creditDto(mine, await migrated(sql, row, mine, now), now, entryCost, facts.pending);
+}
+
+function creditDto(policy: CreditPolicy, s: CreditState, now: number, entryCost: number, pending: number) {
+  const p = project(policy, s, now, entryCost);
   const iso = (x: number | null) => (x === null ? null : new Date(x).toISOString());
   return {
     serverNow: new Date(now).toISOString(),
@@ -389,7 +427,7 @@ export async function creditProjection(sql: Sql, userId: string, policy: CreditP
     nextCreditAt: iso(p.nextCreditAt),
     nextEntryAt: iso(p.nextEntryAt),
     fullAt: iso(p.fullAt),
-    pendingEntitlements: pending?.n ?? 0,
+    pendingEntitlements: pending,
     configVersion: p.policyVersion,
   };
 }

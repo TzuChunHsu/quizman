@@ -10,10 +10,10 @@ import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import type { AuthUser } from '../lib/auth';
 import { forceEndLock, lockRows } from './activity-lock';
-import { creditProjection, ensureCreditState, policyFrom } from './credits';
+import { claimPending, creditsFrom, ensureCreditState, policyFrom, type CreditFacts } from './credits';
 import { recordRealtimeDeletion } from './deletion-realtime-outbox';
-import { activeSeason } from './settlement';
-import { balances, ensureWallets } from './wallet';
+import { currentSeason } from './settlement';
+import { ensureWallets } from './wallet';
 
 export interface ProfileRow {
   user_id: string;
@@ -27,6 +27,7 @@ export interface ProfileRow {
   settings: Record<string, unknown>;
   banned_until: Date | null;
   deleted_at: Date | null;
+  created_at: Date;
 }
 
 /** Create or upgrade the caller's profile. Returns the current row. Throws BANNED / UNAUTHORIZED for blocked accounts. */
@@ -135,7 +136,7 @@ export async function patchSettings(tx: TxSql, userId: string, patch: Record<str
   return row.settings;
 }
 
-/** GET /v1/me: profile, level progress, wallets, play credits, current-season ratings/tiers. */
+/** GET /v1/me: profile, level progress, wallets, play credits, current-season ratings/tiers. Claims what is waiting. */
 export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: number) {
   const lvl = levelForXp(cfg.xp, p.xp_total);
   const base = {
@@ -148,18 +149,62 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
     settings: p.settings,
     bannedUntil: p.banned_until?.toISOString() ?? null,
   };
-  const w = await balances(sql, p.user_id);
-  const credits = await creditProjection(sql, p.user_id, policyFrom(cfg), now, cfg.credits.entryCost.CLASSIC);
-  const season = await activeSeason(sql, now);
+  const season = await currentSeason(sql, now);
+  const at = new Date(now);
+  // Every launch and every finished game reads this page, so its parts come in one round trip.
+  const read = async () =>
+    (
+      await sql<
+        {
+          wallets: { currency: 'coins' | 'gems'; balance: number; debt: number }[] | null;
+          credit: CreditFacts['state'] | null;
+          club: boolean;
+          waiting: number;
+          pending: number;
+          counters: Record<string, number> | null;
+          ratings:
+            | { answer_mode: string; rating: number; wins: number; losses: number; draws: number; games: number }[]
+            | null;
+        }[]
+      >`
+      SELECT
+        (SELECT json_agg(json_build_object('currency', currency, 'balance', balance, 'debt', debt))
+         FROM economy.wallets WHERE user_id = ${p.user_id}) AS wallets,
+        (SELECT json_build_object('free_balance', free_balance, 'reserve_balance', reserve_balance,
+           'regen_anchor_at', regen_anchor_at, 'regen_policy_version', regen_policy_version, 'regen_policy', regen_policy)
+         FROM economy.play_credit_state WHERE user_id = ${p.user_id}) AS credit,
+        EXISTS (SELECT 1 FROM economy.club_passes
+                WHERE user_id = ${p.user_id} AND status = 'ACTIVE' AND starts_at <= ${at} AND ends_at > ${at}) AS club,
+        e.waiting, e.pending,
+        (SELECT json_object_agg(counter, value) FROM economy.daily_counters
+         WHERE user_id = ${p.user_id} AND day_key = ${dayKey(now, cfg.global.rewardTimezone)}
+           AND counter IN ('chests', 'chest_coins')) AS counters,
+        (SELECT json_agg(json_build_object('answer_mode', answer_mode, 'rating', rating, 'wins', wins, 'losses', losses,
+           'draws', draws, 'games', games) ORDER BY answer_mode)
+         FROM game.ratings WHERE season_id = ${season?.season_id ?? null}::uuid AND user_id = ${p.user_id}) AS ratings
+      FROM (SELECT count(*)::int AS waiting, coalesce(sum(amount), 0)::int AS pending
+            FROM economy.pending_entitlements WHERE user_id = ${p.user_id} AND claimed_at IS NULL) e`
+    )[0]!;
+  let r = await read();
+  // what waited for a login (a refund, a gift) is claimed here; hardly any login finds something
+  if (r.waiting > 0) {
+    await sql.begin((tx) => claimPending(tx, p.user_id, policyFrom(cfg), now));
+    r = await read();
+  }
+  const w = { coins: { balance: 0, debt: 0 }, gems: { balance: 0, debt: 0 } };
+  for (const x of r.wallets ?? []) w[x.currency] = { balance: x.balance, debt: x.debt };
+  const credits = r.credit
+    ? await creditsFrom(
+        sql,
+        { club: r.club, state: r.credit, pending: r.pending },
+        policyFrom(cfg),
+        now,
+        cfg.credits.entryCost.CLASSIC,
+      )
+    : null;
   // read-only view of today's milestone counters (Taipei day) for the sticker card; awarding uses rewards.ts
-  const counters = await sql<{ counter: string; value: number }[]>`
-    SELECT counter, value FROM economy.daily_counters
-    WHERE user_id = ${p.user_id} AND day_key = ${dayKey(now, cfg.global.rewardTimezone)} AND counter IN ('chests', 'chest_coins')`;
-  const counter = (k: string) => counters.find((c) => c.counter === k)?.value ?? 0;
-  const ratings = season
-    ? await sql<{ answer_mode: string; rating: number; wins: number; losses: number; draws: number; games: number }[]>`
-        SELECT answer_mode, rating, wins, losses, draws, games FROM game.ratings WHERE season_id = ${season.season_id} AND user_id = ${p.user_id}`
-    : [];
+  const counter = (k: string) => Number(r.counters?.[k] ?? 0);
+  const ratings = r.ratings ?? [];
   return {
     ...base,
     wallet: { coins: w.coins.balance, gems: w.gems.balance, coinsDebt: w.coins.debt, gemsDebt: w.gems.debt },

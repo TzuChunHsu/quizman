@@ -17,6 +17,8 @@ import { syntheticPublishBody, type SyntheticOptions } from '../src/dev/syntheti
 import { hs256Verifier } from '../src/lib/auth';
 import { clearConfigCache } from '../src/services/config-provider';
 import { publish } from '../src/services/releases';
+/** After a test edits shared content by hand: the next request finds nothing in memory, as in a new isolate. */
+export { clearSharedCaches as newIsolate } from '../src/services/shared-cache';
 
 export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
 // Test-only HS256 key for the local DB harness; not a credential (allow-listed in .gitleaks.toml).

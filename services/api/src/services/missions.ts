@@ -88,9 +88,9 @@ function weekStart(day: string): string {
 }
 
 /** Missions are open: the flag, migration 0060 and a release with a pool. */
-export async function missionsOpen(sql: AnySql, cfg: GameConfig): Promise<string | null> {
+export async function missionsOpen(sql: AnySql, cfg: GameConfig, release?: string): Promise<string | null> {
   if (!cfg.flags.missions) return null;
-  const releaseId = await activeReleaseId(sql);
+  const releaseId = release ?? (await activeReleaseId(sql));
   if (!releaseId || !(await missionPool(sql, releaseId)).length) return null;
   return releaseId;
 }
@@ -116,12 +116,22 @@ async function ensureBoards(
 ) {
   const p = periods(cfg, now);
   const pool = await missionPool(tx, releaseId);
+  // the boards are dealt once a day and once a week; every other look finds both and writes nothing
+  const have = await tx<{ period_key: string; missions: BoardMission[]; done: string[] }[]>`
+    SELECT b.period_key, b.missions, coalesce((SELECT array_agg(g.mission_id) FROM game.mission_progress g
+        WHERE g.user_id = b.user_id AND g.period_key = b.period_key AND g.completed_at IS NOT NULL), '{}') AS done
+    FROM game.mission_boards b WHERE b.user_id = ${user.userId} AND b.period_key IN (${p.daily}, ${p.weekly})`;
   for (const [period, key, count] of [
     ['DAILY', p.daily, cfg.missions.dailyCount],
     ['WEEKLY', p.weekly, cfg.missions.weeklyCount],
   ] as const) {
     const candidates = pool.filter((m) => m.period === period && (m.guests || !user.isGuest) && missionDoable(m, cfg));
     if (!candidates.length) continue;
+    const board = have.find((b) => b.period_key === key);
+    if (board) {
+      if (stuck(board, cfg).length) await replaceImpossible(tx, cfg, user.userId, key, candidates);
+      continue;
+    }
     const dealt = dealMissions(candidates, count, seededRandom(await seedOf(user.userId, key, cfg.missions.seed)));
     const missions = dealt.map(onBoard);
     const chest: Chest =
@@ -137,7 +147,6 @@ async function ensureBoards(
         INSERT INTO game.mission_progress (user_id, period_key, mission_id)
         SELECT ${user.userId}::uuid, ${key}, unnest(${missions.map((m) => m.missionId)}::text[])
         ON CONFLICT DO NOTHING`;
-    else await replaceImpossible(tx, cfg, user.userId, key, candidates);
   }
   return p;
 }
@@ -152,6 +161,10 @@ const onBoard = (m: MissionDef): BoardMission => ({
   reward: m.reward,
 });
 
+/** Missions of a board nobody can finish any more, and that were not finished before. */
+const stuck = (b: { missions: BoardMission[]; done: string[] }, cfg: GameConfig) =>
+  b.missions.filter((m) => !missionDoable(m, cfg) && !b.done.includes(m.missionId));
+
 /**
  * A board dealt before something was switched off (ads, 逛三園, ranked) can hold a mission nobody can finish, and its
  * chest would never open. Such a mission, if it was not completed, gives way to one that can be played.
@@ -163,16 +176,12 @@ async function replaceImpossible(
   periodKey: string,
   candidates: readonly MissionDef[],
 ) {
-  const read = (lock: boolean) => tx<{ missions: BoardMission[]; done: string[] }[]>`
+  const [board] = await tx<{ missions: BoardMission[]; done: string[] }[]>`
     SELECT b.missions, coalesce((SELECT array_agg(p.mission_id) FROM game.mission_progress p
         WHERE p.user_id = b.user_id AND p.period_key = b.period_key AND p.completed_at IS NOT NULL), '{}') AS done
     FROM game.mission_boards b WHERE b.user_id = ${userId} AND b.period_key = ${periodKey}
-    ${lock ? tx`FOR UPDATE OF b` : tx``}`;
-  const stuck = (b: { missions: BoardMission[]; done: string[] } | undefined) =>
-    (b?.missions ?? []).filter((m) => !missionDoable(m, cfg) && !b!.done.includes(m.missionId));
-  if (!stuck((await read(false))[0]).length) return;
-  const [board] = await read(true);
-  const gone = stuck(board);
+    FOR UPDATE OF b`;
+  const gone = board ? stuck(board, cfg) : [];
   if (!board || !gone.length) return;
   const kept = board.missions.filter((m) => !gone.includes(m));
   const free = candidates.filter((c) => !kept.some((m) => m.metric === c.metric && m.scope === c.scope));
@@ -294,8 +303,10 @@ export async function missionsView(
   cfg: GameConfig,
   p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
   now: number,
+  /** the active release, when the caller has just read it */
+  release?: string,
 ) {
-  const releaseId = await missionsOpen(tx, cfg);
+  const releaseId = await missionsOpen(tx, cfg, release);
   if (!releaseId) return { enabled: false as const };
   const per = await ensureBoards(tx, cfg, releaseId, { userId: p.user_id, isGuest: p.is_guest }, now);
   await touchActiveDay(tx, p.user_id, dayKey(now, cfg.global.rewardTimezone));

@@ -19,6 +19,7 @@ import { newId } from '../lib/ids';
 import { readCounter, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import { activePass } from './club';
+import type { LiveOpsDay } from './liveops-day';
 
 import { credit, ensureWallets } from './wallet';
 import { recordMissionEvent } from './missions';
@@ -72,12 +73,6 @@ async function lastClaimAt(sql: AnySql, userId: string, p: AdPlacement): Promise
   return r?.at ? r.at.getTime() : null;
 }
 
-async function usedToday(sql: AnySql, userId: string, day: string, counter: string): Promise<number> {
-  const [r] = await sql<{ value: number }[]>`
-    SELECT value FROM economy.daily_counters WHERE user_id = ${userId} AND day_key = ${day} AND counter = ${counter}`;
-  return Number(r?.value ?? 0);
-}
-
 export interface PlacementStatus {
   placement: AdPlacement;
   /** an ad can be watched now (provider wired, flag on, under the daily limit, not cooling down) */
@@ -91,16 +86,14 @@ export interface PlacementStatus {
   reward: ReturnType<typeof rewardPreview>;
 }
 
-/** Status of every placement for the player, for the app's buttons. Reads only. */
-export async function adStatus(sql: AnySql, cfg: GameConfig, userId: string, isGuest: boolean, now: number) {
-  const day = dayKey(now, cfg.global.rewardTimezone);
-
-  const pass = cfg.flags.clubPass ? await activePass(sql, userId, now) : null;
+/** Status of every placement for the player, for the app's buttons. */
+export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, now: number) {
+  const pass = cfg.flags.clubPass ? today.pass : null;
   const ticketsPerDay = pass ? cfg.shop.clubPass.adFreeTicketsPerDay : 0;
-  const ticketsUsed = pass ? await usedToday(sql, userId, day, TICKET_COUNTER) : 0;
+  const ticketsUsed = pass ? (today.counters.get(TICKET_COUNTER) ?? 0) : 0;
   const placements: PlacementStatus[] = [];
   for (const p of Object.keys(cfg.shop.ads.placements) as AdPlacement[]) {
-    const used = await usedToday(sql, userId, day, counterFor(p));
+    const used = today.counters.get(counterFor(p)) ?? 0;
     const limit = perDay(cfg, p);
     let reason: PlacementStatus['reason'] = 'OK';
     let nextAt: number | null = null;
@@ -108,7 +101,7 @@ export async function adStatus(sql: AnySql, cfg: GameConfig, userId: string, isG
     else if (isGuest && REGISTERED_ONLY.includes(p)) reason = 'GUEST';
     else if (used >= limit) reason = 'DAILY_LIMIT';
     else if (p === 'shopFreeCoins') {
-      const last = await lastClaimAt(sql, userId, p);
+      const last = today.freeCoinsAt;
       if (last !== null && last + cfg.shop.ads.placements.shopFreeCoins.cooldownMs > now) {
         reason = 'COOLDOWN';
         nextAt = last + cfg.shop.ads.placements.shopFreeCoins.cooldownMs;

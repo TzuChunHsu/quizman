@@ -6,6 +6,7 @@
  */
 import type { AnySql } from '@ka/db';
 import { ApiError, DEFAULT_CONFIG, deepMerge, validateConfig, type GameConfig } from '@ka/shared';
+import { clearSharedCaches } from './shared-cache';
 
 export interface ActiveConfig {
   releaseId: string;
@@ -21,7 +22,12 @@ const TTL_MS = 3000;
 export function clearConfigCache() {
   cache = null;
   parsedConfigs.clear();
+  clearSharedCaches();
 }
+
+/** What a config is made of: the release, its config and the kill switches in force. The key for anything derived. */
+export const configKey = (a: Pick<ActiveConfig, 'releaseId' | 'configHash' | 'overrides'>) =>
+  `${a.releaseId}|${a.configHash}|${JSON.stringify(a.overrides)}`;
 
 /**
  * A release keeps the config it was published with, so the one that is active while a new version deploys lacks every key

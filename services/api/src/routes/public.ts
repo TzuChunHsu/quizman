@@ -4,16 +4,25 @@
  */
 import { Hono } from 'hono';
 import { tierFor } from '@ka/game-engine';
-import { ApiError, canonicalJson, hmacHex, publicConfig, sha256, timingSafeEqualHex } from '@ka/shared';
+import {
+  ApiError,
+  canonicalJson,
+  hmacHex,
+  publicConfig,
+  sha256,
+  timingSafeEqualHex,
+  type PlayerLooks,
+} from '@ka/shared';
 import { z } from 'zod';
 import type { AppEnv } from '../app';
 import { ok, query } from '../lib/http';
 import { isEtagMatch } from '../lib/cache-headers';
-import { loadActiveConfig } from '../services/config-provider';
+import { configKey, loadActiveConfig } from '../services/config-provider';
+import { SharedCache } from '../services/shared-cache';
 import { rulesetId } from '../services/content';
-import { classicPage, rankedPage } from '../services/leaderboards';
-import { activeSeason } from '../services/settlement';
-import { BOARD_LOOKS_ROWS, boardLooks } from '../services/ticket-looks';
+import { boardTtlMs, classicPage, rankedLadder, rankedPage } from '../services/leaderboards';
+import { currentSeason } from '../services/settlement';
+import { BOARD_LOOKS_ROWS, boardLooks, lookItems } from '../services/ticket-looks';
 
 /** Former answer-archive prefix in the media bucket (docs/DATA_RETENTION_POLICY.md, archive cleanup). */
 const ARCHIVE_PREFIX = 'archive/';
@@ -33,6 +42,22 @@ function revalidatedHeaders(etag: string, vary?: string): Record<string, string>
     ...(vary ? { Vary: vary } : {}),
   };
 }
+
+/** Both boards are open to anybody without signing in, so nothing of them may cost the database a query per request. */
+const rankedBoards = new SharedCache<{
+  entries: {
+    rank: number;
+    name: string;
+    looks?: PlayerLooks;
+    rating: number;
+    games: number;
+    tier: string;
+  }[];
+  ladder: [number, number][] | null;
+  asOf: string;
+}>(30_000, 40);
+const classicBoards = new SharedCache<Awaited<ReturnType<typeof classicPage>>>(30_000, 20);
+const publicDocument = new SharedCache<{ data: Record<string, unknown>; etag: string }>(10 * 60_000, 4);
 
 export function publicRoutes() {
   const r = new Hono<AppEnv>();
@@ -58,8 +83,11 @@ export function publicRoutes() {
     const d = c.get('deps');
     // Bypass the isolate's snapshot TTL so activation, removal, and expiry are visible on the next read.
     const a = await loadActiveConfig(d.sql, d.now(), { fresh: true });
-    const data = { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) };
-    const etag = await sha256(canonicalJson(data));
+    // every open app asks again every few minutes: the document and its hash are made once per release and switch
+    const { data, etag } = await publicDocument.get(configKey(a), d.now(), async () => {
+      const doc = { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) };
+      return { data: doc, etag: await sha256(canonicalJson(doc)) };
+    });
     const headers = revalidatedHeaders(etag);
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
       return new Response(null, { status: 304, headers });
@@ -105,38 +133,66 @@ export function publicRoutes() {
     const active = await loadActiveConfig(d.sql, now);
     const cfg = active.config;
     const q = query(c, BoardQ.extend({ top: z.literal('100').optional() }));
-    const season = await activeSeason(d.sql, now);
+    const season = await currentSeason(d.sql, now);
     if (!season) return ok(c, { seasonId: null, entries: [] });
     const size = q.top && !q.page ? 100 : cfg.leaderboard.pageSize;
-    const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
-    const gm = cfg.tiers.thresholds[5];
-    // the top of the board shows each player's look; one who plays under an alias stays unrecognisable
-    const looks = q.page
-      ? null
-      : await boardLooks(
+    // the same page for everybody: read once in `leaderboard.cacheTtlS`, whoever and however many ask
+    const board = await rankedBoards.get(
+      [season.season_id, q.answerMode, size, q.page, configKey(active)].join('|'),
+      now,
+      async () => {
+        const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
+        const gm = cfg.tiers.thresholds[5];
+        // the top of the board shows each player's look; one who plays under an alias stays unrecognisable
+        const looks = q.page
+          ? null
+          : await boardLooks(
+              d.sql,
+              active,
+              rows.slice(0, BOARD_LOOKS_ROWS).flatMap((row) => (row.alias ? [] : [row.user_id])),
+            );
+        const entries = rows.map((row, i) => {
+          const worn = looks?.get(row.user_id);
+          const rank = q.page * size + i + 1;
+          return {
+            rank,
+            name: row.alias ? row.public_alias : row.nickname,
+            ...(worn && { looks: worn }),
+            rating: row.rating,
+            games: row.games,
+            tier: tierFor(
+              cfg.tiers,
+              row.rating,
+              row.rating >= gm ? { rankAmongGrandmasters: rank, validGames: row.games } : undefined,
+            ),
+          };
+        });
+        const ladder = q.top && !q.page ? await rankedLadder(d.sql, season.season_id, q.answerMode) : null;
+        return { entries, ladder, asOf: new Date(now).toISOString() };
+      },
+      boardTtlMs(cfg.leaderboard.cacheTtlS),
+    );
+    // the pictures of what the first rows wear come along, or every visitor would ask for them in a second request
+    const cosmetics = board.ladder
+      ? await lookItems(
           d.sql,
           active,
-          rows.slice(0, BOARD_LOOKS_ROWS).flatMap((row) => (row.alias ? [] : [row.user_id])),
-        );
-    const entries = rows.map((row, i) => {
-      const worn = looks?.get(row.user_id);
-      const rank = q.page * size + i + 1;
-      return {
-        rank,
-        name: row.alias ? row.public_alias : row.nickname,
-        ...(worn && { looks: worn }),
-        rating: row.rating,
-        games: row.games,
-        tier: tierFor(
-          cfg.tiers,
-          row.rating,
-          row.rating >= gm ? { rankAmongGrandmasters: rank, validGames: row.games } : undefined,
-        ),
-      };
-    });
-    return ok(c, { seasonId: season.season_id, answerMode: q.answerMode, page: q.page, entries }, 200, {
-      'Cache-Control': `public, max-age=${cfg.leaderboard.cacheTtlS}`,
-    });
+          board.entries.flatMap((e) => Object.values(e.looks ?? {})),
+          { clientVersion: c.req.header('X-Client-Version'), now },
+        )
+      : null;
+    return ok(
+      c,
+      {
+        seasonId: season.season_id,
+        answerMode: q.answerMode,
+        page: q.page,
+        entries: board.entries,
+        ...(board.ladder && { ladder: board.ladder, asOf: board.asOf, cosmetics }),
+      },
+      200,
+      { 'Cache-Control': `public, max-age=${cfg.leaderboard.cacheTtlS}`, Vary: 'X-Client-Version' },
+    );
   });
 
   // Classic personal bests for the CURRENT ruleset only (different rulesets never share a board). The public board is
@@ -148,7 +204,12 @@ export function publicRoutes() {
     const q = query(c, BoardQ.extend({ kind: z.enum(['ANY', 'PURE']).optional() }));
     const ruleset = await rulesetId('classic', q.answerMode, cfg);
     const size = cfg.leaderboard.pageSize;
-    const rows = await classicPage(d.sql, { answerMode: q.answerMode, ruleset, kind: 'PURE' }, size, q.page * size);
+    const rows = await classicBoards.get(
+      [q.answerMode, ruleset, size, q.page].join('|'),
+      d.now(),
+      () => classicPage(d.sql, { answerMode: q.answerMode, ruleset, kind: 'PURE' }, size, q.page * size),
+      boardTtlMs(cfg.leaderboard.cacheTtlS),
+    );
     return ok(
       c,
       {
