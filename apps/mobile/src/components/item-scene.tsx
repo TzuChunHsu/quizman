@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CLASH, STAGE_DEFAULT } from '../lib/battle-art';
+import { STAGE_DEFAULT } from '../lib/battle-art';
 import { serverClock } from '../lib/api';
 import { OutfitPreview } from '../lib/cosmetics';
 import {
@@ -27,7 +27,8 @@ import { DISPLAY_FONT } from '../theme';
 import { MatchIntro, ResultBanner, VersusStrip } from './battle-stage';
 import { ArenaStage, CutPanel, LeanTabs, LeanTag } from './block';
 import { SceneBackdrop, useEquippedScene } from './cosmetic-scenes';
-import { MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
+import { ClashFloor } from './clash-floor';
+import { duelPlate, MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
 import { PlaySprite } from './play-feedback';
 import { PlayerBanner } from './player-card';
 import { QuestionView } from './QuestionView';
@@ -143,7 +144,7 @@ export function ItemScene({
         style={{ height, justifyContent: 'center' }}
         onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
       >
-        <Image source={CLASH} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <ClashFloor y={height / 2} />
         {uri ? <VersusStrip uri={uri} width={width} left={outfit} /> : <Text style={s.vs}>VS</Text>}
       </View>
     );
@@ -191,14 +192,14 @@ export function ItemScene({
   } else if (slot === 'tug_pet') {
     scene = (
       <View style={{ height, justifyContent: 'flex-end' }}>
-        <Image source={CLASH} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <ClashFloor y={height - (height - 80) - duelPlate(outfit) / 2} />
         <Band name={name} outfit={outfit} tugHeight={height - 80} />
       </View>
     );
   } else {
     scene = (
       <View style={{ height, justifyContent: 'center' }}>
-        <Image source={CLASH} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <ClashFloor y={(slot === 'emote_pack' ? 5 : 11) + duelPlate(outfit) / 2} />
         <Band
           name={name}
           outfit={outfit}
@@ -366,7 +367,7 @@ function MatchScene({
         hud={
           <View style={{ zIndex: 20 }}>
             <StageBand
-              clash
+              clash={{ y: duelPlate(outfit) / 2 }}
               onClose={onClose}
               closeLabel="關閉預覽"
               progress={<MatchProgress count={10} index={2} climax={[8, 9]} />}

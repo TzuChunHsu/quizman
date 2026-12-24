@@ -75,6 +75,10 @@ stands on a baked rarity plate and may stick out of it. 「看實際畫面」 op
 
 ## Battle
 
+Two players stand on red and blue. The white line between them runs through the middle of the gap between their name
+plates, and nothing that belongs to one player may touch it: draw the floor with `ClashFloor` and space the plates with
+`seamGap` (`src/lib/seam.logic.ts`).
+
 - `StageBand`: one picture across the top with the progress, both players, the tug of war and the clock. The clock bar
   runs out from the right with the seconds on it.
 - The question is as large as its room allows and wraps into lines of similar length. Four keys go from edge to edge and

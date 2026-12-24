@@ -31,7 +31,7 @@ import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CoinToss } from './coin-toss';
 import { useGameplayReduceMotion } from './play-feedback';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { ClockTag } from './clock-tag';
+import { CLOCK_PLATE, clockGap, ClockTag } from './clock-tag';
 import { CorrectBurst } from './correct-burst';
 import { Icon } from './icons';
 import { MotionSprite } from './MotionSprite';
@@ -184,6 +184,7 @@ function DuelPhaseBeat({
 }
 
 export function DuelStage(p: DuelStageProps) {
+  const { width } = useWindowDimensions();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { view, meId } = p;
@@ -202,12 +203,12 @@ export function DuelStage(p: DuelStageProps) {
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: keyboardUp ? cover + 6 : 0 }}>
       <StageBand
-        clash
+        clash={keyboardUp ? { y: CLOCK_PLATE.compact / 2 - 42, dx: 25 } : { y: CLOCK_PLATE.middle }}
         closeLabel="離開房間"
         onClose={p.onClose}
         progress={
           keyboardUp ? (
-            <View style={styles.clocksSmall}>
+            <View style={[styles.clocksSmall, { gap: clockGap(width, true) }]}>
               {meId ? (
                 <Clock view={view} userId={meId} name={p.nameOf(meId)} me outfit={p.outfitOf?.(meId)} compact />
               ) : null}
@@ -224,7 +225,7 @@ export function DuelStage(p: DuelStageProps) {
         trailing={keyboardUp ? null : <View style={{ width: 42 }} />}
       >
         {keyboardUp ? null : (
-          <View style={styles.clocks}>
+          <View style={[styles.clocks, { gap: clockGap(width) }]}>
             {meId ? <Clock view={view} userId={meId} name={p.nameOf(meId)} me outfit={p.outfitOf?.(meId)} /> : null}
             <Clock view={view} userId={opp} name={p.nameOf(opp)} outfit={p.outfitOf?.(opp)} />
           </View>
@@ -335,8 +336,8 @@ export function DuelStage(p: DuelStageProps) {
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     leg: { alignSelf: 'center', maxWidth: '100%' },
-    clocks: { flexDirection: 'row', gap: 30, paddingHorizontal: 14, paddingBottom: 10 },
-    clocksSmall: { flexDirection: 'row', gap: 12 },
+    clocks: { flexDirection: 'row', paddingHorizontal: 14, paddingBottom: 10 },
+    clocksSmall: { flexDirection: 'row' },
     rail: { height: 5, backgroundColor: GOLD_LIP },
     skip: {
       position: 'absolute',

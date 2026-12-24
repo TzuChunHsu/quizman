@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { ClockTag } from './clock-tag';
+import { CLOCK_PLATE, clockGap, ClockTag } from './clock-tag';
 import { seatColour, type BannerSide } from './player-card';
 import { CorrectBurst } from './correct-burst';
 import { PlaySprite } from './play-feedback';
@@ -252,7 +252,11 @@ export function SurvivalStage(p: SurvivalStageProps) {
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: up ? cover + 6 : 0 }}>
       <StageBand
-        clash={seats.length === 2}
+        clash={
+          seats.length === 2
+            ? { y: 6 + (up ? CLOCK_PLATE.compact / 2 + (chips.length ? 20 : 0) : CLOCK_PLATE.middle) }
+            : undefined
+        }
         closeLabel="離開房間"
         onClose={p.onClose}
         progress={
@@ -276,7 +280,10 @@ export function SurvivalStage(p: SurvivalStageProps) {
             {chips.join('　')}
           </Text>
         ) : null}
-        <View style={[styles.order, seats.length > 2 || up ? { gap: 12 } : { gap: 30 }]} accessibilityLabel="出場順序">
+        <View
+          style={[styles.order, { gap: seats.length > 2 ? 12 : clockGap(width, up) }]}
+          accessibilityLabel="出場順序"
+        >
           {shown.map((pl) => (
             <Seat
               key={pl.id}

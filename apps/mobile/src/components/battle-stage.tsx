@@ -72,11 +72,12 @@ export function MatchIntro({
   });
   return (
     <View style={styles.intro} accessibilityLabel={`${me.nickname} 對 ${rival.nickname}`}>
-      <Image source={CLASH_TALL} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
+      <Image source={CLASH_TALL} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} accessible={false} />
       <View style={[styles.caption, { marginTop: insets.top + 12 }]}>
         <LeanTag text={caption} size={20} style={{ alignSelf: 'center' }} />
       </View>
-      <View style={styles.halves}>
+      {/* the line still stands right of the middle up here, so both cards do too and neither touches it */}
+      <View style={[styles.halves, { paddingLeft: width * 0.09, paddingRight: 10, gap: width * 0.028 + 20 }]}>
         <Animated.View style={[styles.half, from(-1)]}>
           <Fighter player={me} face={!banner} />
         </Animated.View>
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
   intro: { flex: 1, overflow: 'hidden', backgroundColor: '#0B1B5E' },
   caption: { alignItems: 'center' },
   halves: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  half: { flex: 1, paddingHorizontal: 12 },
+  half: { flex: 1 },
   fighter: { alignItems: 'center', gap: 12 },
   ranks: { alignItems: 'flex-start', paddingTop: 10 },
   who: {

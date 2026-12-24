@@ -6,11 +6,12 @@ import { Image } from 'expo-image';
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CLASH, SOLO } from '../lib/battle-art';
+import { SOLO } from '../lib/battle-art';
 import type { SpeedZone } from '../lib/gameplay-feedback.logic';
 import { stageTime } from '../lib/stage.logic';
 import type { PublicQuestion } from '../lib/types';
 import { DISPLAY_FONT } from '../theme';
+import { ClashFloor } from './clash-floor';
 import { useRemaining } from './QuestionView';
 import { CloseButton } from './ui';
 
@@ -22,8 +23,9 @@ export function StageBand({
   trailing,
   children,
 }: {
-  /** red against blue; otherwise the plain stage of a solo run */
-  clash?: boolean;
+  /** red against blue: the middle of the players' name plates, measured from the end of the top row; `dx` when they do
+   * not stand around the middle of the screen. Otherwise the plain stage of a solo run. */
+  clash?: { y: number; dx?: number };
   onClose: () => void;
   closeLabel: string;
   progress?: ReactNode;
@@ -33,13 +35,11 @@ export function StageBand({
   const top = useSafeAreaInsets().top;
   return (
     <View style={{ paddingTop: top + 4, zIndex: 20 }}>
-      <Image
-        source={clash ? CLASH : SOLO}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        transition={0}
-        accessible={false}
-      />
+      {clash ? (
+        <ClashFloor y={top + 4 + TOP_ROW + clash.y} dx={clash.dx} />
+      ) : (
+        <Image source={SOLO} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
+      )}
       <View style={s.row}>
         <CloseButton onPress={onClose} label={closeLabel} style={s.close} />
         <View style={{ flex: 1 }}>{progress}</View>
@@ -51,6 +51,7 @@ export function StageBand({
 }
 
 export const CLOCK_HEIGHT = 34;
+const TOP_ROW = 42;
 
 /** The clock of the open question: gold that runs out from the right, with the seconds on it. */
 export function QuestionCountdown({ question, zones }: { question: PublicQuestion; zones?: readonly SpeedZone[] }) {
@@ -127,7 +128,7 @@ export function ClockBar({
 
 const s = StyleSheet.create({
   // above the scoreboard: the sticker tray opens over it
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, minHeight: 42, zIndex: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, minHeight: TOP_ROW, zIndex: 5 },
   close: { width: 42, height: 38 },
   clock: { height: CLOCK_HEIGHT, paddingBottom: 5, backgroundColor: '#7F4905' },
   track: { flex: 1, backgroundColor: '#081652', overflow: 'hidden' },

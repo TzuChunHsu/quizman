@@ -39,6 +39,15 @@ def stage(src: str, wash: str, filt: str) -> str:
 
 
 def clash(seam: str) -> str:
+    # 507 x 640 pt for a 390 pt screen. The line crosses the exact middle and leans 0.182 pt per pt: the app lays the
+    # picture by that point (apps/mobile/src/lib/seam.logic.ts), so change both together.
+    return f"""<div style="position:absolute;inset:0;background:linear-gradient(#3f97ff 32%,#1c55d6 66%)"></div>
+<div style="position:absolute;inset:0;background:linear-gradient(#ff655f 32%,#d8243c 66%);clip-path:polygon(0 0,61.49% 0,38.51% 100%,0 100%)"></div>
+<img src="{A}topics/arena.webp" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:soft-light;filter:brightness(1.6)">
+<div style="position:absolute;inset:0;background:{seam};clip-path:polygon(60.72% 0,62.26% 0,39.28% 100%,37.74% 100%)"></div>"""
+
+
+def clash_tall(seam: str) -> str:
     return f"""<div style="position:absolute;inset:0;background:linear-gradient(#3f97ff,#1c55d6)"></div>
 <div style="position:absolute;inset:0;background:linear-gradient(#ff655f,#d8243c);clip-path:polygon(0 0,56% 0,45% 100%,0 100%)"></div>
 <img src="{A}topics/arena.webp" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:soft-light;filter:brightness(1.6)">
@@ -94,9 +103,9 @@ ITEMS = {
         ),
         82,
     ),
-    "clash": (390, 236, 3, clash("#fff"), 84),
+    "clash": (507, 640, 2, clash("#fff"), 84),
     "solo": (390, 180, 3, solo(), 84),
-    "clash-tall": (390, 844, 2, clash("#fff"), 80),
+    "clash-tall": (390, 844, 2, clash_tall("#fff"), 80),
     "home-band": (390, 268, 3, band(), 86),
     "mode-topics": (134, 185, 3, poster(REPO / "art/block/mode-topic.webp", "#0b7a62", "50% 20%"), 88),
     "mode-ranked": (134, 185, 3, poster(ROOT / "p0/mode-duel.webp", "#b81f35", "50% 20%"), 88),

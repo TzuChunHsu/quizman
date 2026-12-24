@@ -2,17 +2,17 @@
  * 1v1 review: both fighters side by side. Every line compares the same number for the two of them and lights the
  * better one, and the pips show who got which question. All numbers come from MATCH_END; nothing is recomputed.
  */
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
 import { GOLD_LIP, stageChrome as ink } from '../lib/stage-chrome';
-import { CLASH } from '../lib/battle-art';
 import { spriteOf } from '../lib/cosmetic-scenes.logic';
+import { seamGap } from '../lib/seam.logic';
 import { nameFont } from '../lib/stage-fit.logic';
 import { DISPLAY_FONT, font, space } from '../theme';
 import { CutPanel, LeanTag } from './block';
+import { ClashFloor } from './clash-floor';
 import { PlateFill } from './cosmetics';
 import { AnimatedNumber, PlaySprite, Pop } from './play-feedback';
 import { PlayerFace } from './player-card';
@@ -34,6 +34,7 @@ export function VersusReview({
   onOpenRival: () => void;
 }) {
   const { width } = useWindowDimensions();
+  const inner = seamGap(PLATE, width) / 2;
   const rows = reviewRows(mine, rival);
   const decided = mine.rank !== rival.rank;
   const won = decided ? (mine.rank === 1 ? mineOutfit : rivalOutfit) : undefined;
@@ -43,7 +44,7 @@ export function VersusReview({
   const side = (p: ReviewStanding, outfit: EquipmentArt | undefined, mirror: boolean) => {
     const first = decided && p.rank === 1;
     return (
-      <View style={s.side}>
+      <View style={[s.side, mirror ? { paddingLeft: inner } : { paddingRight: inner }]}>
         <View style={s.stand}>
           {first && playing ? (
             <PlaySprite kind="victory" size={STAND} custom={custom} onDone={() => setPlaying(false)} />
@@ -55,7 +56,7 @@ export function VersusReview({
           {first ? <LeanTag text="本場勝者" tone="gold" size={14} style={s.crown} /> : null}
         </View>
         <View style={s.who}>
-          <PlateFill outfit={outfit} height={52} shade={0.3} mirror={mirror} />
+          <PlateFill outfit={outfit} height={PLATE} shade={0.3} mirror={mirror} />
           <Text allowFontScaling={false} numberOfLines={2} style={[s.name, nameFont(p.nickname, 22)]}>
             {p.nickname}
           </Text>
@@ -80,8 +81,9 @@ export function VersusReview({
   return (
     <View style={{ gap: 12 }}>
       <View style={s.board}>
-        <Image source={CLASH} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
-        {side(mine, mineOutfit, false)}
+        <ClashFloor y={PLATE_MIDDLE} />
+        {/* in a box of its own: padding on a flex child itself would make this half wider than the other */}
+        <View style={{ flex: 1 }}>{side(mine, mineOutfit, false)}</View>
         <Pressable
           style={{ flex: 1 }}
           accessibilityRole="button"
@@ -136,6 +138,9 @@ function Pips({ marks, label, rival }: { marks: readonly boolean[]; label: strin
 }
 
 const STAND = 104;
+const PLATE = 52;
+/** board padding, the stand, two gaps, half a plate */
+const PLATE_MIDDLE = 10 + STAND + 12 + PLATE / 2;
 const shadow = {
   textShadowColor: 'rgba(8, 12, 40, 0.75)',
   textShadowRadius: 3,
@@ -158,7 +163,7 @@ const s = StyleSheet.create({
   crown: { position: 'absolute', bottom: -7, alignSelf: 'center' },
   who: {
     alignSelf: 'stretch',
-    minHeight: 52,
+    minHeight: PLATE,
     marginTop: 6,
     alignItems: 'center',
     justifyContent: 'center',

@@ -30,6 +30,7 @@ import type { TopicCatalog } from '../../src/lib/topics.logic';
 import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
+  duelPlate,
   MatchEmotes,
   MatchProgress,
   RoomCode,
@@ -1135,6 +1136,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     const timer = <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} />;
+    const rivalSeat = board.find((x) => x.userId !== me?.userId);
+    const rivalLook = rivalSeat ? outfits.get(rivalSeat.userId) : undefined;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
       <Screen scroll={false} bleed backdrop={stageBackdrop} edges={['bottom']}>
@@ -1146,7 +1149,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           hud={
             <View style={{ zIndex: 20 }}>
               <StageBand
-                clash={board.length === 2}
+                clash={board.length === 2 ? { y: duelPlate(outfit.data, rivalLook) / 2 } : undefined}
                 onClose={onClose}
                 closeLabel="離開比賽"
                 progress={
