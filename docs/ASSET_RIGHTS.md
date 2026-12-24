@@ -53,6 +53,13 @@ painting `apps/mobile/assets/referral/hero.webp`. 11 avatar frames ship with the
 (`infra/directus/extensions/ka-publish/packs/frames-round-7.zip.b64`) and are added to the CMS on its first start. 46 of
 the files were taken from Drive's own preview at 640 or 960 px, with their transparency worked out from two views.
 
+## Round 8 (2026-12-24)
+
+Delivered by the Owner in chat for this project (made with Gemini): the 逛三園 host corgi in three poses,
+`apps/mobile/assets/r8/`, resized only; and the Google Play feature graphic, resized to 1024×500 as
+`art/store/play-feature.png`. 200 nameplates and 20 avatar frames from the Owner's `06_Nameplates_200x` and
+`05_Frames_200x` folders were re-cut (no new drawing) and are delivered as CMS import packs.
+
 ## Regenerating the brand sizes
 
 ```sh

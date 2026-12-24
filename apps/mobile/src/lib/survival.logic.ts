@@ -536,3 +536,17 @@ export function pickerCategories(all: readonly CsCategory[], query: string, chos
   const hidden = found.some((c) => c.id === chosen) ? undefined : all.find((c) => c.id === chosen);
   return hidden ? [hidden, ...found] : found;
 }
+
+export type HostPose = 'listen' | 'cheer' | 'puzzled';
+
+/** What the host corgi does: a counted answer comes first, then a refused one or the last seconds of a turn. */
+export function hostPose(x: { cheering: boolean; refused: boolean; left: number | null }): HostPose {
+  if (x.cheering) return 'cheer';
+  return x.refused || (x.left !== null && x.left <= 5000) ? 'puzzled' : 'listen';
+}
+
+/** The host's share of the answer wall: what the words leave free, but never so much that the newest rows go. */
+export function hostSize(room: number, words: number): number {
+  if (room < 170) return 0;
+  return Math.round(Math.max(84, Math.min(200, room - words - 12)));
+}

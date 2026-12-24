@@ -4,6 +4,8 @@ import {
   categoryName,
   cuesFor,
   eventLine,
+  hostPose,
+  hostSize,
   isMyTurn,
   myRejection,
   parseCatalog,
@@ -173,5 +175,21 @@ describe('category search in the room form', () => {
     expect(ids('品種 貓')).toEqual(['c2']);
     expect(ids('品種', 'c0')).toEqual(['c0', 'c1', 'c2']);
     expect(ids('火車')).toEqual([]);
+  });
+});
+
+describe('the host corgi', () => {
+  it('cheers a counted answer, and wonders at a refused one or the last seconds', () => {
+    expect(hostPose({ cheering: true, refused: true, left: 1000 })).toBe('cheer');
+    expect(hostPose({ cheering: false, refused: true, left: 9000 })).toBe('puzzled');
+    expect(hostPose({ cheering: false, refused: false, left: 4000 })).toBe('puzzled');
+    expect(hostPose({ cheering: false, refused: false, left: 9000 })).toBe('listen');
+    expect(hostPose({ cheering: false, refused: false, left: null })).toBe('listen');
+  });
+  it('takes the room the words leave and stays away when there is none', () => {
+    expect(hostSize(260, 0)).toBe(200);
+    expect(hostSize(260, 81)).toBe(167);
+    expect(hostSize(260, 400)).toBe(84);
+    expect(hostSize(150, 0)).toBe(0);
   });
 });

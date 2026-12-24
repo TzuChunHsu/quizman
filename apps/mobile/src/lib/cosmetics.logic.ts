@@ -161,10 +161,10 @@ export function nineSliceOf(art?: CosmeticArt): NineSlice {
 
 /**
  * Which part of a 1200x240 nameplate a tag shows. The plates are painted with a dark left third for the name and the
- * scene on the right, centred near x = 885, inside a baked-in rim that some plates keep away from the edges. So the
- * window stays inside the rim, takes the tag's own shape, and puts the scene two thirds of the way along.
+ * scene on the right, centred near x = 870, and the art runs to all four edges. The window takes the tag's own shape and
+ * puts the scene two thirds of the way along.
  */
-const PLATE = { left: 8, right: 1146, top: 7, bottom: 196, focus: 885, at: 0.66 } as const;
+const PLATE = { left: 0, right: 1200, top: 0, bottom: 240, focus: 870, at: 0.66 } as const;
 export function plateWindow(width: number, height: number) {
   const ratio = width / Math.max(1, height);
   const w = Math.min(PLATE.right - PLATE.left, (PLATE.bottom - PLATE.top) * ratio);

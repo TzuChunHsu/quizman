@@ -17,6 +17,7 @@ export const ORIGINS = {
   icons: 'Owner-provided QuizMan icons from the batch 5 Drive delivery, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r5: 'Owner-provided batch 5 production art: repeat chest, rank steps, promotion burst, season 2 frame and plate, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r6: 'Owner-provided batch 6 production art: level-up corgi and medals, recap corgi and paper, microphone keys, 2026-12-22 (docs/ASSET_RIGHTS.md)',
+  r8: 'Owner-provided 逛三園 host corgi in three poses (made with Gemini), delivered in chat 2026-12-24 (docs/ASSET_RIGHTS.md)',
   badges:
     'Owner-provided round 6 production art: achievement frames, emblems, shine and the club crest, 2026-12-22 (docs/ASSET_RIGHTS.md)',
   r4: 'Owner-provided QuizMan production WebP artwork from Drive folders 39 and 40, 2026-12-21',

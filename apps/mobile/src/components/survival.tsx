@@ -11,6 +11,7 @@ import { CLOCK_PLATE, clockGap, ClockTag } from './clock-tag';
 import { seatColour, type BannerSide } from './player-card';
 import { CorrectBurst } from './correct-burst';
 import { PlaySprite } from './play-feedback';
+import { TripHost } from './trip-host';
 import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
 import { Sheet } from './game';
@@ -20,6 +21,7 @@ import {
   canVoteInActiveVote,
   eliminationText,
   filterAcceptedAnswers,
+  hostSize,
   isMyTurn,
   localDuplicate,
   outcomeLabel,
@@ -68,6 +70,7 @@ function AnswerWall({
   nameOf,
   colourOf,
   action,
+  host,
 }: {
   accepted: CsView['accepted'];
   meId: string | undefined;
@@ -75,12 +78,16 @@ function AnswerWall({
   /** each player's colour in a room of three and more */
   colourOf?: (id: string) => { back: string; edge: string };
   action?: ReactNode;
+  /** draws the host at this size in the room the words leave */
+  host?: (size: number) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   // whole rows only: a half-hidden answer reads as a broken page
   const [room, setRoom] = useState(0);
-  const rows = Math.max(1, Math.floor((room + WORD_GAP) / (WORD_HEIGHT + WORD_GAP)));
+  const [words, setWords] = useState(0);
+  const seat = host ? hostSize(room, accepted.length ? words : WORD_HEIGHT) : 0;
+  const rows = Math.max(1, Math.floor((room - (seat ? seat + 12 : 0) + WORD_GAP) / (WORD_HEIGHT + WORD_GAP)));
   const newest = [...accepted].reverse();
   // my newest answer plays my answer effect; the ones that were here when the page opened do not
   const mineCount = accepted.filter((a) => a.playerId === meId).length;
@@ -120,17 +127,18 @@ function AnswerWall({
         </Pressable>
         {action}
       </View>
-      {accepted.length ? (
-        <View style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-          <View
-            style={[styles.wallItems, { maxHeight: rows * (WORD_HEIGHT + WORD_GAP) - WORD_GAP, overflow: 'hidden' }]}
-          >
-            {newest.slice(0, 40).map(word)}
+      <View style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        {accepted.length ? (
+          <View style={{ maxHeight: rows * (WORD_HEIGHT + WORD_GAP) - WORD_GAP, overflow: 'hidden' }}>
+            <View style={styles.wallItems} onLayout={(e) => setWords(e.nativeEvent.layout.height)}>
+              {newest.slice(0, 40).map(word)}
+            </View>
           </View>
-        </View>
-      ) : (
-        <Text style={styles.wallEmpty}>還沒有人答對，第一個答案會貼在這裡。</Text>
-      )}
+        ) : (
+          <Text style={styles.wallEmpty}>還沒有人答對，第一個答案會貼在這裡。</Text>
+        )}
+        {seat ? <View style={styles.host}>{host!(seat)}</View> : null}
+      </View>
       {mineCount > seen ? <CorrectBurst key={mineCount} size={180} /> : null}
       <Sheet visible={open} title={`已說過 ${accepted.length} 個`} onClose={() => setOpen(false)}>
         <TextInput
@@ -320,6 +328,18 @@ export function SurvivalStage(p: SurvivalStageProps) {
         meId={meId}
         nameOf={p.nameOf}
         colourOf={colourOf}
+        host={
+          up
+            ? undefined
+            : (size) => (
+                <TripHost
+                  size={size}
+                  accepted={view.accepted.length}
+                  deadline={view.phase === 'TURN' ? view.turnDeadline : null}
+                  refused={mine && !!p.notice}
+                />
+              )
+        }
         action={
           mine ? (
             <Pressable
@@ -459,6 +479,7 @@ const styles = StyleSheet.create({
   wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
   wallTitle: { color: '#FFE27A', fontSize: 21, lineHeight: 28, fontFamily: DISPLAY_FONT },
   wallItems: { flexDirection: 'row', flexWrap: 'wrap', gap: WORD_GAP },
+  host: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   wallEmpty: { color: '#DCE6FF', fontSize: font.body, fontFamily: DISPLAY_FONT },
   wallSearch: {
     minHeight: 48,
