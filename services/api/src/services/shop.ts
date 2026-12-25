@@ -87,15 +87,15 @@ function catalogItem(i: CatalogRow) {
 /** A set is shown by what is in it: its card carries those items, which are often on another page of the shelf. */
 function catalogCard(i: CatalogRow, all: readonly CatalogRow[]) {
   if (i.item_type !== 'bundle') return catalogItem(i);
-  return {
-    ...catalogItem(i),
-    contents: i.bundle_items.flatMap((id) => {
-      const inner = all.find((x) => x.item_id === id);
-      return inner
-        ? [{ itemId: id, type: inner.item_type, name: inner.name, assetId: inner.asset_id, owned: inner.owned }]
-        : [];
-    }),
-  };
+  const contents = i.bundle_items.flatMap((id) => {
+    const inner = all.find((x) => x.item_id === id);
+    return inner
+      ? [{ itemId: id, type: inner.item_type, name: inner.name, assetId: inner.asset_id, owned: inner.owned }]
+      : [];
+  });
+  // somebody who has every part has the set: there is nothing left to buy (the purchase refuses it)
+  const owned = i.owned || (contents.length === i.bundle_items.length && contents.every((x) => x.owned));
+  return { ...catalogItem({ ...i, owned }), contents };
 }
 
 /** Every item id whose picture a page of cards needs: the items and what is in the sets. */

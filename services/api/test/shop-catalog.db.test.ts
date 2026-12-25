@@ -119,6 +119,22 @@ describe('launch cosmetic catalog', () => {
     expect(again.body.error?.code).toBe('ALREADY_OWNED');
   });
 
+  it('shows a set as owned once the player has every part of it', async () => {
+    const bundle = art.find((i) => i.type === 'bundle')!;
+    const { id, tok } = await player();
+    const card = async () => {
+      const r = await call(h, 'GET', '/v1/shop/catalog?type=bundle', { token: tok });
+      return (r.body.data.items as { itemId: string; owned: boolean }[]).find((i) => i.itemId === bundle.id);
+    };
+    const parts = bundle.bundle_items!;
+    const give = (item: string) =>
+      h.admin`INSERT INTO economy.inventory (user_id, item_id, source) VALUES (${id}, ${item}, 'REWARD')`;
+    for (const part of parts.slice(1)) await give(part);
+    expect((await card())?.owned).toBe(false);
+    await give(parts[0]!);
+    expect((await card())?.owned).toBe(true);
+  });
+
   it('projects current cosmetic artwork only for the authenticated player who equipped it', async () => {
     const avatar = art.find((item) => item.type === 'avatar')!;
     const owner = await player();
