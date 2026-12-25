@@ -258,6 +258,15 @@ export default function SettingsScreen() {
           </CutPanel>
         </>
       )}
+      {channel === 'privacy' && (
+        <MenuGroup>
+          <MenuRow
+            first
+            label="題目圖片授權"
+            onPress={() => void Linking.openURL(`${APP_CONFIG.apiUrl}/image-credits`)}
+          />
+        </MenuGroup>
+      )}
       {channel === 'privacy' && legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl).length > 0 && (
         <>
           <SectionTitle>條款與隱私</SectionTitle>

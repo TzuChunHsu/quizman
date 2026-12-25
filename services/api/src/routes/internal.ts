@@ -85,6 +85,7 @@ import { auditStorage, syncRevokedStorage } from '../services/cosmetic-revoke';
 import type { Deps } from '../deps';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
+import { dropParts, partQuestions, storeQuestionPart } from '../services/release-parts';
 import { activate, PreviewManifestZ, publish, validateManifest } from '../services/releases';
 import { cosmeticManifestProblems, cosmeticStoreReview } from '../services/cosmetic-release';
 import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
@@ -180,6 +181,12 @@ function dropBodyText(c: Context<AppEnv>) {
   c.req.bodyCache = {};
 }
 
+const QuestionPartsZ = z
+  .array(z.string().regex(/^[a-f0-9]{64}$/))
+  .min(1)
+  .max(200)
+  .optional();
+
 export function internalRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -211,9 +218,16 @@ export function internalRoutes() {
     env === 'production' || env === 'staging' ? 'enforce' : (requested ?? configured);
 
   // ------------------------------------------------------------ releases (CMS)
+  // the questions of a large release, a few hundred at a time (services/release-parts.ts)
+  r.post('/releases/parts', async (c) => {
+    const raw = await body(c, z.strictObject({ questions: z.unknown() }));
+    dropBodyText(c);
+    return ok(c, await storeQuestionPart(c.get('deps').mediaStore, raw.questions), 201);
+  });
+
   r.post('/releases/validate', async (c) => {
     const d = c.get('deps');
-    const raw = await body(c, z.object({ manifest: z.unknown() }));
+    const raw = await body(c, z.object({ manifest: z.unknown(), parts: QuestionPartsZ }));
     dropBodyText(c);
     const m = PreviewManifestZ.safeParse(raw.manifest);
     if (!m.success)
@@ -223,7 +237,12 @@ export function internalRoutes() {
         warnings: [],
       });
     const now = d.now();
-    const report = await validateManifest(m.data, gate(d.environment, undefined, d.poolGate), now);
+    const report = await validateManifest(
+      m.data,
+      gate(d.environment, undefined, d.poolGate),
+      now,
+      raw.parts ? { load: partQuestions(d.mediaStore, raw.parts) } : {},
+    );
     const review = await cosmeticStoreReview(d.sql, m.data, {
       config: report.config,
       now,
@@ -250,6 +269,7 @@ export function internalRoutes() {
       z.object({
         manifest: z.unknown(),
         manifestHash: z.string().length(64),
+        parts: QuestionPartsZ,
         activate: z.object({ expectedActive: z.string().nullable() }).optional(),
         actor: z.string().min(1).max(64),
       }),
@@ -263,7 +283,12 @@ export function internalRoutes() {
       now: d.now(),
       cosmeticStore: d.cosmeticStore ?? null,
       requireCosmeticFiles: requireCosmeticFiles(d.environment),
+      ...(raw.parts ? { load: partQuestions(d.mediaStore, raw.parts) } : {}),
     });
+    if (raw.parts)
+      await dropParts(d.mediaStore, raw.parts).catch((e) =>
+        d.log('warn', 'release parts not removed', { error: (e as Error).message }),
+      );
     return ok(c, res, res.replayed ? 200 : 201);
   });
 

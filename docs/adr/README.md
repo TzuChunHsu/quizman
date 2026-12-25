@@ -51,3 +51,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0043](0043-prelaunch-rules.md)                    | Duel bank in rooms, refunds take looks back, packs, recap             | accepted (Owner 2026-12-23)                    |
 | [0044](0044-ledger-retention.md)                   | Currency ledgers: purchases for good, 汪鑽 120 days, the rest 14      | accepted (Owner 2026-12-23)                    |
 | [0045](0045-arena-ui-and-earned-titles.md)         | Arena UI, one display face, earned titles                             | accepted (Owner 2026-12-24)                    |
+| [0046](0046-picture-bank-and-large-releases.md)    | Picture bank from Google Drive, releases sent in parts                | accepted (Owner 2026-12-25)                    |

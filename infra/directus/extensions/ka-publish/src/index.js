@@ -1,6 +1,7 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
 import { bankReport, importBank } from './bulk-import.js';
+import { sendRelease } from './release-parts.js';
 import { linkArt, packReport, readArtPack, readZip } from './art-pack.js';
 import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, launchWaits, relabelShop } from './launch.js';
 import { publishReport, reviewText } from './publish-report.js';
@@ -546,11 +547,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
   });
 
+  // imports under way: they keep the CMS awake (hasWork), because thousands of pictures take longer than its idle time
+  let imports = 0;
+
   /**
    * ADR 0039: a whole bank from one uploaded CSV, approved on the Owner's own order. Only an administrator or the Owner
    * can fill csv_file (no other policy lists the field). Runs after the request; the row's report shows the progress.
    */
   async function importBankFile(key, payload, accountability, finish) {
+    imports++;
     try {
       if (!accountability?.admin && (await modeOf(await staffIdOfUser(accountability?.user))).role !== 'OWNER')
         return await finish('failed', '整個題庫檔只有 Owner 可以匯入。');
@@ -567,6 +572,11 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         );
       if (!(await aiLiveNow()))
         return await finish('failed', '請先在「設定」打開 flags.aiQuestionsLive（AI 題目可以上架），再匯入。');
+      const editedBy = await staffIdOf(accountability);
+      const storePicture = (bytes) =>
+        editedBy
+          ? signedFetch(env, 'POST', '/internal/media', { editedBy, dataBase64: bytes.toString('base64') })
+          : { ok: false, error: { message: unlinkedMessage('上傳媒體') } };
       const result = await importBank(
         (await uploadedBytes(payload.csv_file)).toString('utf8'),
         // every readable choice question may be ranked; flags.aiQuestionsRanked is the one switch for all of them
@@ -574,7 +584,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         {
           database,
           topics: officialTopics,
-          check: (csv) => signedFetch(env, 'POST', '/internal/question-drafts/check', { csv }),
+          check: (csv, images) => signedFetch(env, 'POST', '/internal/question-drafts/check', { csv, images }),
+          storePicture,
           previews: { prompt: promptPreview, answer: answerPreview },
           progress: (text) => finish('running', text),
         },
@@ -591,6 +602,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           .at(-1)
           .slice(0, 300)}\n再匯入同一個檔案就會接著做，已經有的題目會自動略過。`,
       );
+    } finally {
+      imports--;
     }
   }
 
@@ -736,7 +749,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       .count({ n: '*' });
     return Number(n) > 0;
   };
-  const hasWork = async () => (await rendering()) || (await waitingLaunch()) !== null;
+  const hasWork = async () => imports > 0 || (await rendering()) || (await waitingLaunch()) !== null;
   async function finishLaunch() {
     const row = await waitingLaunch();
     if (!row || (await rendering())) return;
@@ -1296,7 +1309,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // The API's dry run of a manifest (/internal/releases/validate). Returns { ok:false } when the API cannot be asked.
   async function validateRelease(manifest) {
     try {
-      return await signedFetch(env, 'POST', '/internal/releases/validate', { manifest });
+      return await sendRelease(manifest, (body) => signedFetch(env, 'POST', '/internal/releases/validate', body), {
+        storePart: (questions) => signedFetch(env, 'POST', '/internal/releases/parts', { questions }),
+      });
     } catch (e) {
       logger.warn(`ka-publish: release validate failed: ${e?.message ?? e}`);
       return { ok: false };
@@ -1386,12 +1401,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       }
       manifest.approvedBy = releaseSigners(rel, rows, mode, contentHash(manifest));
       const manifestHash = sha256(canonicalJson(manifest));
-      const r = await signedFetch(env, 'POST', '/internal/releases/publish', {
+      const r = await sendRelease(
         manifest,
-        manifestHash,
-        actor: String(rel.user_updated ?? rel.user_created ?? 'cms'),
-        ...(rel.activate ? { activate: { expectedActive: rel.expected_active ?? null } } : {}),
-      });
+        (body) =>
+          signedFetch(env, 'POST', '/internal/releases/publish', {
+            ...body,
+            manifestHash,
+            actor: String(rel.user_updated ?? rel.user_created ?? 'cms'),
+            ...(rel.activate ? { activate: { expectedActive: rel.expected_active ?? null } } : {}),
+          }),
+        { storePart: (questions) => signedFetch(env, 'POST', '/internal/releases/parts', { questions }) },
+      );
       await releases.updateOne(
         id,
         {

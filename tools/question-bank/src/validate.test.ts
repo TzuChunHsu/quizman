@@ -216,6 +216,13 @@ describe('CSV importer', () => {
       now,
     );
     expect(leak.issues.map((i) => i.message)).toContain('image alt text contains the answer');
+    const alias = validateBank(
+      csvToAuthoring(
+        `${header}\n${row({ prompt_type: 'IMAGE_TEXT', prompt: '這座山是哪一座？', media_file: 'img/a.webp', media_alt: '新高山的照片', media_license: 'CC-BY', media_holder: 'x', text_canonical: '玉山', text_aliases: '新高山' })}\n`,
+      ).records,
+      now,
+    );
+    expect(alias.issues.map((i) => i.message)).toContain('image alt text contains the answer');
   });
 
   it('catches MC answer leaks and distractors the typed answer key would accept (G02)', () => {

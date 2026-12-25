@@ -264,6 +264,19 @@ export const ManifestZ = z.strictObject({
 export const PreviewManifestZ = ManifestZ.extend({ approvedBy: z.array(z.string()) });
 export type Manifest = z.infer<typeof ManifestZ>;
 
+/**
+ * The questions of a release, in batches and in manifest order; every call starts again at the first one. A bank of
+ * 25,000 questions does not fit a Worker's 128 MB, so the CMS stores them in parts first (release-parts.ts) and the
+ * manifest travels with `questions: []`. A manifest that carries its questions itself is read the same way.
+ */
+export type LoadQuestions = () => AsyncIterable<Question[]>;
+export const inlineQuestions = (m: Pick<Manifest, 'questions'>): LoadQuestions =>
+  async function* () {
+    for (let i = 0; i < m.questions.length; i += PUBLICATION_BATCH_QUESTIONS)
+      yield m.questions.slice(i, i + PUBLICATION_BATCH_QUESTIONS);
+  };
+export const QuestionPartZ = z.array(QuestionZ).min(1).max(1_000);
+
 type RankedCandidate = { familyId: string; questionId: string; difficulty: Difficulty; category: string };
 
 /** Most questions one ranked match can ask of a weight: largest remainder gives floor or floor + 1. */
@@ -348,7 +361,7 @@ export interface ValidationReport {
  * sha256 of the canonical JSON, fed to the hash piece by piece. A bank of 10,000 questions is 16 MB of canonical text;
  * building it as one string on top of the parsed manifest does not fit a Worker's 128 MB.
  */
-export async function manifestHash(m: unknown): Promise<string> {
+export async function manifestHash(m: unknown, load?: LoadQuestions): Promise<string> {
   if (m === null || typeof m !== 'object' || Array.isArray(m)) return sha256(canonicalJson(m));
   const hash = createHash('sha256');
   const fields = m as Record<string, unknown>;
@@ -356,7 +369,12 @@ export async function manifestHash(m: unknown): Promise<string> {
   for (const [i, k] of Object.keys(fields).sort().entries()) {
     hash.update(`${i ? ',' : ''}${JSON.stringify(k)}:`);
     const v = fields[k];
-    if (!Array.isArray(v)) hash.update(String(canonicalJson(v)));
+    if (k === 'questions' && load) {
+      hash.update('[');
+      let n = 0;
+      for await (const batch of load()) for (const q of batch) hash.update((n++ ? ',' : '') + String(canonicalJson(q)));
+      hash.update(']');
+    } else if (!Array.isArray(v)) hash.update(String(canonicalJson(v)));
     else {
       hash.update('[');
       v.forEach((x, n) => hash.update((n ? ',' : '') + String(canonicalJson(x))));
@@ -367,7 +385,6 @@ export async function manifestHash(m: unknown): Promise<string> {
   return hash.digest('hex');
 }
 
-/** Pure validation (dry-run). Pool gates: enforce → error; warn (non-production only) → warning. */
 const PLACEHOLDER_LICENCE = /^\s*(synthetic|placeholder|tbd)\b/i;
 const PLACEHOLDER_REVIEWER = /^\s*(synthetic|placeholder)\b/i;
 
@@ -464,7 +481,9 @@ export async function validateManifest(
   m: Manifest,
   poolGate: 'enforce' | 'warn',
   now = Date.now(),
+  from: { load?: LoadQuestions; hash?: string; onQuestion?: (q: Question) => Promise<void> | void } = {},
 ): Promise<ValidationReport> {
+  const load = from.load ?? inlineQuestions(m);
   const errors: string[] = [];
   const warnings: string[] = [];
   let config: GameConfig | null = null;
@@ -497,7 +516,7 @@ export async function validateManifest(
   } catch (e) {
     errors.push(`config: ${(e as Error).message}`);
   }
-  const mediaIds = new Set(m.media.map((x) => x.mediaVersionId));
+  const mediaById = new Map(m.media.map((x) => [x.mediaVersionId, x]));
   const variantInfo = new Map<
     string,
     {
@@ -511,7 +530,7 @@ export async function validateManifest(
   >();
   const seenQuestions = new Set<string>();
   const seenChildren = new Set<string>();
-  for (const q of m.questions) {
+  const checkQuestion = (q: Question) => {
     // one version per question per release, and child ids are unique across the whole manifest (KI-REV-01)
     if (seenQuestions.has(q.questionId)) errors.push(`question ${q.questionId}: more than one version in this release`);
     seenQuestions.add(q.questionId);
@@ -521,7 +540,7 @@ export async function validateManifest(
     }
     const prompts = new Map(q.prompts.map((p) => [p.promptVersionId, p]));
     for (const p of q.prompts) {
-      if (p.type !== 'TEXT' && (!p.mediaVersionId || !mediaIds.has(p.mediaVersionId)))
+      if (p.type !== 'TEXT' && (!p.mediaVersionId || !mediaById.has(p.mediaVersionId)))
         errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} media missing`);
       if (p.type !== 'IMAGE' && !p.text)
         errors.push(`question ${q.questionId}: prompt ${p.promptVersionId} text missing`);
@@ -597,7 +616,7 @@ export async function validateManifest(
       }
       // media metadata must not leak the answer
       const p = prompts.get(v.promptVersionId);
-      const media = p?.mediaVersionId ? m.media.find((x) => x.mediaVersionId === p.mediaVersionId) : undefined;
+      const media = p?.mediaVersionId ? mediaById.get(p.mediaVersionId) : undefined;
       const answers =
         v.answerMode === 'TEXT_ENTRY' && v.text
           ? [v.text.canonical, ...v.text.aliases]
@@ -613,7 +632,12 @@ export async function validateManifest(
         category: q.category,
       });
     }
-  }
+  };
+  for await (const batch of load())
+    for (const q of batch) {
+      checkQuestion(q);
+      await from.onQuestion?.(q);
+    }
   if (aiLive)
     warnings.push(
       aiRankedCount
@@ -691,7 +715,7 @@ export async function validateManifest(
     errors,
     warnings,
     configHash,
-    manifestHash: await manifestHash(m),
+    manifestHash: from.hash ?? (await manifestHash(m, load)),
     pool,
     rankedReady,
     config,
@@ -950,18 +974,15 @@ function publishedTopics(m: Manifest, report: ValidationReport, poolGate: 'enfor
 
 const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Hash the actual bank projection, in bounded chunks independent of input ordering and release metadata. */
-async function bankHash(m: Manifest, topics: ReturnType<typeof publishedTopics>) {
-  const questionChunks: string[] = [];
-  const questions = [...m.questions].sort((a, b) => compareIds(a.questionVersionId, b.questionVersionId));
-  for (let offset = 0; offset < questions.length; offset += PUBLICATION_BATCH_QUESTIONS) {
-    const projection = questions.slice(offset, offset + PUBLICATION_BATCH_QUESTIONS).map((q) => ({
-      version: q.questionVersionId,
-      variants: variantMembership(q).sort((a, b) => compareIds(a.variant_id, b.variant_id)),
-    }));
-    questionChunks.push(await sha256(canonicalJson(projection)));
-  }
+/** One question's part of the bank hash: its version and the facts release_variants keeps about it. */
+const bankLine = async (q: Question) =>
+  `${q.questionVersionId}:${await sha256(
+    canonicalJson(variantMembership(q).sort((a, b) => compareIds(a.variant_id, b.variant_id))),
+  )}`;
 
+/** Hash the actual bank projection, independent of input ordering and release metadata. */
+async function bankHash(lines: string[], topics: ReturnType<typeof publishedTopics>) {
+  const questions = await sha256([...lines].sort(compareIds).join('\n'));
   const topicHashes: string[] = [];
   for (const { topic } of [...topics].sort((a, b) => compareIds(a.topic.topicId, b.topic.topicId))) {
     const chunks: string[] = [];
@@ -971,7 +992,7 @@ async function bankHash(m: Manifest, topics: ReturnType<typeof publishedTopics>)
     }
     topicHashes.push(await sha256(canonicalJson({ id: topic.topicId, chunks })));
   }
-  return sha256(canonicalJson({ format: 'quizman-question-bank-v1', questionChunks, topicHashes }));
+  return sha256(canonicalJson({ format: 'quizman-question-bank-v2', questions, topicHashes }));
 }
 
 async function insertManifest(
@@ -979,14 +1000,16 @@ async function insertManifest(
   m: Manifest,
   report: ValidationReport,
   poolGate: 'enforce' | 'warn',
-  reuseContentBanks: boolean,
+  load: LoadQuestions,
+  /** bankLine of every question when an unchanged bank may be shared (null: always write the membership) */
+  bankLines: string[] | null,
 ) {
   const config = report.config!;
   const topics = publishedTopics(m, report, poolGate);
   let hash: string | undefined;
   let owner: string | undefined;
-  if (reuseContentBanks) {
-    hash = await bankHash(m, topics);
+  if (bankLines) {
+    hash = await bankHash(bankLines, topics);
     const [bank] = await tx<{ owner_release_id: string }[]>`
         SELECT owner_release_id FROM content.question_banks WHERE bank_hash = ${hash}`;
     owner = bank?.owner_release_id;
@@ -1005,13 +1028,22 @@ async function insertManifest(
       ${owner ? tx`, bank_owner_release_id` : tx``})
     VALUES (${m.releaseId}, ${m.seq}, ${report.manifestHash}, ${m.schemaVersion}, 'VERIFIED', ${tx.json(config as never)}, ${report.configHash},
       ${tx.json(summary as never)}, now() ${owner ? tx`, ${owner}` : tx``})`;
-  for (const md of m.media) {
-    await tx`INSERT INTO content.media_versions (media_version_id, object_key, sha256, mime, width, height, bytes, alt, rights_ref, review_status)
-             VALUES (${md.mediaVersionId}, ${md.objectKey}, ${md.sha256}, ${md.mime}, ${md.width}, ${md.height}, ${md.bytes}, ${md.alt}, ${md.rightsRef}, 'APPROVED')
-             ON CONFLICT (media_version_id) DO NOTHING`;
+  for (let offset = 0; offset < m.media.length; offset += PUBLICATION_BATCH_ROWS) {
+    const rows = m.media.slice(offset, offset + PUBLICATION_BATCH_ROWS).map((md) => ({
+      media_version_id: md.mediaVersionId,
+      object_key: md.objectKey,
+      sha256: md.sha256,
+      mime: md.mime,
+      width: md.width,
+      height: md.height,
+      bytes: md.bytes,
+      alt: md.alt,
+      rights_ref: md.rightsRef,
+      review_status: 'APPROVED',
+    }));
+    await tx`INSERT INTO content.media_versions ${tx(rows)} ON CONFLICT (media_version_id) DO NOTHING`;
   }
-  for (let offset = 0; offset < m.questions.length; offset += PUBLICATION_BATCH_QUESTIONS) {
-    const batch = m.questions.slice(offset, offset + PUBLICATION_BATCH_QUESTIONS);
+  for await (const batch of load()) {
     const ids = batch.map((q) => q.questionVersionId);
     const published = await tx<PublishedQuestionVersion[]>`
       SELECT question_version_id, question_id, version, fact_family_id, content_hash
@@ -1152,6 +1184,8 @@ export async function publish(
     /** cosmetic bucket for the file check (ASSET-05); `requireCosmeticFiles` makes a missing file an error */
     cosmeticStore?: MediaStore | null;
     requireCosmeticFiles?: boolean;
+    /** where the questions are when the manifest was sent without them (release-parts.ts) */
+    load?: LoadQuestions;
   },
 ) {
   const parsed = ManifestZ.safeParse((raw as { manifest?: unknown })?.manifest);
@@ -1161,7 +1195,10 @@ export async function publish(
     });
   const m = parsed.data;
   const claimedHash = (raw as { manifestHash?: string }).manifestHash;
-  const hash = await manifestHash(m);
+  if (opts.load && m.questions.length)
+    throw new ApiError('VALIDATION_FAILED', 'questions are sent either in parts or in the manifest, not both');
+  const load = opts.load ?? inlineQuestions(m);
+  const hash = await manifestHash(m, load);
   if (claimedHash !== hash) throw new ApiError('VALIDATION_FAILED', 'manifest hash mismatch');
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('content.publish'))`;
@@ -1182,7 +1219,12 @@ export async function publish(
     if (maxSeq?.seq && m.seq <= maxSeq.seq)
       throw new ApiError('CONFLICT', 'stale manifest (seq not newer than latest release)', { latestSeq: maxSeq.seq });
     const now = opts.now ?? Date.now();
-    const report = await validateManifest(m, opts.poolGate, now);
+    const bankLines: string[] | null = opts.reuseContentBanks === true ? [] : null;
+    const report = await validateManifest(m, opts.poolGate, now, {
+      load,
+      hash,
+      onQuestion: async (q) => void bankLines?.push(await bankLine(q)),
+    });
     // Compare against all prior releases, including retired custom IDs. Rollback reuses an immutable release.
     if (m.achievements?.length) {
       const conflicts = await tx<{ id: string }[]>`
@@ -1213,7 +1255,7 @@ export async function publish(
     if (!report.ok) {
       throw new ApiError('VALIDATION_FAILED', 'release rejected', { errors: report.errors.slice(0, 50) });
     }
-    await insertManifest(tx, m, report, opts.poolGate, opts.reuseContentBanks === true);
+    await insertManifest(tx, m, report, opts.poolGate, load, bankLines);
     await tx`INSERT INTO ops.release_publish_log (release_id, outcome, detail) VALUES (${m.releaseId}, 'VERIFIED', ${tx.json({ warnings: report.warnings } as never)})`;
     if (opts.activate) await activate(tx, m.releaseId, opts.activate.expectedActive, opts.actor, 'publish', opts.now);
     return {
