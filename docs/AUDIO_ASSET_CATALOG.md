@@ -15,7 +15,7 @@ effects). Source of truth for IDs, durations, sizes and hashes: `apps/mobile/ass
 | Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS)                        |
 | Music format         | Stereo AAC-LC in MP4 (`.m4a`), 44.1 kHz, 96 kbit/s target, -16 to -18 LUFS integrated before app gain                                     |
 | Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                                         |
-| Total size           | Effects 242,903 bytes; music 3,740,853 bytes; all 3,983,756 bytes                                                                         |
+| Total size           | Effects 244,524 bytes; music 3,740,853 bytes; all 3,985,377 bytes                                                                         |
 | Rights               | Effects: original work made in this repository. Music: Kevin MacLeod (incompetech.com), CC BY 4.0, credited in the app                    |
 | Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 required music loops. Section 23.8: 12 of 12 effects                                               |
 
@@ -29,6 +29,9 @@ generator, so a run always produces the same waveforms.
 The music is not synthesised. `tools/audio/import_music.py` takes the original MP3s, looks for a loop that is a whole
 number of four-bar phrases, crossfades 45 ms across the join, matches the loudness and trims the loop to a whole number
 of 1,024-sample AAC blocks so that no padding is heard at the wrap.
+
+The three button cues (`ui_tap`, `lock`, `equip`) share one soft kalimba voice, chosen by the Owner on 2026-12-25 to
+replace a shrill tap. They peak lower than the other effects (about 0.33 to 0.52) because they are heard most often.
 
 ### Regenerate or verify
 
@@ -51,9 +54,9 @@ Product labels are player-facing and stay in Traditional Chinese.
 
 | ID                 | Product label (zh-TW) | Spec item               | File                   | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
 | ------------------ | --------------------- | ----------------------- | ---------------------- | ------------- | ------------ | --------------------- |
-| `ui_tap`           | 按鈕                  | §7 Button               | `ui_tap.m4a`           | 90            | 1,781        | `25b8cad14d4bca13`    |
+| `ui_tap`           | 按鈕                  | §7 Button               | `ui_tap.m4a`           | 160           | 2,251        | `39b9746eafcb5c31`    |
 | `buzz_in`          | 搶答                  | §7 Buzz-in              | `buzz_in.m4a`          | 420           | 3,676        | `e74efa46576d1918`    |
-| `lock`             | 鎖定                  | §7 Lock                 | `lock.m4a`             | 200           | 2,462        | `6dc5ea4a2c24bc6a`    |
+| `lock`             | 鎖定                  | §7 Lock                 | `lock.m4a`             | 360           | 3,466        | `0bd545667010d132`    |
 | `correct`          | 答對                  | §7 Correct              | `correct.m4a`          | 550           | 4,491        | `8344ec1022da6055`    |
 | `wrong`            | 答錯                  | §7 Wrong                | `wrong.m4a`            | 450           | 3,959        | `618336e7a89a0653`    |
 | `fast_correct`     | 快速答對              | §7 Fast correct         | `fast_correct.m4a`     | 550           | 4,574        | `05e5f6f00da72b3a`    |
@@ -84,7 +87,7 @@ Product labels are player-facing and stay in Traditional Chinese.
 | `question_enter`     | 題卡進場              | Extra (§5 Question Enter)     | `question_enter.m4a`     | 280           | 2,974        | `80a66bc652359249`    |
 | `reveal`             | 公布答案              | Extra (§5 Answer Reveal)      | `reveal.m4a`             | 400           | 3,746        | `18e8219891c06aad`    |
 | `timeout`            | 時間到                | Extra (§5 Timeout)            | `timeout.m4a`            | 500           | 3,925        | `41ec3aac9b1b224b`    |
-| `equip`              | 裝備造型              | Extra (§5 Equip Cosmetic)     | `equip.m4a`              | 400           | 3,788        | `c6d667e6e2dc8ee4`    |
+| `equip`              | 裝備造型              | Extra (§5 Equip Cosmetic)     | `equip.m4a`              | 440           | 3,935        | `99e951cea2b058be`    |
 | `spark_gain`         | 獲得靈感              | Extra (§6 inspiration gained) | `spark_gain.m4a`         | 600           | 4,898        | `6065808c9c84537a`    |
 | `opponent_overtaken` | 超越對手              | Extra (§5 Opponent Overtaken) | `opponent_overtaken.m4a` | 500           | 4,243        | `602525464b3e34f2`    |
 | `streak_breaker`     | 連勝終結              | Extra (§5 Streak Breaker)     | `streak_breaker.m4a`     | 700           | 5,579        | `01ef117249af07e7`    |
