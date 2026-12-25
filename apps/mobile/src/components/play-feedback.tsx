@@ -165,12 +165,15 @@ export function AnimatedNumber({
   skip,
   style,
   fromCurrent = false,
+  delayMs = 0,
   onLand,
 }: {
   value: number;
   /** the number stands at its value: at once without motion, else when the count has arrived */
   onLand?: (value: number) => void;
   skip: boolean;
+  /** wait for what is on its way into the number */
+  delayMs?: number;
   fromCurrent?: boolean;
   style?: React.ComponentProps<typeof Text>['style'];
 }) {
@@ -199,6 +202,7 @@ export function AnimatedNumber({
     });
     const count = Animated.timing(animation, {
       toValue: value,
+      delay: delayMs,
       duration: fromCurrent ? 360 : 600,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
@@ -211,7 +215,7 @@ export function AnimatedNumber({
       count.stop();
       animation.removeListener(listener);
     };
-  }, [animation, value, reduce, skip, fromCurrent]);
+  }, [animation, value, reduce, skip, fromCurrent, delayMs]);
   return <Text style={style}>{(reduce || skip ? value : shown).toLocaleString('zh-TW')}</Text>;
 }
 

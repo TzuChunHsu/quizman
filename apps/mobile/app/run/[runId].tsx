@@ -25,7 +25,7 @@ import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
-import { ScoreBurst, ScoreFly } from '../../src/components/score-burst';
+import { SCORE_ARRIVES_MS, ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
 import { MatchProgress } from '../../src/components/match';
 import { QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
@@ -657,11 +657,16 @@ function RunScreen({ runId }: { runId: string }) {
           </Text>
           <Pop event={landed || undefined}>
             <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-              <AnimatedNumber value={run.score} skip={false} fromCurrent onLand={setLanded} />
+              <AnimatedNumber
+                value={run.score}
+                skip={false}
+                fromCurrent
+                delayMs={SCORE_ARRIVES_MS}
+                onLand={setLanded}
+              />
               <Text style={styles.scoreUnit}> 分</Text>
             </Text>
           </Pop>
-          {result && question ? <ScoreFly gain={gain} event={question.questionId} /> : null}
           <View style={styles.aside}>
             {run.classic && !ten ? <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} /> : null}
           </View>
@@ -692,11 +697,13 @@ function RunScreen({ runId }: { runId: string }) {
         result ? (
           <View style={styles.spentClock}>
             {run.classic?.lastPoints?.total ? (
-              <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
+              <ScoreBurst points={run.classic.lastPoints} event={question.questionId} rise={52} />
             ) : run.topic && gain > 0 ? (
               <ScoreBurst
                 points={{ total: gain, base: 100, multiplierTenths: 10, speed: Math.max(0, gain - 100) }}
                 event={question.questionId}
+                // the row of chests stands between the two
+                rise={chests.length ? 84 : 52}
               />
             ) : timeUp ? (
               <Text style={styles.timeUp}>時間到，這題算答錯</Text>

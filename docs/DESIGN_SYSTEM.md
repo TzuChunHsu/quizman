@@ -149,8 +149,9 @@ No icon is drawn in code. An icon is one of the Owner's pictures or a character 
 - A reveal says something back: a short line from the CMS copy deck, 「✓ 太神啦」 or 「✕ 差一點點」, never the same twice in a
   row.
 - The free daily chest keeps its luck to itself until the lid is open, then the ×2 or ×5 stands beside the 柯基幣.
-- Points: 「+N」 lands in the row under the score, the same number flies up into the total, the total counts, and only then
-  does a chest open. All of it is over in about half a second.
+- Points: there is one 「+N」. It lands in the row under the score, flies up into the total and is gone; the total counts,
+  and only then does a chest open. The reasons beside it (連對, 搶快) fade a moment later, so nothing earned stays behind.
+- A set is shown worn: face in its frame at the left end of its name plate, the rest on the plate's edge.
 - Pages slide in from the right and tabs shift sideways. A game is another scene: `scene-wipe.tsx` sweeps a leaning blue
   panel with a gold edge over the change in both directions. Reduced motion has none of the three.
 - Animations sit on top of server state; they never delay a clock or a score. Reduced motion shows the last frame.

@@ -5,16 +5,17 @@
  */
 import { Image } from 'expo-image';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
-import { isArtType, type CosmeticArt } from '../lib/cosmetics.logic';
+import { isArtType, type CosmeticArt, type EquipmentArt } from '../lib/cosmetics.logic';
 import type { SetItem, Shop } from '../lib/shop-catalog-query';
 import { acquisitionText, type PriceState } from '../lib/shop-sections.logic';
 import { tapFeedback } from '../lib/tap';
+import { useSession } from '../state/session';
 import { useDisplay } from '../state/display';
 import { DISPLAY_FONT } from '../theme';
 import { LeanTag } from './block';
-import { CosmeticImage } from './cosmetics';
+import { CosmeticAvatar, CosmeticImage, PlateFill } from './cosmetics';
 import { ResourceIcon } from './icons';
 import { TitlePlate } from './title-plate';
 
@@ -48,94 +49,104 @@ const PLATE: Readonly<Record<string, number>> = {
 };
 export const rarityPlate = (rarity: string) => PLATE[rarity.toLowerCase()] ?? PLATE.common!;
 
+/** What a set puts on a player, in the shape the game keeps an outfit in; the first of a kind is the one worn. */
+function setOutfit(contents: readonly SetItem[], cdn?: string): EquipmentArt {
+  const outfit: Record<string, unknown> = { cdn };
+  for (const i of contents)
+    if (i.assetId && !outfit[i.type])
+      outfit[i.type] = { itemId: i.itemId, assetId: i.assetId, name: i.name, art: i.art };
+  return outfit as EquipmentArt;
+}
+
 /**
- * A set as one picture made of its own items: the face in its frame in the middle, the wide pieces (name plate, banner)
- * across the foot and the rest looking out from behind. A set has no picture of its own, so nothing is drawn for it.
+ * A set as the game shows it: a player's plate with the face in its frame at the left end and the name beside it. What
+ * is not worn on the plate (stickers, a second face) stands on its upper edge at the right.
  */
 function SetArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: string; size: number }) {
-  const of = (type: string) => contents.find((i) => i.type === type);
-  const face = of('avatar');
-  const frame = of('frame');
-  const foot = of('nameplate') ?? of('vs_banner');
-  const behind = contents
-    .filter((i) => i !== face && i !== frame && i !== foot)
-    .flatMap((i) => (isArtType(i.type) && i.type !== 'title' ? [{ ...i, type: i.type }] : []))
-    .slice(0, 2);
-  const middle = face ?? frame;
-  const d = size * (foot ? 0.7 : 0.86);
+  const nickname = useSession((x) => x.me?.nickname) ?? '玩家';
+  const outfit = setOutfit(contents, cdn);
+  const worn = new Set(['avatar', 'frame', 'nameplate'].map((t) => contents.find((i) => i.type === t)?.itemId));
+  const beside = contents.filter((i) => !worn.has(i.itemId) && i.type !== 'title').slice(0, 2);
+  const plate = Math.round(size * 0.46);
+  const face = Math.round(size * 0.6);
+  const extra = Math.round(size * 0.44);
   return (
-    <View style={{ width: size * 1.4, height: size, alignItems: 'center' }}>
-      {behind.map((i, n) => (
-        <View
-          key={i.itemId}
-          style={{
-            position: 'absolute',
-            top: size * 0.04,
-            [n ? 'left' : 'right']: 0,
-            width: size * 0.6,
-            height: size * 0.6,
-            borderRadius: 8,
-            overflow: 'hidden',
-            transform: [{ rotate: n ? '-8deg' : '8deg' }],
-          }}
-        >
-          <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} fit="contain" />
-        </View>
-      ))}
-      {middle ? (
-        <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: d * 0.72, height: d * 0.72, borderRadius: d, overflow: 'hidden' }}>
-            {face ? (
-              <CosmeticImage type="avatar" assetId={face.assetId} art={face.art} cdn={cdn} fit="cover" />
-            ) : (
-              <Image source={AVATAR_DEFAULT} style={{ flex: 1 }} contentFit="cover" accessible={false} />
-            )}
+    <View style={{ width: Math.round(size * 1.36), height: size, justifyContent: 'flex-end' }}>
+      <View style={[s.setBeside, { bottom: plate + 1 }]}>
+        {beside.map((i) => (
+          <View
+            key={i.itemId}
+            style={[s.setExtra, { width: extra, height: extra, borderRadius: i.type === 'avatar' ? extra / 2 : 6 }]}
+          >
+            {isArtType(i.type) ? (
+              <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} fit="cover" />
+            ) : null}
           </View>
-          {frame ? (
-            <View style={StyleSheet.absoluteFill}>
-              <CosmeticImage type="frame" assetId={frame.assetId} art={frame.art} cdn={cdn} fit="contain" />
-            </View>
-          ) : null}
+        ))}
+      </View>
+      <View style={[s.setPlate, { height: plate }]}>
+        <View style={s.setScene}>
+          <PlateFill outfit={outfit} height={plate} shade={0.08} />
         </View>
-      ) : null}
-      {foot ? (
-        <View style={[s.setFoot, { width: size * 1.12, height: size * 0.3 }]}>
-          <CosmeticImage
-            type={foot.type as 'nameplate' | 'vs_banner'}
-            assetId={foot.assetId}
-            art={foot.art}
-            cdn={cdn}
-            fit="contain"
-          />
-        </View>
-      ) : null}
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[s.setPlayer, { marginLeft: face + 6, fontSize: Math.round(size * 0.13) }]}
+        >
+          {nickname}
+        </Text>
+      </View>
+      <View style={{ position: 'absolute', left: 1, bottom: Math.round((plate - face) / 2) + 6 }}>
+        <CosmeticAvatar
+          outfit={outfit}
+          size={face}
+          use="list"
+          fallback={
+            <Image
+              source={AVATAR_DEFAULT}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+              accessible={false}
+            />
+          }
+        />
+      </View>
     </View>
   );
 }
 
 /** What the buyer gets, piece by piece, before paying for a set. */
 export function SetContents({ contents, cdn }: { contents: readonly SetItem[]; cdn?: string }) {
+  // the key to buy stays on the page of a small phone
+  const low = useWindowDimensions().height < 700;
   return (
-    <View style={s.set}>
-      {contents.map((i) => (
-        <View
-          key={i.itemId}
-          style={s.setItem}
-          accessible
-          accessibilityLabel={`${ITEM_TYPE[i.type] ?? '造型'}，${i.name}`}
-        >
-          <View style={s.setArt}>
-            <ItemArt item={i} cdn={cdn} size={84} />
+    <View style={{ gap: 8 }}>
+      {/* on the player first, the way everybody will see it, then what it is made of */}
+      <View style={{ alignItems: 'center' }}>
+        <SetArt contents={contents} cdn={cdn} size={low ? 104 : 150} />
+      </View>
+      <View style={s.set}>
+        {contents.map((i) => (
+          <View
+            key={i.itemId}
+            style={s.setItem}
+            accessible
+            accessibilityLabel={`${ITEM_TYPE[i.type] ?? '造型'}，${i.name}`}
+          >
+            <View style={s.setArt}>
+              <ItemArt item={i} cdn={cdn} size={68} />
+            </View>
+            <Text style={s.setName} numberOfLines={2}>
+              {i.name}
+            </Text>
+            <Text style={s.setKind}>
+              {ITEM_TYPE[i.type] ?? '造型'}
+              {i.owned ? '（已擁有）' : ''}
+            </Text>
           </View>
-          <Text style={s.setName} numberOfLines={2}>
-            {i.name}
-          </Text>
-          <Text style={s.setKind}>
-            {ITEM_TYPE[i.type] ?? '造型'}
-            {i.owned ? '（已擁有）' : ''}
-          </Text>
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }
@@ -274,17 +285,20 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#0B1B5E',
   },
-  set: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 12 },
-  setFoot: {
-    position: 'absolute',
-    bottom: 4,
-    borderRadius: 5,
+  set: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 6 },
+  setPlate: {
+    justifyContent: 'center',
+    borderRadius: 6,
     borderWidth: 2,
     borderColor: '#FFD04A',
-    overflow: 'hidden',
+    backgroundColor: '#1F43B4',
   },
+  setScene: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 4, overflow: 'hidden' },
+  setPlayer: { marginRight: 5, color: '#FFFFFF', fontFamily: DISPLAY_FONT, ...shadow },
+  setBeside: { position: 'absolute', right: 4, flexDirection: 'row', gap: 4 },
+  setExtra: { overflow: 'hidden', borderWidth: 2, borderColor: '#FFD04A', backgroundColor: '#0B1B5E' },
   setItem: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
-  setArt: { width: '100%', height: 88, alignItems: 'center', justifyContent: 'center' },
+  setArt: { width: '100%', height: 70, alignItems: 'center', justifyContent: 'center' },
   setName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   setKind: { color: '#C9D8FF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   missing: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, textAlign: 'center' },
