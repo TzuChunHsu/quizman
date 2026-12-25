@@ -31,7 +31,7 @@ export const ORIGINS = {
   loading:
     'QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)',
   stage:
-    'Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)',
+    'Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md); wordmark-light-glow.webp derived from wordmark-light.webp by tools/art/wordmark_glow.py',
   round2:
     'Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)',
   round3:
