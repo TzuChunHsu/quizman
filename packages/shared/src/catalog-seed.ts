@@ -97,7 +97,7 @@ export const FREE_DEFAULT_ITEMS = [
 export const NOT_SOLD_ALONE = ['frame-geo-neon-corgi'];
 
 /**
- * Bundles cost about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 convert at BUNDLE_COINS_PER_GEM (a planning
+ * Bundles cost about 75% of their parts, in 汪鑽 as soon as one part costs 汪鑽. Parts priced in 柯基幣 convert at BUNDLE_COINS_PER_GEM (a planning
  * figure for bundle pricing only, not an exchange the game offers; Owner to confirm).
  */
 export const BUNDLE_DISCOUNT = 0.75;
@@ -105,6 +105,16 @@ export const BUNDLE_COINS_PER_GEM = 10;
 export function bundleGems(parts: readonly SeedPrice[]): number {
   const gems = parts.reduce((n, p) => n + (p.currency === 'gems' ? p.price : p.price / BUNDLE_COINS_PER_GEM), 0);
   return Math.max(1, Math.round((gems * BUNDLE_DISCOUNT) / 10) * 10);
+}
+
+/**
+ * A set of parts that all cost 柯基幣 costs 柯基幣 too: the discount for parts a player already has needs one currency
+ * (services/shop.ts), and nobody has to top up for a set of things they could earn one by one.
+ */
+export function bundlePrice(parts: readonly SeedPrice[]): SeedPrice {
+  if (parts.some((p) => p.currency === 'gems')) return { currency: 'gems', price: bundleGems(parts) };
+  const coins = parts.reduce((n, p) => n + p.price, 0);
+  return { currency: 'coins', price: Math.max(10, Math.round((coins * BUNDLE_DISCOUNT) / 100) * 100) };
 }
 
 export type TitleChannel =
@@ -651,7 +661,7 @@ export function shopTerms(
       if (!p) throw new Error(`bundle ${item.id}: part ${id} has no price`);
       return p;
     });
-    return { currency: 'gems', price: bundleGems(parts), shop_section: 'BUNDLE', acquisition: ['SHOP', ...extra] };
+    return { ...bundlePrice(parts), shop_section: 'BUNDLE', acquisition: ['SHOP', ...extra] };
   }
   if (item.type === 'title') {
     const t = TITLE_CATALOG.find((x) => x.id === item.id);

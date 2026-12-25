@@ -51,8 +51,9 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 | 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (200 + 260 + 260 + 260 汪鑽)            | 980 汪鑽 | **740 汪鑽** |
 | 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (200 汪鑽 + 4,200 柯基幣 ≈ 620 汪鑽) | 620 汪鑽 | **470 汪鑽** |
 
-Six themes (`THEME_SETS`, 2026-12-25) follow the same rule: 放學後校園 170, 復古電視台 170, 巷口早餐店 130, 海島夏天 820,
-雪夜溫泉 960 and 金龍殿堂 2,550 汪鑽. A player pays only for the parts they do not have.
+Six themes (`THEME_SETS`, 2026-12-25) follow the same discount. A set whose parts all cost 柯基幣 is sold for 柯基幣
+(`bundlePrice`): 放學後校園 1,700, 復古電視台 1,700, 巷口早餐店 1,300 and 海島夏天 8,200 柯基幣. 雪夜溫泉 costs 960 and 金龍殿堂
+2,550 汪鑽. A player who has some of the parts pays only for the others.
 
 汪掌桂冠 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).

@@ -4212,8 +4212,8 @@
           "victory-paper-planes",
           "answer-effect-chalk-check"
         ],
-        "currency": "gems",
-        "price": 170,
+        "currency": "coins",
+        "price": 1700,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -4237,8 +4237,8 @@
           "victory-marquee-lights",
           "answer-effect-light-bulb"
         ],
-        "currency": "gems",
-        "price": 170,
+        "currency": "coins",
+        "price": 1700,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -4257,8 +4257,8 @@
         "sort": 612,
         "status": "draft",
         "bundle_items": ["battle-bg-breakfast-shop", "vs-banner-griddle-duel", "victory-egg-crepe-toss"],
-        "currency": "gems",
-        "price": 130,
+        "currency": "coins",
+        "price": 1300,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
@@ -4283,8 +4283,8 @@
           "answer-effect-wave-ring",
           "profile-bg-coral-reef"
         ],
-        "currency": "gems",
-        "price": 820,
+        "currency": "coins",
+        "price": 8200,
         "shop_section": "BUNDLE",
         "acquisition": ["SHOP"]
       },
