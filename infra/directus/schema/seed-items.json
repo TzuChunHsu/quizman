@@ -3666,6 +3666,677 @@
       "fill": ["unlock_only", "acquisition"]
     },
     {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-after-school",
+        "type": "battle_background",
+        "name": "放學後操場",
+        "description": "夕陽、跑道，還有一顆沒收的籃球。",
+        "rarity": "common",
+        "asset_id": "battle-bg-after-school",
+        "sort": 1427,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-chalk-duel",
+        "type": "vs_banner",
+        "name": "黑板對決",
+        "description": "粉筆灰在黑板正中央炸開。",
+        "rarity": "common",
+        "asset_id": "vs-banner-chalk-duel",
+        "sort": 1428,
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-paper-planes",
+        "type": "victory_animation",
+        "name": "紙飛機齊飛",
+        "description": "一疊紙飛機繞圈衝上天。",
+        "rarity": "common",
+        "asset_id": "victory-paper-planes",
+        "sort": 1429,
+        "status": "draft",
+        "currency": "coins",
+        "price": 700,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-chalk-check",
+        "type": "answer_effect",
+        "name": "粉筆大圈",
+        "description": "粉筆畫一個大圈，抖落一地粉筆灰。",
+        "rarity": "common",
+        "asset_id": "answer-effect-chalk-check",
+        "sort": 1430,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-retro-tv",
+        "type": "battle_background",
+        "name": "老攝影棚",
+        "description": "棚燈、收音桿和兩台老攝影機。",
+        "rarity": "common",
+        "asset_id": "battle-bg-retro-tv",
+        "sort": 1431,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-film-duel",
+        "type": "vs_banner",
+        "name": "膠捲對決",
+        "description": "兩捲電影膠捲迎面撞上。",
+        "rarity": "common",
+        "asset_id": "vs-banner-film-duel",
+        "sort": 1432,
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-marquee-lights",
+        "type": "victory_animation",
+        "name": "燈牌全亮",
+        "description": "一圈復古燈泡依序點亮。",
+        "rarity": "common",
+        "asset_id": "victory-marquee-lights",
+        "sort": 1433,
+        "status": "draft",
+        "currency": "coins",
+        "price": 700,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-light-bulb",
+        "type": "answer_effect",
+        "name": "燈泡亮了",
+        "description": "答對的那一秒，燈泡亮了。",
+        "rarity": "common",
+        "asset_id": "answer-effect-light-bulb",
+        "sort": 1434,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-breakfast-shop",
+        "type": "battle_background",
+        "name": "清晨早餐店",
+        "description": "煎台冒著煙，蛋餅快好了。",
+        "rarity": "common",
+        "asset_id": "battle-bg-breakfast-shop",
+        "sort": 1435,
+        "status": "draft",
+        "currency": "coins",
+        "price": 600,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-griddle-duel",
+        "type": "vs_banner",
+        "name": "煎台對決",
+        "description": "荷包蛋對上蘿蔔糕。",
+        "rarity": "common",
+        "asset_id": "vs-banner-griddle-duel",
+        "sort": 1436,
+        "status": "draft",
+        "currency": "coins",
+        "price": 400,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-egg-crepe-toss",
+        "type": "victory_animation",
+        "name": "蛋餅拋接",
+        "description": "蛋餅在空中翻一圈，穩穩落下。",
+        "rarity": "common",
+        "asset_id": "victory-egg-crepe-toss",
+        "sort": 1437,
+        "status": "draft",
+        "currency": "coins",
+        "price": 700,
+        "acquisition": ["SHOP"],
+        "shop_section": "PERMANENT"
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-south-beach",
+        "type": "battle_background",
+        "name": "南國沙灘",
+        "description": "椰子樹、衝浪板和一片海。",
+        "rarity": "rare",
+        "asset_id": "battle-bg-south-beach",
+        "sort": 1438,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2200,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-wave-duel",
+        "type": "vs_banner",
+        "name": "浪花對決",
+        "description": "兩道大浪撞在正中央。",
+        "rarity": "rare",
+        "asset_id": "vs-banner-wave-duel",
+        "sort": 1439,
+        "status": "draft",
+        "currency": "coins",
+        "price": 1800,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-water-splash",
+        "type": "victory_animation",
+        "name": "水花沖天",
+        "description": "水柱沖起，灑下一道彩虹。",
+        "rarity": "rare",
+        "asset_id": "victory-water-splash",
+        "sort": 1440,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2500,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-wave-ring",
+        "type": "answer_effect",
+        "name": "浪花圈",
+        "description": "一圈海浪往外推開。",
+        "rarity": "rare",
+        "asset_id": "answer-effect-wave-ring",
+        "sort": 1441,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2400,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-coral-reef",
+        "type": "profile_background",
+        "name": "珊瑚海底",
+        "description": "海龜慢慢游過珊瑚礁。",
+        "rarity": "rare",
+        "asset_id": "profile-bg-coral-reef",
+        "sort": 1442,
+        "status": "draft",
+        "currency": "coins",
+        "price": 2000,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 10
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-snow-cable",
+        "type": "battle_background",
+        "name": "雪夜纜車",
+        "description": "纜車滑過雪山，山屋亮著燈。",
+        "rarity": "epic",
+        "asset_id": "battle-bg-snow-cable",
+        "sort": 1443,
+        "status": "draft",
+        "currency": "gems",
+        "price": 320,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-ice-duel",
+        "type": "vs_banner",
+        "name": "冰晶對決",
+        "description": "兩道冰柱在中央碎裂。",
+        "rarity": "epic",
+        "asset_id": "vs-banner-ice-duel",
+        "sort": 1444,
+        "status": "draft",
+        "currency": "gems",
+        "price": 280,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-snowball",
+        "type": "victory_animation",
+        "name": "雪球紛飛",
+        "description": "雪球砸成一朵大雪花。",
+        "rarity": "epic",
+        "asset_id": "victory-snowball",
+        "sort": 1445,
+        "status": "draft",
+        "currency": "gems",
+        "price": 380,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-hot-spring",
+        "type": "profile_background",
+        "name": "溫泉旅館",
+        "description": "紙燈籠下，一池冒煙的溫泉。",
+        "rarity": "epic",
+        "asset_id": "profile-bg-hot-spring",
+        "sort": 1446,
+        "status": "draft",
+        "currency": "gems",
+        "price": 300,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 6
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "battle-bg-dragon-hall",
+        "type": "battle_background",
+        "name": "金龍殿堂",
+        "description": "金龍盤柱，香煙繞著藻井。",
+        "rarity": "legendary",
+        "asset_id": "battle-bg-dragon-hall",
+        "sort": 1447,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "vs-banner-dragon-phoenix",
+        "type": "vs_banner",
+        "name": "龍鳳對決",
+        "description": "金龍對朱鳳，搶同一顆寶珠。",
+        "rarity": "legendary",
+        "asset_id": "vs-banner-dragon-phoenix",
+        "sort": 1448,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "victory-golden-dragon",
+        "type": "victory_animation",
+        "name": "金龍騰空",
+        "description": "金龍盤旋而上，灑下滿場金粉。",
+        "rarity": "legendary",
+        "asset_id": "victory-golden-dragon",
+        "sort": 1449,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "answer-effect-dragon-scale",
+        "type": "answer_effect",
+        "name": "龍鱗金光",
+        "description": "金鱗一片片翻開，最後閃一道光。",
+        "rarity": "legendary",
+        "asset_id": "answer-effect-dragon-scale",
+        "sort": 1450,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "profile-bg-cloud-palace",
+        "type": "profile_background",
+        "name": "雲海金殿",
+        "description": "石橋穿過雲海，通往金色大殿。",
+        "rarity": "legendary",
+        "asset_id": "profile-bg-cloud-palace",
+        "sort": 1451,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-clouded-leopard",
+        "type": "tug_pet",
+        "name": "雲豹",
+        "description": "坐著就有氣勢，咬住就不鬆口。",
+        "rarity": "legendary",
+        "asset_id": "tug_pet-clouded-leopard",
+        "sort": 1452,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "tug-pet-blue-magpie",
+        "type": "tug_pet",
+        "name": "台灣藍鵲",
+        "description": "長尾巴一甩，整條繩子跟著走。",
+        "rarity": "legendary",
+        "asset_id": "tug_pet-blue-magpie",
+        "sort": 1453,
+        "status": "draft",
+        "currency": "gems",
+        "price": 680,
+        "acquisition": ["SHOP"],
+        "shop_section": "ROTATION",
+        "rotation_weight": 3
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "rotation_weight"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-after-school",
+        "type": "bundle",
+        "name": "放學後校園套組",
+        "description": "操場背景、黑板橫幅、紙飛機勝利動畫與粉筆大圈特效。",
+        "rarity": "common",
+        "asset_id": "bundle-after-school",
+        "sort": 610,
+        "status": "draft",
+        "bundle_items": [
+          "battle-bg-after-school",
+          "vs-banner-chalk-duel",
+          "victory-paper-planes",
+          "answer-effect-chalk-check"
+        ],
+        "currency": "gems",
+        "price": 170,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-retro-tv",
+        "type": "bundle",
+        "name": "復古電視台套組",
+        "description": "老攝影棚背景、膠捲橫幅、燈牌勝利動畫與燈泡特效。",
+        "rarity": "common",
+        "asset_id": "bundle-retro-tv",
+        "sort": 611,
+        "status": "draft",
+        "bundle_items": [
+          "battle-bg-retro-tv",
+          "vs-banner-film-duel",
+          "victory-marquee-lights",
+          "answer-effect-light-bulb"
+        ],
+        "currency": "gems",
+        "price": 170,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-breakfast-shop",
+        "type": "bundle",
+        "name": "巷口早餐店套組",
+        "description": "早餐店背景、煎台橫幅與蛋餅勝利動畫。",
+        "rarity": "common",
+        "asset_id": "bundle-breakfast-shop",
+        "sort": 612,
+        "status": "draft",
+        "bundle_items": ["battle-bg-breakfast-shop", "vs-banner-griddle-duel", "victory-egg-crepe-toss"],
+        "currency": "gems",
+        "price": 130,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-south-beach",
+        "type": "bundle",
+        "name": "海島夏天套組",
+        "description": "沙灘背景、浪花橫幅、水花勝利動畫、浪花圈特效與珊瑚海底玩家頁背景。",
+        "rarity": "rare",
+        "asset_id": "bundle-south-beach",
+        "sort": 613,
+        "status": "draft",
+        "bundle_items": [
+          "battle-bg-south-beach",
+          "vs-banner-wave-duel",
+          "victory-water-splash",
+          "answer-effect-wave-ring",
+          "profile-bg-coral-reef"
+        ],
+        "currency": "gems",
+        "price": 820,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-snow-cable",
+        "type": "bundle",
+        "name": "雪夜溫泉套組",
+        "description": "雪夜纜車背景、冰晶橫幅、雪球勝利動畫與溫泉旅館玩家頁背景。",
+        "rarity": "epic",
+        "asset_id": "bundle-snow-cable",
+        "sort": 614,
+        "status": "draft",
+        "bundle_items": ["battle-bg-snow-cable", "vs-banner-ice-duel", "victory-snowball", "profile-bg-hot-spring"],
+        "currency": "gems",
+        "price": 960,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_shop_items",
+      "source": "catalog-seed",
+      "item": {
+        "id": "bundle-dragon-hall",
+        "type": "bundle",
+        "name": "金龍殿堂套組",
+        "description": "金龍殿堂背景、龍鳳橫幅、金龍勝利動畫、龍鱗特效與雲海金殿玩家頁背景。",
+        "rarity": "legendary",
+        "asset_id": "bundle-dragon-hall",
+        "sort": 615,
+        "status": "draft",
+        "bundle_items": [
+          "battle-bg-dragon-hall",
+          "vs-banner-dragon-phoenix",
+          "victory-golden-dragon",
+          "answer-effect-dragon-scale",
+          "profile-bg-cloud-palace"
+        ],
+        "currency": "gems",
+        "price": 2550,
+        "shop_section": "BUNDLE",
+        "acquisition": ["SHOP"]
+      },
+      "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
       "collection": "ka_achievements",
       "source": "catalog-seed",
       "fill": ["reward_coins", "reward_credits", "reward_gems", "reward_items"],

@@ -59,13 +59,41 @@ function setOutfit(contents: readonly SetItem[], cdn?: string): EquipmentArt {
 }
 
 /**
+ * A theme (nothing in it is worn on a plate): its battle scene with the VS banner across it, as in a match, and the
+ * win picture standing out over the top edge.
+ */
+function ThemeArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: string; size: number }) {
+  const of = (type: string) => contents.find((i) => i.type === type);
+  const picture = (i: SetItem | undefined, fit: 'cover' | 'contain') =>
+    i && isArtType(i.type) ? (
+      <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} fit={fit} missing={null} />
+    ) : null;
+  const win = Math.round(size * 0.74);
+  return (
+    <View style={{ width: Math.round(size * 1.36), height: size, justifyContent: 'flex-end' }}>
+      <View style={[s.theme, { height: Math.round(size * 0.86) }]}>
+        {picture(of('battle_background') ?? of('profile_background'), 'cover')}
+        <View style={s.themeBanner}>{picture(of('vs_banner'), 'cover')}</View>
+      </View>
+      <View style={[s.themeWin, { width: win, height: win }]}>
+        {picture(of('victory_animation') ?? of('answer_effect'), 'contain')}
+      </View>
+    </View>
+  );
+}
+
+const WORN_ON_PLATE = ['avatar', 'frame', 'nameplate'];
+
+/**
  * A set as the game shows it: a player's plate with the face in its frame at the left end and the name beside it. What
  * is not worn on the plate (stickers, a second face) stands on its upper edge at the right.
  */
 function SetArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: string; size: number }) {
   const nickname = useSession((x) => x.me?.nickname) ?? '玩家';
+  if (contents.length && !contents.some((i) => WORN_ON_PLATE.includes(i.type)))
+    return <ThemeArt contents={contents} cdn={cdn} size={size} />;
   const outfit = setOutfit(contents, cdn);
-  const worn = new Set(['avatar', 'frame', 'nameplate'].map((t) => contents.find((i) => i.type === t)?.itemId));
+  const worn = new Set(WORN_ON_PLATE.map((t) => contents.find((i) => i.type === t)?.itemId));
   const beside = contents.filter((i) => !worn.has(i.itemId) && i.type !== 'title').slice(0, 2);
   const plate = Math.round(size * 0.46);
   const face = Math.round(size * 0.6);
@@ -297,6 +325,26 @@ const s = StyleSheet.create({
   setPlayer: { marginRight: 5, color: '#FFFFFF', fontFamily: DISPLAY_FONT, ...shadow },
   setBeside: { position: 'absolute', right: 4, flexDirection: 'row', gap: 4 },
   setExtra: { overflow: 'hidden', borderWidth: 2, borderColor: '#FFD04A', backgroundColor: '#0B1B5E' },
+  theme: {
+    borderRadius: 6,
+    borderWidth: 3,
+    borderColor: '#FFD04A',
+    overflow: 'hidden',
+    backgroundColor: '#0B1B5E',
+  },
+  themeBanner: {
+    position: 'absolute',
+    left: '-6%',
+    right: '-6%',
+    bottom: '12%',
+    height: '42%',
+    borderTopWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: '#FFD04A',
+    overflow: 'hidden',
+    transform: [{ rotate: '-7deg' }],
+  },
+  themeWin: { position: 'absolute', top: 0, alignSelf: 'center' },
   setItem: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
   setArt: { width: '100%', height: 70, alignItems: 'center', justifyContent: 'center' },
   setName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center' },

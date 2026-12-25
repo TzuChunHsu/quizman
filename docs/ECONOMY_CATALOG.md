@@ -20,22 +20,23 @@ until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 | nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
 | title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                        |
 | emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                        |
-| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | —                        |
-| battle background  | —                            | 2,200 柯基幣 | 320 汪鑽 | —                        |
-| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | —                        |
-| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | —                        |
-| victory animation  | —                            | 2,500 柯基幣 | 380 汪鑽 | —                        |
+| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | 680 汪鑽                 |
+| battle background  | 600 柯基幣                   | 2,200 柯基幣 | 320 汪鑽 | 680 汪鑽                 |
+| VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | 680 汪鑽                 |
+| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | 680 汪鑽                 |
+| victory animation  | 700 柯基幣                   | 2,500 柯基幣 | 380 汪鑽 | 680 汪鑽                 |
+| tug-of-war animal  | 600 柯基幣                   | 1,800 柯基幣 | 320 汪鑽 | 680 汪鑽                 |
 
 Home themes were retired on 2026-12-21 (Owner; migration 0063): not sold, not stored, not in the app.
 
 ## Shelves
 
-| Section   | Items                                          | Rule                                                                                                                       |
-| --------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| PERMANENT | common cosmetics, shop titles                  | always listed                                                                                                              |
-| ROTATION  | rare (weight 10) and epic (weight 6) cosmetics | daily (6 slots), weekly (3) and featured (2) shelves from config `shop.rotation`, the same for every player all Taipei day |
-| BUNDLE    | the two bundles                                | always listed                                                                                                              |
-| EVENT     | none at launch                                 | for limited events with `available_from` / `available_to`                                                                  |
+| Section   | Items                                                  | Rule                                                                                                                       |
+| --------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| PERMANENT | common cosmetics, shop titles                          | always listed                                                                                                              |
+| ROTATION  | rare (weight 10), epic (6) and legendary (3) cosmetics | daily (6 slots), weekly (3) and featured (2) shelves from config `shop.rotation`, the same for every player all Taipei day |
+| BUNDLE    | the two outfits and the six themes                     | always listed                                                                                                              |
+| EVENT     | none at launch                                         | for limited events with `available_from` / `available_to`                                                                  |
 
 Every item stays in the full catalog (`sections.all`); the shelves only feature it. An owned item shows 已擁有 and
 cannot be bought again; a retired item stays with its owners.
@@ -49,6 +50,9 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 | --------------------------------------------------- | ---------------------------------------------------- | -------- | ------------ |
 | 午夜舞台黑金套組 `bundle-midnight-stage-black-gold` | 4 epic items (200 + 260 + 260 + 260 汪鑽)            | 980 汪鑽 | **740 汪鑽** |
 | 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (200 汪鑽 + 4,200 柯基幣 ≈ 620 汪鑽) | 620 汪鑽 | **470 汪鑽** |
+
+Six themes (`THEME_SETS`, 2026-12-25) follow the same rule: 放學後校園 170, 復古電視台 170, 巷口早餐店 130, 海島夏天 820,
+雪夜溫泉 960 and 金龍殿堂 2,550 汪鑽. A player pays only for the parts they do not have.
 
 汪掌桂冠 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).

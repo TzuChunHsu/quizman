@@ -1,7 +1,7 @@
 /** The pieces of the home page (docs/DESIGN_SYSTEM.md §Home): the slanted band with the corgi, and the three posters. */
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { ModeEntry } from '../lib/home.logic';
 import { tapFeedback } from '../lib/tap';
@@ -10,7 +10,12 @@ import { LeanFace } from './block';
 import { useGameplayReduceMotion } from './play-feedback';
 
 const BAND = require('../../assets/block/home-band.webp') as number;
-const CORGI = require('../../assets/feedback/onboarding_corgi_buzzer.webp') as number;
+// the corgi in two pictures that lie exactly on each other, paws up and paws down, and the flash behind the buzzer
+const CORGI_READY = require('../../assets/block/home-corgi-ready.webp') as number;
+const CORGI_HIT = require('../../assets/block/home-corgi-buzzer.webp') as number;
+const FLASH = require('../../assets/block/home-buzzer-burst.webp') as number;
+/** The corgi hits the buzzer when the lobby opens, and again every few seconds. */
+const HIT_EVERY_MS = 5200;
 const MARK = require('../../assets/stage/wordmark-light.webp') as number;
 const KEY_DEPTH = 4;
 const POSTER = {
@@ -76,7 +81,17 @@ function Paper({ live }: { live: boolean }) {
 }
 
 /** The main key: as wide as the page and low, so it reads as a sign on the stage; a light runs over it now and then. */
-function StartKey({ live, hint, onPress }: { live: boolean; hint: string; onPress: () => void }) {
+function StartKey({
+  live,
+  hint,
+  onTouch,
+  onPress,
+}: {
+  live: boolean;
+  hint: string;
+  onTouch: () => void;
+  onPress: () => void;
+}) {
   const { width } = useWindowDimensions();
   const light = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -100,7 +115,10 @@ function StartKey({ live, hint, onPress }: { live: boolean; hint: string; onPres
       accessibilityRole="button"
       accessibilityLabel="讓我考考你"
       accessibilityHint={hint}
-      onPressIn={tapFeedback}
+      onPressIn={() => {
+        tapFeedback();
+        onTouch();
+      }}
       onPress={onPress}
       style={s.start}
     >
@@ -128,6 +146,52 @@ function StartKey({ live, hint, onPress }: { live: boolean; hint: string; onPres
   );
 }
 
+/** Paws up, then down on the buzzer with a flash behind it. Without motion the paws rest on the buzzer. */
+function BuzzerCorgi({ hit }: { hit: Animated.Value }) {
+  // 0 waiting · 0 to 1 the paws are down and the flash opens · 1 to 2 the paws come up again
+  const down = hit.interpolate({ inputRange: [0, 0.02, 1.4, 1.42], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' });
+  const up = hit.interpolate({ inputRange: [0, 0.02, 1.4, 1.42], outputRange: [1, 0, 0, 1], extrapolate: 'clamp' });
+  return (
+    <>
+      <Animated.View
+        style={[
+          s.flash,
+          {
+            opacity: hit.interpolate({
+              inputRange: [0, 0.02, 0.5, 1],
+              outputRange: [0, 1, 1, 0],
+              extrapolate: 'clamp',
+            }),
+            transform: [
+              {
+                scale: hit.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.5, 1, 1.12], extrapolate: 'clamp' }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Image source={FLASH} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} accessible={false} />
+      </Animated.View>
+      {(
+        [
+          [CORGI_READY, up],
+          [CORGI_HIT, down],
+        ] as const
+      ).map(([source, opacity]) => (
+        <Animated.View key={source} style={[StyleSheet.absoluteFill, { opacity }]}>
+          <Image
+            source={source}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            transition={0}
+            accessible={false}
+          />
+        </Animated.View>
+      ))}
+    </>
+  );
+}
+
 /** The one thing this page is for: the name of the game, the corgi on its buzzer and the key that starts a classic run. */
 export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel: string; onStart: () => void }) {
   const reduce = useGameplayReduceMotion();
@@ -135,6 +199,28 @@ export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel
   // a short phone keeps the three doors under the key on the first page
   const low = useWindowDimensions().height < 700;
   const land = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const hit = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const strike = useCallback(() => {
+    if (reduce) return;
+    hit.setValue(0);
+    Animated.timing(hit, {
+      toValue: 2,
+      duration: 1000,
+      easing: Easing.linear,
+      useNativeDriver: true,
+      isInteraction: false,
+    }).start();
+  }, [hit, reduce]);
+  useEffect(() => {
+    if (reduce) hit.setValue(1);
+    if (!live) return;
+    const first = setTimeout(strike, 520);
+    const again = setInterval(strike, HIT_EVERY_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(again);
+    };
+  }, [hit, live, reduce, strike]);
   useEffect(() => {
     if (reduce) {
       land.setValue(1);
@@ -164,13 +250,7 @@ export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel
             { transform: [{ translateY: land.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] }) }] },
           ]}
         >
-          <Image
-            source={CORGI}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            transition={0}
-            accessible={false}
-          />
+          <BuzzerCorgi hit={hit} />
         </Animated.View>
         <Animated.View
           style={[
@@ -194,7 +274,7 @@ export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel
           />
         </Animated.View>
       </View>
-      <StartKey live={live} hint={`開始經典闖關，${costLabel} ${cost}`} onPress={onStart} />
+      <StartKey live={live} hint={`開始經典闖關，${costLabel} ${cost}`} onTouch={strike} onPress={onStart} />
     </View>
   );
 }
@@ -219,9 +299,11 @@ export function ModePoster({ entry, note, onPress }: { entry: ModeEntry; note: s
 
 const s = StyleSheet.create({
   band: { width: '100%', aspectRatio: 390 / 276 },
-  corgi: { position: 'absolute', right: '-4%', top: '-7%', width: '69%', aspectRatio: 1 },
+  corgi: { position: 'absolute', right: '-3%', top: '-7%', width: '62%', aspectRatio: 1 },
+  // centred on the red dome, which stands at 76 % and 73 % of the picture
+  flash: { position: 'absolute', left: '34%', top: '31%', width: '84%', height: '84%' },
   bandLow: { aspectRatio: 390 / 238 },
-  corgiLow: { width: '59%', top: '-7%', right: '-1%' },
+  corgiLow: { width: '54%', top: '-8%', right: '-1%' },
   markLow: { top: '25%', left: '-7%', width: '72%' },
   // the picture has a wide empty margin, so its box is larger than the letters
   mark: { position: 'absolute', left: '-9%', top: '29%', width: '77%', aspectRatio: 3 },

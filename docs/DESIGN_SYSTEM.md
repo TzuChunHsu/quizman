@@ -62,9 +62,10 @@ smaller letters and two lines.
 `lobby.tsx`. A leaning band in the colours of a match: red on the left with the game's name at 16 degrees filling it, blue on
 the right with the corgi on its buzzer, the white seam between them (`home-band.webp`: dots, streaks and rays are baked). The
 main key 「讓我考考你」 is as wide as the page and low (4 pt edge), so it reads as a sign on the stage; it carries no cost. Under
-it three posters (topics, ranked, friends' room), then the chest. On opening, the name lands once and the corgi drops onto the
-buzzer; after that only a little paper drifts and a light runs over the key every few seconds, and only while the page is
-looked at. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
+it three posters (topics, ranked, friends' room), then the chest. On opening, the name lands once and the corgi hits the
+buzzer: two pictures that lie exactly on each other (`home-corgi-ready`, `home-corgi-buzzer`) with the flash
+(`home-buzzer-burst`) behind them. It hits again every five seconds and when the key is touched; a little paper drifts and a
+light runs over the key. All of it moves only while the page is looked at. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
 
 ## Shop
 
@@ -73,6 +74,8 @@ stands on a baked rarity plate and may stick out of it. 「看實際畫面」 op
 (`item-scene.tsx`): a sticker pack in the match bubble, a banner on the VS page, an effect on the reveal. After a purchase:
 購買成功 → 確認 → 現在穿上嗎？ → 穿好了. A preview never starts with the standard effect.
 
+- A theme (a set with nothing worn on a plate) is shown as its battle scene with the VS banner across it and the win picture
+  standing out over the edge; a set of worn things is shown on the player's plate.
 - The permanent shelf holds a small base set. Everything else takes turns on the daily and weekly shelves; no type fills
   more than a quarter of a shelf (`shelf` in `services/experience.ts`).
 - Titles are never sold. They come from achievements, levels, events and top-up packs (`TITLE_REWARDS`).
