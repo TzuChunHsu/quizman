@@ -123,7 +123,8 @@ end. The winner's own victory animation plays in their place first, then the win
 column is whose. Under the ribbon stands one line from the CMS copy deck. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
 
 A solo result runs in this order: what was won, today's chest (`today-chest.tsx`: how far it is, or that it can be opened),
-the key for the next game, the recap, the longer goals. The thing to do next is always on the first page.
+the keys for the next game, 「回到大廳」 and sharing, the recap, the longer goals. A key does not carry its cost: the line under it
+says what a game takes and what is left. The thing to do next is always on the first page.
 
 ## Leaderboard
 
@@ -148,6 +149,10 @@ No icon is drawn in code. An icon is one of the Owner's pictures or a character 
 - A reveal says something back: a short line from the CMS copy deck, 「✓ 太神啦」 or 「✕ 差一點點」, never the same twice in a
   row.
 - The free daily chest keeps its luck to itself until the lid is open, then the ×2 or ×5 stands beside the 柯基幣.
+- Points: 「+N」 lands in the row under the score, the same number flies up into the total, the total counts, and only then
+  does a chest open. All of it is over in about half a second.
+- Pages slide in from the right and tabs shift sideways. A game is another scene: `scene-wipe.tsx` sweeps a leaning blue
+  panel with a gold edge over the change in both directions. Reduced motion has none of the three.
 - Animations sit on top of server state; they never delay a clock or a score. Reduced motion shows the last frame.
 - Clocks are their own components, so a page is not drawn again ten times a second. Long lists are virtualized.
 

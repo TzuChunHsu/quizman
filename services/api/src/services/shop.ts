@@ -84,6 +84,24 @@ function catalogItem(i: CatalogRow) {
   };
 }
 
+/** A set is shown by what is in it: its card carries those items, which are often on another page of the shelf. */
+function catalogCard(i: CatalogRow, all: readonly CatalogRow[]) {
+  if (i.item_type !== 'bundle') return catalogItem(i);
+  return {
+    ...catalogItem(i),
+    contents: i.bundle_items.flatMap((id) => {
+      const inner = all.find((x) => x.item_id === id);
+      return inner
+        ? [{ itemId: id, type: inner.item_type, name: inner.name, assetId: inner.asset_id, owned: inner.owned }]
+        : [];
+    }),
+  };
+}
+
+/** Every item id whose picture a page of cards needs: the items and what is in the sets. */
+export const pictured = (items: readonly { itemId: string; contents?: readonly { itemId: string }[] }[]) =>
+  items.flatMap((i) => [i.itemId, ...(i.contents ?? []).map((x) => x.itemId)]);
+
 /** The release's items this player can see, in the catalogue's order. */
 async function visibleRows(sql: Sql, releaseId: string, userId: string | null, now: number): Promise<CatalogRow[]> {
   const [items, owned] = [await releaseItems(sql, releaseId, now), await ownedItems(sql, userId)];
@@ -106,9 +124,8 @@ export async function listRotationCards(
 ) {
   if (!selectedIds.length) return [];
   const picked = new Set(selectedIds);
-  return (await visibleRows(sql, releaseId, userId, now))
-    .filter((i) => picked.has(i.item_id) && i.item_type !== EARNED_ONLY)
-    .map(catalogItem);
+  const all = await visibleRows(sql, releaseId, userId, now);
+  return all.filter((i) => picked.has(i.item_id) && i.item_type !== EARNED_ONLY).map((i) => catalogCard(i, all));
 }
 
 export async function listCatalogPage(
@@ -121,7 +138,8 @@ export async function listCatalogPage(
   if (page.cursor && page.cursor.releaseId !== releaseId)
     throw new ApiError('CONFLICT', 'catalog changed; start again from the first page');
   const { cursor } = page;
-  const shown = (await visibleRows(sql, releaseId, userId, now)).filter((i) => i.item_type !== EARNED_ONLY);
+  const all = await visibleRows(sql, releaseId, userId, now);
+  const shown = all.filter((i) => i.item_type !== EARNED_ONLY);
   // the page goes on after the item it ended with; one that has left the shop since is passed by its sort
   const last = cursor ? shown.findIndex((i) => i.sort === cursor.sort && i.item_id === cursor.itemId) : -1;
   const from = !cursor
@@ -139,7 +157,7 @@ export async function listCatalogPage(
   );
   const next = rows.length > page.limit ? rows[page.limit - 1] : undefined;
   return {
-    items: rows.slice(0, page.limit).map(catalogItem),
+    items: rows.slice(0, page.limit).map((i) => catalogCard(i, all)),
     types: cursor ? [] : [...new Set(shown.map((i) => i.item_type))].sort(),
     nextCursor: next ? { releaseId, sort: next.sort, itemId: next.item_id } : null,
   };

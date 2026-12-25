@@ -8,7 +8,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { isArtType, type CosmeticArt } from '../lib/cosmetics.logic';
-import type { Shop } from '../lib/shop-catalog-query';
+import type { SetItem, Shop } from '../lib/shop-catalog-query';
 import { acquisitionText, type PriceState } from '../lib/shop-sections.logic';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
@@ -48,6 +48,98 @@ const PLATE: Readonly<Record<string, number>> = {
 };
 export const rarityPlate = (rarity: string) => PLATE[rarity.toLowerCase()] ?? PLATE.common!;
 
+/**
+ * A set as one picture made of its own items: the face in its frame in the middle, the wide pieces (name plate, banner)
+ * across the foot and the rest looking out from behind. A set has no picture of its own, so nothing is drawn for it.
+ */
+function SetArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: string; size: number }) {
+  const of = (type: string) => contents.find((i) => i.type === type);
+  const face = of('avatar');
+  const frame = of('frame');
+  const foot = of('nameplate') ?? of('vs_banner');
+  const behind = contents
+    .filter((i) => i !== face && i !== frame && i !== foot)
+    .flatMap((i) => (isArtType(i.type) && i.type !== 'title' ? [{ ...i, type: i.type }] : []))
+    .slice(0, 2);
+  const middle = face ?? frame;
+  const d = size * (foot ? 0.7 : 0.86);
+  return (
+    <View style={{ width: size * 1.4, height: size, alignItems: 'center' }}>
+      {behind.map((i, n) => (
+        <View
+          key={i.itemId}
+          style={{
+            position: 'absolute',
+            top: size * 0.04,
+            [n ? 'left' : 'right']: 0,
+            width: size * 0.6,
+            height: size * 0.6,
+            borderRadius: 8,
+            overflow: 'hidden',
+            transform: [{ rotate: n ? '-8deg' : '8deg' }],
+          }}
+        >
+          <CosmeticImage type={i.type} assetId={i.assetId} art={i.art} cdn={cdn} fit="contain" />
+        </View>
+      ))}
+      {middle ? (
+        <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: d * 0.72, height: d * 0.72, borderRadius: d, overflow: 'hidden' }}>
+            {face ? (
+              <CosmeticImage type="avatar" assetId={face.assetId} art={face.art} cdn={cdn} fit="cover" />
+            ) : (
+              <Image source={AVATAR_DEFAULT} style={{ flex: 1 }} contentFit="cover" accessible={false} />
+            )}
+          </View>
+          {frame ? (
+            <View style={StyleSheet.absoluteFill}>
+              <CosmeticImage type="frame" assetId={frame.assetId} art={frame.art} cdn={cdn} fit="contain" />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {foot ? (
+        <View style={[s.setFoot, { width: size * 1.12, height: size * 0.3 }]}>
+          <CosmeticImage
+            type={foot.type as 'nameplate' | 'vs_banner'}
+            assetId={foot.assetId}
+            art={foot.art}
+            cdn={cdn}
+            fit="contain"
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** What the buyer gets, piece by piece, before paying for a set. */
+export function SetContents({ contents, cdn }: { contents: readonly SetItem[]; cdn?: string }) {
+  return (
+    <View style={s.set}>
+      {contents.map((i) => (
+        <View
+          key={i.itemId}
+          style={s.setItem}
+          accessible
+          accessibilityLabel={`${ITEM_TYPE[i.type] ?? '造型'}，${i.name}`}
+        >
+          <View style={s.setArt}>
+            <ItemArt item={i} cdn={cdn} size={84} />
+          </View>
+          <Text style={s.setName} numberOfLines={2}>
+            {i.name}
+          </Text>
+          <Text style={s.setKind}>
+            {ITEM_TYPE[i.type] ?? '造型'}
+            {i.owned ? '（已擁有）' : ''}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** The item's list picture in the shape it is worn in: round, wide or free-standing. */
 export function ItemArt({
   item,
@@ -55,12 +147,13 @@ export function ItemArt({
   cdn,
   size,
 }: {
-  item: { type: string; assetId?: string; name: string; art?: CosmeticArt };
+  item: { type: string; assetId?: string; name: string; art?: CosmeticArt; contents?: readonly SetItem[] };
   art?: CosmeticArt;
   cdn?: string;
   /** height of the free-standing picture; the others follow from it */
   size: number;
 }) {
+  if (item.type === 'bundle') return <SetArt contents={item.contents ?? []} cdn={cdn} size={size} />;
   const picture = isArtType(item.type) ? (
     <CosmeticImage
       type={item.type}
@@ -136,7 +229,12 @@ export const ShopCard = memo(function ShopCard({
       <View style={s.art}>
         <ItemArt item={item} art={art} cdn={cdn} size={112} />
       </View>
-      <Text style={s.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+      <Text
+        style={[s.name, item.name.length > 6 && s.nameLong]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
         {item.name}
       </Text>
       <View style={s.price}>
@@ -176,6 +274,19 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#0B1B5E',
   },
+  set: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 12 },
+  setFoot: {
+    position: 'absolute',
+    bottom: 4,
+    borderRadius: 5,
+    borderWidth: 2,
+    borderColor: '#FFD04A',
+    overflow: 'hidden',
+  },
+  setItem: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
+  setArt: { width: '100%', height: 88, alignItems: 'center', justifyContent: 'center' },
+  setName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  setKind: { color: '#C9D8FF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   missing: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, textAlign: 'center' },
   name: {
     marginTop: 4,
@@ -187,6 +298,7 @@ const s = StyleSheet.create({
     textAlign: 'center',
     ...shadow,
   },
+  nameLong: { fontSize: 16, paddingHorizontal: 8 },
   price: {
     flexDirection: 'row',
     alignItems: 'center',

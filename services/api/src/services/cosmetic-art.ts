@@ -161,7 +161,8 @@ export function withArt<T extends { itemId: string }>(
 ): (T & { art?: Art })[] {
   return items.map((i) => {
     const a = art.get(i.itemId);
-    return a ? { ...i, art: a } : i;
+    const inner = (i as { contents?: readonly { itemId: string }[] }).contents;
+    return { ...i, ...(a && { art: a }), ...(inner && { contents: withArt(inner, art) }) };
   });
 }
 

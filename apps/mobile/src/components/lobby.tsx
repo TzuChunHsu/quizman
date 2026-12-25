@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ModeEntry } from '../lib/home.logic';
 import { tapFeedback } from '../lib/tap';
 import { DISPLAY_FONT } from '../theme';
-import { ResourceIcon } from './icons';
 import { StageMark } from './StageMark';
 import { Button } from './ui';
 
@@ -29,16 +28,6 @@ export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel
         hero
         label="讓我考考你"
         accessibilityHint={`開始經典闖關，${costLabel} ${cost}`}
-        detail={
-          cost > 0 ? (
-            <>
-              <ResourceIcon kind="play_credit" size={27} />
-              <Text allowFontScaling={false} style={s.cost}>
-                {cost}
-              </Text>
-            </>
-          ) : null
-        }
         onPress={onStart}
         style={s.start}
       />
@@ -69,7 +58,6 @@ const s = StyleSheet.create({
   corgi: { position: 'absolute', right: '-1%', top: '-13%', width: '72.5%', aspectRatio: 1 },
   mark: { position: 'absolute', left: '4.6%', top: '17%', width: '39%' },
   start: { position: 'absolute', left: '5.5%', bottom: '-1%', minWidth: '62%' },
-  cost: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 21 },
   // the picture is wider than its place in the row, because it leans over its neighbours
   poster: { flex: 1, aspectRatio: 104 / 185 },
   posterArt: { position: 'absolute', top: 0, bottom: 0, left: '-14.4%', width: '128.8%' },

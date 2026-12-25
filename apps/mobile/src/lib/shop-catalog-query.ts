@@ -7,6 +7,16 @@ interface CatalogCursor {
   itemId: string;
 }
 
+/** One item inside a set, enough to show it. */
+export interface SetItem {
+  itemId: string;
+  type: string;
+  name: string;
+  assetId?: string;
+  owned: boolean;
+  art?: CosmeticArt;
+}
+
 export interface Shop {
   purchasesEnabled: boolean;
   items: {
@@ -21,6 +31,8 @@ export interface Shop {
     isDefault: boolean;
     /** list pictures (ASSET-09); absent when the item has no art the app may show */
     art?: CosmeticArt;
+    /** what is in a set (組合包); absent from older servers and on single items */
+    contents?: SetItem[];
     /** operations-ready §5/§6; absent from older servers */
     unlockOnly?: boolean;
     acquisition?: string[] | null;

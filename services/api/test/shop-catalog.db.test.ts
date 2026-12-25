@@ -205,7 +205,11 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
   );
   expect(expected.find((i) => i.itemId === 'test-expired-avatar')?.owned).toBe(true);
   expect(expected.some((i) => i.itemId === 'test-expired-hidden')).toBe(false);
-  const items = [];
+  // a set also carries what is in it here, so the shelf can show it
+  type Card = { type: string; contents?: unknown[] };
+  const plain = (cards: Card[]) =>
+    cards.map(({ contents, ...card }) => (card.type === 'bundle' ? card : { ...card, ...(contents && { contents }) }));
+  const items: Card[] = [];
   let cursor: { releaseId: string; sort: number; itemId: string } | null = null;
   do {
     const q = new URLSearchParams({ limit: '11' });
@@ -221,7 +225,8 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
     items.push(...page.body.data.items);
     cursor = page.body.data.nextCursor;
   } while (cursor && items.length <= expected.length);
-  expect(items).toEqual(expected);
+  expect(plain(items)).toEqual(expected);
+  expect(items.filter((i) => i.type === 'bundle').every((i) => i.contents?.length)).toBe(true);
   const avatars = await call(h, 'GET', '/v1/shop/catalog?type=avatar&limit=50', { token: tok });
   expect(avatars.body.data.items).toEqual(expected.filter((i) => i.type === 'avatar'));
   const titles = await call(h, 'GET', '/v1/shop/catalog?type=title&limit=50', { token: tok });

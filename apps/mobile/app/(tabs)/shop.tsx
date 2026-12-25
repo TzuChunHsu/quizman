@@ -7,7 +7,16 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, FlatList, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { CutPanel, LeanChip, LeanTabs, LeanTag, type Tone } from '../../src/components/block';
 import { CostLine, HudCounter, Sheet } from '../../src/components/game';
 import { ResourceIcon } from '../../src/components/icons';
@@ -15,7 +24,7 @@ import { ItemScene, ItemShowcase } from '../../src/components/item-scene';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { PurchaseSuccess } from '../../src/components/purchase-success';
-import { ItemArt, ITEM_RARITY, ITEM_TYPE, ShopCard } from '../../src/components/shop-card';
+import { ItemArt, ITEM_RARITY, ITEM_TYPE, SetContents, ShopCard } from '../../src/components/shop-card';
 import { Banner, Body, Button, Screen, TransientNotice } from '../../src/components/ui';
 import { api, ApiError, errorText, newKey } from '../../src/lib/api';
 import { prefetchListArt, useCosmeticEquipment, useItemArt, usePrefetchSettings } from '../../src/lib/cosmetics';
@@ -363,6 +372,7 @@ export default function ShopScreen() {
   const loading = shop.isLoading || (shelf !== 'permanent' && rotation.isLoading);
   const wallet = me?.wallet;
   const balance = confirm ? wallet?.[confirm.currency] : undefined;
+  const narrow = useWindowDimensions().width < 380;
   const chooseShelf = (next: typeof shelf) => {
     setShelf(next);
     setCurrencyFilter(null);
@@ -372,12 +382,16 @@ export default function ShopScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.top}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, narrow && { fontSize: 23, lineHeight: 32 }]} accessibilityRole="header">
           造型館
         </Text>
-        <View style={styles.purse}>
+        <View style={[styles.purse, narrow && { gap: 6, paddingHorizontal: 2 }]}>
           {(['coins', 'gems'] as const).map((kind) => (
-            <HudCounter key={kind} r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
+            <HudCounter
+              key={kind}
+              tight={narrow}
+              r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }}
+            />
           ))}
         </View>
         <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
@@ -502,9 +516,7 @@ export default function ShopScreen() {
               {preview.owned && !preview.isDefault ? <LeanTag text="已擁有" tone="green" size={16} /> : null}
             </View>
             {preview.type === 'bundle' ? (
-              <View style={{ alignItems: 'center' }}>
-                <ItemArt item={preview} art={tapped} cdn={previewCdn} size={170} />
-              </View>
+              <SetContents contents={preview.contents ?? []} cdn={previewCdn} />
             ) : (
               <ItemScene
                 key={preview.itemId}
