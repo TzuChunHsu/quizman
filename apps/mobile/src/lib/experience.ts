@@ -197,6 +197,8 @@ export interface WardrobeItem {
   isDefault: boolean;
   price: number | null;
   currency: 'coins' | 'gems' | null;
+  /** where an item I do not have comes from; absent from older servers */
+  acquisition?: string[] | null;
   /** list pictures (ASSET-09) */
   art?: CosmeticArt;
 }
@@ -254,32 +256,6 @@ export const unownedTried = (w: Wardrobe, trying: Record<string, string | null>)
 export const collectionText = (c: { owned: number; total: number }) => `${c.owned} / ${c.total}`;
 
 // ------------------------------------------------------------------ share card (§16)
-
-export interface ShareProfile {
-  nickname: string;
-  level: number;
-  title?: string | null;
-  rank?: string | null;
-  achievements?: number;
-  collection?: { owned: number; total: number } | null;
-}
-
-/**
- * The text that goes with the on-device share image. Only public fields the server allows and the player picked;
- * no id, e-mail, balance, purchase or friend list can ever be added here.
- */
-export function shareText(s: ExperienceSettings['shareCard'], p: ShareProfile, picked: readonly ShareField[]) {
-  if (!s) return '';
-  const on = (f: ShareField) => s.fields.includes(f) && picked.includes(f);
-  const lines = [`${on('nickname') ? p.nickname : '我'} 在 考考你`];
-  if (on('title') && p.title) lines.push(`稱號：${p.title}`);
-  if (on('level')) lines.push(`等級 ${p.level}`);
-  if (on('rank') && p.rank) lines.push(`排位：${p.rank}`);
-  if (on('achievements') && p.achievements !== undefined) lines.push(`已解鎖 ${p.achievements} 個成就`);
-  if (on('collection') && p.collection) lines.push(`收藏 ${collectionText(p.collection)}`);
-  lines.push('一起來挑戰！');
-  return lines.join('\n');
-}
 
 // ------------------------------------------------------------------ rotating shop (§8)
 

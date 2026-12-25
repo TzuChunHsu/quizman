@@ -47,6 +47,24 @@ export function rankedPage(sql: AnySql, seasonId: string, answerMode: Mode, limi
     ORDER BY r.rating DESC, r.user_id LIMIT ${limit} OFFSET ${offset}`;
 }
 
+/**
+ * How many players stand on each rating of the board, highest first. With it a phone finds its own player's place
+ * itself: the same small answer serves everybody, instead of one count per player and visit.
+ */
+export async function rankedLadder(sql: AnySql, seasonId: string, answerMode: Mode): Promise<[number, number][]> {
+  const rows = await sql<{ rating: number; n: number }[]>`
+    SELECT r.rating, count(*)::int AS n
+    FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id
+    WHERE r.season_id = ${seasonId} AND r.answer_mode = ${answerMode} AND r.games > 0 AND p.deleted_at IS NULL AND NOT p.is_guest
+      AND (p.banned_until IS NULL OR p.banned_until < now())
+    GROUP BY r.rating ORDER BY r.rating DESC`;
+  return rows.map((r) => [r.rating, r.n]);
+}
+
+/** A board that is slow to read is kept longer, so that reading it never takes more than 1/400 of the time. */
+export const boardTtlMs = (cacheTtlS: number) => (tookMs: number) =>
+  Math.min(Math.max(cacheTtlS * 1000, tookMs * 400), 5 * 60_000);
+
 export async function rankedRank(
   sql: AnySql,
   seasonId: string,

@@ -3,8 +3,11 @@ import {
   MissionDefZ,
   dailyPeriodKey,
   dealMissions,
+  luckyTimes,
   missionCounts,
   missionDoable,
+  missionEffort,
+  missionNeedsFriend,
   seededRandom,
   weeklyPeriodKey,
   type MissionDef,
@@ -60,6 +63,24 @@ describe('dealMissions', () => {
     }
   });
 
+  it('goes from easy to hard, so the first mission is done in a game or two', () => {
+    const wide = [1, 2, 3, 5, 9].flatMap((target) =>
+      (['ANY', 'CLASSIC', 'TOPIC'] as const).map((scope) =>
+        def(`g-${scope.toLowerCase()}-${target}`, { scope, target }),
+      ),
+    );
+    for (let seed = 1; seed < 200; seed++) {
+      const [a, b, c] = dealMissions(wide, 3, seededRandom(seed)).map(missionEffort);
+      expect(a).toBeLessThanOrEqual(1.5);
+      expect(b).toBeLessThanOrEqual(3);
+      expect(c).toBeLessThanOrEqual(4);
+    }
+    // a pool with nothing easy still fills the board
+    expect(
+      dealMissions([def('x', { target: 9 }), def('y', { target: 9, metric: 'correct' })], 2, seededRandom(3)),
+    ).toHaveLength(2);
+  });
+
   it('stops when the pool runs out', () => {
     expect(dealMissions([def('only')], 3, seededRandom(1))).toHaveLength(1);
     expect(dealMissions([], 3, seededRandom(1))).toEqual([]);
@@ -99,5 +120,36 @@ describe('missionDoable', () => {
     expect(missionDoable({ metric: 'rankedWins', scope: 'ANY' }, world({ ranked: false }))).toBe(false);
     expect(missionDoable({ metric: 'games', scope: 'RANKED' }, world({ ranked: false }))).toBe(false);
     expect(missionDoable({ metric: 'games', scope: 'ANY' }, world({ ranked: false, provider: 'none' }))).toBe(true);
+  });
+});
+
+describe('missions that depend on somebody else', () => {
+  it('names the ones that need a friend, and never deals an opponent streak', () => {
+    expect(missionNeedsFriend({ metric: 'roomGames', scope: 'ANY' })).toBe(true);
+    expect(missionNeedsFriend({ metric: 'survivalGames', scope: 'ANY' })).toBe(true);
+    expect(missionNeedsFriend({ metric: 'games', scope: 'ROOM' })).toBe(true);
+    expect(missionNeedsFriend({ metric: 'rankedWins', scope: 'ANY' })).toBe(false);
+    const world = {
+      global: { modeEnabled: { CLASSIC: true, TOPIC: true, RANKED: true, ROOM: true } },
+      flags: { categorySurvival: true, rewardedAds: true },
+      shop: { ads: { provider: 'admob' } },
+    };
+    expect(missionDoable({ metric: 'streakBreaks', scope: 'ANY' }, world)).toBe(false);
+    expect(missionDoable({ metric: 'rankedWins', scope: 'ANY' }, world)).toBe(true);
+  });
+});
+
+describe('the luck of the daily chest', () => {
+  it('pays as often as it says', () => {
+    const luck = [
+      { times: 5, pct: 5 },
+      { times: 2, pct: 25 },
+    ];
+    const got = Array.from({ length: 100 }, (_, i) => luckyTimes(luck, i));
+    expect(got.filter((t) => t === 5)).toHaveLength(5);
+    expect(got.filter((t) => t === 2)).toHaveLength(25);
+    expect(got.filter((t) => t === 1)).toHaveLength(70);
+    expect(luckyTimes([], 3)).toBe(1);
+    expect(luckyTimes(undefined, 3)).toBe(1);
   });
 });

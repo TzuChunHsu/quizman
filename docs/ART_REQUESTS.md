@@ -1,4 +1,4 @@
-# Art requests (updated 2026-12-23)
+# Art requests (updated 2026-12-24)
 
 Owner decision: the code draws no icons. Where there is no commissioned art the screen shows words or nothing, and
 every control keeps its label, so nothing below is blocking. To add a delivered icon, put the file in
@@ -15,7 +15,9 @@ every control keeps its label, so nothing below is blocking. To add a delivered 
 
 ## Open requests
 
-None. Everything asked for in round 7 has arrived.
+Nothing is open before the store release.
+
+Optional: more achievement emblems (120 achievements share 28).
 
 ## Not needed
 
@@ -23,6 +25,10 @@ None. Everything asked for in round 7 has arrived.
 uses.
 
 ## Already delivered
+
+Round 8 (2026-12-24): the 逛三園 host corgi in three poses (`apps/mobile/assets/r8/`) and the Google Play feature graphic
+(`art/store/play-feature.png`, 1024×500). The 200 nameplates and 20 avatar frames were cut again from the masters in the
+Drive folder, so no plate shows a black band and no frame a dark patch. They ship as CMS import packs, not in git.
 
 Round 7 (2026-12-23): 15 topic covers, 45 title emblems (four new), the referral banner, ten legendary frames and the
 starter-pack frame 「汪掌桂冠」.

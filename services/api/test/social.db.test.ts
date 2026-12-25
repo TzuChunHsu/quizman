@@ -242,7 +242,7 @@ describe('presence and room invitations', () => {
     await h.admin`
       INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, invite_hash, release_id, config_hash,
         status, expires_at, invite_expires_at)
-      VALUES (${room}, ${code}, ${a.id}, 'MULTIPLE_CHOICE', '{}'::jsonb, 'x', ${release}, 'test', 'OPEN',
+      VALUES (${room}, ${code}, ${a.id}, 'MULTIPLE_CHOICE', '{"mode":"QUIZ"}'::jsonb, 'x', ${release}, 'test', 'OPEN',
         ${new Date(h.clock.now() + 3_600_000)}, ${new Date(h.clock.now() + 3_600_000)})`;
     expect(
       (await call(h, 'POST', `/v1/friends/${stranger.id}/invite`, { token: a.tok, body: { roomCode: code } })).status,
@@ -251,7 +251,31 @@ describe('presence and room invitations', () => {
     expect(sent.status, JSON.stringify(sent.body.error)).toBe(201);
     const list = (await call(h, 'GET', '/v1/friends/invitations', { token: b.tok })).body.data.invitations;
     expect(list).toHaveLength(1);
+    // the friend's next heartbeat brings it, so the app shows it without asking for it
+    const beat = async (who: { tok: string }) =>
+      (await call(h, 'POST', '/v1/social/presence', { token: who.tok, body: { state: 'ONLINE' } })).body.data;
+    expect((await beat(b)).invites).toEqual([
+      {
+        invitationId: list[0].invitationId,
+        roomCode: code,
+        from: expect.any(String),
+        expiresAt: list[0].expiresAt,
+        mode: 'QUIZ',
+      },
+    ]);
+    expect((await beat(a)).invites).toEqual([]);
+    // hidden from friends, but still open for invitations: the app keeps its normal pace
+    await call(h, 'PUT', '/v1/social/settings', { token: b.tok, body: { showPresence: false } });
+    expect(await beat(b)).toMatchObject({ written: false, nextInS: 120, invites: [{ roomCode: code }] });
+    await call(h, 'PUT', '/v1/social/settings', { token: b.tok, body: { allowRoomInvites: false } });
+    expect(await beat(b)).toMatchObject({ nextInS: 600, invites: [] });
+    await call(h, 'PUT', '/v1/social/settings', { token: b.tok, body: { allowRoomInvites: true, showPresence: true } });
+    // a room that has started is no longer offered
+    await h.admin`UPDATE game.rooms SET status = 'PLAYING' WHERE room_id = ${room}`;
+    expect((await beat(b)).invites).toEqual([]);
+    await h.admin`UPDATE game.rooms SET status = 'OPEN' WHERE room_id = ${room}`;
     const accepted = await call(h, 'POST', `/v1/friends/invitations/${list[0].invitationId}/accept`, { token: b.tok });
+    expect((await beat(b)).invites).toEqual([]);
     expect(accepted.body.data.roomCode).toBe(code);
     // the invitation expires after social.inviteTtlS
     const again = await call(h, 'POST', `/v1/friends/${b.id}/invite`, { token: a.tok, body: { roomCode: code } });

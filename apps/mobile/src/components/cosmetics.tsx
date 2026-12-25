@@ -1,8 +1,7 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { bundledArt } from '../lib/cosmetics-bundled';
-import { TitlePlate } from './title-plate';
 import { APP_COSMETICS, APP_FRAME_OPENING, APP_PLATES } from '../lib/season-art';
 import {
   frameOpening,
@@ -14,7 +13,6 @@ import {
   type ArtUse,
   type CosmeticArt,
   type EquipmentArt,
-  type EquippedSlot,
 } from '../lib/cosmetics.logic';
 
 /**
@@ -66,13 +64,15 @@ export function CosmeticImage({
       recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"
       contentFit={fit ?? 'contain'}
+      // a nameplate is dark under the name and painted at its far end, so that end is the one to keep
+      contentPosition={type === 'nameplate' ? 'right' : 'center'}
       transition={0}
     />
   );
 }
 
 /** A nameplate's scene filling whatever box it stands in, edge to edge (plateWindow). */
-export function PlateArt({ uri }: { uri: string }) {
+export function PlateArt({ uri, at }: { uri: string; at?: number }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   return (
     <View
@@ -86,7 +86,7 @@ export function PlateArt({ uri }: { uri: string }) {
       {box && box.width > 0 && box.height > 0 ? (
         <Image
           source={{ uri, cacheKey: uri }}
-          style={[{ position: 'absolute' }, plateWindow(box.width, box.height)]}
+          style={[{ position: 'absolute' }, plateWindow(box.width, box.height, at)]}
           recyclingKey={uri}
           cachePolicy="memory-disk"
           contentFit="fill"
@@ -176,6 +176,7 @@ export function PlateFill({
   shade = 0.16,
   mirror,
   emblemInset = 0,
+  at,
 }: {
   outfit?: EquipmentArt;
   height: number;
@@ -184,6 +185,8 @@ export function PlateFill({
   mirror?: boolean;
   /** room something else takes at the free end (a rank badge) */
   emblemInset?: number;
+  /** where the middle of the scene stands, as a share of the box */
+  at?: number;
 }) {
   // the emblem is cut for the box's real height, or its lines would not meet the middle's
   const [real, setReal] = useState(height);
@@ -193,8 +196,8 @@ export function PlateFill({
   if (scene?.variant === 'full' && !(plate?.assetId && APP_PLATES[plate.assetId]))
     return (
       <View style={[StyleSheet.absoluteFill, mirror && { transform: [{ scaleX: -1 }] }]} pointerEvents="none">
-        <PlateArt uri={scene.uri} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
+        <PlateArt uri={scene.uri} at={at} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8, 18, 74, ${shade})` }]} />
       </View>
     );
   if (!p) return null;
@@ -219,71 +222,12 @@ export function PlateFill({
         transition={0}
         accessible={false}
       />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6, 12, 24, ${shade})` }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(8, 18, 74, ${shade})` }]} />
     </View>
   );
 }
 
-/** Whether CosmeticNameplate will draw anything for this art (the screen otherwise keeps its plain name). */
+/** Whether PlateFill will draw anything for this art (the screen otherwise keeps its plain colour). */
 export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined, assetId?: string) {
   return plateSlices(art, cdn, 17, assetId) !== null;
-}
-
-/**
- * A nameplate drawn from its three slices (left cap, stretched middle, right cap) with the name at the version's
- * nameX. Without the slices it draws nothing and the screen keeps its plain name.
- */
-export function CosmeticNameplate({
-  assetId,
-  art,
-  cdn,
-  name,
-  title,
-  compact,
-}: {
-  assetId?: string;
-  art?: CosmeticArt;
-  cdn?: string | null;
-  name: string;
-  title?: { assetId: string; name: string };
-  compact?: boolean;
-}) {
-  const height = compact ? 17 : 53;
-  const s = plateSlices(art, cdn, height, assetId);
-  if (!s) return null;
-  const scene = assetId && APP_PLATES[assetId] ? null : pickArt('nameplate', 'equipped', art, cdn, 'full');
-  const slice = (source: number | { uri: string }, style: object) => (
-    <Image
-      source={source}
-      style={style}
-      recyclingKey={typeof source === 'number' ? String(source) : source.uri}
-      cachePolicy="memory-disk"
-      contentFit="fill"
-      transition={0}
-    />
-  );
-  return (
-    <View style={{ width: '100%', height, flexDirection: 'row', borderRadius: compact ? 4 : 8, overflow: 'hidden' }}>
-      {scene?.variant === 'full' ? (
-        <PlateArt uri={scene.uri} />
-      ) : (
-        <>
-          {slice(s.left, { width: s.leftWidth, height })}
-          {slice(s.mid, { flex: 1, height })}
-          {slice(s.right, { width: s.rightWidth, height })}
-        </>
-      )}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { paddingLeft: scene?.variant === 'full' ? height * 0.3 : Math.min(s.nameX, 120), justifyContent: 'center' },
-        ]}
-      >
-        <Text style={{ color: s.colour, fontSize: compact ? 10 : 15, fontWeight: '800' }} numberOfLines={1}>
-          {name}
-        </Text>
-        {!compact && title ? <TitlePlate assetId={title.assetId} name={title.name} height={15} /> : null}
-      </View>
-    </View>
-  );
 }

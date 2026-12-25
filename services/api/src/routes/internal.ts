@@ -153,7 +153,7 @@ async function afterRevocation<T extends { status: string; result?: unknown }>(
   const rev = (out.result as { cosmeticRevocation?: { assetVersionId: string } } | null | undefined)
     ?.cosmeticRevocation;
   if (out.status !== 'EXECUTED' || !rev) return out;
-  forgetRevoked(d.sql);
+  forgetRevoked();
   const storage = await revocationStorage(d, rev.assetVersionId, actor);
   return { ...out, result: { ...(out.result as object), storage } };
 }

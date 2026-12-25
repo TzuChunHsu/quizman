@@ -2,12 +2,17 @@
 import { createApp } from './app';
 import { depsFromEnv, type EnvBindings } from './env';
 import { runScheduled } from './jobs/tasks';
+import type { Deps } from './deps';
 import { loadActiveConfig } from './services/config-provider';
+
+/** Building the routes takes about 2 ms of CPU, so an isolate does it once; the deps travel with the bindings. */
+const DEPS = Symbol('deps');
+const app = createApp((env) => (env as { [DEPS]: Deps })[DEPS]);
 
 export default {
   async fetch(req: Request, env: EnvBindings, ctx: ExecutionContext): Promise<Response> {
     const deps = depsFromEnv(env);
-    const res = await createApp(deps).fetch(req, env, ctx);
+    const res = await app.fetch(req, { ...env, [DEPS]: deps }, ctx);
     ctx.waitUntil(deps.sql.end({ timeout: 5 }));
     return res;
   },

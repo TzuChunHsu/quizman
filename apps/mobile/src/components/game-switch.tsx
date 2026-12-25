@@ -2,6 +2,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cue } from '../lib/feedback';
 import { DISPLAY_FONT } from '../theme';
+import { LEAN } from './block';
 
 export function GameSwitch({
   value,
@@ -28,30 +29,28 @@ export function GameSwitch({
         cue('equip');
         onValueChange(!value);
       }}
-      style={[s.track, value && s.trackOn, disabled && { opacity: 0.5 }]}
+      style={[s.track, disabled && { opacity: 0.5 }]}
     >
-      {value ? <Text style={[s.word, { color: '#5A3300' }]}>開</Text> : null}
-      <View style={[s.key, value && s.keyOn]} />
-      {value ? null : <Text style={[s.word, { color: '#A9B8CE' }]}>關</Text>}
+      <View style={[StyleSheet.absoluteFill, LEAN, s.plate, value && s.plateOn]} />
+      {value ? <Text style={[s.word, { color: '#4A2300' }]}>開</Text> : null}
+      <View style={[s.key, LEAN]} />
+      {value ? null : <Text style={[s.word, { color: '#DCE6FF' }]}>關</Text>}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   track: {
-    width: 66,
-    height: 34,
+    width: 74,
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 4,
-    borderRadius: 17,
-    backgroundColor: '#0A1322',
-    borderWidth: 1.5,
-    borderColor: '#48628C',
+    paddingHorizontal: 6,
+    paddingBottom: 5,
   },
-  trackOn: { backgroundColor: '#FFC93C', borderColor: '#FFE9A8' },
-  key: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#7F93B5' },
-  keyOn: { backgroundColor: '#FFFFFF' },
-  word: { fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 20, paddingHorizontal: 7 },
+  plate: { borderRadius: 7, backgroundColor: '#0B1B5E', borderBottomWidth: 5, borderBottomColor: '#06103F' },
+  plateOn: { backgroundColor: '#FFC93A', borderBottomColor: '#9C5600' },
+  key: { width: 27, height: 26, borderRadius: 5, backgroundColor: '#FFFFFF' },
+  word: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 24, paddingHorizontal: 6 },
 });

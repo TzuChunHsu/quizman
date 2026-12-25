@@ -7,7 +7,7 @@ import type { AnySql } from '@ka/db';
 import { divisionFor, tierFor } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
 import type { ProfileRow } from './profiles';
-import { activeSeason } from './settlement';
+import { currentSeason } from './settlement';
 import { relationBetween, settingsOf } from './social';
 import { ticketLooks } from './ticket-looks';
 
@@ -54,7 +54,7 @@ export async function publicPlayer(
     relation === 'SELF' ||
     (p.visibility ?? 'public') === 'public' ||
     (p.visibility === 'friends' && relation === 'FRIEND');
-  const season = await activeSeason(sql, now);
+  const season = await currentSeason(sql, now);
   const ratings = season
     ? await sql<{ answer_mode: string; rating: number; wins: number; losses: number; games: number }[]>`
         SELECT answer_mode, rating, wins, losses, games FROM game.ratings

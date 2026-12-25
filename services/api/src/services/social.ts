@@ -320,9 +320,22 @@ export function presenceState(
   return row.state === 'IN_GAME' ? 'IN_GAME' : 'ONLINE';
 }
 
+/** How long the app stays silent when nobody would see its player and nobody could invite them (soon). */
+export const PRESENCE_QUIET_S = 600;
+
+export interface RoomInvite {
+  invitationId: string;
+  roomCode: string;
+  from: string;
+  expiresAt: string;
+  /** the game of the room (settings.mode); null for a room of an older app */
+  mode: string | null;
+}
+
 /**
- * Record that the player is here. Writes only when the stored row is older than presenceWriteIntervalS or the state
- * changed, so a chatty client costs no extra writes.
+ * Record that the player is here, and hand over the room invitations that wait for them: the app asks nothing else to
+ * show an invitation. Writes only when the stored row is older than presenceWriteIntervalS or the state changed, so a
+ * chatty client costs no extra writes.
  */
 export async function touchPresence(
   sql: AnySql,
@@ -332,14 +345,39 @@ export async function touchPresence(
   now: number,
 ) {
   if (p.is_guest) return { written: false };
-  const s = await settingsOf(sql, p.user_id);
-  if (!s.showPresence) return { written: false };
   const cutoff = new Date(now - cfg.social.presenceWriteIntervalS * 1000);
-  const res = await sql`
-    INSERT INTO game.presence (user_id, state, seen_at) VALUES (${p.user_id}, ${state}, ${new Date(now)})
-    ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, seen_at = EXCLUDED.seen_at
-    WHERE game.presence.seen_at < ${cutoff} OR game.presence.state <> EXCLUDED.state`;
-  return { written: res.count > 0, nextInS: cfg.social.presenceWriteIntervalS };
+  // nobody looks at the presence of a player without friends, or of one who hides it: nothing is stored
+  const [r] = await sql<{ seen: boolean; waits: boolean; written: boolean; invites: RoomInvite[] | null }[]>`
+    WITH friend AS (
+      SELECT EXISTS (SELECT 1 FROM game.friendships WHERE user_lo = ${p.user_id})
+          OR EXISTS (SELECT 1 FROM game.friendships WHERE user_hi = ${p.user_id}) AS any,
+             EXISTS (SELECT 1 FROM game.friend_requests WHERE from_user = ${p.user_id} AND status = 'PENDING') AS soon
+    ), me AS (
+      SELECT f.any AND coalesce(s.show_presence, true) AS seen,
+             (f.any OR f.soon) AND coalesce(s.allow_room_invites, true) AS waits
+      FROM friend f LEFT JOIN game.social_settings s ON s.user_id = ${p.user_id}
+    ), up AS (
+      INSERT INTO game.presence (user_id, state, seen_at)
+      SELECT ${p.user_id}::uuid, ${state}, ${new Date(now)}::timestamptz FROM me WHERE seen
+      ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, seen_at = EXCLUDED.seen_at
+      WHERE game.presence.seen_at < ${cutoff} OR game.presence.state <> EXCLUDED.state
+      RETURNING 1)
+    SELECT seen, waits, EXISTS (SELECT 1 FROM up) AS written,
+           CASE WHEN waits THEN (
+             SELECT json_agg(x) FROM (
+               SELECT i.invitation_id AS "invitationId", i.room_code AS "roomCode", pr.nickname AS "from",
+                      i.expires_at AS "expiresAt", r.settings->>'mode' AS mode
+               FROM game.friend_invitations i
+               JOIN game.profiles pr ON pr.user_id = i.from_user AND pr.deleted_at IS NULL
+               JOIN game.rooms r ON r.room_id = i.room_id AND r.status = 'OPEN'
+               WHERE i.to_user = ${p.user_id} AND i.status = 'SENT' AND i.expires_at > ${new Date(now)}
+               ORDER BY i.created_at DESC LIMIT 3) x) END AS invites
+    FROM me`;
+  return {
+    written: !!r?.written,
+    nextInS: r?.seen || r?.waits ? cfg.social.presenceWriteIntervalS : PRESENCE_QUIET_S,
+    invites: (r?.invites ?? []).map((i) => ({ ...i, expiresAt: new Date(i.expiresAt).toISOString() })),
+  };
 }
 
 const encodeCursor = (at: Date, id: string) => Buffer.from(`${at.toISOString()}|${id}`).toString('base64url');

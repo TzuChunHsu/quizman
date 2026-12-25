@@ -2,18 +2,19 @@
  * Friend-room lobby pieces: the room code sign, the settings everyone is about to play with, and the friend list that
  * invites with one tap. The server decides who can be invited; a refusal is shown on that friend's row.
  */
+import { CutPanel } from './block';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError, errorText } from '../lib/api';
-import { presenceText, socialErrorText, type Presence } from '../lib/social.logic';
+import { presenceText, sentText, socialErrorText, type Presence } from '../lib/social.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useSession } from '../state/session';
 import { DISPLAY_FONT, font } from '../theme';
 import { Sheet } from './game';
 import { Button } from './ui';
 
-/** Settings as big readable cells; long lists (topics) take a full row. */
+/** The settings straight on the stage: a quiet label over a large value; long lists (topics) take a full row. */
 export function RoomSettings({ rows }: { rows: readonly { label: string; value: string; wide?: boolean }[] }) {
   return (
     <View style={s.settings}>
@@ -92,13 +93,19 @@ export function InviteFriends({
         const state = sent[f.userId];
         const failed = state && state !== 'busy' && state !== 'sent';
         return (
-          <View key={f.userId} style={s.friend}>
+          <CutPanel tone="deep" cut={14} lip={5} key={f.userId} style={s.friend}>
             <View style={[s.dot, { backgroundColor: f.presence === 'OFFLINE' ? '#5A6B86' : '#3FD07F' }]} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={s.friendName} numberOfLines={1}>
                 {f.nickname}
               </Text>
-              <Text style={s.friendNote}>{failed ? state : `等級 ${f.level}　${presenceText(f.presence)}`}</Text>
+              <Text style={s.friendNote}>
+                {failed
+                  ? state
+                  : state === 'sent'
+                    ? sentText(f.presence)
+                    : `等級 ${f.level}　${presenceText(f.presence)}`}
+              </Text>
             </View>
             <Button
               label={state === 'sent' ? '已邀請' : f.acceptsInvites ? '邀請' : '不收邀請'}
@@ -110,7 +117,7 @@ export function InviteFriends({
               onPress={() => void invite(f)}
               style={{ alignSelf: 'center' }}
             />
-          </View>
+          </CutPanel>
         );
       })}
       {onShare ? <Button label="傳房號給朋友" kind="secondary" onPress={onShare} /> : null}
@@ -120,33 +127,15 @@ export function InviteFriends({
 }
 
 const s = StyleSheet.create({
-  settings: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 14,
-    backgroundColor: '#0D182B',
-    borderWidth: 1.5,
-    borderColor: '#2B3E5E',
-  },
+  settings: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, columnGap: 6 },
+  cell: { flexGrow: 1, flexBasis: '30%', paddingHorizontal: 4 },
   cellWide: { flexBasis: '100%' },
-  cellLabel: { color: ink.soft, fontSize: font.caption, fontWeight: '700' },
-  cellValue: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  cellValueWide: { fontSize: font.body },
-  empty: { color: ink.soft, fontSize: font.body, textAlign: 'center' },
-  friend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 16,
-    backgroundColor: '#0D182B',
-    borderWidth: 1.5,
-    borderColor: '#2B3E5E',
-  },
+  cellLabel: { color: '#A9BEFF', fontSize: 15, lineHeight: 21, fontFamily: DISPLAY_FONT },
+  cellValue: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30 },
+  cellValueWide: { fontSize: 19, lineHeight: 27 },
+  empty: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.body, textAlign: 'center' },
+  friend: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
   dot: { width: 11, height: 11, borderRadius: 6 },
   friendName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead },
-  friendNote: { color: ink.soft, fontSize: font.small },
+  friendNote: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small },
 });

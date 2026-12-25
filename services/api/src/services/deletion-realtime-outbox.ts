@@ -30,7 +30,7 @@ export async function recordRealtimeDeletion(tx: TxSql, lock: LockRow | undefine
   }
 }
 
-const MAX_ATTEMPTS = 12;
+export const MAX_ATTEMPTS = 12;
 const MAX_BATCH = 20;
 
 /**

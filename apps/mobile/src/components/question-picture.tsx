@@ -82,21 +82,21 @@ export function QuestionPicture({
 }
 
 const s = StyleSheet.create({
-  frame: { width: '100%', overflow: 'hidden', backgroundColor: '#E8EDF5' },
+  frame: { width: '100%', overflow: 'hidden', backgroundColor: '#E8EEFF' },
   fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  veil: { backgroundColor: 'rgba(20, 41, 79, 0.18)' },
+  veil: { backgroundColor: 'rgba(18, 44, 134, 0.18)' },
   zoom: {
     position: 'absolute',
     right: 8,
     bottom: 8,
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0D182BC4',
+    backgroundColor: '#0B1B5EC4',
   },
-  full: { flex: 1, backgroundColor: '#050A14F5' },
+  full: { flex: 1, backgroundColor: '#050C34F5' },
   fullContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   close: {
     position: 'absolute',
@@ -107,8 +107,8 @@ const s = StyleSheet.create({
     fontSize: 17,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: '#22365A',
+    borderRadius: 7,
+    backgroundColor: '#1B3FA9',
     overflow: 'hidden',
   },
 });

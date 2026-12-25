@@ -4,7 +4,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { OPS_BUDGET, PROFILES, simulateOperations } from './operations-economy';
+import { meanOperations, OPS_BUDGET, PROFILES } from './operations-economy';
 
 const args = new Map<string, string>();
 for (let i = 2; i < process.argv.length; i += 2)
@@ -12,13 +12,15 @@ for (let i = 2; i < process.argv.length; i += 2)
 const days = Number(args.get('days') ?? 84);
 const seed = args.get('seed') ?? '20261218';
 const out = args.get('out');
-const rows = PROFILES.map((p) => simulateOperations(p, days, seed));
+const rows = PROFILES.map((p) => meanOperations(p, days, seed));
 const f = (n: number) => n.toFixed(0);
 const lines: string[] = [];
 const w = (s = '') => lines.push(s);
 w('# QuizMan — operations economy report');
 w();
-w(`Seed ${seed}, ${days} days, linked-account players, default config and the launch mission pool (catalog-seed.ts).`);
+w(
+  `Seed ${seed}, the mean of 20 runs of ${days} days, linked-account players, default config and the launch mission pool (catalog-seed.ts).`,
+);
 w('Model outputs, **not player data**. Regenerate with `pnpm simulate`.');
 w();
 w('## 柯基幣 per day');
@@ -37,13 +39,28 @@ w(`|---|---|${gk.map(() => '---').join('|')}|`);
 for (const r of rows)
   w(`| ${r.profile} | **${f(r.gemsPer30Days)}** | ${gk.map((k) => f(r.gemSources[k]!)).join(' | ')} |`);
 w();
+w('## The first two weeks of a new player');
+w();
+w(
+  'A normal player who plays every day, the mean of 40 runs, without the season reward. A common item costs 300 柯基幣.',
+);
+w();
+w('| Day | 柯基幣 so far | 汪鑽 so far |');
+w('|---|---|---|');
+for (const d of [1, 2, 3, 5, 7, 14]) {
+  const r = meanOperations({ ...PROFILES[0]!, activeShare: 1 }, d, `${seed}:new`, 40);
+  const coins = (r.coinsPerDay - r.sources['season rewards']!) * d;
+  const gems = ((r.gemsPer30Days - r.gemSources['season rewards']!) * d) / 30;
+  w(`| ${d} | ${f(coins)} | ${f(gems)} |`);
+}
+w();
 w('## Missions');
 w();
 w('| Profile | Daily missions done per day | Daily chests | Weekly missions done | Weekly chests |');
 w('|---|---|---|---|---|');
 for (const r of rows)
   w(
-    `| ${r.profile} | ${r.dailyMissionsDone.toFixed(2)} | ${r.dailyChestsDone} | ${r.weeklyMissionsDone} | ${r.weeklyChestsDone} |`,
+    `| ${r.profile} | ${r.dailyMissionsDone.toFixed(2)} | ${f(r.dailyChestsDone)} of ${days} days | ${f(r.weeklyMissionsDone)} | ${r.weeklyChestsDone.toFixed(1)} of ${f(days / 7)} weeks |`,
   );
 w();
 const normal = rows.find((r) => r.profile === 'normal')!;

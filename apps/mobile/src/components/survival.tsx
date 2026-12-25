@@ -3,33 +3,38 @@
  * already accepted and who is out. The typed guess goes to the server (CS_SUBMIT); the client never judges it.
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { ClockTag } from './clock-tag';
-import { seatColour, type BannerSide } from './player-card';
+import { seatColour } from './player-card';
 import { CorrectBurst } from './correct-burst';
 import { PlaySprite } from './play-feedback';
+import { TripHost } from './trip-host';
 import { useKeyboardCover } from '../lib/use-keyboard-cover';
 import { AnswerBar } from './answer-bar';
 import { Sheet } from './game';
 import {
-  boardOrder,
   canChallenge,
   canVoteInActiveVote,
   eliminationText,
   filterAcceptedAnswers,
+  hostSize,
   isMyTurn,
   localDuplicate,
   outcomeLabel,
+  turnLine,
   validationModeLabel,
   voteRuleText,
   type CsView,
 } from '../lib/survival.logic';
 import { DISPLAY_FONT, font } from '../theme';
+import { LEAN, LeanFace, LeanTag } from './block';
+import { textEm } from '../lib/stage-fit.logic';
+import { GOLD_LIP } from '../lib/stage-chrome';
+import { StageBand } from './stage-hud';
+import { TurnBoard, TurnOrder } from './turn-board';
 import { Button } from './ui';
-import { useRemaining } from './QuestionView';
-import { lightHaptic } from '../lib/feedback';
 
 export interface SurvivalStageProps {
   view: CsView;
@@ -43,14 +48,15 @@ export interface SurvivalStageProps {
   ticker: string[];
   maxChars: number;
   categoryRules?: string | null;
+  onClose(): void;
   onSubmit(text: string): void;
   onPass(): void;
   onVote?(voteId: string, choice: 'ACCEPT' | 'REJECT' | 'UNSURE'): void;
   onChallenge?(pendingId: string, action: 'CHALLENGE' | 'ACCEPT'): void;
 }
 
-const WORD_HEIGHT = 34;
-const WORD_GAP = 7;
+const WORD_HEIGHT = 36;
+const WORD_GAP = 9;
 
 /**
  * Answer wall (V7 §6): what was already said, newest first, always on the page while typing. It shows as many as fit;
@@ -62,6 +68,7 @@ function AnswerWall({
   nameOf,
   colourOf,
   action,
+  host,
 }: {
   accepted: CsView['accepted'];
   meId: string | undefined;
@@ -69,29 +76,41 @@ function AnswerWall({
   /** each player's colour in a room of three and more */
   colourOf?: (id: string) => { back: string; edge: string };
   action?: ReactNode;
+  /** draws the host at this size in the room the words leave */
+  host?: (size: number) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   // whole rows only: a half-hidden answer reads as a broken page
   const [room, setRoom] = useState(0);
-  const rows = Math.max(1, Math.floor((room + WORD_GAP) / (WORD_HEIGHT + WORD_GAP)));
+  const [words, setWords] = useState(0);
+  const seat = host ? hostSize(room, accepted.length ? words : WORD_HEIGHT) : 0;
+  const rows = Math.max(1, Math.floor((room - (seat ? seat + 12 : 0) + WORD_GAP) / (WORD_HEIGHT + WORD_GAP)));
   const newest = [...accepted].reverse();
   // my newest answer plays my answer effect; the ones that were here when the page opened do not
   const mineCount = accepted.filter((a) => a.playerId === meId).length;
   const [seen] = useState(mineCount);
   const word = (item: CsView['accepted'][number], i: number) => (
-    <Text
+    <View
       key={`${item.canonical}-${i}`}
-      style={[
-        styles.word,
-        item.playerId === meId && styles.wordMine,
-        colourOf && { backgroundColor: colourOf(item.playerId).back },
-      ]}
+      style={styles.word}
+      accessible
       accessibilityLabel={`${item.canonical}，${item.playerId === meId ? '你' : nameOf(item.playerId)}`}
     >
-      {item.canonical}
-      {item.evidence === 'UNCHALLENGED' || item.evidence === 'MAJORITY' ? '（投票）' : ''}
-    </Text>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          LEAN,
+          styles.wordFace,
+          item.playerId === meId && styles.wordMine,
+          colourOf && { backgroundColor: colourOf(item.playerId).back },
+        ]}
+      />
+      <Text style={styles.wordText} numberOfLines={1}>
+        {item.canonical}
+        {item.evidence === 'UNCHALLENGED' || item.evidence === 'MAJORITY' ? '（投票）' : ''}
+      </Text>
+    </View>
   );
   return (
     <View style={styles.wall}>
@@ -106,24 +125,25 @@ function AnswerWall({
         </Pressable>
         {action}
       </View>
-      {accepted.length ? (
-        <View style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-          <View
-            style={[styles.wallItems, { maxHeight: rows * (WORD_HEIGHT + WORD_GAP) - WORD_GAP, overflow: 'hidden' }]}
-          >
-            {newest.slice(0, 40).map(word)}
+      <View style={{ flex: 1 }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        {accepted.length ? (
+          <View style={{ maxHeight: rows * (WORD_HEIGHT + WORD_GAP) - WORD_GAP, overflow: 'hidden' }}>
+            <View style={styles.wallItems} onLayout={(e) => setWords(e.nativeEvent.layout.height)}>
+              {newest.slice(0, 40).map(word)}
+            </View>
           </View>
-        </View>
-      ) : (
-        <Text style={styles.wallEmpty}>還沒有人答對，第一個答案會貼在這裡。</Text>
-      )}
+        ) : (
+          <Text style={styles.wallEmpty}>還沒有人答對，第一個答案會貼在這裡。</Text>
+        )}
+        {seat ? <View style={styles.host}>{host!(seat)}</View> : null}
+      </View>
       {mineCount > seen ? <CorrectBurst key={mineCount} size={180} /> : null}
       <Sheet visible={open} title={`已說過 ${accepted.length} 個`} onClose={() => setOpen(false)}>
         <TextInput
           value={q}
           onChangeText={setQ}
           placeholder="找找看有沒有人說過"
-          placeholderTextColor="#8093B3"
+          placeholderTextColor="#B3C5FF"
           accessibilityLabel="搜尋已出現答案"
           style={styles.wallSearch}
         />
@@ -135,69 +155,11 @@ function AnswerWall({
   );
 }
 
-/**
- * One seat of the round. The player on turn shows the seconds really left; everyone still in shows the seconds they
- * will get, and a player who is out shows why.
- */
-function Seat({
-  view,
-  player,
-  me,
-  name,
-  outfit,
-  side,
-  colour,
-  compact,
-}: {
-  view: CsView;
-  player: CsView['players'][number];
-  me: boolean;
-  name: string;
-  outfit?: EquipmentArt;
-  side: BannerSide;
-  colour?: { back: string; edge: string };
-  compact?: boolean;
-}) {
-  const on = player.alive && player.id === view.currentPlayerId && view.phase === 'TURN' && view.turnDeadline !== null;
-  const running = useRemaining(on ? view.turnDeadline! : 0, on);
-  const full = view.settings.turnSeconds * 1000;
-  const ms = on ? running : full;
-  const seconds = Math.ceil(ms / 1000);
-  const buzzed = useRef<string | null>(null);
-  useEffect(() => {
-    const key = `${view.turnDeadline}:${seconds}`;
-    if (!on || !me || seconds > 3 || seconds < 1 || buzzed.current === key) return;
-    buzzed.current = key;
-    lightHaptic();
-  }, [me, on, seconds, view.turnDeadline]);
-  const why = eliminationText[player.eliminatedReason ?? 'TIMEOUT'];
-  return (
-    <View style={{ flexBasis: '47%', flexGrow: 1, minWidth: 0 }}>
-      <ClockTag
-        name={name}
-        outfit={outfit}
-        side={side}
-        colour={colour}
-        compact={compact}
-        ms={ms}
-        on={on}
-        out={player.alive ? null : why}
-        urgentAt={5}
-        status={me ? '換你說' : '正在想'}
-        label={`${me ? '你' : name}，${player.alive ? `${on ? '還剩' : '每回合'} ${seconds} 秒，答對 ${player.accepted} 個` : `出局，${why}`}`}
-      >
-        <Text style={seatText.count}>答對 {player.accepted}</Text>
-      </ClockTag>
-    </View>
-  );
-}
-const seatText = StyleSheet.create({
-  count: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, textShadowColor: '#000000AA', textShadowRadius: 3 },
-});
-
 export function SurvivalStage(p: SurvivalStageProps) {
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { ref, onLayout, cover, up } = useKeyboardCover();
   const [text, setText] = useState('');
   const [votedId, setVotedId] = useState<string | null>(null);
@@ -208,11 +170,10 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const meAlive = view.players.find((x) => x.id === meId)?.alive ?? false;
   useEffect(() => setConfirmPass(false), [mine, view.currentPlayerId]);
 
-  const seats = boardOrder(view);
-  const colourOf = view.players.length > 2 ? (id: string) => seatColour(view.order, id) : undefined;
-  // with the keyboard open only my clock and the next player's stay; the answers and the box need the room
-  const next = seats.find((s) => s.id !== meId && s.alive);
-  const shown = up && seats.length > 2 ? seats.filter((s) => s.id === meId || s === next) : seats;
+  const { now, next, after } = turnLine(view);
+  const crowd = view.players.length > 2;
+  const colourOf = crowd ? (id: string) => seatColour(view.order, id) : undefined;
+  const full = view.settings.turnSeconds * 1000;
   const chips = [
     view.wordChainNextEdge ? `接龍開頭：${view.wordChainNextEdge}` : null,
     view.finalDuel ? '最終對決' : null,
@@ -220,70 +181,112 @@ export function SurvivalStage(p: SurvivalStageProps) {
       ? validationModeLabel[view.settings.validationMode]
       : null,
   ].filter((x): x is string => !!x);
+  const askSize = Math.max(26, Math.min(48, Math.floor((width - 48) / Math.max(1, textEm(p.category)))));
   const vote = view.phase === 'VOTING' ? view.activeVote : null;
   const pending = view.phase === 'CHALLENGE' ? view.pending : null;
 
   return (
-    <View
-      ref={ref}
-      onLayout={onLayout}
-      style={[styles.wrap, { paddingBottom: up ? cover + 6 : 0 }, up && { paddingTop: 0 }]}
-    >
-      <View
-        style={[styles.board, up && styles.boardSmall]}
-        accessibilityRole="header"
-        accessibilityLabel={`本局分類：${p.category}`}
+    <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: up ? cover + 6 : 0 }}>
+      <StageBand
+        closeLabel="離開房間"
+        onClose={p.onClose}
+        progress={
+          <View
+            style={{ alignItems: 'center' }}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={`本局分類：${p.category}`}
+          >
+            <LeanTag
+              text={up ? p.category : '逛三園'}
+              size={up && p.category.length > 9 ? 17 : 22}
+              style={styles.title}
+            />
+          </View>
+        }
+        trailing={<View style={{ width: 42 }} />}
       >
-        {up ? null : (
-          <Text style={styles.boardKicker} numberOfLines={1}>
-            {outcomeLabel(view.settings.outcome)}
-          </Text>
-        )}
-        <Text style={[styles.boardTitle, up && { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>
-          {p.category}
-        </Text>
-        {p.categoryRules && !up ? (
-          <Text style={styles.boardKicker} numberOfLines={2}>
-            {p.categoryRules}
+        {up && chips.length ? (
+          <Text style={styles.rules} numberOfLines={1}>
+            {chips.join('　')}
           </Text>
         ) : null}
-        {chips.length && !up ? (
-          <View style={styles.chips}>
-            {chips.map((c) => (
-              <Text key={c} style={styles.duel}>
-                {c}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-        {view.players.some((pl) => pl.id === meId && !pl.alive) && !up ? (
-          <View style={{ position: 'absolute', right: 8, top: 8 }}>
-            <PlaySprite kind="elimination" size={54} />
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.order} accessibilityLabel="出場順序">
-        {shown.map((pl) => (
-          <Seat
-            key={pl.id}
-            view={view}
-            player={pl}
-            me={pl.id === meId}
-            name={p.nameOf(pl.id)}
-            outfit={p.outfitOf?.(pl.id)}
-            side={pl.id === meId ? 'red' : view.players.length === 2 ? 'blue' : 'plain'}
-            colour={colourOf?.(pl.id)}
-            compact={up || seats.length > 2}
+        <TurnBoard
+          active={now}
+          next={next}
+          after={after}
+          compact={up}
+          urgentAt={5}
+          player={(id) => {
+            const me = id === meId;
+            const player = view.players.find((x) => x.id === id);
+            const on = view.phase === 'TURN' && id === view.currentPlayerId;
+            const given = player?.accepted ?? 0;
+            return {
+              name: p.nameOf(id),
+              outfit: p.outfitOf?.(id),
+              me,
+              colour: colourOf?.(id).back,
+              deadline: on ? view.turnDeadline : null,
+              ms: full,
+              fullMs: full,
+              status: me ? '換你說' : '正在想',
+              label: `${me ? '你' : p.nameOf(id)}，${on ? '正在作答' : `每回合 ${view.settings.turnSeconds} 秒`}，答對 ${given} 個`,
+              extra: <Text style={styles.given}>答對 {given}</Text>,
+            };
+          }}
+        />
+        {crowd && !up ? (
+          <TurnOrder
+            players={view.order.flatMap((id) => {
+              const player = view.players.find((x) => x.id === id);
+              return player
+                ? {
+                    id,
+                    name: p.nameOf(id),
+                    outfit: p.outfitOf?.(id),
+                    colour: seatColour(view.order, id).back,
+                    on: id === now,
+                    out: player.alive ? null : eliminationText[player.eliminatedReason ?? 'TIMEOUT'],
+                  }
+                : [];
+            })}
           />
-        ))}
-      </View>
+        ) : null}
+        <View style={styles.rail} />
+      </StageBand>
 
+      {/* what to say is the question of this game: as large as a question */}
+      {up ? null : (
+        <View style={styles.prompt} accessible={false}>
+          <Text
+            style={[styles.promptText, { fontSize: askSize, lineHeight: Math.round(askSize * 1.3) }]}
+            numberOfLines={2}
+          >
+            {p.category}
+          </Text>
+          <Text style={styles.rules} numberOfLines={2}>
+            {[p.categoryRules || outcomeLabel(view.settings.outcome), ...chips].join('　')}
+          </Text>
+        </View>
+      )}
       <AnswerWall
         accepted={view.accepted}
         meId={meId}
         nameOf={p.nameOf}
         colourOf={colourOf}
+        host={
+          up
+            ? undefined
+            : (size) => (
+                <TripHost
+                  size={size}
+                  accepted={view.accepted.length}
+                  deadline={view.phase === 'TURN' ? view.turnDeadline : null}
+                  refused={mine && !!p.notice}
+                />
+              )
+        }
         action={
           mine ? (
             <Pressable
@@ -291,21 +294,32 @@ export function SurvivalStage(p: SurvivalStageProps) {
               accessibilityHint="放棄會直接出局"
               hitSlop={8}
               onPress={() => (confirmPass ? p.onPass() : setConfirmPass(true))}
-              style={[styles.pass, confirmPass && styles.passSure]}
+              style={styles.pass}
             >
-              <Text style={styles.passText}>{confirmPass ? '確定出局？' : '放棄'}</Text>
+              {({ pressed }) => (
+                <>
+                  <LeanFace tone={confirmPass ? 'red' : 'blue'} depth={5} pressed={pressed} />
+                  <Text style={styles.passText}>{confirmPass ? '確定出局？' : '放棄'}</Text>
+                </>
+              )}
             </Pressable>
           ) : null
         }
       />
 
-      {p.ticker.length && !up ? (
+      {!meAlive && !up && view.players.some((pl) => pl.id === meId) ? (
+        <View style={{ alignItems: 'center' }}>
+          <PlaySprite kind="elimination" size={72} />
+        </View>
+      ) : null}
+      {/* the clock and the line below already say whose turn it is */}
+      {p.ticker.length && !up && !p.ticker[0]!.startsWith('輪到') ? (
         <Text style={styles.ticker} numberOfLines={1} accessibilityLabel={`最新動態：${p.ticker[0]}`}>
           {p.ticker[0]}
         </Text>
       ) : null}
 
-      <View style={!up && styles.dock}>
+      <View style={up ? { paddingHorizontal: 10 } : [styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {mine ? (
           <AnswerBar
             turn={`${view.currentPlayerId}:${view.accepted.length}`}
@@ -395,89 +409,59 @@ export function SurvivalStage(p: SurvivalStageProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, gap: 10, paddingTop: 48 },
-  board: {
-    backgroundColor: '#14294F',
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#4A6EB0',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 3,
-  },
-  boardSmall: { paddingVertical: 4, borderRadius: 14, marginRight: 48 },
-  boardKicker: { color: '#C9D6EC', fontSize: font.small, fontWeight: '700', textAlign: 'center' },
-  boardTitle: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 32, textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  duel: {
-    color: '#3E2100',
-    backgroundColor: '#FFC93C',
-    borderRadius: 10,
-    overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingVertical: 2,
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.small,
-  },
-  order: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  wall: {
-    flex: 1,
-    minHeight: 60,
-    gap: 8,
-    padding: 12,
-    borderRadius: 20,
-    backgroundColor: '#0D182BE8',
-    overflow: 'hidden',
-  },
-  wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
-  wallTitle: { color: '#FFE3A6', fontSize: font.body, fontFamily: DISPLAY_FONT },
-  wallItems: { flexDirection: 'row', flexWrap: 'wrap', gap: WORD_GAP },
-  wallEmpty: { color: '#C9D6EC', fontSize: font.small + 1 },
-  wallSearch: {
-    minHeight: 46,
-    fontSize: font.body,
+  title: { alignSelf: 'center', maxWidth: '100%' },
+  rules: {
     color: '#FFFFFF',
-    borderRadius: 14,
-    backgroundColor: '#0D182B',
+    fontSize: 14,
+    lineHeight: 19,
+    fontFamily: DISPLAY_FONT,
+    textAlign: 'center',
+    paddingHorizontal: 20,
+  },
+  given: {
+    color: '#FFFFFF',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 13,
+    lineHeight: 17,
+    textShadowColor: '#000000CC',
+    textShadowRadius: 3,
+  },
+  prompt: { alignItems: 'center', gap: 2, paddingTop: 14, paddingHorizontal: 24 },
+  promptText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  rail: { height: 5, backgroundColor: GOLD_LIP },
+  wall: { flex: 1, minHeight: 60, gap: 10, paddingVertical: 12, paddingHorizontal: 18, overflow: 'hidden' },
+  wallHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
+  wallTitle: { color: '#FFE27A', fontSize: 21, lineHeight: 28, fontFamily: DISPLAY_FONT },
+  wallItems: { flexDirection: 'row', flexWrap: 'wrap', gap: WORD_GAP },
+  host: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  wallEmpty: { color: '#DCE6FF', fontSize: font.body, fontFamily: DISPLAY_FONT },
+  wallSearch: {
+    minHeight: 48,
+    fontSize: font.body,
+    fontFamily: DISPLAY_FONT,
+    color: '#FFFFFF',
+    borderRadius: 8,
+    backgroundColor: '#0B1B5E',
     paddingHorizontal: 14,
   },
-  word: {
-    color: '#FFFFFF',
-    backgroundColor: '#31548F',
-    borderRadius: 11,
-    overflow: 'hidden',
-    paddingHorizontal: 12,
-    height: WORD_HEIGHT,
-    lineHeight: WORD_HEIGHT,
-    fontSize: font.body,
-    fontWeight: '700',
-  },
-  wordMine: { backgroundColor: '#B8573F' },
+  word: { height: WORD_HEIGHT, justifyContent: 'center', paddingHorizontal: 13 },
+  wordFace: { borderRadius: 6, backgroundColor: '#2C5CD0' },
+  wordMine: { backgroundColor: '#C4243A' },
+  wordText: { color: '#FFFFFF', fontSize: 17, lineHeight: 23, fontFamily: DISPLAY_FONT },
   pass: {
-    minHeight: 30,
+    height: 41,
+    minWidth: 82,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: '#5F7DAE',
+    paddingHorizontal: 16,
+    paddingBottom: 5,
   },
-  passSure: { backgroundColor: '#C8371F', borderColor: '#FFD0C4' },
-  passText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  ticker: { color: '#FFFFFF', fontSize: font.small + 1, fontWeight: '800', textAlign: 'center' },
-  dock: { minHeight: 62, justifyContent: 'center' },
-  wait: {
-    color: '#E3ECFA',
-    fontFamily: DISPLAY_FONT,
-    fontSize: font.lead,
-    textAlign: 'center',
-    paddingVertical: 12,
-    borderRadius: 16,
-    backgroundColor: '#0D182BD9',
-    overflow: 'hidden',
-  },
-  ask: { gap: 7, padding: 12, borderRadius: 20, borderWidth: 2, borderColor: '#FFD36B', backgroundColor: '#1B3158' },
-  askTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead, textAlign: 'center' },
-  askNote: { color: '#C9D6EC', fontSize: font.small, textAlign: 'center' },
+  passText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16 },
+  ticker: { color: '#FFFFFF', fontSize: 16, fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  dock: { minHeight: 92, paddingTop: 10, paddingHorizontal: 14, justifyContent: 'center' },
+  wait: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21, textAlign: 'center' },
+  ask: { gap: 7 },
+  askTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30, textAlign: 'center' },
+  askNote: { color: '#DCE6FF', fontSize: font.body, fontFamily: DISPLAY_FONT, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 8 },
 });

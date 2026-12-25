@@ -18,6 +18,7 @@ import {
   type GameConfig,
   type VariantUse,
 } from '@ka/shared';
+import { SharedCache } from './shared-cache';
 
 export interface Art {
   /** asset version id */
@@ -61,24 +62,19 @@ export function artScope(config: GameConfig, clientVersion: string | null | unde
 
 /** How long a worker may serve art from a version after it was revoked. */
 export const REVOKED_CACHE_MS = 60_000;
-const revokedCache = new WeakMap<object, { at: number; ids: Promise<Set<string>> }>();
+const revokedCache = new SharedCache<Set<string>>(REVOKED_CACHE_MS);
 
-/** Asset versions revoked right now. Cached per database client for at most REVOKED_CACHE_MS. */
+/** Asset versions revoked right now, at most REVOKED_CACHE_MS old. */
 export function revokedNow(sql: AnySql, now: number): Promise<Set<string>> {
-  const hit = revokedCache.get(sql);
-  if (hit && now - hit.at < REVOKED_CACHE_MS && now >= hit.at) return hit.ids;
-  const ids = sql<{ asset_version_id: string }[]>`SELECT asset_version_id FROM content.cosmetic_revoked_now`.then(
-    (rows) => new Set(rows.map((r) => r.asset_version_id)),
-  );
-  revokedCache.set(sql, { at: now, ids });
-  // a failed read is not cached
-  ids.catch(() => revokedCache.delete(sql));
-  return ids;
+  return revokedCache.get('now', now, async () => {
+    const rows = await sql<{ asset_version_id: string }[]>`SELECT asset_version_id FROM content.cosmetic_revoked_now`;
+    return new Set(rows.map((r) => r.asset_version_id));
+  });
 }
 
 /** Drops the cached revocation set (after a revoke or unrevoke in this worker, and in tests). */
-export function forgetRevoked(sql: AnySql) {
-  revokedCache.delete(sql);
+export function forgetRevoked() {
+  revokedCache.clear();
 }
 
 // ---------------------------------------------------------------- art per item
@@ -114,9 +110,27 @@ export function artFor(
   return withRender ? { av: row.asset_version_id, f, render: row.render ?? {} } : { av: row.asset_version_id, f };
 }
 
+/** The art rows of a release by item id, null for an item without a version. Both sides never change once published. */
+const artCache = new SharedCache<Map<string, ArtRow | null>>(60 * 60_000, 2);
+
+async function artRows(sql: AnySql, releaseId: string, ids: readonly string[], now: number) {
+  const known = await artCache.get(releaseId, now, async () => new Map());
+  const missing = ids.filter((id) => !known.has(id));
+  if (missing.length) {
+    const rows = await sql<ArtRow[]>`
+      SELECT i.item_id, v.asset_version_id, v.item_type, v.files, v.render, v.min_app_version
+      FROM content.release_shop_items i
+      JOIN content.cosmetic_asset_versions v ON v.asset_version_id = i.asset_version_id
+      WHERE i.release_id = ${releaseId} AND i.item_id = ANY(${missing}::text[])`;
+    for (const id of missing) known.set(id, null);
+    for (const row of rows) known.set(row.item_id, row);
+  }
+  return ids.flatMap((id) => known.get(id) ?? []);
+}
+
 /**
- * Art for the given items of a release, keyed by item id. Items without art are absent. One query; nothing is read
- * when the flag is off or the database has no cosmetic tables yet (migration 0056).
+ * Art for the given items of a release, keyed by item id. Items without art are absent. Only items this isolate has not
+ * met yet are read; nothing is read when the flag is off.
  */
 export async function itemArt(
   sql: AnySql,
@@ -127,11 +141,7 @@ export async function itemArt(
 ): Promise<Map<string, Art>> {
   const out = new Map<string, Art>();
   if (!opts.scope.enabled || !itemIds.length) return out;
-  const rows = await sql<ArtRow[]>`
-    SELECT i.item_id, v.asset_version_id, v.item_type, v.files, v.render, v.min_app_version
-    FROM content.release_shop_items i
-    JOIN content.cosmetic_asset_versions v ON v.asset_version_id = i.asset_version_id
-    WHERE i.release_id = ${releaseId} AND i.item_id = ANY(${[...new Set(itemIds)]}::text[])`;
+  const rows = await artRows(sql, releaseId, [...new Set(itemIds)], opts.now);
   if (!rows.length) return out;
   const revoked = await revokedNow(sql, opts.now);
   for (const row of rows) {

@@ -1,49 +1,40 @@
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { Image } from 'expo-image';
-import { useId } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { ARENA_MAIN } from '../lib/battle-art';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { DISPLAY_FONT } from '../theme';
-import { Icon } from './icons';
+import { ArenaStage, LeanPoster, LeanTag, type Tone } from './block';
 
 const variants = {
   ranked: {
     image: require('../../assets/round2/arena-rank-hero.webp') as number,
-    accent: '#FFD684',
-    surface: '#302016',
+    tone: 'red',
     position: { left: '100%', top: '48%' },
   },
   room: {
     image: require('../../assets/round2/arena-friends-room.webp') as number,
-    accent: '#78DDD3',
-    surface: '#133636',
+    tone: 'orange',
     position: { left: '54%', top: '48%' },
   },
   board: {
     image: require('../../assets/round2/arena-leaderboard.webp') as number,
-    accent: '#EDBCFF',
-    surface: '#312044',
+    tone: 'purple',
     position: { left: '53%', top: '43%' },
   },
   quick: {
     image: require('../../assets/round2/arena-ranked-choices.webp') as number,
-    accent: '#9CD6FD',
-    surface: '#112D4C',
+    tone: 'blue',
     position: { left: '100%', top: '53%' },
   },
   duel: {
     image: require('../../assets/round2/arena-ranked-duel.webp') as number,
-    accent: '#FFB9A5',
-    surface: '#583024',
+    tone: 'red',
     position: { left: '100%', top: '48%' },
   },
 } satisfies Record<
   string,
   {
     image: number;
-    accent: string;
-    surface: string;
+    tone: Tone;
     position: { left: string; top: string };
   }
 >;
@@ -56,35 +47,15 @@ export const arenaInk = {
 } as const;
 
 export function ArenaBackdrop() {
-  return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: arenaInk.base }]} pointerEvents="none" accessible={false}>
-      <Image
-        source={ARENA_MAIN}
-        contentFit="cover"
-        style={[StyleSheet.absoluteFill, { opacity: 0.19 }]}
-        accessible={false}
-      />
-    </View>
-  );
+  return <ArenaStage />;
 }
 
-export function ArenaArtShade({ color = '#091222' }: { color?: string }) {
-  const id = 'arena' + useId().replace(/[^a-z0-9]/gi, '');
-  return (
-    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" accessible={false}>
-      <Defs>
-        <LinearGradient id={id} x1="0%" x2="100%" y1="100%" y2="0%">
-          <Stop offset="0" stopColor={color} stopOpacity={1} />
-          <Stop offset="0.33" stopColor={color} stopOpacity={0.84} />
-          <Stop offset="0.7" stopColor={color} stopOpacity={0.1} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
-  );
+/** Lets a wide picture run out into the stage below it instead of ending in a line. */
+export function ArenaArtShade() {
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />;
 }
 
+/** One place to play, as a poster: its picture, its name and a word about it. */
 export function ArenaTile({
   variant,
   title,
@@ -106,60 +77,42 @@ export function ArenaTile({
 }) {
   const v = variants[variant];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}，${caption}`}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
+    <LeanPoster
+      picture={
+        <Image
+          source={v.image}
+          style={styles.image}
+          contentFit="cover"
+          contentPosition={v.position}
+          transition={0}
+          accessible={false}
+        />
+      }
+      tone={v.tone}
+      band={hero ? 76 : 64}
+      label={`${title}，${caption}`}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.tile,
-        hero && styles.hero,
-        { borderColor: selected ? v.accent : v.accent + '77', backgroundColor: v.surface },
-        style,
-        pressed && styles.pressed,
-      ]}
+      selected={selected}
+      disabled={disabled}
+      style={[{ minHeight: hero ? 200 : 150 }, style]}
     >
-      <Image source={v.image} style={styles.image} contentFit="cover" contentPosition={v.position} accessible={false} />
-      <ArenaArtShade color={v.surface} />
-      <View style={styles.copy}>
-        <View style={styles.labelRow}>
-          <Text style={[styles.title, hero && styles.heroTitle]}>{title}</Text>
-        </View>
-        <Text style={[styles.caption, { color: v.accent }]}>{caption}</Text>
-      </View>
-      <View style={[styles.end, { backgroundColor: selected ? v.accent : '#0A1126E6' }]} pointerEvents="none">
-        <Icon name={selected ? 'check' : 'chevron'} color={selected ? '#0A1126' : v.accent} size={17} />
-      </View>
-    </Pressable>
+      <Text style={[styles.title, hero && styles.heroTitle]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={styles.caption} numberOfLines={1}>
+        {caption}
+      </Text>
+      {selected ? <LeanTag text="已選" tone="green" size={15} style={styles.chosen} /> : null}
+    </LeanPoster>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: {
-    borderWidth: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-    minHeight: 124,
-    justifyContent: 'flex-end',
-  },
-  hero: { minHeight: 186 },
-  pressed: { transform: [{ scale: 0.982 }], opacity: 0.91 },
-  // Use the whole painting; wide originals already reserve their left caption area.
-  image: StyleSheet.absoluteFill,
-  copy: { paddingHorizontal: 14, paddingRight: 46, paddingTop: 28, paddingBottom: 13, gap: 3 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  title: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 20, flexShrink: 1 },
-  heroTitle: { fontSize: 30 },
-  caption: { fontWeight: '800', fontSize: 12 },
-  end: {
-    position: 'absolute',
-    right: 9,
-    bottom: 11,
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  shade: { backgroundImage: 'linear-gradient(180deg, rgba(18, 40, 128, 0) 45%, #152F8C 100%)' },
+  // the picture ends under the band, so nobody's face is behind the words
+  image: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 52 },
+  title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 23, lineHeight: 31 },
+  heroTitle: { fontFamily: DISPLAY_FONT, fontSize: 32, lineHeight: 42 },
+  caption: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
+  chosen: { position: 'absolute', right: 0, bottom: '100%', marginBottom: 8 },
 });

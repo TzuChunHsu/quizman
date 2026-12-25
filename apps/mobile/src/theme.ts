@@ -1,7 +1,6 @@
-import { stageChrome as ink } from './lib/stage-chrome';
-import { pickPalette, type Palette } from './lib/theme.logic';
+import { PALETTE, type Palette } from './lib/theme.logic';
 
-const palette = pickPalette('dark');
+const palette: Palette = PALETTE;
 /** The game has one stage palette. */
 export function usePalette(): Palette {
   return palette;
@@ -37,24 +36,15 @@ export const CONTENT_MAX_WIDTH = 680;
 /** The same column as a style, for the content container of a page. */
 export const contentColumn = { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' } as const;
 
-/**
- * Radii carry meaning: `plate` for printed things (score sheets, stamps, signs), `tile` for interactive
- * surfaces, `pill` for counters and chips, `sheet` for bottom sheets. Nothing uses one radius for everything.
- */
-export const radius = { sm: 4, plate: 6, md: 10, tile: 14, lg: 18, sheet: 24, pill: 999 };
+/** Corners are cut or slanted (src/components/block.tsx); what stays rounded is small. */
+export const radius = { sm: 4, plate: 6, md: 8, tile: 10, lg: 12, sheet: 16, pill: 8 };
 
-/** Type scale (pt). Display sizes use the QuizMan Round face; body uses the platform CJK face. */
-export const font = { caption: 12, small: 13, body: 16, lead: 18, title: 22, display: 28, hero: 36, mega: 56 };
+/** Type scale (pt). Everything a player reads at a glance is set in the display face. */
+export const font = { caption: 13, small: 14, body: 16, lead: 19, title: 24, display: 30, hero: 38, mega: 58 };
 
-/** The display face (jf open huninn subset, OFL 1.1, renamed per the licence). Loaded in app/_layout.tsx. */
-export const DISPLAY_FONT = 'QuizManRound';
-
-export const stageHeaderOptions = {
-  headerStyle: { backgroundColor: ink.shell },
-  headerTintColor: ink.ink,
-  headerTitleStyle: { fontFamily: DISPLAY_FONT, fontSize: 19, color: ink.ink },
-  headerShadowVisible: false,
-} as const;
+/** The display face (Chiron Hei HK 900 subset, OFL 1.1, renamed per the licence). Loaded in app/_layout.tsx. It has one
+ * weight: never set `fontWeight` beside it, or the platform thickens it again. */
+export const DISPLAY_FONT = 'QuizManBlock';
 
 /** Minimum touch target (Apple HIG 44 pt, Material 48 dp). */
 export const touch = 48;
@@ -62,5 +52,5 @@ export const touch = 48;
 /** Motion tokens (ms). Reduced Motion replaces movement with a short cross-fade or no animation. */
 export const motion = { tap: 90, quick: 160, standard: 240, reveal: 420, celebrate: 900 };
 
-/** Elevation: a thin solid lip under the object (2026Q4: kept shallow, no heavy emboss), never a blurred glow. */
-export const lip = { sm: 1, md: 2, lg: 3 };
+/** Depth: a solid edge under the object, never a blurred glow. */
+export const lip = { sm: 3, md: 5, lg: 7 };

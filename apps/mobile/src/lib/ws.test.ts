@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchSocket } from './ws';
+import { WS_KEEPALIVE } from '../../../../packages/shared/src/contracts/ws-keepalive';
 
 vi.mock('expo-crypto', () => ({
   getRandomBytes: () => new Uint8Array([255]),
@@ -110,6 +111,37 @@ describe('MatchSocket reconnect feedback', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(renew).toHaveBeenCalledTimes(1);
     expect(TestSocket.instances).toHaveLength(2);
+    client.close();
+  });
+
+  it('keeps a room alive without waking it, and measures the clock once a minute', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', TestSocket);
+    const onMessage = vi.fn();
+    const client = new MatchSocket('wss://room.example', 't', onMessage, vi.fn(), undefined, true);
+    client.connect();
+    const ws = TestSocket.instances[0]!;
+    ws.open();
+    ws.send.mockClear();
+    const frames: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(MatchSocket.PING_MS);
+      frames.push(ws.send.mock.lastCall![0]);
+      // the platform's own answer: it proves the line is open and is nothing for the page
+      ws.onmessage?.({ data: WS_KEEPALIVE.answer });
+    }
+    expect(frames.map((f) => (f === WS_KEEPALIVE.ask ? 'quiet' : JSON.parse(f).type))).toEqual([
+      'PING',
+      'quiet',
+      'quiet',
+      'quiet',
+      'PING',
+      'quiet',
+      'quiet',
+      'quiet',
+    ]);
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(ws.readyState).toBe(1);
     client.close();
   });
 

@@ -88,12 +88,12 @@ export function CoinToss({ face, winner, meId, opponentId, nameOf, outfitOf, lan
     const won = landed && userId === winner;
     return (
       <View
-        style={[s.side, me ? s.mine : s.theirs, won && s.won, landed && !won && { opacity: 0.5 }]}
+        style={[s.side, me ? s.mine : s.theirs, landed && !won && { opacity: 0.45 }]}
         accessible
         accessibilityLabel={`${me ? '你' : nameOf(userId)}是${up === 'HEADS' ? '柯基頭' : '柯基屁股'}`}
       >
         <PlayerFace outfit={outfitOf?.(userId)} size={42} />
-        <Text style={s.sideName} numberOfLines={1}>
+        <Text style={[s.sideName, won && s.sideWon]} numberOfLines={1}>
           {me ? '你' : nameOf(userId)}
         </Text>
         <View style={s.sideFace}>
@@ -137,42 +137,28 @@ export function CoinToss({ face, winner, meId, opponentId, nameOf, outfitOf, lan
           ))}
         </Animated.View>
       </View>
+      <Text style={s.note}>正反面由伺服器擲出，你和對手看到的是同一枚</Text>
       <View style={s.sides}>
         {meId ? side(meId, sides.mine, true) : null}
         {side(opponentId, sides.theirs, false)}
       </View>
-      <Text style={s.note}>正反面由伺服器擲出，你和對手看到的是同一枚</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 14, paddingTop: 40 },
-  title: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 24, textAlign: 'center' },
+  wrap: { flex: 1, alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 14 },
+  title: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 27, lineHeight: 36, textAlign: 'center' },
   air: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 14 },
-  shadow: {
-    position: 'absolute',
-    bottom: 4,
-    height: 12,
-    borderRadius: 50,
-    backgroundColor: 'rgba(4,10,22,0.55)',
-  },
-  sides: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
-  side: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 18,
-    borderWidth: 2,
-  },
-  mine: { backgroundColor: '#7F3F33', borderColor: '#E9967B' },
-  theirs: { backgroundColor: '#31548F', borderColor: '#8FB6F0' },
-  won: { borderColor: '#FFE27A', borderWidth: 3 },
-  sideName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, maxWidth: '100%' },
-  sideFace: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  small: { width: 26, height: 26 },
-  sideText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  note: { color: '#C9D6EC', fontSize: 13, textAlign: 'center' },
+  shadow: { position: 'absolute', bottom: 4, height: 12, borderRadius: 50, backgroundColor: 'rgba(4,10,60,0.55)' },
+  sides: { flexDirection: 'row', alignSelf: 'stretch', borderTopWidth: 5, borderTopColor: '#7F4905' },
+  side: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, paddingHorizontal: 6 },
+  mine: { backgroundColor: '#C4243A', backgroundImage: 'linear-gradient(180deg, #F0505C, #CB2238)' },
+  theirs: { backgroundColor: '#2C5CD0', backgroundImage: 'linear-gradient(180deg, #5088FB, #2C60DD)' },
+  sideName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, maxWidth: '100%' },
+  sideFace: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  small: { width: 34, height: 34 },
+  sideText: { color: '#FFFFFF', fontSize: 17, fontFamily: DISPLAY_FONT },
+  sideWon: { color: '#FFE27A' },
+  note: { color: '#DCE6FF', fontSize: 14, fontFamily: DISPLAY_FONT, textAlign: 'center' },
 });

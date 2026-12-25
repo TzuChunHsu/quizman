@@ -1,3 +1,4 @@
+import { CutPanel } from './block';
 import { stageChrome as ink } from '../lib/stage-chrome';
 /** An illustrated intermission with local copy and an indeterminate cue, not a fabricated percentage. */
 import { Image } from 'expo-image';
@@ -91,10 +92,10 @@ export function LoadingScene({
         alwaysBounceVertical={false}
       >
         <View style={[contentColumn, styles.stage]}>
-          <View style={styles.proscenium}>
+          <CutPanel cut={14} lip={5} style={styles.proscenium}>
             <StageMark compact />
-          </View>
-          <View style={styles.plate}>
+          </CutPanel>
+          <CutPanel cut={14} lip={5} style={styles.plate}>
             <View style={styles.cue}>
               <View style={styles.lamp} accessible={false} />
               <Text style={styles.kicker}>幕後準備</Text>
@@ -106,7 +107,7 @@ export function LoadingScene({
             <IndeterminateBar />
             {tip ? <Text style={styles.tip}>{pickLoadingTrivia(pick.tip)}</Text> : null}
             {onCancel ? <Button label={cancelLabel} kind="secondary" compact onPress={onCancel} /> : null}
-          </View>
+          </CutPanel>
         </View>
       </ScrollView>
     </View>
@@ -119,34 +120,19 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   layout: { flexGrow: 1, paddingHorizontal: space.lg },
   stage: { flexGrow: 1, justifyContent: 'space-between', gap: space.xxl },
-  proscenium: {
-    alignSelf: 'center',
-    paddingHorizontal: space.xl,
-    paddingVertical: space.sm,
-    backgroundColor: '#14233B',
-    borderRadius: radius.plate,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#ACA17D',
-  },
-  plate: {
-    backgroundColor: ink.panel,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: ink.seam,
-    padding: space.lg,
-    gap: space.md,
-  },
+  proscenium: { alignSelf: 'center', paddingHorizontal: space.xl, paddingVertical: space.sm },
+  plate: { padding: space.lg, gap: space.md },
   cue: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   lamp: { height: 8, width: 8, borderRadius: 4, backgroundColor: BRASS },
-  kicker: { fontSize: font.small, color: BRASS, fontWeight: '700', letterSpacing: 1.5 },
+  kicker: { fontSize: font.small, color: BRASS, fontFamily: DISPLAY_FONT, letterSpacing: 1.5 },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.display },
-  tip: { color: '#DAE2F0', fontSize: font.small, lineHeight: 20 },
+  tip: { fontFamily: DISPLAY_FONT, color: '#DCE6FF', fontSize: font.small, lineHeight: 20 },
   track: {
     height: 6,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     backgroundColor: '#344564',
     overflow: 'hidden',
   },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: BRASS },
+  fill: { height: '100%', borderRadius: radius.md, backgroundColor: BRASS },
   staticFill: { width: '34%', alignSelf: 'center' },
 });

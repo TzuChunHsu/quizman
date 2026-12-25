@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fittingScene, stageSelection, setFittingItem } from './fitting-room';
+import { stageSelection, setFittingItem } from './fitting-room';
 import type { Wardrobe, WardrobeItem } from './experience';
 
 const item = (itemId: string, type: string, owned: boolean): WardrobeItem => ({
@@ -23,21 +23,6 @@ const demo: Wardrobe = {
 };
 
 describe('fitting room', () => {
-  it.each([
-    ['avatar', 'identity'],
-    ['frame', 'identity'],
-    ['nameplate', 'identity'],
-    ['title', 'identity'],
-    ['profile_background', 'profile'],
-    ['battle_background', 'battle'],
-    ['vs_banner', 'versus'],
-    ['answer_effect', 'answer'],
-    ['victory_animation', 'victory'],
-    ['emote_pack', 'stickers'],
-  ])('gives %s a preview scene', (slot, scene) => {
-    expect(fittingScene(slot)).toBe(scene);
-  });
-
   it('distinguishes a local locked preview from the equipped item', () => {
     expect(stageSelection(demo, 'avatar', { avatar: 'locked' })).toMatchObject({
       item: { itemId: 'locked' },

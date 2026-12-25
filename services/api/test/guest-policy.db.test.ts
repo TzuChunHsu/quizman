@@ -9,7 +9,7 @@ import { networkKey } from '../src/lib/ratelimit';
 import { GUEST_RUNS_PER_ADDRESS_PER_HOUR } from '../src/routes/player';
 import { newId } from '../src/lib/ids';
 import { credit } from '../src/services/wallet';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { call, idemKey, newIsolate, publishSynthetic, sellGemAvatar, setup, token, uid, type Harness } from './helpers';
 
 let h: Harness;
 let topicId: string;
@@ -17,6 +17,7 @@ let topicId: string;
 beforeAll(async () => {
   h = await setup('guest');
   const r = await publishSynthetic(h, { releaseId: 'r-guest-1', seq: 1 });
+  await sellGemAvatar(h);
   topicId = r.manifest.topics[0]!.topicId;
 });
 afterAll(async () => h?.close());
@@ -181,7 +182,7 @@ describe('guest policy C: real Classic', () => {
     const tok = await token(h, uid(), { guest: true });
     const refused = async (method: string, path: string, body: unknown) =>
       (await call(h, method, path, { token: tok, body })).body.error?.code;
-    expect(await refused('POST', '/v1/shop/quotes', { itemId: 'title_scholar' })).toBe('GUEST_NOT_ALLOWED');
+    expect(await refused('POST', '/v1/shop/quotes', { itemId: 'avatar_gem' })).toBe('GUEST_NOT_ALLOWED');
     expect(await refused('POST', '/v1/credits/exchange-quotes', { offerId: 'credit-gems-5' })).toBe(
       'GUEST_NOT_ALLOWED',
     );
@@ -195,12 +196,14 @@ describe('guest policy C: real Classic', () => {
     const guestTok = await token(h, user, { guest: true });
     const nickname = (await call(h, 'GET', '/v1/me', { token: guestTok })).body.data.nickname as string;
     await playLevel(guestTok, 'MULTIPLE_CHOICE');
-    const names = async () =>
-      (
+    const names = async () => {
+      newIsolate();
+      return (
         (await call(h, 'GET', '/v1/leaderboards/classic?answerMode=MULTIPLE_CHOICE')).body.data.entries as {
           name: string;
         }[]
       ).map((e) => e.name);
+    };
     expect(await names()).not.toContain(nickname);
     const rank = await call(h, 'GET', '/v1/me/leaderboard-rank?board=classic&answerMode=MULTIPLE_CHOICE', {
       token: guestTok,

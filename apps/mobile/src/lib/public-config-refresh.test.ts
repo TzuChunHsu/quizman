@@ -1,22 +1,22 @@
 import { environmentManager, focusManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { publicConfigOptions } from './public-config-refresh';
+import { CONFIG_POLL_MS, publicConfigOptions } from './public-config-refresh';
 
 afterEach(() => {
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
 
-it('uses bounded foreground polling, including low-data safety checks, without background polling', () => {
+it('asks rarely while the app is open, every minute during maintenance, and never in the background', () => {
   const client = new QueryClient();
   const load = vi.fn();
   expect(publicConfigOptions(client, '1', 1, load, true, false)).toMatchObject({
-    staleTime: 15_000,
-    refetchInterval: 60_000,
+    staleTime: 60_000,
+    refetchInterval: CONFIG_POLL_MS,
     refetchOnWindowFocus: true,
     refetchIntervalInBackground: false,
   });
-  expect(publicConfigOptions(client, '1', 1, load, true, true).refetchInterval).toBe(120_000);
+  expect(publicConfigOptions(client, '1', 1, load, true, true).refetchInterval).toBe(60_000);
   expect(publicConfigOptions(client, '1', 1, load, false, false)).toMatchObject({ enabled: false });
 });
 
@@ -45,7 +45,7 @@ it('revalidates a stale foreground representation with its ETag and deduplicates
     expect(load).toHaveBeenCalledTimes(1);
     focusManager.setFocused(false);
     observer.setOptions(options(false));
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(90_000);
     expect(load).toHaveBeenCalledTimes(1);
     focusManager.setFocused(true);
     observer.setOptions(options(true));
@@ -63,7 +63,8 @@ it('revalidates a stale foreground representation with its ETag and deduplicates
   }
 });
 
-it.each([false, true])('runs the active polling timer at the configured interval (low data: %s)', async (lowData) => {
+it.each([false, true])('runs the active polling timer at its interval (maintenance: %s)', async (maintenance) => {
+  const every = maintenance ? 60_000 : CONFIG_POLL_MS;
   const wasServer = environmentManager.isServer();
   environmentManager.setIsServer(() => false);
   vi.useFakeTimers();
@@ -71,19 +72,19 @@ it.each([false, true])('runs the active polling timer at the configured interval
   const load = vi.fn(async () => ({ data: { config: 'active' }, etag: 'one' }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.mount();
-  const active = publicConfigOptions(client, '1', 1, load, true, lowData);
+  const active = publicConfigOptions(client, '1', 1, load, true, maintenance);
   const observer = new QueryObserver(client, active);
   const unsubscribe = observer.subscribe(() => {});
   try {
     await vi.advanceTimersByTimeAsync(0);
     expect(load).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync((lowData ? 120_000 : 60_000) - 1);
+    await vi.advanceTimersByTimeAsync(every - 1);
     expect(load).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(load).toHaveBeenCalledTimes(2);
     focusManager.setFocused(false);
     // A change event and the React update need not execute in the same tick.
-    await vi.advanceTimersByTimeAsync((lowData ? 120_000 : 60_000) * 2);
+    await vi.advanceTimersByTimeAsync(every * 2);
     expect(load).toHaveBeenCalledTimes(2);
   } finally {
     unsubscribe();

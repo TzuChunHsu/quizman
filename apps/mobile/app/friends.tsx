@@ -4,6 +4,7 @@
  * Guests can see their code but must link an account before sending or accepting requests. Adding someone always goes
  * through a lookup that names the player first, so a typo never sends a request to a stranger by surprise.
  */
+import { CutPanel } from '../src/components/block';
 import { GameSwitch } from '../src/components/game-switch';
 import { Segmented } from '../src/components/game';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,9 +12,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
-import { Badge } from '../src/components/PlayerRecord';
-import type { AchievementView } from '../src/lib/record.logic';
-import { Image } from 'expo-image';
+import { PlayerBanner, PlayerSheet } from '../src/components/player-card';
+import { useOpponentOutfits } from '../src/lib/cosmetics';
+import type { PlayerLooks } from '../src/lib/cosmetics.logic';
 import { Tag } from '../src/components/game';
 import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, ApiError, errorText, newKey } from '../src/lib/api';
@@ -31,11 +32,13 @@ import {
 } from '../src/lib/social.logic';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
+import { useRoomInvites } from '../src/state/room-invite';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT, font, lip, makeThemedStyles, radius, space, usePalette } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../src/theme';
 
 interface Friend {
-  badges?: Pick<AchievementView, 'id' | 'title' | 'rarity' | 'category'>[];
+  /** item ids of what they wear, for the first friends of the list */
+  looks?: PlayerLooks;
   userId: string;
   nickname: string;
   level: number;
@@ -65,16 +68,15 @@ interface Lookup {
 
 type Section = 'friends' | 'requests' | 'add' | 'blocked';
 const SECTIONS: [Section, string][] = [
-  ['friends', '我的好友'],
-  ['requests', '好友申請'],
-  ['add', '新增好友'],
-  ['blocked', '封鎖名單'],
+  ['friends', '好友'],
+  ['requests', '申請'],
+  ['add', '新增'],
+  ['blocked', '封鎖'],
 ];
 
 const fail = (e: unknown) => (e instanceof ApiError ? socialErrorText(e.code, e.details, errorText(e)) : errorText(e));
 
 export default function FriendsScreen() {
-  const styles = useStyles();
   const router = useRouter();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ add?: string; section?: string }>();
@@ -87,12 +89,15 @@ export default function FriendsScreen() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const social = useSocialMe(enabled);
 
-  const refresh = () =>
-    Promise.all(
+  const refresh = () => {
+    // a new friend may invite right away: the heartbeat must not be in its long pause
+    useRoomInvites.getState().stir();
+    return Promise.all(
       ['social-me', 'friends', 'friend-requests', 'friend-invitations', 'blocks'].map((k) =>
         qc.invalidateQueries({ queryKey: [k] }),
       ),
     );
+  };
   const act = async (fn: () => Promise<unknown>, success?: string) => {
     setMsg(null);
     try {
@@ -149,7 +154,7 @@ export default function FriendsScreen() {
 function MyCode({ code, display }: { code: string; display: string }) {
   const styles = useStyles();
   return (
-    <View style={styles.codeCard}>
+    <CutPanel cut={14} lip={5} style={styles.codeCard}>
       <Text style={styles.codeLabel}>我的好友碼</Text>
       <Text style={styles.codeText} selectable accessibilityLabel={`好友碼 ${display.split('').join(' ')}`}>
         {display}
@@ -158,7 +163,7 @@ function MyCode({ code, display }: { code: string; display: string }) {
         好友碼永久不變，也是你的推薦邀請碼。長按可以複製，或用分享傳給朋友。
       </Body>
       <Button label="分享好友碼" kind="secondary" compact onPress={() => void shareFriendCode(code)} />
-    </View>
+    </CutPanel>
   );
 }
 
@@ -186,10 +191,12 @@ function FriendsList({
     setMore([]);
     setCursor(friends.data?.nextCursor ?? null);
   }, [friends.data]);
+  const list = [...(friends.data?.friends ?? []), ...more];
+  const outfits = useOpponentOutfits(list, undefined);
+  const [open, setOpen] = useState<Friend | null>(null);
   if (guest) return <EmptyView text="綁定帳號後就能開始加好友。" />;
   if (friends.isLoading) return <SkeletonRows rows={3} />;
   if (friends.error) return <ErrorView text={fail(friends.error)} onRetry={() => void friends.refetch()} />;
-  const list = [...(friends.data?.friends ?? []), ...more];
   const loadMore = async () => {
     if (!cursor) return;
     const page = await api<{ friends: Friend[]; nextCursor: string | null }>(
@@ -201,7 +208,14 @@ function FriendsList({
   const confirm = (title: string, text: string, label: string, run: () => void) =>
     Alert.alert(title, text, [
       { text: '取消', style: 'cancel' },
-      { text: label, style: 'destructive', onPress: run },
+      {
+        text: label,
+        style: 'destructive',
+        onPress: () => {
+          setOpen(null);
+          run();
+        },
+      },
     ]);
   return (
     <>
@@ -214,51 +228,23 @@ function FriendsList({
         </Body>
       ) : null}
       {list.length === 0 ? (
-        <EmptyView text="還沒有好友。到「新增好友」輸入朋友的好友碼吧！" />
+        <EmptyView text="還沒有好友。到「新增」輸入朋友的好友碼吧！" />
       ) : (
-        <View style={styles.panel}>
-          {list.map((f, i) => (
-            <View key={f.userId} style={[styles.item, i > 0 && styles.itemRule]}>
-              <View style={{ padding: 14, borderRadius: 18, gap: 10, overflow: 'hidden', backgroundColor: '#10243D' }}>
-                <Image
-                  source={require('../assets/p0/profile-achievement-showcase.webp')}
-                  style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
-                  accessible={false}
-                />
-                <Text style={{ color: '#FFF4D8', fontWeight: '900', fontSize: 19 }}>{f.nickname}</Text>
-                <Text style={{ color: '#EDF4FA' }}>
-                  Lv.{f.level} · {presenceText(f.presence)} · {taipeiDate(f.since)} 成為好友
-                </Text>
-                {!!f.badges?.length && (
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {f.badges.map((b) => (
-                      <View key={b.id} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                        <Badge
-                          a={{
-                            ...b,
-                            hidden: false,
-                            state: 'UNLOCKED',
-                            description: '',
-                            progress: null,
-                            unlockedAt: null,
-                          }}
-                          size={52}
-                          bare
-                        />
-                        <Text numberOfLines={2} style={{ fontWeight: '700', color: '#FFDEA0' }}>
-                          {b.title}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </View>
-              <View style={styles.actions}>
-                {ticket?.code && f.acceptsInvites ? (
+        <View style={{ gap: 12 }}>
+          {list.map((f) => (
+            <PlayerBanner
+              key={f.userId}
+              nickname={f.nickname}
+              level={f.level}
+              outfit={outfits.get(f.userId)}
+              bleed
+              note={presenceText(f.presence)}
+              onPress={() => setOpen(f)}
+              right={
+                ticket?.code && f.acceptsInvites ? (
                   <Button
                     label="邀請進房"
                     compact
-                    kind="secondary"
                     onPress={() =>
                       void act(
                         () =>
@@ -270,42 +256,53 @@ function FriendsList({
                       )
                     }
                   />
-                ) : null}
-                <Button
-                  label="刪除"
-                  compact
-                  kind="quiet"
-                  onPress={() =>
-                    confirm(
-                      '刪除好友',
-                      `確定要把 ${f.nickname} 從好友名單移除嗎？對方不會收到通知。`,
-                      '刪除',
-                      () => void act(() => api(`/v1/friends/${f.userId}`, { method: 'DELETE' }), '已刪除好友'),
-                    )
-                  }
-                />
-                <Button
-                  label="封鎖"
-                  compact
-                  kind="danger"
-                  onPress={() =>
-                    confirm(
-                      '封鎖玩家',
-                      `封鎖後會解除好友關係，${f.nickname} 也無法再邀請你。`,
-                      '封鎖',
-                      () =>
-                        void act(
-                          () => api('/v1/blocks', { method: 'POST', body: { userId: f.userId } }),
-                          `已封鎖 ${f.nickname}`,
-                        ),
-                    )
-                  }
-                />
-              </View>
-            </View>
+                ) : null
+              }
+            />
           ))}
         </View>
       )}
+      <PlayerSheet userId={open?.userId ?? null} onClose={() => setOpen(null)}>
+        {open ? (
+          <>
+            <Body muted small style={{ textAlign: 'center' }}>
+              {taipeiDate(open.since)} 成為好友
+            </Body>
+            <View style={styles.actions}>
+              <Button
+                label="刪除好友"
+                compact
+                kind="quiet"
+                onPress={() =>
+                  confirm(
+                    '刪除好友',
+                    `確定要把 ${open.nickname} 從好友名單移除嗎？對方不會收到通知。`,
+                    '刪除',
+                    () => void act(() => api(`/v1/friends/${open.userId}`, { method: 'DELETE' }), '已刪除好友'),
+                  )
+                }
+              />
+              <Button
+                label="封鎖"
+                compact
+                kind="danger"
+                onPress={() =>
+                  confirm(
+                    '封鎖玩家',
+                    `封鎖後會解除好友關係，${open.nickname} 也無法再邀請你。`,
+                    '封鎖',
+                    () =>
+                      void act(
+                        () => api('/v1/blocks', { method: 'POST', body: { userId: open.userId } }),
+                        `已封鎖 ${open.nickname}`,
+                      ),
+                  )
+                }
+              />
+            </View>
+          </>
+        ) : null}
+      </PlayerSheet>
       {cursor ? <Button label="載入更多" kind="quiet" onPress={() => void loadMore().catch(() => undefined)} /> : null}
       {social ? (
         <Privacy
@@ -338,14 +335,14 @@ function Privacy({
   return (
     <>
       <SectionTitle>隱私</SectionTitle>
-      <View style={styles.panel}>
+      <CutPanel cut={14} lip={5} style={styles.panel}>
         {rows.map(([k, label], i) => (
           <View key={k} style={[styles.switchRow, i > 0 && styles.itemRule]}>
             <Text style={styles.title}>{label}</Text>
             <GameSwitch value={settings[k]} onValueChange={(v) => onChange({ [k]: v })} accessibilityLabel={label} />
           </View>
         ))}
-      </View>
+      </CutPanel>
     </>
   );
 }
@@ -392,7 +389,7 @@ function Requests({
       {invites.length > 0 && (
         <>
           <SectionTitle>房間邀請</SectionTitle>
-          <View style={styles.panel}>
+          <CutPanel cut={14} lip={5} style={styles.panel}>
             {invites.map((iv, i) => (
               <View key={iv.invitationId} style={[styles.item, i > 0 && styles.itemRule]}>
                 <Text style={styles.title}>{iv.from} 邀你加入好友房</Text>
@@ -424,7 +421,7 @@ function Requests({
                 </View>
               </View>
             ))}
-          </View>
+          </CutPanel>
         </>
       )}
       <SectionTitle
@@ -445,7 +442,7 @@ function Requests({
       {incoming.length === 0 ? (
         <EmptyView text="目前沒有新的好友申請。" />
       ) : (
-        <View style={styles.panel}>
+        <CutPanel cut={14} lip={5} style={styles.panel}>
           {incoming.map((r, i) => (
             <View key={r.requestId} style={[styles.item, i > 0 && styles.itemRule]}>
               <Text style={styles.title}>
@@ -458,13 +455,13 @@ function Requests({
               </View>
             </View>
           ))}
-        </View>
+        </CutPanel>
       )}
       <SectionTitle>送出的申請</SectionTitle>
       {outgoing.length === 0 ? (
         <EmptyView text="沒有等待回覆的申請。" />
       ) : (
-        <View style={styles.panel}>
+        <CutPanel cut={14} lip={5} style={styles.panel}>
           {outgoing.map((r, i) => (
             <View key={r.requestId} style={[styles.item, i > 0 && styles.itemRule]}>
               <Text style={styles.title}>{r.nickname}</Text>
@@ -474,7 +471,7 @@ function Requests({
               </View>
             </View>
           ))}
-        </View>
+        </CutPanel>
       )}
     </>
   );
@@ -568,7 +565,7 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
         onPress={() => code && void lookup(code)}
       />
       {found && (
-        <View style={styles.panel}>
+        <CutPanel cut={14} lip={5} style={styles.panel}>
           <View style={styles.item}>
             <Text style={styles.title}>
               {found.nickname}　<Text style={styles.meta}>Lv.{found.level}</Text>
@@ -588,7 +585,7 @@ function AddFriend({ guest, initial, onDone }: { guest: boolean; initial?: strin
               />
             ) : null}
           </View>
-        </View>
+        </CutPanel>
       )}
     </>
   );
@@ -614,7 +611,7 @@ function Blocked({ act }: { act: (fn: () => Promise<unknown>, success?: string) 
       {list.length === 0 ? (
         <EmptyView text="沒有封鎖任何人。" />
       ) : (
-        <View style={styles.panel}>
+        <CutPanel cut={14} lip={5} style={styles.panel}>
           {list.map((b, i) => (
             <View key={b.userId} style={[styles.switchRow, i > 0 && styles.itemRule]}>
               <View>
@@ -629,7 +626,7 @@ function Blocked({ act }: { act: (fn: () => Promise<unknown>, success?: string) 
               />
             </View>
           ))}
-        </View>
+        </CutPanel>
       )}
     </>
   );
@@ -637,28 +634,11 @@ function Blocked({ act }: { act: (fn: () => Promise<unknown>, success?: string) 
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-    codeCard: {
-      backgroundColor: '#1B2D4E',
-      borderRadius: 20,
-      borderWidth: 2,
-      borderColor: '#5B86D6',
-      padding: space.md,
-      gap: space.xs,
-      alignItems: 'center',
-    },
-    codeLabel: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
+    codeCard: { padding: space.md, gap: space.xs, alignItems: 'center' },
+    codeLabel: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     codeText: { color: palette.navy, fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 3 },
-    panel: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      paddingHorizontal: space.md,
-    },
+    panel: { paddingHorizontal: space.md },
     item: { paddingVertical: space.sm, gap: space.xs },
-    itemHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
     itemRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
     switchRow: {
@@ -668,17 +648,17 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: space.sm,
       gap: space.sm,
     },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    meta: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '400' },
+    title: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    meta: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.caption },
     input: {
+      fontFamily: DISPLAY_FONT,
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
       minHeight: 56,
-      borderWidth: 2,
-      borderColor: palette.navy,
-      borderBottomWidth: 2 + lip.sm,
       borderRadius: radius.md,
       paddingHorizontal: space.md,
-      backgroundColor: palette.plaster,
-      color: palette.navy,
+      backgroundColor: '#0B1B5E',
+      color: '#FFFFFF',
       fontSize: font.lead,
     },
     inputFilled: { fontFamily: DISPLAY_FONT, letterSpacing: 2 },

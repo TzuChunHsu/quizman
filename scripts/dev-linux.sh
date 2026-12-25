@@ -59,11 +59,11 @@ seed() {
   psql "$url" -v ON_ERROR_STOP=1 -qc "ALTER ROLE ka_api LOGIN PASSWORD '$pw'"
 }
 
-accounts() { # two local players with scrypt hashes (same format as scripts/provision-local.mjs)
+accounts() { # three local players (a room of three needs them) with scrypt hashes (same format as scripts/provision-local.mjs)
   node -e '
     const { randomBytes, scryptSync, createHash } = require("node:crypto");
     const seed = process.argv[1];
-    const out = [1, 2].map((i) => {
+    const out = [1, 2, 3].map((i) => {
       const email = `player${i}@local.test`;
       const salt = randomBytes(16);
       const id = createHash("sha256").update(seed + email).digest("hex").replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*/, "$1-$2-4$3-8$4-$5");
@@ -130,10 +130,17 @@ case "${1:-up}" in
   up) db_up && seed && api_up && realtime_up && echo "API http://127.0.0.1:$API_PORT, realtime ws://127.0.0.1:$RT_PORT" ;;
   web) db_up && seed && api_up && realtime_up && web_up ;;
   web-restart) # Metro's file watcher does not see edits in some containers; restart it to pick them up
-    [ -f "$STATE/web.pid" ] && pkill -P "$(cat "$STATE/web.pid")" 2>/dev/null; pkill -f "expo start --web" 2>/dev/null || true
+    [ -f "$STATE/web.pid" ] && pkill -P "$(cat "$STATE/web.pid")" 2>/dev/null || true
+    pkill -f "expo start --web" 2>/dev/null || true
     rm -f "$STATE/web.pid"; sleep 1; web_up ;;
   down)
-    for p in api realtime web; do [ -f "$STATE/$p.pid" ] && pkill -P "$(cat "$STATE/$p.pid")" 2>/dev/null; [ -f "$STATE/$p.pid" ] && kill "$(cat "$STATE/$p.pid")" 2>/dev/null || true; rm -f "$STATE/$p.pid"; done
+    for p in api realtime web; do
+      [ -f "$STATE/$p.pid" ] || continue
+      # a process without children makes pkill fail, and that ended the whole script before anything was stopped
+      pkill -P "$(cat "$STATE/$p.pid")" 2>/dev/null || true
+      kill "$(cat "$STATE/$p.pid")" 2>/dev/null || true
+      rm -f "$STATE/$p.pid"
+    done
     as_postgres "$PGBIN/pg_ctl -D $PGDATA_DIR stop" >/dev/null 2>&1 || true
     ;;
   *) echo "usage: $0 up|web|down" >&2; exit 2 ;;

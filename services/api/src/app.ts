@@ -27,13 +27,17 @@ export interface AppEnv {
 export const PLAYER_BODY_LIMIT_BYTES = 16 * 1024;
 export const WEBHOOK_BODY_LIMIT_BYTES = 64 * 1024;
 
-export function createApp(deps: Deps) {
+/**
+ * `source` is the deps themselves (tests, the Node server) or finds them in the request's bindings: the Worker builds
+ * its routes once per isolate and only the deps, with their database client, once per request.
+ */
+export function createApp(source: Deps | ((env: unknown) => Deps)) {
   const app = new Hono<AppEnv>();
 
   app.use('*', async (c, next) => {
     const rid = c.req.header('X-Request-Id');
     c.set('requestId', rid && /^[A-Za-z0-9_-]{8,64}$/.test(rid) ? rid : crypto.randomUUID());
-    c.set('deps', deps);
+    c.set('deps', typeof source === 'function' ? source(c.env) : source);
     await next();
     c.header('X-Request-Id', c.get('requestId'));
     c.header('X-Content-Type-Options', 'nosniff');
@@ -41,6 +45,7 @@ export function createApp(deps: Deps) {
   });
 
   app.onError((err, c) => {
+    const deps = c.get('deps');
     const requestId = c.get('requestId') ?? 'unknown';
     if (err instanceof ApiError) {
       const status = ERROR_STATUS[err.code];
@@ -81,7 +86,7 @@ export function createApp(deps: Deps) {
         data: null,
         error: { code: 'NOT_FOUND', message: 'route not found', details: null },
         request_id: c.get('requestId'),
-        server_time: new Date(deps.now()).toISOString(),
+        server_time: new Date(c.get('deps').now()).toISOString(),
       },
       404,
     ),

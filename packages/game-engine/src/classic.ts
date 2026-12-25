@@ -152,6 +152,8 @@ export interface SegmentState {
 
 export interface ClassicState {
   earnedXp?: number;
+  /** 柯基幣 this run has paid so far, for its receipt */
+  earnedCoins?: number;
   earnedItems?: string[];
   format?: 'TEN' | 'SURVIVAL';
   answerMode: AnswerMode;

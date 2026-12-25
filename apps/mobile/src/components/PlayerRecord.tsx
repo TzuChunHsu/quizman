@@ -3,6 +3,7 @@
  * scoreboard, a badge board and progress rulers. Presentation only: every number comes from
  * GET /v1/me/stats and GET /v1/me/achievements.
  */
+import { CutPanel } from './block';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -24,7 +25,7 @@ import {
 import { showcaseItems } from '../lib/achievements.logic';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { AchievementBadge } from './AchievementBadge';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from './campus';
 import { stageChrome as ink } from '../lib/stage-chrome';
@@ -56,7 +57,6 @@ function BadgePreview({ items }: { items: AchievementView[] }) {
 }
 
 export function PlayerRecord() {
-  const palette = usePalette();
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
   const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
@@ -96,7 +96,7 @@ export function PlayerRecord() {
       ) : !stats.data || stats.data.scopes.length === 0 ? (
         <EmptyView text="完成第一場挑戰後，就能在這裡看戰績。" />
       ) : (
-        <View style={styles.report}>
+        <CutPanel cut={14} lip={5} style={styles.report}>
           {all && (
             <>
               <View style={styles.scoreboard} accessible accessibilityLabel={`對局場次 ${count(all.games)}`}>
@@ -122,7 +122,11 @@ export function PlayerRecord() {
               </View>
               <View style={styles.tiles}>
                 <ScoreCell value={count(all.correct)} label="答對題數" />
-                <ScoreCell value={pctText(all.accuracyPct)} label="正確率" accuracy={all.accuracyPct} />
+                <ScoreCell
+                  value={pctText(all.accuracyPct === null ? null : Math.round(all.accuracyPct))}
+                  label="正確率"
+                  accuracy={all.accuracyPct}
+                />
                 <ScoreCell value={all.bestStreak ? count(all.bestStreak) : '—'} label="最高連對" />
               </View>
             </>
@@ -152,7 +156,7 @@ export function PlayerRecord() {
               <Icon name="chevron" size={17} color={ink.gold} />
             </Pressable>
           )}
-        </View>
+        </CutPanel>
       )}
 
       <View style={styles.section}>
@@ -171,11 +175,12 @@ export function PlayerRecord() {
         <ErrorView text={errorText(awards.error)} onRetry={() => void awards.refetch()} />
       ) : awards.data ? (
         <>
-          <Pressable
+          <CutPanel
+            cut={14}
+            lip={5}
             onPress={() => router.push('/achievements')}
-            accessibilityRole="button"
-            accessibilityLabel={`查看全部成就，已解鎖 ${awards.data.unlockedCount} 個，共 ${awards.data.total} 個`}
-            style={({ pressed }) => [styles.badgeBoard, pressed && { opacity: 0.85 }]}
+            label={`查看全部成就，已解鎖 ${awards.data.unlockedCount} 個，共 ${awards.data.total} 個`}
+            style={styles.badgeBoard}
           >
             <Showcase items={showcase} />
             {showcase.length > 0 && (
@@ -189,12 +194,12 @@ export function PlayerRecord() {
               <Text style={styles.boardLinkText}>全部成就與展示</Text>
               <Icon name="chevron" size={16} color={ink.gold} />
             </View>
-          </Pressable>
+          </CutPanel>
 
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             里程碑
           </Text>
-          <View style={styles.report}>
+          <CutPanel cut={14} lip={5} style={styles.report}>
             {awards.data.milestones.map((m) => (
               <View key={m.id} style={{ gap: 6 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
@@ -206,11 +211,11 @@ export function PlayerRecord() {
                 <ProgressBar
                   fraction={m.next ? Math.min(1, m.value / m.next.target) : 1}
                   label={milestoneText(m)}
-                  tone={m.next ? 'corgi' : 'correct'}
+                  tone={m.next ? 'gold' : 'green'}
                 />
               </View>
             ))}
-          </View>
+          </CutPanel>
         </>
       ) : null}
     </>
@@ -220,7 +225,7 @@ export function PlayerRecord() {
 function ScoreCell({ value, label, accuracy }: { value: string; label: string; accuracy?: number | null }) {
   const styles = useStyles();
   return (
-    <View style={styles.scoreCell} accessible accessibilityLabel={`${label} ${value}`}>
+    <CutPanel tone="deep" cut={14} lip={5} style={styles.scoreCell} label={`${label} ${value}`}>
       <Text style={styles.scoreLabel}>{label}</Text>
       <Text style={styles.scoreValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
@@ -230,7 +235,7 @@ function ScoreCell({ value, label, accuracy }: { value: string; label: string; a
           <View style={[styles.accuracyFill, { width: `${Math.max(0, Math.min(100, accuracy))}%` }]} />
         )}
       </View>
-    </View>
+    </CutPanel>
   );
 }
 
@@ -274,7 +279,7 @@ export function Showcase({ items, slots = 3 }: { items: AchievementView[]; slots
   const size = width * 0.18;
   return (
     <View
-      style={{ width: '100%', aspectRatio: 2, overflow: 'hidden', borderRadius: 12, backgroundColor: '#10243D' }}
+      style={{ width: '100%', aspectRatio: 2, overflow: 'hidden', borderRadius: 12, backgroundColor: '#0B1B5E' }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       <Image
@@ -343,15 +348,7 @@ export const Badge = memo(function Badge({
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    report: {
-      backgroundColor: ink.panel,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-      gap: space.md,
-    },
+    report: { padding: space.md, gap: space.md },
     section: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 3 },
     sectionTitle: { color: ink.ink, fontSize: font.title, fontFamily: DISPLAY_FONT },
     scoreboard: {
@@ -362,7 +359,13 @@ const useStyles = makeThemedStyles((palette) =>
       overflow: 'hidden',
     },
     scoreboardText: { position: 'absolute', ...SCOREBOARD_TEXT_FRAME, justifyContent: 'center', gap: 2 },
-    scoreboardLabel: { color: '#E8E0CC', fontSize: 13, lineHeight: 16, fontWeight: '700', includeFontPadding: false },
+    scoreboardLabel: {
+      color: '#E8E0CC',
+      fontSize: 13,
+      lineHeight: 16,
+      fontFamily: DISPLAY_FONT,
+      includeFontPadding: false,
+    },
     scoreboardValue: { color: '#FFF0C9', lineHeight: 29 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     scoreCell: {
@@ -373,13 +376,9 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 5,
-      backgroundColor: ink.panelInset,
-      borderRadius: radius.md,
       padding: space.sm,
-      borderWidth: 1,
-      borderColor: ink.seam,
     },
-    scoreLabel: { color: ink.soft, fontSize: font.small, textAlign: 'center' },
+    scoreLabel: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small, textAlign: 'center' },
     scoreValue: {
       color: '#FFF0C9',
       fontSize: 27,
@@ -399,7 +398,7 @@ const useStyles = makeThemedStyles((palette) =>
       gap: 5,
       paddingHorizontal: 6,
     },
-    splitText: { color: ink.gold, fontWeight: '800' },
+    splitText: { color: ink.gold, fontFamily: DISPLAY_FONT },
     table: { gap: 0 },
     tr: {
       flexDirection: 'row',
@@ -410,39 +409,31 @@ const useStyles = makeThemedStyles((palette) =>
       gap: space.xs,
     },
     th: { minHeight: 28 },
-    thText: { color: ink.soft, fontSize: font.caption, fontWeight: '800', includeFontPadding: false },
+    thText: { color: ink.soft, fontSize: font.caption, fontFamily: DISPLAY_FONT, includeFontPadding: false },
     cName: { flex: 1.4, minWidth: 0 },
     cNum: { flex: 0.9, minWidth: 0, textAlign: 'right' },
     cBest: { flex: 1.3, minWidth: 0, textAlign: 'right' },
-    td: { color: ink.ink, fontSize: font.small, fontWeight: '700', includeFontPadding: false },
-    tdSub: { color: ink.soft, fontWeight: '500', paddingLeft: space.sm },
+    td: { color: ink.ink, fontSize: font.small, fontFamily: DISPLAY_FONT, includeFontPadding: false },
+    tdSub: { color: ink.soft, paddingLeft: space.sm },
     tdNum: {
       color: ink.ink,
       fontSize: font.small,
-      fontWeight: '800',
+      fontFamily: DISPLAY_FONT,
       includeFontPadding: false,
       fontVariant: ['tabular-nums'],
     },
     reportFoot: { gap: 2 },
-    footText: { color: ink.soft, fontSize: font.small },
+    footText: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small },
     count: { color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    badgeBoard: {
-      backgroundColor: ink.panel,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: ink.seam,
-      borderBottomWidth: 1 + lip.sm,
-      padding: space.md,
-      gap: space.sm,
-    },
-    boardNote: { color: ink.gold, fontSize: font.small, fontWeight: '700' },
+    badgeBoard: { padding: space.md, gap: space.sm },
+    boardNote: { color: ink.gold, fontSize: font.small, fontFamily: DISPLAY_FONT },
     badges: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs },
     badge: { flex: 1, alignItems: 'center', gap: 8 },
-    badgeTitle: { color: palette.ink, fontSize: font.caption, fontWeight: '700', textAlign: 'center' },
+    badgeTitle: { color: palette.ink, fontSize: font.caption, fontFamily: DISPLAY_FONT, textAlign: 'center' },
     badgeProgress: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
     boardLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2 },
-    boardLinkText: { color: ink.gold, fontSize: font.small, fontWeight: '800' },
-    msTitle: { color: ink.ink, fontSize: font.body, fontWeight: '700', flex: 1 },
+    boardLinkText: { color: ink.gold, fontSize: font.small, fontFamily: DISPLAY_FONT },
+    msTitle: { color: ink.ink, fontSize: font.body, fontFamily: DISPLAY_FONT, flex: 1 },
     msValue: { color: ink.soft, fontSize: font.small, fontFamily: DISPLAY_FONT },
   }),
 );

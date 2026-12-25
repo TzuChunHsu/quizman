@@ -532,41 +532,6 @@ try {
   assert.equal(game.active, live.release_id);
   console.log('ok: a release goes out after one confirmation');
 
-  // art that ships with the hook: a restart adds it once, renders it, and an open 全部上架 puts it on its item
-  if (process.env.DIRECTUS_FIXTURE_FROM_EMBED === '1') {
-    const staff = sql(`select ka_staff_id from directus_users where ka_staff_id is not null limit 1`);
-    await item('frame-geo-neon-corgi', 'frame', 'frame-geo-neon-corgi');
-    sql(`insert into ka_cosmetic_assets (id, asset_id, version, type, status, job_status, job_requested_by, heartbeat_at)
-         values ('${randomUUID()}', 'avatar-e2e-old', 1, 'avatar', 'approved', 'done', '${staff}', now())`);
-    const shipped = () => Number(sql(`select count(*) from ka_cosmetic_assets where asset_id like 'frame-%'`));
-    for (const label of ['shipped art', 'shipped art again']) {
-      await stop();
-      await start(label);
-      for (let i = 0; i < 60 && shipped() < 11; i++) await sleep(1000);
-      const work = await (await fetch(`${cms}/ka-publish/work`)).json();
-      if (label === 'shipped art') assert.equal(work.busy, true);
-      for (let i = 0; i < 240; i++) {
-        if (sql(`select count(*) from ka_cosmetic_assets where job_status in ('queued','processing')`) === '0') break;
-        await sleep(1000);
-      }
-      assert.equal(shipped(), 11);
-    }
-    const failed = sql(
-      `select string_agg(asset_id || ': ' || process_note, E'\n') from ka_cosmetic_assets where job_status <> 'done'`,
-    );
-    assert.equal(failed, '');
-    token = (await ok('POST', '/auth/login', { email: adminEmail, password, otp: totp() })).access_token;
-    const { id } = await ok('POST', '/items/ka_question_imports', { title: '上架', launch_catalog: true });
-    for (let i = 0; i < 120 && !sql(`select report from ka_question_imports where id = '${id}'`); i++) await sleep(500);
-    assert.equal(
-      sql(`select i.status || ':' || a.status from ka_shop_items i join ka_cosmetic_assets a on a.id = i.asset_version
-           where i.id = 'frame-geo-neon-corgi'`),
-      'approved:approved',
-    );
-    assert.deepEqual(await (await fetch(`${cms}/ka-publish/work`)).json(), { busy: false });
-    console.log('ok: 11 shipped frames, once, and live');
-  }
-
   // 全部上架 with a picture still being rendered finishes by itself (the check runs every five minutes)
   if (process.env.LAUNCH_WAIT === '1') {
     const art = randomUUID();

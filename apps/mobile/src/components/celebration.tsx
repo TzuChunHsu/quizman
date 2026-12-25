@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { AchievementView, AwardsView } from '../lib/record.logic';
 import { stageChrome } from '../lib/stage-chrome';
 import { DISPLAY_FONT } from '../theme';
+import { CutPanel } from './block';
 import { AchievementBadge } from './AchievementBadge';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import { useGameplayReduceMotion } from './play-feedback';
@@ -36,6 +37,7 @@ export function Celebration({ ids }: { ids: string[] }) {
   const [closed, setClosed] = useState(false);
   const reduce = useGameplayReduceMotion();
   const router = useRouter();
+  // a milestone brings nothing to collect, so it stays on the player page and never stops the game
   const achievements = ids.filter((id) => !id.startsWith('ms:'));
   const data = useQuery({
     queryKey: ['me', 'achievements'],
@@ -48,37 +50,27 @@ export function Celebration({ ids }: { ids: string[] }) {
     undefined,
   );
   const close = () => setClosed(true);
-  if (closed || !ids.length) return <LevelUpMoment user={user} />;
-  if (achievements.length > 0 && !best && data.isFetching) return null;
+  if (closed || !achievements.length) return <LevelUpMoment user={user} />;
+  if (!best && data.isFetching) return null;
   return (
     <Modal transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
       <View style={styles.scrim}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.dialog}
-          keyboardShouldPersistTaps="handled"
-          accessibilityViewIsModal
-        >
+        <CutPanel gold style={styles.dialog}>
           <Text accessibilityRole="header" style={styles.title}>
-            {achievements.length ? '解鎖成就' : '達成里程碑'}
+            解鎖成就
           </Text>
           {best && <UnlockStage key={best.id} a={best} />}
           {unlocked.length > 0 && <Text style={styles.label}>{unlocked.map((a) => a.title).join('、')}</Text>}
-          {ids.length > achievements.length && (
-            <Text style={styles.label}>達成 {ids.length - achievements.length} 個里程碑</Text>
-          )}
-          {!!ids.length && (
-            <ResultAction
-              primary
-              label="查看成就"
-              onPress={() => {
-                close();
-                router.push('/achievements');
-              }}
-            />
-          )}
+          <ResultAction
+            primary
+            label="查看成就"
+            onPress={() => {
+              close();
+              router.push('/achievements');
+            }}
+          />
           <ResultAction label="繼續" onPress={close} />
-        </ScrollView>
+        </CutPanel>
       </View>
     </Modal>
   );
@@ -86,33 +78,13 @@ export function Celebration({ ids }: { ids: string[] }) {
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: '#050914CF' },
-  scroll: {
-    width: '100%',
-    maxWidth: 350,
-    maxHeight: '88%',
-    flexGrow: 0,
-    borderRadius: 28,
-    borderWidth: 3,
-    borderColor: '#FFC93C',
-    backgroundColor: '#1B2D4E',
-  },
-  dialog: { padding: 16, gap: 12 },
+  dialog: { width: '100%', maxWidth: 350, paddingTop: 20, paddingHorizontal: 18, paddingBottom: 22, gap: 12 },
   title: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 26, textAlign: 'center' },
   stage: {
     width: '100%',
     height: 184,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 13,
-    overflow: 'hidden',
   },
-  level: {
-    color: stageChrome.ink,
-    fontWeight: '800',
-    fontSize: 22,
-    textAlign: 'center',
-    width: 54,
-    transform: [{ translateY: 20 }],
-  },
-  label: { color: stageChrome.ink, textAlign: 'center', fontWeight: '800', fontSize: 17 },
+  label: { color: stageChrome.ink, textAlign: 'center', fontFamily: DISPLAY_FONT, fontSize: 17 },
 });

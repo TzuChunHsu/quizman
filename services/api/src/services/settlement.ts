@@ -19,6 +19,7 @@ import { newId } from '../lib/ids';
 import { recordStats } from './stats';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from './exposure-v2';
 import { membershipRelease } from './bank-membership';
+import { SharedCache } from './shared-cache';
 
 export async function activeSeason(
   sql: Sql | TxSql,
@@ -27,6 +28,21 @@ export async function activeSeason(
   const [s] = await sql<{ season_id: string; name: string; starts_at: Date; ends_at: Date }[]>`
     SELECT season_id, name, starts_at, ends_at FROM game.seasons WHERE status = 'ACTIVE' AND starts_at <= ${new Date(now)} ORDER BY starts_at DESC LIMIT 1`;
   return s ?? null;
+}
+
+type Season = NonNullable<Awaited<ReturnType<typeof activeSeason>>>;
+const seasonCache = new SharedCache<Season>(60_000, 1);
+
+/**
+ * The running season for pages and queue checks: one read a minute for everybody, and never past the season's end. What
+ * writes a rating or closes a season asks `activeSeason` inside its own transaction.
+ */
+export async function currentSeason(sql: Sql | TxSql, now: number): Promise<Season | null> {
+  const hit = seasonCache.peek('active', now);
+  if (hit && hit.ends_at.getTime() > now) return hit;
+  const season = await activeSeason(sql, now);
+  if (season) seasonCache.set('active', season, now);
+  return season;
 }
 
 export async function ensureRating(

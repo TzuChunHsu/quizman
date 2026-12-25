@@ -23,6 +23,7 @@ import {
   RealtimeDeletionNoticeZ,
   sha256,
   ticketTag,
+  WS_KEEPALIVE,
   WS_MAX_INBOUND_BYTES,
   WS_PROTOCOL_VERSION,
   type GameConfig,
@@ -106,6 +107,9 @@ export class RoomDO implements DurableObject {
     private readonly env: RealtimeEnv,
   ) {
     this.guard = new TicketGuard(doTicketStore(ctx.storage));
+    // absent in the unit tests, which run on Node
+    if (typeof WebSocketRequestResponsePair !== 'undefined')
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(WS_KEEPALIVE.ask, WS_KEEPALIVE.answer));
   }
 
   private async load(): Promise<Persisted | null> {
@@ -305,6 +309,7 @@ export class RoomDO implements DurableObject {
     if (!userId) return;
     const size = typeof message === 'string' ? new TextEncoder().encode(message).length : message.byteLength;
     if (size > WS_MAX_INBOUND_BYTES) return this.sendError(ws, 'VALIDATION_FAILED', 'message too large');
+    if (message === WS_KEEPALIVE.ask) return ws.send(WS_KEEPALIVE.answer);
     let parsed;
     try {
       parsed = ClientMessageZ.safeParse(

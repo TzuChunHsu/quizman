@@ -1,28 +1,6 @@
 import type { Wardrobe, WardrobeItem } from './experience';
 
 export type FittingState = 'equipped' | 'locked' | 'preview' | 'default';
-export type FittingScene = 'identity' | 'profile' | 'battle' | 'versus' | 'stickers' | 'answer' | 'victory' | 'tug';
-
-export function fittingScene(slot: string): FittingScene {
-  switch (slot) {
-    case 'profile_background':
-      return 'profile';
-    case 'battle_background':
-      return 'battle';
-    case 'vs_banner':
-      return 'versus';
-    case 'emote_pack':
-      return 'stickers';
-    case 'answer_effect':
-      return 'answer';
-    case 'victory_animation':
-      return 'victory';
-    case 'tug_pet':
-      return 'tug';
-    default:
-      return 'identity';
-  }
-}
 
 export function stageSelection(
   w: Wardrobe,

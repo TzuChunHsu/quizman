@@ -95,7 +95,9 @@ export function rewardText(p: PlacementStatus, names: Names): string {
 export type AdButton =
   | { kind: 'ticket'; label: string; caption: string }
   | { kind: 'ad'; label: string; caption: string }
-  | { kind: 'off'; label: string; caption: string };
+  | { kind: 'off'; label: string; caption: string }
+  /** no adverts in this build or on this server: there is nothing to show, not even a dead key */
+  | { kind: 'none'; label: string; caption: string };
 
 function minutesUntil(iso: string | null, now: number): number {
   if (!iso) return 0;
@@ -111,7 +113,8 @@ export function adButton(
   names: Names,
   opts: { canPlay: boolean; now: number },
 ): AdButton {
-  if (!p) return { kind: 'off', label: '廣告獎勵', caption: '廣告獎勵尚未開放' };
+  const none: AdButton = { kind: 'none', label: '', caption: '' };
+  if (!p) return none;
   const reward = rewardText(p, names);
   const left = `今天還有 ${Math.max(0, p.perDay - p.usedToday)} 次`;
   if (p.ticketAvailable) return { kind: 'ticket', label: `用免廣告券 ${reward}`, caption: left };
@@ -124,9 +127,9 @@ export function adButton(
       return { kind: 'off', label: reward, caption: '綁定帳號後可以領' };
     case 'OK':
       if (p.available && opts.canPlay) return { kind: 'ad', label: `看廣告 ${reward}`, caption: left };
-      return { kind: 'off', label: reward, caption: '廣告獎勵尚未開放' };
+      return none;
     default:
-      return { kind: 'off', label: reward, caption: '廣告獎勵尚未開放' };
+      return none;
   }
 }
 

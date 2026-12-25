@@ -12,7 +12,7 @@ import { useSession } from '../state/session';
 import { useMatchTicket } from '../state/match';
 import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
-import { LruPool } from './audio-pool.logic';
+import { LruPool, retirePlayer } from './audio-pool.logic';
 import { audioScene, musicAllowed, trimForTrack, type BattlePhase } from './music-scenes.logic';
 
 const effects = {
@@ -72,7 +72,7 @@ const players = new LruPool<Cue, AudioPlayer>(
   SFX_POOL_SIZE,
   PINNED_CUES,
   (c) => createAudioPlayer(effects[c]),
-  (p) => p.remove(),
+  retirePlayer,
 );
 function player(c: Cue) {
   return players.get(c);
@@ -142,7 +142,7 @@ export function useGameAudio() {
     return () => {
       const p = musicPlayer.current;
       musicPlayer.current = null;
-      p?.remove();
+      if (p) retirePlayer(p);
     };
   }, [shouldCreate, track]);
 

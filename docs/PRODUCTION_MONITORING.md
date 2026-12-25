@@ -7,7 +7,7 @@
 
 ## 1. 排程（cron）健康
 
-排程每分鐘執行一次，結果寫在 `ops.job_runs`（migration 0027）。在 0027 套用前，排程照常執行但沒有租約與紀錄，Workers 日誌會出現 `scheduled tick without lease: apply migration 0027 (ops.job_runs)`。
+排程每分鐘醒來一次，先用一句查詢看有沒有事要做，再只執行到期或有工作的步驟；各步驟多久執行一次見 [SERVER_LOAD.md](SERVER_LOAD.md#排程)。結果寫在 `ops.job_runs`（migration 0027），所以某一步驟的 `last_finished_at` 可能是幾十分鐘前，那是正常的；`scheduler` 這一列才是每分鐘更新。在 0027 套用前，排程照常執行但沒有租約與紀錄，Workers 日誌會出現 `scheduled tick without lease: apply migration 0027 (ops.job_runs)`。
 
 ```sql
 SELECT name, last_status, last_finished_at, last_duration_ms, consecutive_failures, last_error, last_result
@@ -16,7 +16,7 @@ FROM ops.job_runs ORDER BY name;
 
 | 告警             | 條件                                                                           | 嚴重度 | 處理                                                               |
 | ---------------- | ------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------ |
-| 排程停擺         | `tick` 的 `last_finished_at` 超過 10 分鐘前                                    | 高     | 看 Workers 日誌的 `scheduled` 紀錄與錯誤；確認 cron trigger 仍存在 |
+| 排程停擺         | `scheduler` 的 `last_finished_at` 超過 10 分鐘前                               | 高     | 看 Workers 日誌的 `scheduled` 紀錄與錯誤；確認 cron trigger 仍存在 |
 | 單一步驟連續失敗 | 任一列 `consecutive_failures >= 3`；日誌 `scheduled task <名稱> keeps failing` | 高     | 看 `last_error`；結算掃描（sweepRuns）失敗會讓閒置的局無法結算     |
 | 排程超時         | 日誌 `scheduled tick over budget` 每小時超過 5 次                              | 中     | 表示積壓；看 `last_result` 的刪除數量，必要時調整批次              |
 | 上一輪尚未結束   | 日誌 `scheduled tick skipped: previous tick still holds the lease` 連續出現    | 中     | 某一步驟跑太久；租約 5 分鐘後會自動釋放                            |

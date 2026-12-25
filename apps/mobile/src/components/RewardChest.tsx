@@ -16,6 +16,7 @@ import { useSession } from '../state/session';
 import { DISPLAY_FONT } from '../theme';
 import { Icon, ResourceIcon, type ResourceKind } from './icons';
 import { AnimatedNumber, useGameplayReduceMotion } from './play-feedback';
+import { CutPanel, LeanTag } from './block';
 import { Button } from './ui';
 
 const CHEST = {
@@ -64,6 +65,8 @@ interface PrizeLook {
   chest?: keyof typeof RANKED_CHEST;
   /** one line under the rows, e.g. how far the next chest is */
   note?: string;
+  /** the daily chest paid its 柯基幣 this many times over */
+  times?: number;
 }
 type Prize = PrizeLook & { at: number; text: string; paid: Paid; title: string; user?: string; done?: () => void };
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
@@ -100,11 +103,13 @@ function RewardRow({
   kind,
   label,
   amount,
+  times,
   delay,
 }: {
   kind: ResourceKind | 'xp' | 'medal';
   label: string;
   amount: number;
+  times?: number;
   delay: number;
 }) {
   const reduce = useGameplayReduceMotion();
@@ -139,7 +144,12 @@ function RewardRow({
           <ResourceIcon kind={kind} size={34} />
         )}
       </View>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowLabel, times ? { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' } : null]}>{label}</Text>
+      {times ? (
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          <LeanTag text={`×${times}`} tone="red" size={20} />
+        </View>
+      ) : null}
       <Text style={styles.rowPlus}>+</Text>
       <AnimatedNumber value={amount} skip={false} style={styles.rowAmount} />
     </Animated.View>
@@ -175,6 +185,7 @@ export function RewardChest() {
     const timer = setTimeout(() => {
       setOpened(true);
       cue('gift_open');
+      if ((prize?.times ?? 1) > 1) cue('level_up');
     }, 420);
     // the chest shakes harder and harder, then bursts open
     const shake = Animated.sequence([
@@ -222,12 +233,11 @@ export function RewardChest() {
   return (
     <Modal transparent visible animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
       <View style={styles.scrim}>
-        <View style={[styles.panel, quiet && styles.panelQuiet]} accessibilityViewIsModal>
-          <View style={[styles.ribbon, quiet && styles.ribbonQuiet]}>
-            <Text accessibilityRole="header" style={[styles.title, quiet && styles.titleQuiet]}>
-              {prize.title}
-            </Text>
-          </View>
+        <CutPanel gold={!quiet} cut={24} style={styles.panel}>
+          <Text accessibilityRole="header" style={[styles.title, quiet && styles.titleQuiet]}>
+            {/* the luck is a surprise until the lid is open */}
+            {prize.times && prize.times > 1 && !opened ? '開寶箱！' : prize.title}
+          </Text>
           <ScrollView contentContainerStyle={styles.content}>
             <View style={{ height: size, alignItems: 'center', justifyContent: 'center' }}>
               {quiet || !opened ? null : (
@@ -250,7 +260,12 @@ export function RewardChest() {
             {opened ? (
               <View style={{ alignSelf: 'stretch', gap: 7 }} accessibilityLiveRegion="polite">
                 {rows.map((r, i) => (
-                  <RewardRow key={r.kind} {...r} delay={i * 130} />
+                  <RewardRow
+                    key={r.kind}
+                    {...r}
+                    times={r.kind === 'coins' && (prize.times ?? 1) > 1 ? prize.times : undefined}
+                    delay={i * 130}
+                  />
                 ))}
               </View>
             ) : null}
@@ -258,60 +273,29 @@ export function RewardChest() {
             {prize.note ? <Text style={styles.note}>{prize.note}</Text> : null}
           </ScrollView>
           <Button label={rows.length ? '收下' : '知道了'} kind={quiet ? 'secondary' : 'primary'} onPress={close} />
-        </View>
+        </CutPanel>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: '#030711D9', alignItems: 'center', justifyContent: 'center', padding: 22 },
-  panel: {
-    width: '100%',
-    maxWidth: 350,
-    maxHeight: '88%',
-    backgroundColor: '#1B2D4E',
-    borderRadius: 28,
-    borderWidth: 3,
-    borderColor: '#FFC93C',
-    padding: 18,
-    paddingTop: 34,
-    gap: 14,
-  },
-  panelQuiet: { backgroundColor: ink.panel, borderColor: '#506A92', borderBottomColor: '#0D1729' },
-  ribbon: {
-    position: 'absolute',
-    top: -24,
-    alignSelf: 'center',
-    minWidth: 190,
-    paddingHorizontal: 22,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: '#FFB31F',
-    borderWidth: 2,
-    borderColor: '#FFE9A3',
-  },
-  ribbonQuiet: { backgroundColor: '#2A3B57', borderColor: '#506A92', borderBottomColor: '#16233A' },
-  title: { fontSize: 22, color: '#4A2300', fontFamily: DISPLAY_FONT, textAlign: 'center' },
-  titleQuiet: { color: '#E6EDF8' },
-  content: { alignItems: 'center', gap: 10 },
-  row: {
-    flexDirection: 'row',
+  scrim: {
+    flex: 1,
+    backgroundColor: 'rgba(5, 12, 52, 0.86)',
     alignItems: 'center',
-    gap: 8,
-    minHeight: 50,
-    paddingLeft: 8,
-    paddingRight: 16,
-    borderRadius: 16,
-    backgroundColor: '#0D182B',
-    borderWidth: 1.5,
-    borderColor: '#2B3E5E',
+    justifyContent: 'center',
+    padding: 22,
   },
-  rowArt: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  xp: { fontFamily: DISPLAY_FONT, fontSize: 20, color: '#7FD6FF' },
-  rowLabel: { flex: 1, color: ink.ink, fontSize: 16, fontFamily: DISPLAY_FONT },
+  panel: { width: '100%', maxWidth: 360, maxHeight: '88%', padding: 20, gap: 12 },
+  title: { fontSize: 28, lineHeight: 38, color: '#FFE27A', fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  titleQuiet: { color: '#FFFFFF' },
+  content: { alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 6 },
+  rowArt: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, color: ink.ink, fontSize: 19, fontFamily: DISPLAY_FONT },
   rowPlus: { color: '#FFD04F', fontSize: 22, fontFamily: DISPLAY_FONT, marginRight: -6 },
-  rowAmount: { color: '#FFD04F', fontSize: 26, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
-  caption: { textAlign: 'center', color: ink.ink, fontSize: 15, lineHeight: 23 },
-  note: { textAlign: 'center', color: ink.soft, fontSize: 14, lineHeight: 21 },
+  rowAmount: { color: '#FFE27A', fontSize: 30, fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'] },
+  caption: { textAlign: 'center', color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 25 },
+  note: { textAlign: 'center', color: ink.soft, fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 22 },
 });

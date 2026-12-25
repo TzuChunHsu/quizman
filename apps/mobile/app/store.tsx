@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet } from '../src/components/game';
-import { ClubPassCard, GemPackGrid, PackCard, StoreTitle } from '../src/components/store-cards';
+import { ClubPassCard, GemPackGrid, PackCard } from '../src/components/store-cards';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { Banner, TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { api, errorText } from '../src/lib/api';
@@ -105,9 +105,8 @@ export default function StoreScreen() {
   };
 
   return (
-    <Screen onClose={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}>
+    <Screen title="儲值與禮包" onClose={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}>
       <View style={{ gap: 16, paddingBottom: 24 }}>
-        <StoreTitle />
         <TransientNotice notice={msg} />
         {me?.isGuest ? (
           <Banner

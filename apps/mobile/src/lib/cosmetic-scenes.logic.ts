@@ -25,28 +25,6 @@ export function sceneUri(
   return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? null;
 }
 
-export interface SafeArea {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
-const clamp01 = (n: unknown, d: number) =>
-  typeof n === 'number' && Number.isFinite(n) ? Math.min(0.45, Math.max(0, n)) : d;
-
-/** Insets (as fractions of the picture) where text may sit; bad values fall back to the registry defaults. */
-export function safeAreaOf(type: 'profile_background' | 'battle_background', art?: CosmeticArt): SafeArea {
-  const d = COSMETIC_RENDER_DEFAULTS[type].safeArea as SafeArea;
-  const s = (renderOf(type, art).safeArea ?? {}) as Partial<SafeArea>;
-  return {
-    top: clamp01(s.top, d.top),
-    bottom: clamp01(s.bottom, d.bottom),
-    left: clamp01(s.left, d.left),
-    right: clamp01(s.right, d.right),
-  };
-}
-
 export interface SpriteSpec {
   sheet: string;
   still: string;
@@ -94,17 +72,6 @@ export function spriteOf(
   };
 }
 
-/** Where frame `n` sits in the sheet, as an offset in multiples of the frame size. */
-export function frameOffset(n: number, columns: number): { col: number; row: number } {
-  const i = Math.max(0, Math.floor(n));
-  return { col: i % columns, row: Math.floor(i / columns) };
-}
-
-/** Frame to show `elapsedMs` after the start; `frames` means finished. */
-export function frameAt(elapsedMs: number, spec: Pick<SpriteSpec, 'frames' | 'fps'>): number {
-  return Math.min(spec.frames, Math.max(0, Math.floor((elapsedMs * spec.fps) / 1000)));
-}
-
 /** Sticker pictures of the equipped pack by emote id: `{ clap: uri }`. Ids the pack does not list are left out. */
 export function packStickers(
   slot: EquippedSlot | undefined,
@@ -123,6 +90,31 @@ export function packStickers(
   return out;
 }
 
+/** The six places on the sticker tray, as the room sends them. */
+export const STICKER_SLOTS = ['surprised', 'sweat', 'clap', 'respect', 'cheer', 'gg'] as const;
+export type StickerSlot = (typeof STICKER_SLOTS)[number];
+
+/**
+ * A pack's six stickers on the six places of the tray. A sticker named like a place takes it; the others fill the free
+ * places in the pack's own order, so everybody who bought the pack can send all of it, whatever its stickers are
+ * called (they were called 「morning」 or 「boba」 and never showed up in a match).
+ */
+export function stickerTray(
+  slot: EquippedSlot | undefined,
+  cdn: string | undefined | null,
+): Partial<Record<StickerSlot, { uri: string; label: string }>> {
+  const pack = packStickers(slot, cdn);
+  const out: Partial<Record<StickerSlot, { uri: string; label: string }>> = {};
+  for (const place of STICKER_SLOTS) if (pack[place]) out[place] = pack[place];
+  const rest = Object.keys(pack).filter((id) => !(STICKER_SLOTS as readonly string[]).includes(id));
+  for (const place of STICKER_SLOTS) {
+    if (out[place]) continue;
+    const id = rest.shift();
+    if (id) out[place] = pack[id];
+  }
+  return out;
+}
+
 /** The detail picture for the shop preview of any drawable type (the largest detail variant sent). */
 export function previewUri(
   type: CosmeticType,
@@ -131,19 +123,3 @@ export function previewUri(
 ): string | null {
   return pickArt(type, 'detail', art, cdn)?.uri ?? pickArt(type, 'list', art, cdn)?.uri ?? null;
 }
-
-/** Where a type shows up, for the shop and wardrobe ("裝上後會出現在…"). */
-export const WHERE_SHOWN: Partial<Record<CosmeticType, string>> = {
-  avatar: '個人頁、對戰與排行榜',
-  frame: '頭像外圈',
-  nameplate: '個人頁、對戰與結算',
-  title: '名牌上的暱稱下方',
-  emote_pack: '對戰中的表情選單',
-  profile_background: '個人頁背景',
-  battle_background: '闖關與對戰畫面背景',
-  vs_banner: '對戰開場',
-  answer_effect: '答對時的特效（減少動態時顯示靜態圖）',
-  victory_animation: '獲勝時的動畫（減少動態時顯示靜態圖）',
-  tug_pet: '一對一對戰的拔河場上，對手也看得到',
-  bundle: '組合內每一件',
-};

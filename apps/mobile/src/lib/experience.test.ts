@@ -9,7 +9,6 @@ import {
   parseExperience,
   rankProgressText,
   rotationShelves,
-  shareText,
   shouldShowSupplyPopup,
   supplyPopupKey,
   tryOnOutfit,
@@ -164,21 +163,6 @@ describe('ranked progress (§15)', () => {
     expect(rankProgressText({ tier: 'LEGEND', nextTier: null, pointsToNext: null, progressPct: 100 })).toContain(
       '最高',
     );
-  });
-});
-
-describe('share text (§16)', () => {
-  it('uses only fields the server allows and the player picked', () => {
-    const text = shareText(on.shareCard, { nickname: '阿柯', level: 12, rank: '金', achievements: 5 }, [
-      'nickname',
-      'level',
-      'achievements',
-    ]);
-    expect(text).toContain('阿柯');
-    expect(text).toContain('等級 12');
-    expect(text).not.toContain('成就');
-    expect(text).not.toContain('排位');
-    expect(shareText(null, { nickname: 'x', level: 1 }, ['nickname'])).toBe('');
   });
 });
 

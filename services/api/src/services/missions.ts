@@ -7,12 +7,15 @@
  * - Progress comes only from server events: a settled game (stats.recordStats, inside the settlement transaction), a
  *   finished 逛三園 game, a verified rewarded ad. game.mission_events makes each event count once, so a retried
  *   settlement adds nothing.
- * - Rewards are claimed: each mission once, then the period's chest once all are done. Every ledger dedupes on a
- *   per-player source id (MISSION / MISSION_CHEST), so a retry or a second device pays nothing twice. A completed
- *   mission or chest can still be claimed during the next period, then it lapses.
+ * - Rewards are claimed: each mission once, then the period's chest once missions.chestNeeds of them are done. Every
+ *   ledger dedupes on a per-player source id (MISSION / MISSION_CHEST), so a retry or a second device pays nothing
+ *   twice. A completed mission or chest can still be claimed during the next period, then it lapses.
  * - Guests play missions (guest policy C) and receive 柯基幣, 靈感 and cosmetics; 汪鑽 are paid to linked accounts only.
  * - The weekly chest adds a designated cosmetic from a fixed rotation (missions.weeklyDesignatedItems, week number
  *   modulo the list), never a lottery; a player who owns that week's item gets missions.weeklyDuplicateCoins.
+ * - The daily chest has luck (missions.dailyChestLuck): its 柯基幣 may be paid twice or five times over. It is free, cannot
+ *   be bought or repeated, and the page shows the chances. The draw is a hash of the player and the day, so a retry
+ *   pays the same.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import {
@@ -22,7 +25,9 @@ import {
   dealMissions,
   isoWeekKey,
   missionCounts,
+  luckyTimes,
   missionDoable,
+  missionNeedsFriend,
   nextLocalMidnight,
   nextLocalMonday,
   previousDayKey,
@@ -30,6 +35,7 @@ import {
   sha256,
   weeklyPeriodKey,
   type BoardMission,
+  type ChestLuck,
   type GameConfig,
   type MissionDef,
   type MissionEvent,
@@ -48,6 +54,10 @@ export const MISSION_CHEST_SOURCE = 'MISSION_CHEST';
 
 interface Chest {
   reward: RewardSpec;
+  /** finished missions that open it; a board dealt before this was stored needs all of them */
+  needs?: number;
+  /** daily only: the chances of a multiple, as they were when the board was dealt */
+  luck?: ChestLuck[];
   /** weekly only: the designated cosmetic of the week */
   designatedItem?: string;
 }
@@ -88,9 +98,9 @@ function weekStart(day: string): string {
 }
 
 /** Missions are open: the flag, migration 0060 and a release with a pool. */
-export async function missionsOpen(sql: AnySql, cfg: GameConfig): Promise<string | null> {
+export async function missionsOpen(sql: AnySql, cfg: GameConfig, release?: string): Promise<string | null> {
   if (!cfg.flags.missions) return null;
-  const releaseId = await activeReleaseId(sql);
+  const releaseId = release ?? (await activeReleaseId(sql));
   if (!releaseId || !(await missionPool(sql, releaseId)).length) return null;
   return releaseId;
 }
@@ -116,18 +126,42 @@ async function ensureBoards(
 ) {
   const p = periods(cfg, now);
   const pool = await missionPool(tx, releaseId);
+  // the boards are dealt once a day and once a week; every other look finds both and writes nothing
+  const have = await tx<{ period_key: string; missions: BoardMission[]; done: string[] }[]>`
+    SELECT b.period_key, b.missions, coalesce((SELECT array_agg(g.mission_id) FROM game.mission_progress g
+        WHERE g.user_id = b.user_id AND g.period_key = b.period_key AND g.completed_at IS NOT NULL), '{}') AS done
+    FROM game.mission_boards b WHERE b.user_id = ${user.userId} AND b.period_key IN (${p.daily}, ${p.weekly})`;
+  let friends: boolean | undefined;
   for (const [period, key, count] of [
     ['DAILY', p.daily, cfg.missions.dailyCount],
     ['WEEKLY', p.weekly, cfg.missions.weeklyCount],
   ] as const) {
-    const candidates = pool.filter((m) => m.period === period && (m.guests || !user.isGuest) && missionDoable(m, cfg));
+    const board = have.find((b) => b.period_key === key);
+    if (board && !stuck(board, cfg).length) continue;
+    // somebody without friends in the game could never finish a mission that needs one
+    friends ??= await hasFriend(tx, user.userId);
+    const candidates = pool.filter(
+      (m) =>
+        m.period === period &&
+        (m.guests || !user.isGuest) &&
+        missionDoable(m, cfg) &&
+        (friends || !missionNeedsFriend(m)),
+    );
     if (!candidates.length) continue;
+    if (board) {
+      await replaceImpossible(tx, cfg, user.userId, key, candidates);
+      continue;
+    }
     const dealt = dealMissions(candidates, count, seededRandom(await seedOf(user.userId, key, cfg.missions.seed)));
     const missions = dealt.map(onBoard);
     const chest: Chest =
       period === 'DAILY'
-        ? { reward: cfg.missions.dailyChest }
-        : { reward: cfg.missions.weeklyChest, designatedItem: designatedItem(cfg, p.week) };
+        ? { reward: cfg.missions.dailyChest, luck: cfg.missions.dailyChestLuck, needs: cfg.missions.chestNeeds }
+        : {
+            reward: cfg.missions.weeklyChest,
+            designatedItem: designatedItem(cfg, p.week),
+            needs: cfg.missions.chestNeeds,
+          };
     const made = await tx`
       INSERT INTO game.mission_boards (user_id, period_key, release_id, missions, chest)
       VALUES (${user.userId}, ${key}, ${releaseId}, ${tx.json(missions as never)}, ${tx.json(chest as never)})
@@ -137,9 +171,14 @@ async function ensureBoards(
         INSERT INTO game.mission_progress (user_id, period_key, mission_id)
         SELECT ${user.userId}::uuid, ${key}, unnest(${missions.map((m) => m.missionId)}::text[])
         ON CONFLICT DO NOTHING`;
-    else await replaceImpossible(tx, cfg, user.userId, key, candidates);
   }
   return p;
+}
+
+async function hasFriend(tx: AnySql, userId: string): Promise<boolean> {
+  const [row] = await tx<{ yes: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM game.friendships WHERE user_lo = ${userId} OR user_hi = ${userId}) AS yes`;
+  return !!row?.yes;
 }
 
 const onBoard = (m: MissionDef): BoardMission => ({
@@ -152,6 +191,10 @@ const onBoard = (m: MissionDef): BoardMission => ({
   reward: m.reward,
 });
 
+/** Missions of a board nobody can finish any more, and that were not finished before. */
+const stuck = (b: { missions: BoardMission[]; done: string[] }, cfg: GameConfig) =>
+  b.missions.filter((m) => !missionDoable(m, cfg) && !b.done.includes(m.missionId));
+
 /**
  * A board dealt before something was switched off (ads, 逛三園, ranked) can hold a mission nobody can finish, and its
  * chest would never open. Such a mission, if it was not completed, gives way to one that can be played.
@@ -163,16 +206,12 @@ async function replaceImpossible(
   periodKey: string,
   candidates: readonly MissionDef[],
 ) {
-  const read = (lock: boolean) => tx<{ missions: BoardMission[]; done: string[] }[]>`
+  const [board] = await tx<{ missions: BoardMission[]; done: string[] }[]>`
     SELECT b.missions, coalesce((SELECT array_agg(p.mission_id) FROM game.mission_progress p
         WHERE p.user_id = b.user_id AND p.period_key = b.period_key AND p.completed_at IS NOT NULL), '{}') AS done
     FROM game.mission_boards b WHERE b.user_id = ${userId} AND b.period_key = ${periodKey}
-    ${lock ? tx`FOR UPDATE OF b` : tx``}`;
-  const stuck = (b: { missions: BoardMission[]; done: string[] } | undefined) =>
-    (b?.missions ?? []).filter((m) => !missionDoable(m, cfg) && !b!.done.includes(m.missionId));
-  if (!stuck((await read(false))[0]).length) return;
-  const [board] = await read(true);
-  const gone = stuck(board);
+    FOR UPDATE OF b`;
+  const gone = board ? stuck(board, cfg) : [];
   if (!board || !gone.length) return;
   const kept = board.missions.filter((m) => !gone.includes(m));
   const free = candidates.filter((c) => !kept.some((m) => m.metric === c.metric && m.scope === c.scope));
@@ -249,6 +288,9 @@ export async function recordMissionEvent(
   return progressMissions(tx, cfg, userId, eventKey, event, now);
 }
 
+const needsOf = (b: Pick<BoardRow, 'chest' | 'missions'>) =>
+  Math.min(b.chest.needs ?? b.missions.length, b.missions.length);
+
 function boardDto(b: BoardRow | undefined, rows: ProgressRow[], endsAt: string, guest: boolean) {
   if (!b) return null;
   const missions = b.missions.map((m) => {
@@ -268,7 +310,8 @@ function boardDto(b: BoardRow | undefined, rows: ProgressRow[], endsAt: string, 
       reward: m.reward,
     };
   });
-  const allDone = missions.length > 0 && missions.every((m) => m.completed);
+  const needs = needsOf(b);
+  const open = missions.length > 0 && missions.filter((m) => m.completed).length >= needs;
   return {
     periodKey: b.period_key,
     endsAt,
@@ -276,9 +319,11 @@ function boardDto(b: BoardRow | undefined, rows: ProgressRow[], endsAt: string, 
     chest: {
       reward: b.chest.reward,
       designatedItem: b.chest.designatedItem ?? null,
-      unlocked: allDone,
+      luck: b.chest.luck ?? [],
+      needs,
+      unlocked: open,
       claimed: !!b.chest_claimed_at,
-      claimable: allDone && !b.chest_claimed_at,
+      claimable: open && !b.chest_claimed_at,
     },
     /** 汪鑽 on this board are paid to linked accounts only */
     gemsLinkedOnly: guest,
@@ -294,8 +339,10 @@ export async function missionsView(
   cfg: GameConfig,
   p: Pick<ProfileRow, 'user_id' | 'is_guest'>,
   now: number,
+  /** the active release, when the caller has just read it */
+  release?: string,
 ) {
-  const releaseId = await missionsOpen(tx, cfg);
+  const releaseId = await missionsOpen(tx, cfg, release);
   if (!releaseId) return { enabled: false as const };
   const per = await ensureBoards(tx, cfg, releaseId, { userId: p.user_id, isGuest: p.is_guest }, now);
   await touchActiveDay(tx, p.user_id, dayKey(now, cfg.global.rewardTimezone));
@@ -385,6 +432,8 @@ export interface ChestClaim extends RewardPaid {
   alreadyClaimed: boolean;
   designatedItem: string | null;
   duplicateCoins: number;
+  /** how many times over the 柯基幣 were paid (1 = as shown) */
+  times: number;
 }
 
 export async function claimChest(
@@ -401,21 +450,27 @@ export async function claimChest(
     WHERE user_id = ${p.user_id} AND period_key = ${periodKey} FOR UPDATE`;
   if (!board) throw new ApiError('NOT_FOUND', 'no board for this period');
   const designated = board.chest.designatedItem ?? null;
+  const times = luckyTimes(board.chest.luck, await seedOf(p.user_id, `${periodKey}:luck`, cfg.missions.seed));
+  const won: RewardSpec = { ...board.chest.reward };
+  if (won.coins) won.coins *= times;
   if (board.chest_claimed_at)
     return {
       periodKey,
       alreadyClaimed: true,
       designatedItem: designated,
       duplicateCoins: 0,
-      ...echo(board.chest.reward, p.is_guest),
+      times,
+      ...echo(won, p.is_guest),
     };
-  const [open] = await tx<{ n: number }[]>`
+  const [done] = await tx<{ n: number }[]>`
     SELECT count(*)::int AS n FROM game.mission_progress
-    WHERE user_id = ${p.user_id} AND period_key = ${periodKey} AND completed_at IS NULL`;
-  if ((open?.n ?? 1) > 0) throw new ApiError('INVALID_STATE', 'finish every mission of this period first');
+    WHERE user_id = ${p.user_id} AND period_key = ${periodKey} AND completed_at IS NOT NULL
+      AND mission_id = ANY(${board.missions.map((m) => m.missionId)}::text[])`;
+  if (!done || done.n < needsOf(board))
+    throw new ApiError('INVALID_STATE', 'finish more missions of this period first');
   await tx`UPDATE game.mission_boards SET chest_claimed_at = ${new Date(now)}
            WHERE user_id = ${p.user_id} AND period_key = ${periodKey}`;
-  let reward: RewardSpec = { ...board.chest.reward };
+  let reward = won;
   let duplicateCoins = 0;
   if (designated) {
     const [owned] = await tx`SELECT 1 FROM economy.inventory WHERE user_id = ${p.user_id} AND item_id = ${designated}`;
@@ -433,7 +488,7 @@ export async function claimChest(
     now,
   );
   if (periodKey.startsWith('D:')) await bumpCounter(tx, p.user_id, 'dailyChests');
-  return { periodKey, alreadyClaimed: false, designatedItem: designated, duplicateCoins, ...paid };
+  return { periodKey, alreadyClaimed: false, designatedItem: designated, duplicateCoins, times, ...paid };
 }
 
 /** The reward as defined, for a replayed claim (the ledgers already hold what was paid). */

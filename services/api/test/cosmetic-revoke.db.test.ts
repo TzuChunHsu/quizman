@@ -279,7 +279,7 @@ describe('storage safety', () => {
   it('without both buckets nothing is deleted', async () => {
     await h.api`INSERT INTO content.cosmetic_revocations (asset_version_id, action, reason, actor)
       VALUES (${b.assetVersionId}, 'REVOKE', 'no buckets (test)', 'test')`;
-    forgetRevoked(h.api);
+    forgetRevoked();
     const r = await syncRevokedStorage(
       h.api,
       { cosmetic: null, media: null },

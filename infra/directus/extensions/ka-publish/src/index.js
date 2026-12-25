@@ -744,26 +744,6 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await (await svc('ka_question_imports')).updateOne(row.id, { report }, { emitEvents: false });
   }
 
-  // Art that ships with the code (packs/*.zip.b64), so nobody uploads it: each pack becomes drafts once, on the first
-  // start after the deploy, and goes live like any other pack. The staff id is the Owner's: the API stores no picture
-  // without one.
-  async function importShippedPacks() {
-    const dir = new URL('../packs/', import.meta.url);
-    const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith('.zip.b64')).sort();
-    if (!names.length) return;
-    const last = await database('ka_cosmetic_assets')
-      .whereNotNull('job_requested_by')
-      .orderBy('heartbeat_at', 'desc')
-      .first('job_requested_by');
-    const staff = last && (await database('directus_users').where({ ka_staff_id: last.job_requested_by }).first('id'));
-    if (!staff) return;
-    for (const n of names) {
-      const zip = readZip(Buffer.from(await readFile(new URL(n, dir), 'utf8'), 'base64'));
-      const r = await importArt(zip, { user: staff.id, role: null, admin: true });
-      if (r.created) logger.info(`ka-publish ${n}: ${r.created} pictures added`);
-    }
-  }
-
   /** 全部上架 (launch.js): runs as the system after importBankFile checked that the Owner asked for it. */
   async function launchCatalog() {
     const schema = await getSchema();
@@ -1061,7 +1041,6 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     await questionEditor
       .backfill()
       .catch((e) => logger.warn(`ka-publish question previews not filled: ${e?.message ?? e}`));
-    await importShippedPacks().catch((e) => logger.warn(`ka-publish shipped art not added: ${e?.message ?? e}`));
   }
 
   async function setupNavigation() {

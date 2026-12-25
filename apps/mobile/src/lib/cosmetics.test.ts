@@ -5,7 +5,6 @@ import {
   artUrl,
   devArtBase,
   equippedPrefetchUrls,
-  FRAME_OPENING,
   frameOpening,
   isArtType,
   listPrefetchUrls,
@@ -60,21 +59,6 @@ describe('cosmetic art resolution (ASSET-12)', () => {
     expect(pickArt('avatar', 'detail', a, cdn)).toBeNull();
     expect(pickArt('avatar', 'list', a, 'https://elsewhere.example')).toBeNull();
     expect(pickArt('avatar', 'list', undefined, cdn)).toBeNull();
-  });
-
-  it('takes render parameters from the art, with the registry values as defaults', () => {
-    expect(FRAME_OPENING).toBe(0.78125);
-    expect(frameOpening(art({}, { holeRadiusRatio: 0.4 }))).toBeCloseTo(0.8);
-    expect(frameOpening(art({}, { holeRadiusRatio: 'x' }))).toBe(0.78125);
-    const slices = { slice_left: sha('1'), slice_mid: sha('2'), slice_right: sha('3') };
-    const s = nameplateSlices(art(slices), cdn, 24)!;
-    expect(s.leftWidth).toBe(28);
-    expect(s.rightWidth).toBe(16);
-    expect(s.colour).toBe('#F8FAFC');
-    const custom = nameplateSlices(art(slices, { nineSlice: { left: 120, nameColour: '#112233' } }), cdn, 240)!;
-    expect(custom.leftWidth).toBe(120);
-    expect(custom.colour).toBe('#112233');
-    expect(nameplateSlices(art({ slice_left: sha('1') }), cdn, 24)).toBeNull();
   });
 
   it('draws only the types the app supports', () => {
@@ -175,5 +159,21 @@ describe('opponent outfits from room looks', () => {
     expect(out.get('b')).toEqual({ avatar: { itemId: 'av-2', assetId: 'av-2', name: '小狗' }, cdn });
     expect(out.get('c')?.emote_pack?.itemId).toBe('ep-1');
     expect(outfitsFromLooks(players, undefined, 'me').size).toBe(0);
+  });
+});
+
+describe('render parameters', () => {
+  it('come from the art, with the registry values as defaults', () => {
+    expect(frameOpening(art({}, { holeRadiusRatio: 0.4 }))).toBeCloseTo(0.8);
+    expect(frameOpening(art({}, { holeRadiusRatio: 'x' }))).toBe(0.78125);
+    const slices = { slice_left: sha('1'), slice_mid: sha('2'), slice_right: sha('3') };
+    const s = nameplateSlices(art(slices), cdn, 24)!;
+    expect(s.leftWidth).toBe(28);
+    expect(s.rightWidth).toBe(16);
+    expect(s.colour).toBe('#F8FAFC');
+    const custom = nameplateSlices(art(slices, { nineSlice: { left: 120, nameColour: '#112233' } }), cdn, 240)!;
+    expect(custom.leftWidth).toBe(120);
+    expect(custom.colour).toBe('#112233');
+    expect(nameplateSlices(art({ slice_left: sha('1') }), cdn, 24)).toBeNull();
   });
 });

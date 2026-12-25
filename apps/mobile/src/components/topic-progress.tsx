@@ -1,7 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, StyleSheet, Text, View } from 'react-native';
-import { stageChrome as ink } from '../lib/stage-chrome';
+import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import { MotionSprite } from './MotionSprite';
 import { useGameplayReduceMotion } from './play-feedback';
 
@@ -54,37 +53,7 @@ export const TopicProgressRunner = memo(function TopicProgressRunner({ ratio }: 
   );
 });
 
-export function TopicScoreToast({ gain }: { gain: number }) {
-  const [visible, setVisible] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(false), 1050);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!visible || gain <= 0) return null;
-  const bonus = Math.max(0, gain - 100);
-  return (
-    <View pointerEvents="none" style={styles.toast}>
-      <Text accessibilityLiveRegion="polite" style={styles.toastText}>
-        ＋{gain} 分{bonus ? ` · 快答 ＋${bonus}` : ''}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   track: { height: RUNNER_SIZE, marginHorizontal: RUNNER_SIZE / 2 },
   runner: { position: 'absolute', left: -RUNNER_SIZE / 2, bottom: -RUNNER_FOOT_OVERHANG },
-  toast: {
-    position: 'absolute',
-    top: 4,
-    right: 6,
-    zIndex: 10,
-    borderRadius: 7,
-    paddingVertical: 5,
-    paddingHorizontal: 9,
-    backgroundColor: '#353041',
-    borderColor: ink.gold,
-    borderWidth: 1,
-  },
-  toastText: { color: ink.ink, fontWeight: '900', fontVariant: ['tabular-nums'] },
 });

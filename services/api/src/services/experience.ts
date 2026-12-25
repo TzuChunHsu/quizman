@@ -13,6 +13,8 @@
  */
 import type { AnySql, Sql, TxSql } from '@ka/db';
 import { ApiError, dayKey, isoWeekKey, nextLocalMidnight, nextLocalMonday, type GameConfig } from '@ka/shared';
+import { inSeason, ownedItems, releaseItems, visibleTo, type ReleaseItem } from './release-items';
+import { SharedCache } from './shared-cache';
 import { equip, listRotationCards } from './shop';
 
 /** Presentation settings for the app; read once per launch with the live-ops status. */
@@ -45,35 +47,19 @@ export function experienceSettings(cfg: GameConfig, now: number) {
 
 const presetLimit = (cfg: GameConfig) => (cfg.flags.appearancePresets ? cfg.experience.wardrobe.presetLimit : 0);
 
-interface WardrobeRow {
-  item_id: string;
-  item_type: string;
-  name: string;
-  rarity: string;
-  asset_id: string;
-  currency: 'coins' | 'gems' | null;
-  price: number | null;
-  is_default: boolean;
-  owned: boolean;
-  bundle_items: string[];
-  sort: number;
-}
+type WardrobeRow = ReleaseItem & { owned: boolean };
 
 /** Everything the wardrobe screen shows, in one read. */
 export async function wardrobeView(sql: Sql, cfg: GameConfig, releaseId: string, userId: string, now: number) {
   if (!cfg.flags.wardrobe) throw new ApiError('MODE_DISABLED', 'the wardrobe is off');
   const slots = cfg.experience.wardrobe.slots;
-  const at = new Date(now);
-  const rows = await sql<WardrobeRow[]>`
-    SELECT i.item_id, i.item_type, i.name, i.rarity, i.asset_id, i.currency, i.price, i.is_default, i.bundle_items, i.sort,
-           (i.is_default OR inv.item_id IS NOT NULL) AS owned
-    FROM content.release_shop_items i
-    LEFT JOIN economy.inventory inv ON inv.user_id = ${userId}::uuid AND inv.item_id = i.item_id
-    WHERE i.release_id = ${releaseId}
-      AND (i.item_type = ANY(${slots}::text[]) OR i.item_type = 'bundle')
-      AND (i.is_default OR inv.item_id IS NOT NULL
-        OR ((i.available_from IS NULL OR i.available_from <= ${at}) AND (i.available_to IS NULL OR i.available_to > ${at})))
-    ORDER BY i.sort, i.item_id`;
+  const mine = await ownedItems(sql, userId);
+  const rows: WardrobeRow[] = (await releaseItems(sql, releaseId, now))
+    .filter(
+      (i) =>
+        ((slots as readonly string[]).includes(i.item_type) || i.item_type === 'bundle') && visibleTo(i, mine, now),
+    )
+    .map((i) => ({ ...i, owned: i.is_default || mine.has(i.item_id) }));
   const equipped = await sql<{ slot: string; item_id: string }[]>`
     SELECT slot, item_id FROM economy.equipment WHERE user_id = ${userId} AND slot = ANY(${slots}::text[])`;
   const items = rows.filter((r) => r.item_type !== 'bundle');
@@ -88,9 +74,10 @@ export async function wardrobeView(sql: Sql, cfg: GameConfig, releaseId: string,
       assetId: r.asset_id,
       owned: r.owned,
       isDefault: r.is_default,
-      // unowned items link to the shop; the wardrobe never sells
-      price: r.owned ? null : r.price,
-      currency: r.owned ? null : r.currency,
+      // unowned items link to the shop; the wardrobe never sells, and a title is never for sale at all
+      price: r.owned || r.item_type === 'title' ? null : r.price,
+      currency: r.owned || r.item_type === 'title' ? null : r.currency,
+      acquisition: r.owned ? null : (r.acquisition?.filter((a) => a !== 'SHOP' || r.item_type !== 'title') ?? null),
     })),
     equipped: Object.fromEntries(equipped.map((e) => [e.slot, e.item_id])),
     collection: collectionProgress(items, rows, owned, slots),
@@ -268,13 +255,36 @@ export function rotateWeighted(
     .map((x) => x.id);
 }
 
-interface RotationRow {
-  item_id: string;
-  item_type: string;
-  price: number;
-  currency: 'coins' | 'gems';
-  shop_section: string | null;
-  rotation_weight: number | null;
+/**
+ * A shelf of n items with something for every slot: the weighted order decides, but no type takes more than a quarter
+ * of the shelf while another type still has items. (Most of the catalog is avatars, frames and name plates; without
+ * this a day could be avatars only.)
+ */
+export function shelf(
+  entries: readonly { id: string; weight: number; type: string }[],
+  period: string,
+  seed: number,
+  n: number,
+): string[] {
+  const typeOf = new Map(entries.map((e) => [e.id, e.type]));
+  const order = rotateWeighted(entries, period, seed, entries.length);
+  const most = Math.max(1, Math.ceil(n / 4));
+  const used = new Map<string, number>();
+  const picked: string[] = [];
+  for (const id of order) {
+    if (picked.length >= n) break;
+    const type = typeOf.get(id)!;
+    const count = used.get(type) ?? 0;
+    if (count >= most) continue;
+    used.set(type, count + 1);
+    picked.push(id);
+  }
+  // too few types: the rest of the shelf follows the plain order
+  for (const id of order) {
+    if (picked.length >= n) break;
+    if (!picked.includes(id)) picked.push(id);
+  }
+  return picked;
 }
 
 /**
@@ -282,28 +292,38 @@ interface RotationRow {
  * during the day, whatever anyone buys. When the release assigns shop sections (migration 0060), only ROTATION items
  * enter the shelves, by their weights; before that every sellable item of an eligible type does, evenly.
  */
-async function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, now: number) {
+type RotationPicks = Awaited<ReturnType<typeof drawRotation>>;
+const picksCache = new SharedCache<RotationPicks>(60_000);
+
+/** Everybody gets the same shelves, so they are drawn once a minute and not once a visit. */
+function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, now: number): Promise<RotationPicks> {
+  const key = `${releaseId}|${dayKey(now, cfg.global.rewardTimezone)}|${JSON.stringify(cfg.shop.rotation)}`;
+  return picksCache.get(key, now, () => drawRotation(sql, cfg, releaseId, now));
+}
+
+async function drawRotation(sql: AnySql, cfg: GameConfig, releaseId: string, now: number) {
   const r = cfg.shop.rotation;
-  const at = new Date(now);
-  const rows = await sql<RotationRow[]>`
-    SELECT i.item_id, i.item_type, i.price, i.currency,
-      to_jsonb(i) ->> 'shop_section' AS shop_section, (to_jsonb(i) ->> 'rotation_weight')::int AS rotation_weight
-    FROM content.release_shop_items i
-    WHERE i.release_id = ${releaseId} AND NOT i.is_default AND i.price IS NOT NULL
-      AND i.item_type = ANY(${r.eligibleTypes}::text[])
-      AND (i.available_from IS NULL OR i.available_from <= ${at})
-      AND (i.available_to IS NULL OR i.available_to > ${at})
-    ORDER BY i.item_id`;
+  const rows = (await releaseItems(sql, releaseId, now))
+    .filter(
+      (i): i is ReleaseItem & { price: number; currency: 'coins' | 'gems' } =>
+        !i.is_default &&
+        i.price !== null &&
+        i.item_type !== 'title' &&
+        (r.eligibleTypes as readonly string[]).includes(i.item_type) &&
+        inSeason(i, now),
+    )
+    .sort((a, b) => a.by_id - b.by_id);
   const sectioned = rows.some((x) => x.shop_section !== null);
   const pool = (sectioned ? rows.filter((x) => x.shop_section === 'ROTATION') : rows).map((x) => ({
     id: x.item_id,
+    type: x.item_type,
     weight: x.rotation_weight ?? 10,
   }));
   const day = dayKey(now, cfg.global.rewardTimezone);
   const week = isoWeekKey(day);
-  const featured = r.sections.featured ? rotateWeighted(pool, `F:${week}`, r.seed, r.featuredSlots) : [];
+  const featured = r.sections.featured ? shelf(pool, `F:${week}`, r.seed, r.featuredSlots) : [];
   const weekly = r.sections.weekly
-    ? rotateWeighted(
+    ? shelf(
         pool.filter((e) => !featured.includes(e.id)),
         `W:${week}`,
         r.seed,
@@ -311,7 +331,7 @@ async function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, no
       )
     : [];
   const daily = r.sections.daily
-    ? rotateWeighted(
+    ? shelf(
         pool.filter((e) => !featured.includes(e.id) && !weekly.includes(e.id)),
         `D:${day}`,
         r.seed,

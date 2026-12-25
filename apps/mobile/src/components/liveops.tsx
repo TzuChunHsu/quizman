@@ -2,8 +2,8 @@ import { showPrize } from './RewardChest';
 import { CLUB_BADGE } from '../lib/badge-art';
 import { rewardUnit } from '../lib/rewarded';
 /**
- * 2026Q4 live-ops pieces shared by the lobby, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad
- * button, the 每週補給 card, the daily-plays card and the club status line. Quiet by design: no red dots, no popups.
+ * Live-ops pieces shared by the home page, 造型館, the result screen and the low-靈感 sheet: the rewarded-ad button,
+ * the 每週補給 card, today's chest and the club pass.
  */
 import { useSession } from '../state/session';
 import { useRouter, usePathname } from 'expo-router';
@@ -12,9 +12,9 @@ import { loginSupply } from '../lib/lobby.logic';
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, StyleSheet, Text, View } from 'react-native';
-import { Body, Button, Card } from './ui';
-import { Icon, ResourceIcon } from './icons';
-import { stageChrome as ink } from '../lib/stage-chrome';
+import { Body, Button } from './ui';
+import { CutPanel, LEAN, LeanBar } from './block';
+import { Icon } from './icons';
 import { Dialog, Sheet } from './game';
 import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
@@ -39,7 +39,7 @@ import {
 import { useDisplay } from '../state/display';
 import { shouldShowSupplyPopup, supplyPopupKey } from '../lib/experience';
 import { useExperience } from '../lib/experience-query';
-import { font, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../theme';
 
 function useNames() {
   const n = useDisplay((x) => x.display.resources.displayNames);
@@ -53,10 +53,8 @@ export function AdRewardButton({
   context,
   onDone,
   onMessage,
-  dark = false,
 }: {
   liveops: LiveOps | undefined;
-  dark?: boolean;
   which: Exclude<AdPlacement, 'reviveClassic'>;
   context?: Record<string, string | number>;
   onDone?: () => void;
@@ -98,6 +96,7 @@ export function AdRewardButton({
       void pending.refetch();
     }
   };
+  if (!pending.data && b.kind === 'none') return null;
   return (
     <View style={{ gap: 4 }}>
       <Button
@@ -107,9 +106,7 @@ export function AdRewardButton({
         busy={busy}
         onPress={() => void go()}
       />
-      <Text style={[s.caption, dark && s.stageCaption]}>
-        {pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}
-      </Text>
+      <Text style={s.caption}>{pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}</Text>
     </View>
   );
 }
@@ -122,7 +119,6 @@ export function SupplyCard({
   liveops: LiveOps | undefined;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
-  const s = useStyles();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
   const names = useNames();
@@ -139,7 +135,6 @@ export function SupplyCard({
     <View style={{ width: '100%' }}>
       <Button
         label="領取今日補給"
-        kind="secondary"
         busy={busy}
         onPress={() => {
           if (busy) return;
@@ -238,19 +233,26 @@ export function SupplyPopup({
       {!!failure && <Body>{failure}</Body>}
       <View style={s.week} accessible accessibilityLabel={`本週已領 ${w.claimedDays} 天，共 7 天`}>
         {w.days.map((_, i) => (
-          <View
-            key={i}
-            style={[
-              s.cell,
-              i === 6 && s.cellSeven,
-              i === w.claimedDays && !w.claimedToday && s.cellToday,
-              i < w.claimedDays && s.cellDone,
-            ]}
-          >
+          <View key={i} style={s.cell}>
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                LEAN,
+                s.cellFace,
+                i === 6 && s.cellSeven,
+                i === w.claimedDays && !w.claimedToday && s.cellToday,
+                i < w.claimedDays && s.cellDone,
+              ]}
+            />
             {i < w.claimedDays ? (
-              <Icon name="check" size={12} color={palette.white} strokeWidth={3.5} />
+              <Icon name="check" size={17} color={palette.white} />
             ) : (
-              <Text style={s.cellText}>{i + 1}</Text>
+              <Text
+                allowFontScaling={false}
+                style={[s.cellText, i === w.claimedDays && !w.claimedToday && { color: '#4A2300' }]}
+              >
+                {i + 1}
+              </Text>
             )}
           </View>
         ))}
@@ -283,33 +285,15 @@ export function SupplyPopup({
   );
 }
 
-const liveOpArt = {
-  daily: require('../../assets/round2/studio-daily-run.webp'),
-  club: require('../../assets/round2/studio-club-pass.webp'),
+const CLUB_ART = require('../../assets/round2/studio-club-pass.webp') as number;
+const DAILY_CHEST = {
+  closed: require('../../assets/ui/quest/chest-daily-locked.webp') as number,
+  ready: require('../../assets/ui/quest/chest-daily-ready.webp') as number,
+  opened: require('../../assets/ui/quest/chest-daily-opened.webp') as number,
 };
 
-function LiveOpArt({ mode }: { mode: keyof typeof liveOpArt }) {
-  return (
-    <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
-      <Image
-        source={liveOpArt[mode]}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        contentPosition="right"
-        accessible={false}
-      />
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: mode === 'daily' ? 'rgba(12, 20, 34, 0.62)' : 'rgba(28, 20, 42, 0.68)' },
-        ]}
-      />
-    </View>
-  );
-}
-
-/** 今日進度: 1 / 3 / 5 plays. */
-export function DailyPlaysCard({
+/** 今日寶箱: how many more games open today's next chest. It stands on the stage, with no box around it. */
+export function DailyChest({
   liveops,
   onMessage,
 }: {
@@ -320,70 +304,51 @@ export function DailyPlaysCard({
   const names = useNames();
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
-  const [claimVersion, markClaim] = useState(0);
   const d = liveops?.dailyPlays;
   if (!d) return null;
   const next = nextPlaysTier(d);
   const max = d.tiers[d.tiers.length - 1]?.plays ?? 1;
+  const ready = !!next?.reached;
   const reward = next ? supplyDayText({ coins: next.coins, credits: next.credits }, names) : '';
+  const open = () => {
+    if (!next) return;
+    setBusy(true);
+    claimDailyPlays(next.plays)
+      .then((paid) => {
+        cue(next.coins ? 'coin_claim' : 'spark_gain');
+        showPrize(supplyDayText(paid, names), paid);
+      })
+      .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+      .finally(() => {
+        setBusy(false);
+        void refresh();
+      });
+  };
   return (
-    <Card style={[s.bento, s.dailyStage]}>
-      <LiveOpArt mode="daily" />
-      <View style={s.stageLabel}>
-        <Icon name="flag" size={19} color={ink.ice} />
-        <Text style={s.stageKicker}>今日進度</Text>
+    <View style={s.chestRow}>
+      <Image
+        source={ready ? DAILY_CHEST.ready : next ? DAILY_CHEST.closed : DAILY_CHEST.opened}
+        style={s.chest}
+        contentFit="contain"
+        accessible={false}
+      />
+      <View style={{ flex: 1, gap: 5 }}>
+        <Text style={s.chestText} numberOfLines={2}>
+          {ready ? `寶箱裡有 ${reward}` : next ? `今天再玩 ${next.plays - d.plays} 局開寶箱` : '今天的寶箱都開完了'}
+        </Text>
+        <LeanBar fraction={d.plays / max} steps={max} label={`今天玩了 ${Math.min(d.plays, max)} 局，共 ${max} 局`} />
       </View>
-      <Text style={s.big}>
-        {Math.min(d.plays, max)}
-        <Text style={s.of}> / {max} 局</Text>
-      </Text>
-      <View style={s.track} accessibilityElementsHidden>
-        <View style={[s.fill, { width: `${Math.min(100, (d.plays / max) * 100)}%` }]} />
-      </View>
-      <Pop event={claimVersion || undefined}>
-        {next && next.reached ? (
-          <Button
-            label={`領 ${reward}`}
-            kind="secondary"
-            compact
-            busy={busy}
-            onPress={() => {
-              setBusy(true);
-              claimDailyPlays(next.plays)
-                .then((paid) => {
-                  markClaim((n) => n + 1);
-                  cue(next.coins ? 'coin_claim' : 'spark_gain');
-                  showPrize(supplyDayText(paid, names), paid);
-                })
-                .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
-                .finally(() => {
-                  setBusy(false);
-                  void refresh();
-                });
-            }}
-          />
-        ) : next ? (
-          <Body style={s.stageCopy} small>
-            再玩 {next.plays - d.plays} 局拿 {reward}
-          </Body>
-        ) : (
-          <Body style={s.stageCopy} small>
-            今天的進度獎勵都領完了。
-          </Body>
-        )}
-      </Pop>
-    </Card>
+      {ready ? <Button label="打開" compact busy={busy} onPress={open} style={{ alignSelf: 'center' }} /> : null}
+    </View>
   );
 }
 
-/** 俱樂部月卡 status with today's gems. Renders nothing when the pass feature is off. */
+/** 俱樂部月卡 with today's gems, for a player who has it. */
 export function ClubCard({
   liveops,
-  onOpenStore,
   onMessage,
 }: {
   liveops: LiveOps | undefined;
-  onOpenStore: () => void;
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
   const s = useStyles();
@@ -392,39 +357,28 @@ export function ClubCard({
   const [busy, setBusy] = useState(false);
   const [claimVersion, markClaim] = useState(0);
   const c = liveops?.clubPass;
-  if (!c) return null;
-  if (!c.active)
-    return (
-      <Card style={[s.bento, s.clubStage]} onPress={onOpenStore} label="看看俱樂部月卡">
-        <LiveOpArt mode="club" />
-        <View style={s.stageLabel}>
-          <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
-          <Text style={s.stageKicker}>俱樂部月卡</Text>
-        </View>
-        <Text style={s.clubText}>
-          {`每天領${names.gems}`}
-          {'\n'}
-          {names.credits}上限變多
-        </Text>
-      </Card>
-    );
+  if (!liveops || !c?.active) return null;
   return (
-    <Card style={[s.bento, s.clubStage]}>
-      <LiveOpArt mode="club" />
-      <View style={s.stageLabel}>
+    <CutPanel gold tone="purple" style={s.club}>
+      <Image source={CLUB_ART} style={s.clubArt} contentFit="cover" contentPosition="right" accessible={false} />
+      <View style={s.clubHead}>
         <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
-        <Text style={s.stageKicker}>俱樂部月卡</Text>
+        <Text style={s.chestText}>俱樂部月卡</Text>
       </View>
-      <Text style={s.clubText}>剩 {c.daysLeft} 天</Text>
+      <Text style={s.clubText}>
+        剩 {c.daysLeft} 天
+        {liveops.ads && liveops.ads.provider !== 'none'
+          ? `\n免廣告券今天剩 ${Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張`
+          : ''}
+      </Text>
       <Pop event={claimVersion || undefined}>
         {c.dailyClaimed ? (
-          <Body style={s.stageCopy} small>
-            今天的 {c.dailyGems} {names.gems}領過了。
-          </Body>
+          <Text style={s.clubText}>
+            今天的 {c.dailyGems} {names.gems}領過了
+          </Text>
         ) : (
           <Button
             label={`領今天的 ${c.dailyGems} ${names.gems}${c.dailyCoins ? `和 ${c.dailyCoins} ${names.coins}` : ''}`}
-            kind="secondary"
             compact
             busy={busy}
             onPress={() => {
@@ -444,57 +398,29 @@ export function ClubCard({
           />
         )}
       </Pop>
-      {liveops.ads && liveops.ads.provider !== 'none' ? (
-        <Text style={s.stageCaption}>
-          免廣告券今天剩 {Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張
-        </Text>
-      ) : null}
-    </Card>
+    </CutPanel>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    caption: { color: palette.inkSoft, fontSize: font.caption, textAlign: 'center' },
-    bento: { flexBasis: '100%', minWidth: 0, gap: space.sm, borderRadius: radius.lg },
-    stageLabel: {
-      flexDirection: 'row',
-      gap: 6,
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      maxWidth: '100%',
-      backgroundColor: 'rgba(12, 20, 34, 0.86)',
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 6,
-    },
-    stageKicker: { color: ink.ink, fontSize: font.small, fontWeight: '800', flexShrink: 1 },
-    stageCopy: { color: ink.soft },
-    stageCaption: { color: ink.soft, fontSize: font.caption },
-    dailyStage: { overflow: 'hidden', backgroundColor: ink.panel, borderColor: ink.seam },
+    caption: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.caption, textAlign: 'center' },
+    chestRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    chest: { width: 72, height: 60 },
+    chestText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 23 },
+    club: { gap: space.sm },
+    clubArt: { position: 'absolute', right: 6, top: 6, bottom: 12, width: '46%', borderRadius: 6 },
+    clubHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     // the corgi holds the pass on the right half
-    clubText: { color: '#FFFFFF', fontSize: font.body, lineHeight: 23, fontWeight: '800', maxWidth: '55%' },
+    clubText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body, lineHeight: 23, maxWidth: '55%' },
     crest: { width: 32, height: 32 },
-    clubStage: { overflow: 'hidden', backgroundColor: '#241B35', borderColor: 'rgba(229, 196, 131, 0.4)' },
-    big: { color: ink.ice, fontSize: font.display, fontWeight: '800' },
-    of: { color: ink.soft, fontSize: font.body, fontWeight: '600' },
-    week: { flexDirection: 'row', gap: 4 },
-    cell: {
-      flex: 1,
-      aspectRatio: 1,
-      maxWidth: 32,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: palette.line,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cellDone: { backgroundColor: palette.navyFill, borderColor: palette.navyFill },
-    cellToday: { borderWidth: 2, borderColor: palette.buzzer },
-    cellSeven: { borderColor: palette.chalk, borderWidth: 2 },
-    cellText: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    track: { height: 6, borderRadius: 3, backgroundColor: ink.seam, overflow: 'hidden' },
-    fill: { height: 6, backgroundColor: ink.ice },
+    week: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
+    cell: { flex: 1, aspectRatio: 0.92, maxWidth: 40, alignItems: 'center', justifyContent: 'center' },
+    cellFace: { borderRadius: 6, backgroundColor: palette.navyDeep },
+    cellDone: { backgroundColor: palette.correctFill },
+    cellToday: { backgroundColor: '#FFC021' },
+    cellSeven: { borderWidth: 3, borderColor: palette.chalk },
+    cellText: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.body },
   }),
 );
 

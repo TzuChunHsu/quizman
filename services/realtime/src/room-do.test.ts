@@ -1,5 +1,5 @@
 import * as engine from '@ka/game-engine';
-import { DEFAULT_CONFIG, WS_MAX_INBOUND_BYTES } from '@ka/shared';
+import { DEFAULT_CONFIG, WS_KEEPALIVE, WS_MAX_INBOUND_BYTES } from '@ka/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { RealtimeEnv } from './api-client';
 import { createRoomState, join, type RoomState } from './room-core';
@@ -171,6 +171,15 @@ function roomHarness(opts: { sharedEntry?: boolean; pendingSettlement?: boolean 
 const ready = JSON.stringify({ v: 1, type: 'READY', requestId: 'ready-ticket', payload: { ready: true } });
 
 describe('durable room transitions', () => {
+  it('answers a plain keep-alive without touching the room, should the platform ever hand one over', async () => {
+    const c = roomHarness();
+    const before = structuredClone(c.state());
+    const send = vi.spyOn(c.current, 'send').mockImplementation(() => undefined);
+    await c.object().webSocketMessage(c.current, WS_KEEPALIVE.ask);
+    expect(send.mock.calls).toEqual([[WS_KEEPALIVE.answer]]);
+    expect(c.state()).toEqual(before);
+  });
+
   it('broadcasts only after state and the next alarm commit', async () => {
     const c = roomHarness();
     const room = c.object();

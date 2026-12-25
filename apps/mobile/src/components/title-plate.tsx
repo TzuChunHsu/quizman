@@ -10,7 +10,7 @@ import { TITLE_LOOK, type TitleTier } from '../lib/title-art';
 import { DISPLAY_FONT } from '../theme';
 
 const TIER: Record<TitleTier, { top: string; low: string; edge: string; text: string }> = {
-  common: { top: '#5D7FB0', low: '#34507C', edge: '#A9C4EA', text: '#FFFFFF' },
+  common: { top: '#5D7FB0', low: '#2C5CD0', edge: '#A9C4EA', text: '#FFFFFF' },
   rare: { top: '#23969F', low: '#0E5C69', edge: '#86EAF0', text: '#FFFFFF' },
   epic: { top: '#9A54D6', low: '#5A2391', edge: '#DDB2FF', text: '#FFFFFF' },
   legendary: { top: '#FFE08A', low: '#E39A12', edge: '#FFF6D2', text: '#4A2300' },

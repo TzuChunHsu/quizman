@@ -27,8 +27,8 @@ describe('shop catalog query', () => {
       await vi.waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
       expect(obsolete?.aborted).toBe(true);
       expect(load.mock.calls.map(([path]) => path)).toEqual([
-        '/v1/shop/catalog?type=avatar',
-        '/v1/shop/catalog?type=frame',
+        '/v1/shop/catalog?sale=1&type=avatar',
+        '/v1/shop/catalog?sale=1&type=frame',
       ]);
     } finally {
       stop();
@@ -46,7 +46,7 @@ describe('shop catalog query', () => {
       await vi.waitFor(() => expect(observer.getCurrentResult().hasNextPage).toBe(true));
       await observer.fetchNextPage();
       expect(load.mock.calls[1]).toEqual([
-        '/v1/shop/catalog?type=frame&releaseId=release.test&sort=-5&itemId=frame_z',
+        '/v1/shop/catalog?sale=1&type=frame&releaseId=release.test&sort=-5&itemId=frame_z',
         expect.any(AbortSignal),
       ]);
     } finally {

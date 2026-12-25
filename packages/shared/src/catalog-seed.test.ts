@@ -110,12 +110,12 @@ describe('operations-ready launch catalog (seed-items.json)', () => {
         expect(m.guests, m.missionId).toBe(false);
     }
   });
-  it('splits titles between achievements, the shop and other channels', () => {
-    const by = (c: string) => TITLE_CATALOG.filter((t) => t.acquisition[0] === c).length;
-    const total = TITLE_CATALOG.length;
-    expect(by('SHOP')).toBeGreaterThanOrEqual(Math.floor(total / 4));
-    expect(by('ACHIEVEMENT')).toBeGreaterThanOrEqual(Math.floor(total / 4));
-    expect(total - by('SHOP') - by('ACHIEVEMENT')).toBeGreaterThanOrEqual(Math.floor(total / 5));
-    expect(new Set(TITLE_CATALOG.map((t) => t.name)).size).toBe(total);
+  it('sells no title: each one is the free default, an achievement, or from an event, a pack or a level', () => {
+    expect(TITLE_CATALOG.filter((t) => (t.acquisition as string[]).includes('SHOP'))).toEqual([]);
+    expect(TITLE_CATALOG.filter((t) => t.acquisition[0] === 'DEFAULT').map((t) => t.id)).toEqual(['title-quiz-you']);
+    const given = new Set(ACHIEVEMENTS.flatMap((x) => x.reward?.items ?? []));
+    for (const t of TITLE_CATALOG.filter((x) => x.acquisition[0] === 'ACHIEVEMENT'))
+      expect(given.has(t.id), `${t.id} is given by an achievement`).toBe(true);
+    expect(new Set(TITLE_CATALOG.map((t) => t.name)).size).toBe(TITLE_CATALOG.length);
   });
 });

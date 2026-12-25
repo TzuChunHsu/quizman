@@ -9,6 +9,7 @@
 import type { AnySql } from '@ka/db';
 import { LOOK_SLOTS, type GameConfig, type PlayerLooks } from '@ka/shared';
 import { artScope, itemArt, type Art } from './cosmetic-art';
+import { releaseItems } from './release-items';
 
 /** The player's equipped public cosmetics for a ticket, or an empty object while the flag is off. */
 export async function ticketLooks(
@@ -73,9 +74,10 @@ export async function lookItems(
 ): Promise<{ items: Record<string, LookItem>; cdn?: string }> {
   const ids = [...new Set(itemIds)];
   if (!ids.length) return { items: {} };
-  const rows = await sql<{ item_id: string; item_type: string; asset_id: string; name: string }[]>`
-    SELECT item_id, item_type, asset_id, name FROM content.release_shop_items
-    WHERE release_id = ${active.releaseId} AND item_id = ANY(${ids}::text[]) AND item_type = ANY(${[...LOOK_SLOTS]}::text[])`;
+  const asked = new Set(ids);
+  const rows = (await releaseItems(sql, active.releaseId, opts.now)).filter(
+    (i) => asked.has(i.item_id) && (LOOK_SLOTS as readonly string[]).includes(i.item_type),
+  );
   const scope = artScope(active.config, opts.clientVersion);
   const art = await itemArt(
     sql,

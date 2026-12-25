@@ -1,104 +1,51 @@
 /**
- * QuizMan 2026Q4 palettes (docs/UI_REBRAND_GUIDE.md): an editorial light theme and a premium dark theme.
- *
- * Token names are kept from the 2026-12-11 design system so every screen moves at once. Background-only roles have
- * their own `*Fill` tokens, because in dark mode a colour that reads as text on a dark surface (navy, buzzerDeep,
- * correct, ink) cannot also carry white text as a fill. Contrast for every text/background pair is checked in
- * theme.test.ts (WCAG 2.2 AA, 4.5:1).
- *
- * One primary colour (buzzer, the action) and one accent (chalk, the stage light). Gold is muted, never casino.
+ * The arena palette (docs/DESIGN_SYSTEM.md): one bright blue stage for every page. Background-only roles have their own
+ * `*Fill` tokens, because a colour that reads as text on blue (navy, buzzerDeep, correct, ink) cannot also carry white
+ * text as a fill. Contrast for every text/background pair is checked in theme.test.ts (WCAG 2.2 AA, 4.5:1).
  */
 import { stageChrome } from './stage-chrome';
 
-export type Scheme = 'light' | 'dark';
-
-const shared = {
+export const PALETTE = {
   white: '#FFFFFF',
   teamRed: stageChrome.action,
-  /** named teamWhite for history; the blue corner */
-  teamWhite: '#2457A8',
-  teamBlue: '#2457A8',
-  /** 搶答紅 the one primary action colour: white text 5.0:1 in both themes */
+  teamBlue: '#2459D6',
+  /** the one alarm colour: white text on it */
   buzzer: stageChrome.action,
-  /** 招牌黃 the stage accent */
-  chalk: '#F5C451',
-  /** the battle stage stays dark in both themes (spotlight question card) */
-  boardText: '#F4F2EC',
-};
-
-export const PALETTES = {
-  light: {
-    ...shared,
-    floor: '#EBEFF5',
-    plaster: '#FFFFFF',
-    wainscot: '#EEEAE2',
-    wainscotDeep: '#1F7A55',
-    navy: '#1F2A44',
-    navyDeep: '#12182A',
-    navySoft: '#E7EAF1',
-    navyFill: '#1F2A44',
-    corgi: '#EE7F2D',
-    corgiSoft: '#FDEBDB',
-    corgiDeep: '#9C4A0C',
-    buzzerDeep: '#9A2E14',
-    buzzerSoft: '#FBE7E1',
-    buzzerFill: '#9A2E14',
-    chalkDeep: '#7D5F00',
-    board: '#102440',
-    boardDeep: '#0C0F17',
-    gold: '#8C6D33',
-    goldSoft: '#F7EEDB',
-    ink: '#16181D',
-    inkSoft: '#555B66',
-    inkFill: '#16181D',
-    line: '#E3DFD6',
-    correct: '#1E7A47',
-    correctSoft: '#E0F2E6',
-    correctFill: '#1E7A47',
-    wrong: '#B3261E',
-    wrongSoft: '#FCE6E2',
-    scrim: 'rgba(18,20,26,0.55)',
-  },
-  dark: {
-    ...shared,
-    floor: stageChrome.shell,
-    plaster: stageChrome.panel,
-    wainscot: '#1E2D45',
-    wainscotDeep: '#62CC98',
-    navy: '#D2DCF0',
-    navyDeep: stageChrome.deep,
-    navySoft: stageChrome.selected,
-    navyFill: '#243552',
-    corgi: '#F08A3A',
-    corgiSoft: '#36251A',
-    corgiDeep: '#F3A260',
-    buzzerDeep: '#FF8B6E',
-    buzzerSoft: '#3A1E17',
-    buzzerFill: '#A8361A',
-    chalkDeep: '#E6BC4A',
-    board: stageChrome.panelInset,
-    boardDeep: stageChrome.deep,
-    gold: stageChrome.gold,
-    goldSoft: '#332A1A',
-    ink: stageChrome.ink,
-    inkSoft: stageChrome.soft,
-    inkFill: '#222F45',
-    line: '#2D3D56',
-    correct: '#5BC98A',
-    correctSoft: '#15301F',
-    correctFill: '#1E7A47',
-    wrong: '#F0756C',
-    wrongSoft: '#3A1B19',
-    scrim: 'rgba(5, 9, 18, 0.72)',
-  },
+  /** the stage light */
+  chalk: stageChrome.gold,
+  boardText: '#FFFFFF',
+  floor: stageChrome.shell,
+  plaster: stageChrome.panel,
+  wainscot: '#19379B',
+  wainscotDeep: '#8BF5C2',
+  navy: '#DCE6FF',
+  navyDeep: stageChrome.panelInset,
+  navySoft: stageChrome.selected,
+  navyFill: stageChrome.selected,
+  corgi: '#FF9A35',
+  corgiSoft: '#6B3410',
+  corgiDeep: '#FFCB96',
+  buzzerDeep: '#FFB8AD',
+  buzzerSoft: '#7A1B2A',
+  buzzerFill: '#C4243A',
+  chalkDeep: '#FFE08A',
+  board: '#122C86',
+  boardDeep: stageChrome.deep,
+  gold: stageChrome.gold,
+  goldSoft: '#5A4310',
+  ink: stageChrome.ink,
+  inkSoft: stageChrome.soft,
+  inkFill: '#0F2675',
+  line: stageChrome.seam,
+  correct: '#7DF5B8',
+  correctSoft: '#0C5636',
+  correctFill: '#0F7A44',
+  wrong: '#FFB8AD',
+  wrongSoft: '#7A1B2A',
+  scrim: 'rgba(5, 12, 52, 0.78)',
 } as const;
 
-export type Palette = { [K in keyof (typeof PALETTES)['light']]: string };
-
-/** The palette for a system colour scheme; anything unknown falls back to light. */
-export function pickPalette(scheme: string | null | undefined): Palette {
-  return scheme === 'dark' ? PALETTES.dark : PALETTES.light;
-}
+export type Palette = { [K in keyof typeof PALETTE]: string };
 
 /** WCAG relative-luminance contrast ratio of two #RRGGBB colours. */
 export function contrast(a: string, b: string): number {
@@ -112,7 +59,7 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** Text-on-background pairs every theme must meet at 4.5:1. */
+/** Text-on-background pairs the palette must meet at 4.5:1. */
 export const CONTRAST_PAIRS: Array<[keyof Palette, keyof Palette]> = [
   ['ink', 'floor'],
   ['ink', 'plaster'],

@@ -1,31 +1,21 @@
+import { nameFont } from '../lib/stage-fit.logic';
 import { GameSwitch } from './game-switch';
-import { stageChrome as broadcast } from '../lib/stage-chrome';
+import { GOLD_LIP, stageChrome as broadcast } from '../lib/stage-chrome';
 /**
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFont } from '../state/text-scale';
-import { DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { TitlePlate } from './title-plate';
-import { CosmeticAvatar, CosmeticNameplate, hasNameplate } from './cosmetics';
+import { CosmeticAvatar } from './cosmetics';
+import { PlateStrip } from './plate-strip';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { Icon, ResourceIcon, type IconName, type ResourceKind } from './icons';
-import { ProgressBar } from './campus';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { Button, Display } from './ui';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
@@ -33,6 +23,7 @@ import { feedbackMotion } from '../lib/experience';
 import { useExperience } from '../lib/experience-query';
 import { useFeedback } from '../state/feedback';
 import { tapFeedback } from '../lib/tap';
+import { CountDot, CutPanel, LEAN, LeanBar, LeanTabs } from './block';
 
 // ---------------------------------------------------------------- HUD
 
@@ -44,11 +35,13 @@ export interface HudResource {
   onPress?: () => void;
 }
 
-/** One resource counter in the HUD: item mark, tabular number, and a small "+" when it leads somewhere to get more. */
-export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
-  const palette = usePalette();
+/** One resource counter: item mark, tabular number, and a small "+" when it leads somewhere to get more. */
+export function HudCounter({ r }: { r: HudResource }) {
   const styles = useStyles();
-  const f = useFont(font.body);
+  // the whole balance is always on the plate: a longer number gets smaller figures
+  const digits = r.value.length;
+  // (the ＋ of a counter that leads somewhere takes the room of one of them)
+  const f = useFont(digits > 7 || (digits > 5 && r.onPress) ? 13 : digits > 5 ? 15 : 18);
   const reduce = useGameplayReduceMotion();
   const settings = useExperience();
   // V7 §13: only an announced grant (deduplicated by its ledger id) shows "+N"; a refetch or resume never does
@@ -67,35 +60,21 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
   const rise = gain && feedbackMotion(settings.feedback, reduce).animate ? gain.id : undefined;
   const inner = (
     <>
-      <View style={styles.hudResourceLabel}>
-        <ResourceIcon kind={r.kind} size={18} />
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[styles.hudUnit, { color: dark ? broadcast.soft : palette.inkSoft }]}
-        >
-          {r.label}
+      <View style={[StyleSheet.absoluteFill, LEAN, styles.hudPlate]} />
+      <ResourceIcon kind={r.kind} size={digits > 5 ? 25 : 31} />
+      <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
+        <Text style={[styles.hudNum, f]} numberOfLines={1} adjustsFontSizeToFit>
+          {r.value}
         </Text>
-      </View>
-      <View style={styles.hudValueRow}>
-        <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-          <Text
-            style={[styles.hudNum, f, { color: dark ? broadcast.ink : palette.ink }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {r.value}
-          </Text>
-        </Pop>
-        {r.onPress ? (
-          <View style={styles.hudPlus}>
-            <Icon name="plus" size={11} color={broadcast.panelInset} strokeWidth={3.5} />
-          </View>
-        ) : null}
-      </View>
+      </Pop>
+      {r.onPress ? (
+        <Text allowFontScaling={false} accessible={false} style={styles.hudPlus}>
+          ＋
+        </Text>
+      ) : null}
       {gain ? (
         <Text
-          style={[styles.hudGain, dark && { color: broadcast.ice }]}
+          style={styles.hudGain}
           accessibilityLiveRegion="polite"
           accessibilityLabel={`${r.label}增加 ${gain.amount}`}
         >
@@ -104,19 +83,18 @@ export function HudCounter({ r, dark }: { r: HudResource; dark?: boolean }) {
       ) : null}
     </>
   );
-  const style = [styles.hudCounter, dark ? styles.hudCounterDark : styles.hudCounterLight];
   return r.onPress ? (
     <Pressable
       onPress={r.onPress}
       accessibilityRole="button"
       accessibilityLabel={`${r.label} ${r.value}`}
       hitSlop={6}
-      style={({ pressed }) => [...style, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.hudCounter, pressed && { opacity: 0.8 }]}
     >
       {inner}
     </Pressable>
   ) : (
-    <View style={style} accessible accessibilityLabel={`${r.label} ${r.value}`}>
+    <View style={styles.hudCounter} accessible accessibilityLabel={`${r.label} ${r.value}`}>
       {inner}
     </View>
   );
@@ -152,40 +130,41 @@ export function PlayerHud({
   /** a small control at the right of the player row (the mailbox envelope) */
   trailing?: ReactNode;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const face = <AvatarRing level={level} size={58} outfit={outfit} />;
+  const face = outfit?.frame ? (
+    <CosmeticAvatar size={62} outfit={outfit} fallback={<AvatarRing size={62} />} />
+  ) : (
+    <LeanAvatar size={56} outfit={outfit} />
+  );
   return (
     <View style={[styles.hud, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.hudTop}>
+        {/* two keys side by side: the face opens the wardrobe, the name the player's page */}
+        <Pressable
+          onPress={onPressAvatar ?? onPressPlayer}
+          disabled={!onPressAvatar && !onPressPlayer}
+          accessibilityRole="button"
+          accessibilityLabel="打開衣櫃，試穿和更換造型"
+          hitSlop={4}
+        >
+          {face}
+        </Pressable>
         <Pressable
           onPress={onPressPlayer}
           disabled={!onPressPlayer}
           accessibilityRole="button"
           accessibilityLabel={`${nickname}，等級 ${level}，${xpLabel}，查看個人頁`}
-          style={[styles.hudPlayer, { flex: 1 }]}
+          style={{ flex: 1, gap: 4, marginLeft: 6 }}
         >
-          {onPressAvatar ? (
-            <Pressable
-              onPress={onPressAvatar}
-              accessibilityRole="button"
-              accessibilityLabel="打開衣櫃，試穿和更換造型"
-              hitSlop={4}
-            >
-              {face}
-            </Pressable>
-          ) : (
-            face
-          )}
-          <View style={{ flex: 1, gap: 5 }}>
-            <Display size={font.lead} color={palette.white} numberOfLines={1}>
-              {nickname}
-            </Display>
-            <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
-            <Text style={styles.hudXp} numberOfLines={1}>
-              {xpLabel}
+          <Display size={nameFont(nickname, 20).fontSize} numberOfLines={2}>
+            {nickname}
+          </Display>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text allowFontScaling={false} style={styles.hudLevel}>
+              {level} 級
             </Text>
+            <LeanBar fraction={xpFraction} label={xpLabel} style={{ width: 92 }} />
           </View>
         </Pressable>
         {trailing}
@@ -193,7 +172,7 @@ export function PlayerHud({
       {resources.length > 0 ? (
         <View style={styles.hudRow}>
           {resources.map((r) => (
-            <HudCounter key={r.kind} r={r} dark />
+            <HudCounter key={r.kind} r={r} />
           ))}
         </View>
       ) : null}
@@ -202,7 +181,33 @@ export function PlayerHud({
   );
 }
 
-/** A round icon button on the navy HUD with an optional red count badge (the mailbox envelope). */
+/** A bare avatar as a leaning gold tile. A player who wears a frame is drawn round, inside that frame. */
+export function LeanAvatar({ size, outfit }: { size: number; outfit?: EquipmentArt }) {
+  const styles = useStyles();
+  return (
+    <View style={{ width: size + 8, height: size + 12 }}>
+      <View style={[LEAN, styles.leanEdge, { width: size + 6, height: size + 6, top: 5 }]} />
+      <View style={[LEAN, styles.leanRim, { width: size + 6, height: size + 6 }]}>
+        <View style={{ transform: [{ skewX: '9deg' }], margin: -size * 0.13, width: size * 1.26, height: size * 1.26 }}>
+          <CosmeticAvatar
+            size={size * 1.26}
+            outfit={outfit}
+            fallback={
+              <Image
+                source={AVATAR_DEFAULT}
+                style={{ width: size * 1.26, height: size * 1.26 }}
+                contentFit="cover"
+                accessible={false}
+              />
+            }
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** A picture button beside the player with an optional red count (missions, the mailbox envelope). */
 export function HudIconButton({
   label,
   icon,
@@ -214,22 +219,18 @@ export function HudIconButton({
   badge: string | null;
   onPress: () => void;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={tapFeedback}
       accessibilityRole="button"
       accessibilityLabel={badge ? `${label}，${badge} 則新訊息` : label}
       hitSlop={6}
-      style={({ pressed }) => [styles.hudIconButton, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.hudIconButton, pressed && { transform: [{ scale: 0.92 }] }]}
     >
-      <Icon name={icon} size={36} />
-      {badge ? (
-        <View style={styles.hudBadge}>
-          <Text style={styles.hudBadgeText}>{badge}</Text>
-        </View>
-      ) : null}
+      <Icon name={icon} size={41} />
+      {badge ? <CountDot text={badge} /> : null}
     </Pressable>
   );
 }
@@ -302,7 +303,8 @@ export function StudentId({
   outfit,
 }: {
   name: string;
-  alias: string;
+  /** a line under the name, for a player who has no account yet */
+  alias?: string;
   level: number;
   xpFraction: number;
   xpLabel: string;
@@ -316,11 +318,16 @@ export function StudentId({
   const palette = usePalette();
   const styles = useStyles();
   const avatar = (
-    <CosmeticAvatar size={76} outfit={outfit} fallback={<AvatarRing level={level} size={76} frame={palette.chalk} />} />
+    <CosmeticAvatar
+      size={112}
+      outfit={outfit}
+      fallback={<AvatarRing level={level} size={112} frame={palette.chalk} />}
+    />
   );
+  const letters = nameFont(name, 27);
   return (
     <View style={styles.sid}>
-      <View style={styles.sidBody}>
+      <PlateStrip outfit={outfit} side="blue" height={104} style={styles.sidPlate}>
         {onAvatarPress ? (
           <Pressable
             onPress={onAvatarPress}
@@ -333,29 +340,18 @@ export function StudentId({
         ) : (
           avatar
         )}
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {hasNameplate(outfit?.nameplate?.art, outfit?.cdn, outfit?.nameplate?.assetId) ? (
-            <CosmeticNameplate
-              name={name}
-              assetId={outfit?.nameplate?.assetId}
-              art={outfit?.nameplate?.art}
-              cdn={outfit?.cdn}
-              title={outfit?.title}
-            />
-          ) : (
-            <>
-              <Display size={font.title} color={palette.white} numberOfLines={1}>
-                {name}
-              </Display>
-              {outfit?.title?.name ? (
-                <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={20} />
-              ) : null}
-            </>
-          )}
-          <Text style={styles.aliasDark} numberOfLines={1} accessibilityLabel={`公開代號 ${alias}`}>
-            {alias}
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Text allowFontScaling={false} style={[styles.sidName, letters]} numberOfLines={2}>
+            {name}
           </Text>
-          {tags ? <View style={{ flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' }}>{tags}</View> : null}
+          {outfit?.title?.name ? (
+            <TitlePlate assetId={outfit.title.assetId} name={outfit.title.name} height={21} />
+          ) : null}
+          {alias ? (
+            <Text style={styles.aliasDark} numberOfLines={1}>
+              {alias}
+            </Text>
+          ) : null}
         </View>
         {onEdit ? (
           <Pressable
@@ -368,34 +364,23 @@ export function StudentId({
             <Icon name="pencil" size={20} color={palette.white} />
           </Pressable>
         ) : null}
-      </View>
+      </PlateStrip>
       <View style={styles.sidXp}>
+        {tags ? <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>{tags}</View> : null}
         <Text style={styles.sidXpText}>{xpLabel}</Text>
-        <ProgressBar fraction={xpFraction} label={xpLabel} tone="chalk" />
+        <LeanBar fraction={xpFraction} label={xpLabel} />
       </View>
     </View>
   );
 }
 
-// ---------------------------------------------------------------- report numbers and menu rows
-
-/** One figure on a report card: a big number with a small label under it. */
-export function StatTile({ value, label, accent }: { value: string; label: string; accent?: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label} ${value}`}>
-      <Text style={[styles.tileValue, accent ? { color: accent } : null]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-    </View>
-  );
-}
-
-/** A list of navigation rows on one panel, separated by hairlines. */
+/** A list of navigation rows on one panel. */
 export function MenuGroup({ children }: { children: ReactNode }) {
-  const styles = useStyles();
-  return <View style={styles.menu}>{children}</View>;
+  return (
+    <CutPanel tone="deep" style={{ paddingVertical: 4, gap: 0 }}>
+      {children}
+    </CutPanel>
+  );
 }
 
 /** One navigation row: icon, label, an optional value, and a chevron. The whole row is the touch target. */
@@ -451,7 +436,6 @@ export function SwitchRow({
   onChange: (v: boolean) => void;
   first?: boolean;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   return (
     <View style={[styles.switchRow, !first && styles.menuRule, disabled && { opacity: 0.5 }]}>
@@ -470,7 +454,7 @@ export function SwitchRow({
   );
 }
 
-/** Small switch tabs: one dark track, the chosen one is a raised gold key. */
+/** Leaning tabs with an optional heading: the chosen one is the gold key. */
 export function Segmented<T extends string | number>({
   label,
   options,
@@ -480,7 +464,7 @@ export function Segmented<T extends string | number>({
   hideLabel,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; badge?: string | null }[];
   value: T;
   onChange: (v: T) => void;
   disabled?: boolean;
@@ -491,31 +475,7 @@ export function Segmented<T extends string | number>({
   return (
     <View style={{ gap: space.xs }}>
       {hideLabel ? null : <Text style={styles.menuLabel}>{label}</Text>}
-      <View
-        style={[styles.seg, disabled && { opacity: 0.5 }]}
-        accessibilityRole="radiogroup"
-        accessibilityLabel={label}
-      >
-        {options.map((o) => {
-          const on = o.value === value;
-          return (
-            <Pressable
-              key={String(o.value)}
-              onPressIn={tapFeedback}
-              onPress={() => onChange(o.value)}
-              disabled={disabled}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on, disabled }}
-              accessibilityLabel={o.label}
-              style={[styles.segItem, on && styles.segOn]}
-            >
-              <Text style={[styles.segText, on && styles.segTextOn]} numberOfLines={1} adjustsFontSizeToFit>
-                {o.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <LeanTabs label={label} options={options} value={value} onChange={onChange} disabled={disabled} />
     </View>
   );
 }
@@ -540,42 +500,12 @@ export function Tag({
     gold: [palette.goldSoft, palette.chalkDeep],
   }[tone];
   return (
-    <View
-      style={[
-        styles.tag,
-        { backgroundColor: map[0] },
-        icon ? { flexDirection: 'row', alignItems: 'center', gap: 4 } : null,
-      ]}
-    >
+    <View style={[styles.tag, icon ? { flexDirection: 'row', alignItems: 'center', gap: 4 } : null]}>
+      <View style={[StyleSheet.absoluteFill, LEAN, { borderRadius: 5, backgroundColor: map[0] }]} />
       {icon}
       <Text style={[styles.tagText, { color: map[1] }]} numberOfLines={1}>
         {text}
       </Text>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------- sports-day VS
-
-/** 運動會紅白對抗: the VS banner for ranked and room matches. Red team left, white team right. */
-export function VsBanner({ left, right, caption }: { left: ReactNode; right: ReactNode; caption?: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.vs}>
-      <Image
-        source={require('../../assets/battle/vs-stage.webp')}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        accessible={false}
-      />
-      <View style={[styles.vsSide, { backgroundColor: 'rgba(58,12,9,0.50)' }]}>{left}</View>
-      <View style={styles.vsMid}>
-        <Display size={font.display} color={broadcast.gold}>
-          VS
-        </Display>
-        {caption ? <Text style={styles.vsCaption}>{caption}</Text> : null}
-      </View>
-      <View style={[styles.vsSide, { backgroundColor: 'rgba(8,25,60,0.50)' }]}>{right}</View>
     </View>
   );
 }
@@ -610,16 +540,22 @@ export function Sheet({
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
         <ScrollView
-          style={{ maxHeight: '88%', flexGrow: 0 }}
+          style={{ maxHeight: '88%', flexGrow: 0, marginBottom: -30 }}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
           accessibilityViewIsModal
         >
-          <View style={styles.grabber} />
-          <Display size={font.title} header>
-            {title}
-          </Display>
-          {children}
+          {/* the lower corner is cut below the edge of the screen */}
+          <CutPanel
+            gold
+            cut={26}
+            lip={0}
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) + 30 + space.md }]}
+          >
+            <Display size={font.title + 2} header style={{ textAlign: 'center' }}>
+              {title}
+            </Display>
+            {children}
+          </CutPanel>
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -644,15 +580,17 @@ export function Dialog({
     <Modal visible={visible} transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={onClose}>
       <View style={styles.dialogScrim}>
         <ScrollView
-          style={{ maxHeight: '100%', flexGrow: 0, borderRadius: radius.lg }}
+          style={{ maxHeight: '100%', flexGrow: 0 }}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.dialog} accessibilityViewIsModal>
-            <Display size={font.title} header>
-              {title}
-            </Display>
-            {children}
+          <View accessibilityViewIsModal>
+            <CutPanel gold cut={24} style={styles.dialog}>
+              <Display size={font.title + 2} header style={{ textAlign: 'center' }}>
+                {title}
+              </Display>
+              {children}
+            </CutPanel>
           </View>
         </ScrollView>
       </View>
@@ -698,74 +636,48 @@ export { Button };
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    hud: {
-      backgroundColor: broadcast.panel,
-      paddingHorizontal: space.lg,
-      paddingBottom: space.md,
-      gap: space.md,
-      borderBottomLeftRadius: radius.sheet,
-      borderBottomRightRadius: radius.sheet,
-      borderBottomWidth: 1,
-      borderBottomColor: broadcast.seam,
-    },
+    hud: { paddingHorizontal: space.lg, gap: space.md },
     hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-    hudPlayer: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-    hudIconButton: {
-      width: 48,
-      height: 48,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#2A3B57',
-      borderWidth: 1.5,
-      borderColor: '#506A92',
-    },
-    hudBadge: {
-      position: 'absolute',
-      top: 2,
-      right: 0,
-      minWidth: 20,
-      height: 20,
-      paddingHorizontal: 5,
-      borderRadius: 10,
-      backgroundColor: palette.buzzer,
-      borderWidth: 2,
-      borderColor: broadcast.panel,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    hudBadgeText: { color: palette.white, fontSize: 11, fontWeight: '900' },
-    hudXp: { color: broadcast.soft, fontSize: font.caption },
-    hudRow: { flexDirection: 'row', gap: space.sm },
+    hudIconButton: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
+    hudLevel: { color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 16 },
+    hudRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
     hudCounter: {
       flex: 1,
       minWidth: 0,
-      justifyContent: 'center',
-      gap: 4,
-      borderRadius: 10,
-      paddingHorizontal: 7,
-      paddingVertical: 5,
-      minHeight: 54,
+      height: 36,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingLeft: 1,
+      paddingRight: 7,
     },
-    hudResourceLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    hudUnit: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700' },
-    hudValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    hudCounterDark: { backgroundColor: broadcast.panelInset, borderColor: broadcast.seam, borderWidth: 1 },
-    hudCounterLight: { backgroundColor: palette.plaster, borderWidth: 1.5, borderColor: palette.line },
-    hudNum: {
-      textAlignVertical: 'center',
-      includeFontPadding: false,
+    hudPlate: {
+      borderRadius: 6,
+      backgroundColor: broadcast.panelInset,
+      borderBottomWidth: 3,
+      borderBottomColor: broadcast.selected,
+    },
+    hudNum: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'], textAlign: 'right' },
+    hudGain: {
+      position: 'absolute',
+      right: 6,
+      top: -16,
+      color: '#8BF5C2',
       fontFamily: DISPLAY_FONT,
+      fontSize: 15,
       fontVariant: ['tabular-nums'],
     },
-    hudGain: { color: palette.correctFill, fontWeight: '800', fontSize: font.small, fontVariant: ['tabular-nums'] },
-    hudPlus: {
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: broadcast.gold,
-      alignItems: 'center',
-      justifyContent: 'center',
+    hudPlus: { color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 13, marginLeft: -2 },
+    leanEdge: { position: 'absolute', left: 1, borderRadius: 11, backgroundColor: GOLD_LIP },
+    leanRim: {
+      position: 'absolute',
+      left: 1,
+      top: 0,
+      borderRadius: 11,
+      borderWidth: 4,
+      borderColor: '#FFD24A',
+      overflow: 'hidden',
+      backgroundColor: '#FFF1CC',
     },
     avatar: { backgroundColor: palette.corgiSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     levelPatch: {
@@ -790,28 +702,29 @@ const useStyles = makeThemedStyles((palette) =>
       paddingVertical: space.sm,
       minHeight: touch + 8,
     },
-    switchEffect: { color: palette.inkSoft, fontSize: font.small, lineHeight: font.small * 1.45 },
-    seg: {
+    switchEffect: {
+      fontFamily: DISPLAY_FONT,
+      color: palette.inkSoft,
+      fontSize: font.small,
+      lineHeight: font.small * 1.45,
+    },
+    // the whole plate from edge to edge; the frame may reach a little past it
+    sid: { marginHorizontal: -space.lg, marginTop: 4 },
+    sidPlate: {
       flexDirection: 'row',
-      backgroundColor: '#0A1322',
-      borderRadius: 16,
-      padding: 4,
-      gap: 4,
-      borderWidth: 1.5,
-      borderColor: '#2B3E5E',
+      alignItems: 'center',
+      gap: space.md,
+      paddingLeft: 10,
+      paddingRight: space.sm,
+      zIndex: 1,
     },
-    segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-    segOn: { backgroundColor: '#FFC93C' },
-    segText: { color: '#A9B8CE', fontFamily: DISPLAY_FONT, fontSize: font.body },
-    segTextOn: { color: '#4A2300' },
-    sid: {
-      backgroundColor: broadcast.panel,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: broadcast.seam,
-      overflow: 'hidden',
+    sidName: {
+      color: '#FFFFFF',
+      fontFamily: DISPLAY_FONT,
+      textShadowColor: 'rgba(8, 12, 40, 0.8)',
+      textShadowRadius: 4,
+      textShadowOffset: { width: 0, height: 2 },
     },
-    sidBody: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: space.md },
     sidEdit: {
       width: touch,
       height: touch,
@@ -821,26 +734,15 @@ const useStyles = makeThemedStyles((palette) =>
       marginTop: -space.xs,
       marginRight: -space.xs,
     },
-    sidXp: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: 6 },
-    sidXpText: { color: broadcast.soft, fontSize: font.caption, fontWeight: '700' },
-    embroideryDark: { color: broadcast.gold, fontSize: font.small, fontWeight: '700', letterSpacing: 0.5 },
-    aliasDark: { color: broadcast.soft, fontSize: font.small, fontWeight: '600', letterSpacing: 0.5 },
-    tile: { flex: 1, alignItems: 'center', paddingVertical: space.sm, gap: 2, minWidth: 64 },
-    tileValue: {
-      fontFamily: DISPLAY_FONT,
-      fontSize: font.title,
-      color: palette.ink,
-      fontVariant: ['tabular-nums'],
+    sidXp: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.md,
+      paddingBottom: space.md,
+      gap: 6,
+      backgroundColor: 'rgba(11, 27, 94, 0.72)',
     },
-    tileLabel: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    menu: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      borderBottomWidth: 1 + lip.sm,
-      overflow: 'hidden',
-    },
+    sidXpText: { color: broadcast.soft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
+    aliasDark: { fontFamily: DISPLAY_FONT, color: broadcast.soft, fontSize: font.small, letterSpacing: 0.5 },
     menuRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -849,54 +751,14 @@ const useStyles = makeThemedStyles((palette) =>
       paddingHorizontal: space.md,
     },
     menuRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-    menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    menuValue: { color: palette.inkSoft, fontSize: font.small },
-    tag: { borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 1 },
-    tagText: { fontSize: font.caption, fontWeight: '800' },
-    vs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 120, borderRadius: radius.lg, overflow: 'hidden' },
-    vsSide: {
-      flex: 1,
-      borderRadius: radius.tile,
-      padding: space.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.xs,
-    },
-    vsMid: {
-      backgroundColor: broadcast.shell,
-      width: 52,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    vsCaption: { color: broadcast.soft, fontSize: font.caption, textAlign: 'center' },
+    menuLabel: { flex: 1, color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    menuValue: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
+    tag: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 2 },
+    tagText: { fontSize: font.caption, fontFamily: DISPLAY_FONT },
     scrim: { flex: 1, backgroundColor: palette.scrim },
-    sheet: {
-      backgroundColor: '#1B2D4E',
-      borderTopWidth: 3,
-      borderColor: '#5B7DB8',
-      borderTopLeftRadius: radius.sheet,
-      borderTopRightRadius: radius.sheet,
-      padding: space.xl,
-      paddingTop: space.md,
-      gap: space.md,
-    },
-    grabber: {
-      alignSelf: 'center',
-      width: 44,
-      height: 5,
-      borderRadius: 3,
-      backgroundColor: palette.line,
-      marginBottom: space.xs,
-    },
+    sheet: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.md },
     dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
-    dialog: {
-      backgroundColor: '#1B2D4E',
-      borderRadius: 26,
-      padding: space.xl,
-      gap: space.md,
-      borderWidth: 2.5,
-      borderColor: '#5B7DB8',
-    },
+    dialog: { paddingHorizontal: space.xl, paddingVertical: space.lg, gap: space.md },
     cost: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -906,7 +768,7 @@ const useStyles = makeThemedStyles((palette) =>
       alignSelf: 'center',
       minHeight: touch - 8,
     },
-    costText: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
-    costLeft: { color: palette.inkSoft, fontSize: font.small, marginLeft: space.sm },
+    costText: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    costLeft: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small, marginLeft: space.sm },
   }),
 );

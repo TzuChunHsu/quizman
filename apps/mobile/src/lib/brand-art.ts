@@ -32,9 +32,6 @@ export const CORGI_POSE: Record<CorgiPose, number> = {
   peek: require('../../assets/ui/corgi/peek.webp'),
 };
 
-/** The little corgi that runs along progress bars, 96×96. */
-export const CORGI_PROGRESS_RUN = require('../../assets/ui/corgi/progress-run.webp') as number;
-
 /** Round default avatar for a player with no avatar equipped, 512×512. */
 export const AVATAR_DEFAULT = require('../../assets/ui/avatar-default.webp') as number;
 

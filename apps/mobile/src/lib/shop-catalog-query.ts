@@ -35,9 +35,15 @@ export interface Shop {
 }
 
 /** The query string of a catalog page, shared by the shelf and the next-page prefetch. */
-export function catalogPath(type: string | null, cursor: CatalogCursor | null) {
-  const q = new URLSearchParams();
+export function catalogPath(
+  type: string | null,
+  cursor: CatalogCursor | null,
+  currency: 'coins' | 'gems' | null = null,
+) {
+  // the shop shows what it sells; gifts, achievements and pack items are in the wardrobe
+  const q = new URLSearchParams({ sale: '1' });
   if (type) q.set('type', type);
+  if (currency) q.set('currency', currency);
   if (cursor) {
     q.set('releaseId', cursor.releaseId);
     q.set('sort', String(cursor.sort));
@@ -50,13 +56,14 @@ export function shopCatalogOptions(
   userId: string | undefined,
   type: string | null,
   load: (path: string, signal: AbortSignal) => Promise<Shop>,
+  currency: 'coins' | 'gems' | null = null,
 ) {
-  const queryKey = ['shop', 'catalog', userId, type] as const;
+  const queryKey = ['shop', 'catalog', userId, type, currency] as const;
   return infiniteQueryOptions({
     queryKey,
     enabled: !!userId,
     initialPageParam: null as CatalogCursor | null,
-    queryFn: ({ pageParam, signal }) => load(catalogPath(type, pageParam), signal),
+    queryFn: ({ pageParam, signal }) => load(catalogPath(type, pageParam, currency), signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }

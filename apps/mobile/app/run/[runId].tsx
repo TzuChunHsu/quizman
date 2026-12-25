@@ -1,6 +1,8 @@
+import { TodayChest } from '../../src/components/today-chest';
+import { CutPanel } from '../../src/components/block';
 import { RunRecap } from '../../src/components/match-recap';
 import { showPrize } from '../../src/components/RewardChest';
-import { stageChrome as ink } from '../../src/lib/stage-chrome';
+import { GOLD_LIP, stageChrome as ink } from '../../src/lib/stage-chrome';
 import { rewardUnit } from '../../src/lib/rewarded';
 /**
  * Solo run: NEXT_READY → open → answer (server judges) → reveal → … → revive offer / report card.
@@ -17,6 +19,7 @@ import { usePreventRemove, useLocalSearchParams, useNavigation, useRouter } from
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorView, ExamStartOverlay, ChargeProgress, LivesBar, CorgiArt } from '../../src/components/campus';
 import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
@@ -24,9 +27,11 @@ import { AdRewardButton } from '../../src/components/liveops';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
-import { QuestionCountdown, QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
+import { MatchProgress } from '../../src/components/match';
+import { QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
+import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../../src/components/stage-hud';
 import { Certificate, type ResultReward } from '../../src/components/results';
-import { Banner, TransientNotice, Button, CloseButton, Screen } from '../../src/components/ui';
+import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
@@ -37,7 +42,6 @@ import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
-import { TopicScoreToast } from '../../src/components/topic-progress';
 import { StageViewport } from '../../src/components/StageViewport';
 import {
   canRefundUnopenedTopic,
@@ -98,6 +102,7 @@ export default function RunRoute() {
 
 function RunScreen({ runId }: { runId: string }) {
   const styles = useStyles();
+  const insets = useSafeAreaInsets();
   const disp = useDisplay((x) => x.display);
   const qc = useQueryClient();
   const router = useRouter();
@@ -219,8 +224,13 @@ function RunScreen({ runId }: { runId: string }) {
       (settlement.secondCoins ?? 0) +
       (settlement.firstClearCoins ?? 0) +
       (settlement.firstThreeStarCoins ?? 0);
+    // nothing earned: the result page says so, no window for it
+    if (!coins && !settlement.xp && !settlement.items?.length) {
+      setReadyForBadges(true);
+      return;
+    }
     showPrize(
-      (settlement.items ?? []).join('、') || (coins || settlement.xp ? '' : '這一局沒有新的獎勵'),
+      (settlement.items ?? []).join('、'),
       { coins, xp: settlement.xp },
       won ? '挑戰成功！' : '下次再拚',
       () => setReadyForBadges(true),
@@ -331,15 +341,20 @@ function RunScreen({ runId }: { runId: string }) {
   const next = async () => {
     if (!run) return;
     setBusy(true);
-    setGain(0);
-    setResult(null);
-    setMyOption(null);
-    setTimeUp(false);
+    // The answered question stays on screen until the next one is here: clearing it first showed an empty page with
+    // the score for as long as the request took.
+    const clearReveal = () => {
+      setGain(0);
+      setResult(null);
+      setMyOption(null);
+      setTimeUp(false);
+    };
     try {
       const r = await api<{ run: RunDto; question: PublicQuestion | null; settlement?: Settlement | null }>(
         `/v1/solo/runs/${runId}/next`,
         { method: 'POST', body: { expectedRevision: run.revision }, replaySafe: true },
       );
+      clearReveal();
       setRun(r.run);
       setQuestion(r.question);
       if (r.question) cue('question');
@@ -348,6 +363,7 @@ function RunScreen({ runId }: { runId: string }) {
       }
     } catch (e) {
       setErr(errorText(e));
+      clearReveal();
       await load();
     } finally {
       setBusy(false);
@@ -559,12 +575,6 @@ function RunScreen({ runId }: { runId: string }) {
     );
 
   const totalClassic = settlement?.classicCoins ?? checkpointCoins;
-  const earnedCoins =
-    (settlement?.secondCoins ?? 0) +
-    (settlement?.repeatCoins ?? 0) +
-    (settlement?.firstClearCoins ?? 0) +
-    (settlement?.firstThreeStarCoins ?? 0) +
-    (run.mode === 'CLASSIC' ? totalClassic + (settlement?.duplicateCoins ?? 0) : 0);
   const ten = run.classic?.format === 'TEN';
   const total = ten ? 10 : run.classic ? run.classic.questionsPerLevel : (run.topic?.questionCount ?? 10);
   const current = ten ? run.questionIndex : run.classic ? run.classic.indexInLevel : (run.topic?.answered ?? 0);
@@ -592,9 +602,14 @@ function RunScreen({ runId }: { runId: string }) {
   if (settlement?.duplicateCoins)
     rewards.push({ label: '重複外觀補償', value: `+${settlement.duplicateCoins} ${names.coins}`, resource: 'coins' });
   if (totalClassic > 0 && run.mode === 'CLASSIC')
-    rewards.push({ label: '關卡里程碑', value: `+${totalClassic} ${names.coins}`, resource: 'coins' });
+    rewards.push({
+      // the survival game pays with chests; everything else pays for right answers
+      label: ten || checkpointCoins === 0 ? '答對獎勵' : '關卡寶箱',
+      value: `+${totalClassic} ${names.coins}`,
+      resource: 'coins',
+    });
   if (settlement?.repeatCoins)
-    rewards.push({ label: '挑戰獎勵', value: `+${settlement.repeatCoins} ${names.coins}`, resource: 'coins' });
+    rewards.push({ label: '答對獎勵', value: `+${settlement.repeatCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.secondCoins)
     rewards.push({ label: '首次二星', value: `+${settlement.secondCoins} ${names.coins}`, resource: 'coins' });
   if (settlement?.firstClearCoins)
@@ -611,68 +626,72 @@ function RunScreen({ runId }: { runId: string }) {
   const onStage = !finished && !!question && (run.state === 'QUESTION_OPEN' || !!result) && (!offered || reviveWaits);
   // during a reveal the index still belongs to the question on screen
   const shownNumber = Math.min(total, question && result ? (question.questionIndex % total) + 1 : current + 1);
-  const progressMeter = !finished ? (
-    <View style={{ gap: 6 }}>
-      <View style={styles.strip}>
-        <Text style={styles.where} numberOfLines={1}>
-          {ten ? `答對 ${run.correct}` : run.classic ? `第 ${run.classic.level} 關` : `答對 ${run.topic?.correct ?? 0}`}
-        </Text>
-        {run.classic && !ten ? <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} /> : null}
-        <View style={{ flex: 1 }} />
-        <Pop event={run.score || undefined}>
-          <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-            <AnimatedNumber value={run.score} skip={false} fromCurrent />
-            <Text style={styles.scoreUnit}> 分</Text>
+  const hud = !finished ? (
+    <View style={{ zIndex: 20 }}>
+      <StageBand
+        closeLabel="離開挑戰"
+        onClose={() => (activeTopic ? setLeaving(true) : setLeavingClassic(true))}
+        progress={question || canAdvance ? <MatchProgress count={total} index={shownNumber - 1} climax={[]} /> : null}
+      >
+        <View style={styles.strip}>
+          <Text style={styles.where} numberOfLines={1}>
+            {ten
+              ? `答對 ${run.correct}`
+              : run.classic
+                ? `第 ${run.classic.level} 關`
+                : `答對 ${run.topic?.correct ?? 0}`}
           </Text>
-        </Pop>
-      </View>
-      {run.topic && !finished && chests.length > 0 && (
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          {chests.map((threshold, i) => {
-            const reached = run.score >= threshold;
-            const color = ['#D0AF92', '#C6D2E2', '#DFC28D'][i]!;
-            return (
-              <Pop key={threshold} event={reached ? threshold : undefined} style={{ flex: 1 }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    gap: 3,
-                    paddingHorizontal: 3,
-                    borderRadius: 9,
-                    borderWidth: 1,
-                    borderColor: reached ? color : ink.seam,
-                    paddingVertical: 2,
-                    backgroundColor: reached ? ink.panel : ink.panelInset,
-                  }}
-                >
+          <Pop event={run.score || undefined}>
+            <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
+              <AnimatedNumber value={run.score} skip={false} fromCurrent />
+              <Text style={styles.scoreUnit}> 分</Text>
+            </Text>
+          </Pop>
+          <View style={styles.aside}>
+            {run.classic && !ten ? <LivesBar lives={run.classic.lives} cap={run.classic.lifeCap} /> : null}
+          </View>
+        </View>
+        {run.topic && chests.length > 0 ? (
+          <View style={styles.chests}>
+            {chests.map((threshold, i) => {
+              const reached = run.score >= threshold;
+              return (
+                <Pop key={threshold} event={reached ? threshold : undefined} style={styles.chest}>
                   <Image
                     source={chestArt[i]![reached ? 'open' : 'closed']}
-                    style={{ width: 28, height: 28 }}
+                    style={styles.chestArt}
                     contentFit="contain"
                     accessibilityLabel={['銅', '銀', '金'][i] + '箱' + (reached ? '已達標' : '未達標')}
                   />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={{
-                      flexShrink: 1,
-                      color,
-                      fontWeight: '800',
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {reached ? '達標 ' : ''}
+                  <Text numberOfLines={1} style={[styles.chestText, reached && { color: '#FFE27A' }]}>
                     {threshold} 分
                   </Text>
-                </View>
-              </Pop>
-            );
-          })}
-        </View>
-      )}
-      {run.topic && result && gain > 0 && <TopicScoreToast key={question?.questionId} gain={gain} />}
+                </Pop>
+              );
+            })}
+          </View>
+        ) : null}
+      </StageBand>
+      {onStage && question ? (
+        // keeps its place after the answer; the points land on it
+        result ? (
+          <View style={styles.spentClock}>
+            {run.classic?.lastPoints?.total ? (
+              <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
+            ) : run.topic && gain > 0 ? (
+              <ScoreBurst
+                points={{ total: gain, base: 100, multiplierTenths: 10, speed: Math.max(0, gain - 100) }}
+                event={question.questionId}
+              />
+            ) : timeUp ? (
+              <Text style={styles.timeUp}>時間到，這題算答錯</Text>
+            ) : null}
+          </View>
+        ) : (
+          <QuestionCountdown question={question} />
+        )
+      ) : null}
+      {good ? <RunToast key={`${question?.questionId}`} text={good} /> : null}
     </View>
   ) : null;
 
@@ -693,20 +712,15 @@ function RunScreen({ runId }: { runId: string }) {
           onPress={start}
           busy={busy || stamp}
         />
+      ) : run.state === 'QUESTION_OPEN' && ten ? (
+        <Text style={styles.footNote}>再答 {(current < 5 ? 5 : 10) - current} 題結算獎勵</Text>
       ) : run.state === 'QUESTION_OPEN' ? (
         <ChargeProgress
           runner={!!run.topic}
-          value={ten ? current : run.topic ? run.topic.correct : cycle * total + current}
-          total={ten || run.topic ? total : total * Math.max(1, checkpoint)}
-          marks={
-            ten
-              ? [
-                  { at: 5, label: '獎勵' },
-                  { at: 10, label: '獎勵' },
-                ]
-              : marks
-          }
-          label={ten ? '答題進度' : run.topic ? '星級進度' : '下一個寶箱'}
+          value={run.topic ? run.topic.correct : cycle * total + current}
+          total={run.topic ? total : total * Math.max(1, checkpoint)}
+          marks={marks}
+          label={run.topic ? '星級進度' : '下一個寶箱'}
         />
       ) : null}
     </View>
@@ -743,53 +757,27 @@ function RunScreen({ runId }: { runId: string }) {
       </Dialog>
       <Screen
         scroll={false}
-        compactStage={!finished && !!question}
-        edges={['top', 'bottom']}
+        bleed
+        edges={finished ? ['top', 'bottom'] : ['bottom']}
         onClose={finished ? () => router.dismissTo('/') : undefined}
         backdrop={
-          <SceneBackdrop
-            uri={battleBg ?? STAGE_DEFAULT}
-            scrim={question && !finished ? (run.topic ? 0.78 : 0.48) : 0.9}
-            scrimColor={ink.shell}
-          />
+          finished ? undefined : (
+            <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+          )
         }
       >
         <StageViewport
           pageKey={question?.questionId}
           footer={finished || (offered && !reviveWaits) ? undefined : footer}
           fixed={onStage}
-          keyboardHud={question ? <QuestionCountdown question={question} /> : null}
-          hud={
-            <>
-              {!finished ? (
-                <View style={styles.topRow}>
-                  <View style={{ flex: 1 }}>{progressMeter}</View>
-                  <CloseButton
-                    label="離開挑戰"
-                    onPress={() => (activeTopic ? setLeaving(true) : setLeavingClassic(true))}
-                  />
-                </View>
-              ) : null}
-              {onStage && question ? (
-                <View>
-                  {/* keeps its place after the answer; the points land on it */}
-                  <View style={result ? { opacity: 0 } : null}>
-                    <QuestionCountdown question={question} />
-                  </View>
-                  {result && run.classic?.lastPoints?.total ? (
-                    <View style={styles.burst} pointerEvents="none">
-                      <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
-                    </View>
-                  ) : result && timeUp ? (
-                    <View style={styles.burst} pointerEvents="none">
-                      <Text style={styles.timeUp}>時間到，這題算答錯</Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-              {good ? <RunToast key={`${question?.questionId}`} text={good} /> : null}
-            </>
+          keyboardHud={
+            question ? (
+              <View style={{ paddingTop: insets.top }}>
+                <QuestionCountdown question={question} />
+              </View>
+            ) : null
           }
+          hud={hud}
         >
           {err && <Banner kind="error" text={err} />}
 
@@ -864,13 +852,6 @@ function RunScreen({ runId }: { runId: string }) {
           {summaryVisible && readyForBadges && settlement && (
             <Celebration key={runId} ids={settlement.awardsUnlocked ?? []} />
           )}
-          {summaryVisible && (settlement?.missionsCompleted ?? 0) > 0 && (
-            <Banner
-              kind="success"
-              text={`完成 ${settlement!.missionsCompleted} 個任務，獎勵在任務頁等你領`}
-              action={{ label: '去領取', onPress: () => router.push('/missions' as never) }}
-            />
-          )}
           {summaryVisible && (
             <Certificate
               heading={run.topic ? '主題挑戰回顧' : run.classic?.format === 'TEN' ? '經典十題' : '生存挑戰'}
@@ -910,20 +891,9 @@ function RunScreen({ runId }: { runId: string }) {
                       ]
               }
               rewards={rewards}
-              emptyRewards={earnedCoins === 0 && !settlement?.xp ? '這局沒有新的獎勵入帳' : undefined}
             >
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
-              <RunRecap runId={runId} />
-
-              <ProgressHook
-                liveops={liveops.data}
-                profile={resultProfile}
-                starGoal={
-                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
-                }
-                coinName={names.coins}
-                creditName={names.play_credit}
-              />
+              <TodayChest />
               <ResultActionDeck>
                 {challenge && harder && (
                   <ResultAction
@@ -1005,6 +975,16 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 </ResultActionRow>
               </ResultActionDeck>
+              <RunRecap runId={runId} />
+              <ProgressHook
+                liveops={liveops.data}
+                profile={resultProfile}
+                starGoal={
+                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
+                }
+                coinName={names.coins}
+                creditName={names.play_credit}
+              />
             </Certificate>
           )}
         </StageViewport>
@@ -1045,10 +1025,10 @@ function ReviveSheet({
   const styles = useStyles();
   const r = run.revive!;
   return (
-    <View style={styles.revive}>
-      <CorgiArt pose="classicExhausted" size={128} />
+    <CutPanel gold cut={18} lip={6} style={styles.revive}>
+      <CorgiArt pose="classicExhausted" size={150} style={{ alignSelf: 'center' }} />
       <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
-      <Text style={styles.reviveBody}>已經拿到的{names.coins}不會被收回。復活後這局只算個人紀錄，不進經典公開榜。</Text>
+      <Text style={styles.reviveBody}>已經拿到的{names.coins}都還在，復活後從下一題接著闖。</Text>
       {r.price ? (
         <View style={{ gap: 4 }}>
           <Button
@@ -1067,28 +1047,24 @@ function ReviveSheet({
           </Text>
         </View>
       ) : null}
-      {r.ad && adOption ? (
+      {/* no advert to watch right now: the option is not shown at all */}
+      {r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
         <View style={{ gap: 4 }}>
           <Button
             label={
               adOption.kind === 'ticket'
                 ? `用免廣告券 +${r.ad.restoresLives} 條命`
-                : adOption.kind === 'ad'
-                  ? `看廣告 +${r.ad.restoresLives} 條命`
-                  : `廣告復活 +${r.ad.restoresLives} 條命`
+                : `看廣告 +${r.ad.restoresLives} 條命`
             }
             kind="secondary"
-            disabled={adOption.kind === 'off'}
             busy={busy}
             onPress={() => onAd(adOption.kind === 'ticket')}
           />
-          <Text style={styles.note}>
-            {adOption.kind === 'off' ? adOption.caption : `連對會重新計算・${adOption.caption}`}
-          </Text>
+          <Text style={styles.note}>連對會重新計算・{adOption.caption}</Text>
         </View>
       ) : null}
       <Button label="結束並查看戰報" kind="secondary" onPress={onFinish} busy={busy} />
-    </View>
+    </CutPanel>
   );
 }
 
@@ -1165,29 +1141,31 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       gap: 8,
       padding: 9,
-      borderRadius: radius.tile,
+      borderRadius: radius.md,
       backgroundColor: palette.board,
     },
-    goalTitle: { color: GOLD, fontWeight: '900', fontSize: font.body },
-    goalBody: { color: palette.white, fontSize: font.small },
-    topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    strip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
-    where: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.lead },
-    score: { fontFamily: DISPLAY_FONT, color: '#FFD84D', fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] },
-    scoreUnit: { fontSize: font.small, color: '#FFE9A3' },
-    foot: { minHeight: 58, justifyContent: 'center' },
-    burst: { position: 'absolute', left: 0, right: 0, top: -14, alignItems: 'center', zIndex: 5 },
-    timeUp: {
-      marginTop: 10,
-      color: palette.white,
-      backgroundColor: '#B7331F',
-      fontFamily: DISPLAY_FONT,
-      fontSize: 18,
-      paddingHorizontal: 16,
-      paddingVertical: 5,
-      borderRadius: 14,
-      overflow: 'hidden',
+    goalTitle: { color: GOLD, fontFamily: DISPLAY_FONT, fontSize: font.body },
+    goalBody: { fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.small },
+    strip: { flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 18, paddingBottom: 6 },
+    where: { flex: 1, fontFamily: DISPLAY_FONT, color: palette.white, fontSize: font.lead },
+    aside: { flex: 1, alignItems: 'flex-end' },
+    score: { fontFamily: DISPLAY_FONT, color: '#FFE27A', fontSize: 36, lineHeight: 44, fontVariant: ['tabular-nums'] },
+    scoreUnit: { fontFamily: DISPLAY_FONT, fontSize: 17, color: '#FFFFFF' },
+    chests: { flexDirection: 'row', paddingHorizontal: 14, paddingBottom: 8 },
+    chest: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    chestArt: { width: 36, height: 32 },
+    chestText: { color: '#E4ECFF', fontFamily: DISPLAY_FONT, fontSize: 15, fontVariant: ['tabular-nums'] },
+    foot: { minHeight: 62, justifyContent: 'center' },
+    footNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
+    spentClock: {
+      height: CLOCK_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: ink.deep,
+      borderBottomWidth: 5,
+      borderBottomColor: GOLD_LIP,
     },
+    timeUp: { color: '#FFC0B4', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 26 },
     toast: {
       position: 'absolute',
       left: 0,
@@ -1198,35 +1176,39 @@ const useStyles = makeThemedStyles((palette) =>
       justifyContent: 'center',
       paddingHorizontal: 14,
       paddingVertical: 6,
-      borderRadius: 16,
-      backgroundColor: '#FFC93C',
+      borderRadius: 8,
+      backgroundColor: '#FFD24A',
     },
     toastText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 16, textAlign: 'center' },
     ready: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, paddingVertical: space.xl },
     readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
-    readyBody: { color: palette.inkSoft, fontSize: font.body, textAlign: 'center', lineHeight: 24 },
-    revive: {
-      alignItems: 'stretch',
-      gap: space.md,
-      backgroundColor: palette.plaster,
-      borderRadius: radius.lg,
-      padding: space.xl,
-      borderWidth: 1,
-      borderColor: palette.line,
+    readyBody: {
+      fontFamily: DISPLAY_FONT,
+      color: palette.inkSoft,
+      fontSize: font.body,
+      textAlign: 'center',
+      lineHeight: 24,
     },
+    revive: { alignItems: 'stretch', gap: space.md, padding: space.xl, marginVertical: 'auto' },
     reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
-    reviveBody: { color: palette.inkSoft, fontSize: font.body, lineHeight: 24, textAlign: 'center' },
+    reviveBody: {
+      fontFamily: DISPLAY_FONT,
+      color: palette.inkSoft,
+      fontSize: font.body,
+      lineHeight: 24,
+      textAlign: 'center',
+    },
     costChip: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
       backgroundColor: palette.buzzerFill,
-      borderRadius: radius.pill,
+      borderRadius: radius.md,
       paddingHorizontal: space.sm,
       paddingVertical: 2,
     },
     costChipText: { color: palette.white, fontFamily: DISPLAY_FONT, fontSize: font.body },
-    note: { color: ink.soft, fontWeight: '600', fontSize: font.small, textAlign: 'center' },
+    note: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small, textAlign: 'center' },
   }),
 );
 
@@ -1237,7 +1219,7 @@ function ExitCountdown({ question }: { question: PublicQuestion }) {
       style={{
         textAlign: 'center',
         fontSize: 26,
-        fontWeight: '900',
+        fontFamily: DISPLAY_FONT,
         color: usePalette().buzzerDeep,
         fontVariant: ['tabular-nums'],
       }}

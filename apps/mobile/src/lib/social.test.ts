@@ -11,6 +11,7 @@ import {
   PENDING_FRIEND_CODE_TTL_MS,
   progressText,
   socialErrorText,
+  sentText,
 } from './social.logic';
 
 describe('friend codes', () => {
@@ -68,5 +69,13 @@ describe('pending friend code', () => {
     expect(pendingFriendCodeHref(p, 1_000 + PENDING_FRIEND_CODE_TTL_MS + 1)).toBeNull();
     expect(pendingFriendCodeFrom(['r', '[code]'], { code: 'ABCD2345' }, 1)).toBeNull();
     expect(pendingFriendCodeFrom(['f', '[code]'], { code: '<x>' }, 1)).toBeNull();
+  });
+});
+
+describe('what the host reads after inviting', () => {
+  it('says when the friend will see it, and what to do when they are away', () => {
+    expect(sentText('ONLINE')).toContain('兩分鐘內');
+    expect(sentText('IN_GAME')).toContain('打完這場');
+    expect(sentText('OFFLINE')).toContain('傳房號');
   });
 });

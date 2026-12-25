@@ -13,7 +13,9 @@ import {
   rolloverSeason,
   runScheduled,
 } from '../src/jobs/tasks';
-import { publishSynthetic, setup, type Harness } from './helpers';
+import { connect } from '@ka/db';
+import { startWireProxy } from '../bench/wire-proxy';
+import { ADMIN_URL, publishSynthetic, setup, type Harness } from './helpers';
 
 const DAY = 86_400_000;
 let h: Harness;
@@ -95,16 +97,58 @@ it('never stacks ticks, records each step, and skips steps past the budget', asy
     SELECT name, last_status, lease_until FROM ops.job_runs ORDER BY name`;
   const byName = new Map(rows.map((r) => [r.name, r]));
   expect(byName.get('scheduler')).toMatchObject({ last_status: 'OK', lease_until: null });
-  for (const step of ['sweepRuns', 'expire', 'season', 'deletions', 'prune'])
-    expect(byName.get(step)?.last_status).toBe('OK');
+  for (const step of ['prune', 'runPurge', 'lifecycle', 'analytics']) expect(byName.get(step)?.last_status).toBe('OK');
+  // nothing waits for these, so they did not run at all
+  for (const step of ['sweepRuns', 'expire', 'season', 'deletions']) expect(byName.has(step)).toBe(false);
 
   // a tick that has used up its budget postpones the remaining steps and says so
   let t = 0;
-  const slow = await runScheduled(h.api, later + 60_000, log, { budgetMs: 10, clock: () => (t += 100) });
-  expect(slow).toMatchObject({ sweepRuns: expect.anything(), prune: { skipped: 'budget' } });
-  const [prune] = await h.admin<{ last_status: string }[]>`SELECT last_status FROM ops.job_runs WHERE name = 'prune'`;
+  const slow = await runScheduled(h.api, later + 31 * 60_000, log, { budgetMs: 150, clock: () => (t += 100) });
+  expect(slow).toMatchObject({ prune: expect.anything(), runPurge: { skipped: 'budget' } });
+  const [prune] = await h.admin<
+    { last_status: string }[]
+  >`SELECT last_status FROM ops.job_runs WHERE name = 'runPurge'`;
   expect(prune!.last_status).toBe('SKIPPED');
   expect(logs.some((l) => l.msg === 'scheduled tick over budget')).toBe(true);
+});
+
+it('does almost nothing in a minute without work, and each step in its own time', async () => {
+  const url = new URL(ADMIN_URL);
+  const proxy = await startWireProxy({ targetHost: url.hostname, targetPort: Number(url.port || 5432) });
+  const [{ db } = { db: '' }] = await h.admin<{ db: string }[]>`SELECT current_database() AS db`;
+  url.hostname = '127.0.0.1';
+  url.port = String(proxy.port);
+  url.pathname = `/${db}`;
+  const sql = connect({ url: url.toString() });
+  const start = h.clock.now() + 3 * 3_600_000;
+  const tick = async (minute: number) => {
+    proxy.reset();
+    const ran = Object.keys(await runScheduled(sql, start + minute * 60_000, log));
+    return { ran, statements: proxy.snapshot().statements };
+  };
+  try {
+    expect((await tick(0)).ran).toEqual(expect.arrayContaining(['prune', 'historyPurge', 'activity', 'ledgerPurge']));
+    // the lease, the plan and the record
+    expect(await tick(1)).toEqual({ ran: [], statements: 3 });
+    expect((await tick(5)).ran).toEqual(['referral', 'analytics']);
+    expect((await tick(10)).ran).toEqual(['prune', 'runPurge', 'historyPurge', 'referral', 'analytics']);
+    // a room that ran out is closed in the very next minute
+    await h.admin`
+      INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, status, release_id, config_hash, invite_hash, invite_expires_at, expires_at)
+      SELECT gen_random_uuid(), 'SCHEDX', user_id, 'MULTIPLE_CHOICE', '{}', 'OPEN', 'sched-1', 'x', 'x', ${new Date(start + 10.5 * 60_000)}, ${new Date(start + 10.5 * 60_000)}
+      FROM game.profiles LIMIT 1`;
+    expect((await tick(11)).ran).toEqual(['expire']);
+    expect((await tick(12)).ran).toEqual([]);
+    // a step that failed is tried again at once, also when its work is gone by then
+    await h.admin`UPDATE ops.job_runs SET last_status = 'ERROR', consecutive_failures = 1 WHERE name = 'expire'`;
+    expect((await tick(13)).ran).toEqual(['expire']);
+    expect(await h.admin`SELECT consecutive_failures FROM ops.job_runs WHERE name = 'expire'`).toEqual([
+      { consecutive_failures: 0 },
+    ]);
+  } finally {
+    await sql.end();
+    await proxy.close();
+  }
 });
 
 it('drains saved deletion notices through the injected transport and retains non-ACKs', async () => {

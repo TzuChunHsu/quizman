@@ -19,8 +19,8 @@ import { useSession } from '../state/session';
 import { useTextScale } from '../state/text-scale';
 import { useUpdateGate } from '../state/update-gate';
 import { DISPLAY_FONT } from '../theme';
-import { stageChrome as ink } from '../lib/stage-chrome';
 import { tapFeedback } from '../lib/tap';
+import { LEAN } from './block';
 
 const TabBlockers = createContext<Dispatch<SetStateAction<ReadonlySet<symbol>>> | null>(null);
 const TabSafeArea = createContext(false);
@@ -86,17 +86,7 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
         <View style={{ flex: 1 }}>
           {children}
           {visible && (
-            <View
-              accessibilityRole="tablist"
-              style={[
-                styles.bar,
-                {
-                  backgroundColor: ink.panel,
-                  borderColor: ink.seam,
-                  paddingBottom: insets.bottom,
-                },
-              ]}
-            >
+            <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: insets.bottom }]}>
               {APP_TABS.map((tab) => {
                 const active = tab.name === selected;
                 return (
@@ -118,33 +108,25 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
                     }}
                     style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
                   >
-                    <View pointerEvents="none" style={[styles.pill, active && styles.pillActive]}>
-                      <Image
-                        source={
-                          {
-                            index: require('../../assets/r4/nav-home.webp'),
-                            topics: require('../../assets/r4/nav-topics.webp'),
-                            battle: require('../../assets/r4/nav-battle.webp'),
-                            shop: require('../../assets/r4/nav-shop.webp'),
-                            profile: require('../../assets/r4/nav-profile.webp'),
-                          }[tab.name]
-                        }
-                        accessible={false}
-                        contentFit="contain"
-                        style={{ width: active ? 38 : 30, height: active ? 38 : 30, opacity: active ? 1 : 0.7 }}
-                      />
-                      <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        style={{
-                          fontSize: Math.round(13 * Math.min(scale, 1.2)),
-                          fontFamily: DISPLAY_FONT,
-                          color: active ? ink.gold : ink.soft,
-                        }}
-                      >
-                        {tab.label}
-                      </Text>
-                    </View>
+                    {/* the chosen place is a gold key that rises out of the bar and runs to the edge of the screen */}
+                    {active ? <View style={[styles.chosen, LEAN, { bottom: -insets.bottom - 2 }]} /> : null}
+                    <Image
+                      source={TAB_ART[tab.name]}
+                      accessible={false}
+                      contentFit="contain"
+                      style={active ? styles.artOn : styles.art}
+                    />
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={[
+                        styles.word,
+                        { fontSize: Math.round(14 * Math.min(scale, 1.15)) },
+                        active && styles.wordOn,
+                      ]}
+                    >
+                      {tab.label}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -156,20 +138,37 @@ export function AppNavigationShell({ children }: { children: ReactNode }) {
   );
 }
 
+const TAB_ART = {
+  index: require('../../assets/r4/nav-home.webp') as number,
+  topics: require('../../assets/r4/nav-topics.webp') as number,
+  battle: require('../../assets/r4/nav-battle.webp') as number,
+  shop: require('../../assets/r4/nav-shop.webp') as number,
+  profile: require('../../assets/r4/nav-profile.webp') as number,
+};
+
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: 2, paddingHorizontal: 4 },
-  tab: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 1 },
-  tabPressed: { transform: [{ translateY: 2 }] },
-  pill: { maxWidth: '100%', minHeight: 54, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center' },
-  // the selected place lifts out of the bar
-  pillActive: {
-    marginTop: -14,
-    marginBottom: 2,
-    minHeight: 64,
-    minWidth: 66,
-    backgroundColor: '#2B4470',
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: '#FFC93C',
+  bar: {
+    flexDirection: 'row',
+    borderTopWidth: 4,
+    borderTopColor: '#F2AE2B',
+    backgroundColor: '#15338F',
+    backgroundImage: 'linear-gradient(180deg, #1E46B8 0%, #15338F 100%)',
   },
+  tab: { flex: 1, minWidth: 0, height: 62, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6 },
+  tabPressed: { transform: [{ translateY: 2 }] },
+  chosen: {
+    position: 'absolute',
+    left: -1,
+    right: -1,
+    top: -16,
+    backgroundColor: '#FFB51C',
+    backgroundImage: 'linear-gradient(180deg, #FFE56F 0%, #FFB51C 100%)',
+    borderTopWidth: 4,
+    borderTopColor: '#FFF6C4',
+  },
+  art: { width: 36, height: 36 },
+  // taller than its key: it stands out over the bar, so the word keeps its place
+  artOn: { width: 52, height: 52, marginTop: -20 },
+  word: { fontFamily: DISPLAY_FONT, color: '#D5E0FF', lineHeight: 19 },
+  wordOn: { color: '#4A2300' },
 });

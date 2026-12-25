@@ -1,7 +1,3 @@
-export function resolveScheme(preference: 'light' | 'dark' | 'system' | undefined, system: string | null | undefined) {
-  return preference === 'light' || preference === 'dark' ? preference : system === 'dark' ? 'dark' : 'light';
-}
-
 // Auth changes arm one opportunity. Token refresh, navigation and midnight never arm it.
 export function loginWindow(clock: () => number = Date.now) {
   let until = 0;

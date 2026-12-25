@@ -3,6 +3,7 @@ import {
   canSendDuelAnswer,
   duelEventLine,
   duelResultText,
+  parseDuelResult,
   legTopicText,
   parseDuelLegs,
   parseDuelTopics,
@@ -65,6 +66,20 @@ describe('duel view', () => {
     expect(duelEventLine({ type: 'TURN_START', userId: A, leg: 0 }, A, name)).toBeNull();
   });
 
+  it('reads the rounds won out of the match result, which is no running view', () => {
+    const r = parseDuelResult({
+      winner: B,
+      reason: 'LEGS',
+      legWinners: [A, B, B],
+      players: [
+        { userId: A, correct: 3 },
+        { userId: B, correct: 5 },
+      ],
+    });
+    expect(r).toMatchObject({ winner: B, legsWon: { [A]: 1, [B]: 2 } });
+    expect(duelResultText(r!, A)).toMatchObject({ score: '1 : 2', outcome: 'lose' });
+    expect(parseDuelResult({ phase: 'TURN' })).toBeNull();
+  });
   it('reads a 1–1 result as a draw', () => {
     const v = {
       ...parseDuelUpdate(payload)!.view,

@@ -12,12 +12,6 @@ export const CATEGORY_LABEL: Record<string, string> = {
   COLLECTION: '收藏',
 };
 
-export const STATE_LABEL: Record<AchievementView['state'], string> = {
-  UNLOCKED: '已解鎖',
-  IN_PROGRESS: '進行中',
-  LOCKED: '未開始',
-};
-
 export interface CategorySummary {
   category: string;
   label: string;
@@ -74,8 +68,9 @@ export function listedAchievements(
   limit: number,
   guest: boolean,
   status: AchievementStatusFilter = 'all',
+  tier: AchievementView['rarity'] | null = null,
 ) {
-  const matching = inCategory(list, category);
+  const matching = inCategory(list, category).filter((a) => !tier || a.rarity === tier);
   const sorted = sortAchievements(
     status === 'all' ? matching : matching.filter((a) => (a.state === 'UNLOCKED') === (status === 'unlocked')),
   );

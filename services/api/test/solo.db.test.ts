@@ -26,12 +26,12 @@ afterAll(async () => h?.close());
 
 const codeOf = (q: { promptText?: string }) => /測試題 (\d+)/.exec(q.promptText ?? '')![1]!;
 
-async function start(tok: string, body: Record<string, unknown>) {
+async function start(tok: string, body: Record<string, unknown>, format?: 'TEN' | 'SURVIVAL') {
   const q = await call(h, 'POST', '/v1/solo/entry-quotes', { token: tok, body });
   expect(q.status, JSON.stringify(q.body.error)).toBe(201);
   const r = await call(h, 'POST', '/v1/solo/runs', {
     token: tok,
-    body: { quoteId: q.body.data.quoteId },
+    body: { quoteId: q.body.data.quoteId, ...(format && { format }) },
     idem: idemKey('create'),
   });
   expect(r.status, JSON.stringify(r.body.error)).toBe(201);
@@ -301,6 +301,46 @@ describe('solo classic', () => {
     ]);
   });
 
+  it('經典十題 pays for every right answer at both halves, and a weak half still earns some XP', async () => {
+    const tok = await token(h, uid());
+    let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }, 'TEN');
+    const seen: { awarded?: number; xp?: number }[] = [];
+    let settlement: Record<string, unknown> | null = null;
+    // two of five, then four of five
+    for (const right of [true, true, false, false, false, true, true, true, true, false]) {
+      const { result } = await answer(tok, run, right);
+      run = result.run;
+      seen.push(...result.events.filter((e: { type: string }) => e.type === 'LEVEL_CLEARED'));
+      settlement = result.settlement ?? settlement;
+    }
+    expect(run.state).toBe('FINISHED');
+    expect(seen).toMatchObject([
+      { tenCorrect: 2, awarded: 4, xp: 4 },
+      { tenCorrect: 4, awarded: 8, xp: 10 },
+    ]);
+    expect(settlement).toMatchObject({ classicCoins: 12, xp: 14 });
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet.coins).toBe(12);
+    const reload = await call(h, 'GET', `/v1/solo/runs/${run.runId}`, { token: tok });
+    expect(reload.body.data.settlement).toEqual(settlement);
+  });
+
+  it('a survival run that ends before its first chest pays for the right answers instead', async () => {
+    const tok = await token(h, uid());
+    let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }, 'SURVIVAL');
+    for (const right of [true, true, true, false]) run = (await answer(tok, run, right)).result.run;
+    const end = () =>
+      call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+        token: tok,
+        body: { expectedRevision: run.revision },
+        idem: idemKey('fin'),
+      });
+    expect((await end()).body.data.settlement).toMatchObject({ classicCoins: 6 });
+    await end();
+    const me = await call(h, 'GET', '/v1/me', { token: tok });
+    expect(me.body.data.wallet.coins).toBe(6);
+  });
+
   // guests and formal Classic (Owner policy C, 2026-12-11): test/guest-policy.db.test.ts
 
   it("/v1/me shows today's milestone counters (Taipei day) and the shared daily caps, read-only", async () => {
@@ -323,7 +363,7 @@ describe('solo classic', () => {
 });
 
 describe('solo topic', () => {
-  it('10/10 → 3 stars, first-clear + first-three-star coins once; replay gives nothing more', async () => {
+  it('10/10 → 3 stars, first-clear + first-three-star coins once; every game pays for its right answers', async () => {
     const tok = await token(h, uid());
     for (let round = 0; round < 2; round++) {
       let run = await start(tok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'NORMAL' });
@@ -338,8 +378,8 @@ describe('solo topic', () => {
       }
       expect(run.topic.stars).toBe(3);
       const me = await call(h, 'GET', '/v1/me', { token: tok });
-      // NORMAL: first clear 15 + first three-star 45 = 60, granted once only
-      expect(me.body.data.wallet.coins).toBe(60);
+      // NORMAL: first clear 15 + first three-star 45 = 60, granted once only; 2 for each right answer every time
+      expect(me.body.data.wallet.coins).toBe(60 + 20 * (round + 1));
     }
   });
 

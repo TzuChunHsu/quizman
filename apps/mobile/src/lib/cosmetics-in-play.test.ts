@@ -14,7 +14,7 @@ const read = (dir: string): string =>
     .join('\n');
 const play = read('app/match') + read('app/run');
 const parts = readdirSync(join(root, 'src/components'))
-  .filter((f) => f.endsWith('.tsx') && !/FittingRoom|store-cards|BannerPreview/.test(f))
+  .filter((f) => f.endsWith('.tsx') && !/store-cards|item-scene/.test(f))
   .map((f) => readFileSync(join(root, 'src/components', f), 'utf8'))
   .join('\n');
 
@@ -23,7 +23,7 @@ it.each([
   ['vs_banner', parts, /useEquippedScene\('vs_banner'\)/],
   ['answer_effect', parts, /useEquippedSprite\('answer_effect'\)/],
   ['victory_animation', parts, /useEquippedSprite\('victory_animation'\)/],
-  ['emote_pack', parts, /packStickers\(e\?\.emote_pack/],
+  ['emote_pack', parts, /stickerTray\(e\?\.emote_pack/],
 ])('%s is drawn during a game', (_type, source, call) => {
   expect(source).toMatch(call);
 });

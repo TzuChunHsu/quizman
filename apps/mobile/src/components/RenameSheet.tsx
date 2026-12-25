@@ -183,17 +183,17 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     body: { gap: space.md, marginTop: space.md },
     input: {
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
       fontFamily: DISPLAY_FONT,
       fontSize: font.title,
-      color: palette.ink,
-      backgroundColor: palette.plaster,
+      color: '#FFFFFF',
+      backgroundColor: '#0B1B5E',
       borderRadius: radius.md,
-      borderWidth: 2,
-      borderColor: palette.navy,
       paddingHorizontal: space.md,
       minHeight: 56,
     },
-    hint: { color: palette.inkSoft, fontSize: font.small },
-    note: { color: palette.ink, fontSize: font.body, fontWeight: '700' },
+    hint: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
+    note: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
   }),
 );

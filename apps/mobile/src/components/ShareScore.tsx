@@ -1,3 +1,4 @@
+import { DISPLAY_FONT } from '../theme';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
@@ -186,7 +187,7 @@ const s = StyleSheet.create({
   },
   top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { width: 114, height: 38 },
-  tag: { color: '#F6F4EF', fontSize: 15, fontWeight: '700', letterSpacing: 2 },
+  tag: { color: '#F6F4EF', fontSize: 15, fontFamily: DISPLAY_FONT, letterSpacing: 2 },
   paper: {
     width: '100%',
     backgroundColor: '#0A1C34B3',
@@ -199,11 +200,18 @@ const s = StyleSheet.create({
   },
   resultPanel: { backgroundColor: '#0A1C34E6', borderTopWidth: 3, borderBottomWidth: 4, paddingVertical: 18 },
   resultRule: { height: 1, width: '88%', backgroundColor: '#CA9C53' },
-  title: { fontSize: 20, color: '#FFE7AE', fontWeight: '800', letterSpacing: 3 },
-  value: { fontSize: 58, width: '100%', textAlign: 'center', color: '#FFE4A2', fontWeight: '900', letterSpacing: -2 },
-  unit: { fontSize: 17, color: '#D6EBF9', fontWeight: '600' },
+  title: { fontSize: 20, color: '#FFE7AE', fontFamily: DISPLAY_FONT, letterSpacing: 3 },
+  value: {
+    fontSize: 58,
+    width: '100%',
+    textAlign: 'center',
+    color: '#FFE4A2',
+    fontFamily: DISPLAY_FONT,
+    letterSpacing: -2,
+  },
+  unit: { fontSize: 17, color: '#D6EBF9', fontFamily: DISPLAY_FONT },
   line: { height: 3, width: 36, borderRadius: 2, backgroundColor: '#C8401F', marginVertical: 10 },
-  detail: { textAlign: 'center', fontSize: 16, color: '#FFE4A2', fontWeight: '700' },
+  detail: { textAlign: 'center', fontSize: 16, color: '#FFE4A2', fontFamily: DISPLAY_FONT },
   mascot: { width: 106, height: 106 },
-  call: { fontSize: 16, textShadowColor: '#050C1B', textShadowRadius: 6, color: '#F6F4EF', fontWeight: '700' },
+  call: { fontSize: 16, textShadowColor: '#050C1B', textShadowRadius: 6, color: '#F6F4EF', fontFamily: DISPLAY_FONT },
 });

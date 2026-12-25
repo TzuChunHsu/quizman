@@ -15,7 +15,7 @@ Prices, availability windows and which items appear in the shop are commercial s
 - Baked labels (emote captions, title chips, the FINAL DUEL banner) are rendered with jf open 粉圓 2.1 (SIL OFL 1.1),
   the same font the app's display face is subset from. The font is a build tool only; it is not added to the repo.
 - Randomness is seeded from each asset's ID, so a rebuild gives byte-identical files.
-- Palette: the `UI_REBRAND_GUIDE.md` tokens (floor `#F6F4EF`, ink `#16181D`, buzzer `#C8401F`, chalk `#F5C451`,
+- Palette: the 2026 Q4 tokens (floor `#F6F4EF`, ink `#16181D`, buzzer `#C8401F`, chalk `#F5C451`,
   board `#141824`, navy `#1F2A44`) plus a small set of art-only accents defined in `tools/art/lib.py`.
 - Style rules followed: editorial-minimal surfaces with quiz-show stage lighting; no heavy emboss, casino gold glare,
   gradient text, glassmorphism, red-dot badges, fake discount marks or loot-box imagery.

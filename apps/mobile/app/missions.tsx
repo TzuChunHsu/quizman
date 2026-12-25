@@ -1,3 +1,4 @@
+import { CutPanel, LeanBar } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
  * 任務 (operations-ready §3): today's three missions, this week's three, their chests, and last period's rewards
@@ -10,12 +11,14 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
+import { useRewardCount, WaitingRewards } from '../src/components/home-rewards';
 import { GradeMark, ResourceIcon } from '../src/components/icons';
 import { Pop } from '../src/components/play-feedback';
 import { Banner, TransientNotice, Button, Screen } from '../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../src/lib/api';
 import {
-  boardTitle,
+  leftoverTitle,
+  luckText,
   completedCount,
   endsInText,
   isWeekly,
@@ -27,6 +30,7 @@ import {
   type MissionView,
 } from '../src/lib/missions.logic';
 import { CHEST_ART, chestState, RANK_UP_BURST } from '../src/lib/brand-art';
+import { useLiveOps } from '../src/lib/liveops';
 import { missionsQuery } from '../src/lib/missions-query';
 import { claimedText, claimRefusedText, rewardText, type RewardPaidView } from '../src/lib/rewards.logic';
 import { announceGain } from '../src/state/feedback';
@@ -35,14 +39,13 @@ import { useSession } from '../src/state/session';
 import { DISPLAY_FONT } from '../src/theme';
 
 const BOARD_CORGI = require('../assets/p0/daily-mission-board.webp') as number;
-const STAGE_DAILY = require('../assets/p0/shop-featured-stage.webp') as number;
-const STAGE_WEEKLY = require('../assets/p0/shop-legendary-stage.webp') as number;
 
 export default function MissionsScreen() {
   const qc = useQueryClient();
   const router = useRouter();
   const names = useDisplay((x) => x.display.resources.displayNames);
   const view = useQuery(missionsQuery);
+  const rewards = useRewardCount(useLiveOps().data);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [now, setNow] = useState(() => serverClock.now());
@@ -88,7 +91,11 @@ export default function MissionsScreen() {
     setBusy(slot);
     setMsg(null);
     try {
-      const r = await api<RewardPaidView>(path, { method: 'POST', body: { periodKey }, idempotencyKey: key });
+      const r = await api<RewardPaidView & { times?: number }>(path, {
+        method: 'POST',
+        body: { periodKey },
+        idempotencyKey: key,
+      });
       const userId = useSession.getState().me?.userId;
       if (userId && !r.alreadyClaimed) {
         if (r.coins > 0) announceGain({ txId: `${slot}:coins`, userId, kind: 'coins', amount: r.coins });
@@ -96,7 +103,9 @@ export default function MissionsScreen() {
         if (r.credits > 0) announceGain({ txId: `${slot}:credits`, userId, kind: 'credits', amount: r.credits });
       }
       keys.current.delete(slot);
-      if (!r.alreadyClaimed) showPrize(claimedText(r, names), r);
+      const times = r.times ?? 1;
+      if (!r.alreadyClaimed)
+        showPrize(claimedText(r, names), r, times > 1 ? '手氣爆發！' : undefined, undefined, { times });
       else setMsg({ kind: 'success', text: '已領取。' });
       await refresh();
     } catch (e) {
@@ -117,11 +126,10 @@ export default function MissionsScreen() {
     run(`mission:${b.periodKey}:${m.missionId}`, `/v1/me/missions/${m.missionId}/claim`, b.periodKey);
   const claimChest = (b: BoardView) => run(`chest:${b.periodKey}`, '/v1/me/missions/chest/claim', b.periodKey);
 
-  const boardCard = (b: BoardView, current: boolean) => (
+  const boardCard = (b: BoardView) => (
     <Board
       key={b.periodKey}
       board={b}
-      current={current}
       now={now}
       busy={busy}
       onMission={(m) => void claimMission(b, m)}
@@ -137,16 +145,87 @@ export default function MissionsScreen() {
         <Image source={BOARD_CORGI} style={styles.host} contentFit="contain" accessible={false} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.hello} accessibilityRole="header">
-            {v.claimable > 0 ? `${v.claimable} 份獎勵等你領` : '做完三個就開寶箱'}
+            {rewards > 0 ? `${rewards} 份獎勵等你領` : '做任務，開寶箱'}
           </Text>
           <Text style={styles.reset}>每天 00:00 換新，週任務每週一換新</Text>
         </View>
       </View>
       <TransientNotice notice={msg} />
-      {v.previous.map((b) => boardCard(b, false))}
-      {v.daily ? boardCard(v.daily, true) : <EmptyView text="今天的任務還在準備中。" />}
-      {v.weekly ? boardCard(v.weekly, true) : null}
+      <WaitingRewards onMessage={setMsg} />
+      {v.previous.map((b) => (
+        <Leftovers
+          key={b.periodKey}
+          board={b}
+          now={now}
+          busy={busy}
+          onMission={(m) => void claimMission(b, m)}
+          onChest={() => void claimChest(b)}
+        />
+      ))}
+      {v.daily ? boardCard(v.daily) : <EmptyView text="今天的任務還在準備中。" />}
+      {v.weekly ? boardCard(v.weekly) : null}
     </Screen>
+  );
+}
+
+/** What the last period still owes: only the keys that pay, on one small sheet, until the next change of day or week. */
+function Leftovers({
+  board: b,
+  now,
+  busy,
+  onMission,
+  onChest,
+}: {
+  board: BoardView;
+  now: number;
+  busy: string | null;
+  onMission(m: MissionView): void;
+  onChest(): void;
+}) {
+  const rows = [
+    ...(b.chest.claimable
+      ? [{ key: `chest:${b.periodKey}`, title: '寶箱', reward: b.chest.reward, press: onChest, label: '開寶箱' }]
+      : []),
+    ...b.missions
+      .filter((m) => m.claimable)
+      .map((m) => ({
+        key: `mission:${b.periodKey}:${m.missionId}`,
+        title: m.title,
+        reward: m.reward,
+        press: () => onMission(m),
+        label: '領取',
+      })),
+  ];
+  return (
+    <CutPanel tone="green" cut={18} style={{ gap: 4 }}>
+      <View style={styles.head}>
+        <Text style={styles.oldTitle} accessibilityRole="header">
+          {leftoverTitle(b)}
+        </Text>
+        <Text style={styles.ends}>{endsInText(b.endsAt, now)}</Text>
+      </View>
+      {rows.map((r) => (
+        <View key={r.key} style={styles.old}>
+          <View style={styles.pay}>
+            <Loot kind="coins" value={r.reward.coins} stacked />
+            <Loot kind="play_credit" value={r.reward.credits} stacked />
+            {r.reward.coins ? null : <Loot kind="gems" value={r.reward.gems} stacked />}
+          </View>
+          <Text style={[styles.mTitle, { flex: 1 }]} numberOfLines={2}>
+            {r.title}
+          </Text>
+          <Button
+            label={r.label}
+            compact
+            style={styles.act}
+            onPress={r.press}
+            busy={busy === r.key}
+            disabled={busy !== null}
+            accessibilityHint={`領取「${r.title}」的獎勵`}
+          />
+        </View>
+      ))}
+    </CutPanel>
   );
 }
 
@@ -156,7 +235,6 @@ export default function MissionsScreen() {
  */
 function Board({
   board: b,
-  current,
   now,
   busy,
   onMission,
@@ -165,7 +243,6 @@ function Board({
   onLink,
 }: {
   board: BoardView;
-  current: boolean;
   now: number;
   busy: string | null;
   onMission(m: MissionView): void;
@@ -176,21 +253,15 @@ function Board({
   const names = useDisplay((x) => x.display.resources.displayNames);
   const weekly = isWeekly(b.periodKey);
   const done = completedCount(b);
-  const left = b.missions.length - done;
+  const left = Math.max(0, b.chest.needs - done);
+  const luck = luckText(b.chest.luck);
   const reward = b.chest.reward;
   return (
-    <View style={[styles.board, { borderColor: weekly ? '#B98BFF' : '#5B86D6' }]}>
-      <View style={styles.stage}>
-        <Image
-          source={weekly ? STAGE_WEEKLY : STAGE_DAILY}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          accessible={false}
-        />
-        <View style={styles.shade} />
+    <View style={{ gap: 10 }}>
+      <CutPanel gold cut={22} tone={weekly ? 'purple' : 'panel'} style={styles.stage}>
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header">
-            {boardTitle(b, current)}
+            {weekly ? '本週任務' : '今日任務'}
           </Text>
           <Text style={styles.ends}>{endsInText(b.endsAt, now)}</Text>
         </View>
@@ -216,13 +287,15 @@ function Board({
               <Loot kind="gems" value={reward.gems} />
             </View>
             {b.chest.designatedItem ? <Text style={styles.insideNote}>＋本週指定造型</Text> : null}
+            {luck && !b.chest.claimed ? <Text style={styles.luck}>{luck}</Text> : null}
           </View>
         </View>
-        <View style={styles.lamps} accessible accessibilityLabel={`完成 ${done} / ${b.missions.length}`}>
-          {b.missions.map((m, i) => (
-            <View key={m.missionId} style={[styles.lamp, i < done && styles.lampOn]} />
-          ))}
-        </View>
+        <LeanBar
+          fraction={Math.min(1, done / Math.max(1, b.chest.needs))}
+          steps={b.chest.needs}
+          height={14}
+          label={`寶箱進度 ${Math.min(done, b.chest.needs)} / ${b.chest.needs}`}
+        />
         {b.chest.claimable ? (
           <Button
             label="開寶箱"
@@ -232,14 +305,17 @@ function Board({
             accessibilityHint="領取寶箱獎勵"
           />
         ) : null}
-      </View>
+      </CutPanel>
       {sortMissions(b.missions).map((m) => {
         const route = missionRoute(m);
         const key = `mission:${b.periodKey}:${m.missionId}`;
         return (
-          <View
+          <CutPanel
             key={m.missionId}
-            style={[styles.mission, m.claimable && styles.missionReady, m.claimed && styles.missionDone]}
+            cut={14}
+            lip={5}
+            tone={m.claimable ? 'green' : m.claimed ? 'deep' : 'panel'}
+            style={[styles.mission, m.claimed && { opacity: 0.7 }]}
           >
             <View style={styles.pay} accessible accessibilityLabel={`獎勵 ${rewardText(m.reward, names)}`}>
               <Loot kind="coins" value={m.reward.coins} stacked />
@@ -250,13 +326,12 @@ function Board({
               <Text style={styles.mTitle} numberOfLines={2}>
                 {m.title}
               </Text>
-              <View style={styles.track} accessible accessibilityLabel={`${m.title} ${missionState(m)}`}>
-                <View
-                  style={[
-                    styles.fill,
-                    { width: `${Math.round(missionFraction(m) * 100)}%` },
-                    m.completed && styles.fillDone,
-                  ]}
+              <View style={styles.progress}>
+                <LeanBar
+                  fraction={missionFraction(m)}
+                  tone={m.completed ? 'gold' : 'blue'}
+                  label={`${m.title} ${missionState(m)}`}
+                  style={{ flex: 1 }}
                 />
                 <Text style={styles.count} allowFontScaling={false}>
                   {m.completed ? '完成' : missionState(m)}
@@ -277,10 +352,10 @@ function Board({
               <View style={[styles.act, styles.stampBox]}>
                 <GradeMark ok size={28} />
               </View>
-            ) : current ? (
+            ) : (
               <Button label="去玩" kind="secondary" compact style={styles.act} onPress={() => onPlay(route)} />
-            ) : null}
-          </View>
+            )}
+          </CutPanel>
         );
       })}
       {b.gemsLinkedOnly && (b.chest.reward.gems ?? 0) > 0 ? (
@@ -308,46 +383,22 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 8 },
   host: { width: 92, height: 92 },
   hello: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 33 },
-  reset: { color: '#C9D6EC', fontSize: 14, fontWeight: '700' },
-  board: {
-    borderRadius: 22,
-    borderWidth: 2,
-    backgroundColor: '#14294F',
-    overflow: 'hidden',
-    paddingBottom: 10,
-    gap: 8,
-  },
-  stage: { padding: 14, gap: 10, overflow: 'hidden' },
-  shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(9, 15, 29, 0.35)' },
+  reset: { color: '#D5E0FF', fontSize: 14, fontFamily: DISPLAY_FONT },
+  stage: { gap: 10 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 32 },
-  ends: {
-    color: '#FFE9A3',
-    backgroundColor: '#0D182BC4',
-    fontWeight: '800',
-    fontSize: 13,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
+  ends: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 16 },
   prize: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chestArt: { width: 124, height: 124 },
   glow: { position: 'absolute', width: 210, height: 210, left: -43, top: -43, opacity: 0.85 },
   inside: { flex: 1, gap: 6 },
   insideNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 17 },
+  luck: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 20 },
+  old: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },
+  oldTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 20, lineHeight: 28 },
   loot: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  lootOne: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingRight: 10,
-    paddingLeft: 4,
-    paddingVertical: 3,
-    borderRadius: 18,
-    backgroundColor: '#0D182BC4',
-  },
-  lootText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, fontVariant: ['tabular-nums'] },
+  lootOne: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 8 },
+  lootText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, fontVariant: ['tabular-nums'] },
   lootStack: { alignItems: 'center' },
   lootSmall: {
     color: '#FFE27A',
@@ -356,30 +407,11 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontVariant: ['tabular-nums'],
   },
-  lamps: { flexDirection: 'row', gap: 6 },
-  lamp: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#0A1322' },
-  lampOn: { backgroundColor: '#FFC93C' },
-  mission: {
-    marginHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 74,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: '#34507C',
-    backgroundColor: '#1F3866',
-  },
-  missionReady: { borderColor: '#FFC93C', backgroundColor: '#4A3410' },
-  missionDone: { opacity: 0.6 },
+  mission: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 78, paddingVertical: 9 },
   pay: { width: 54, flexDirection: 'row', justifyContent: 'center', gap: 2 },
-  mTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 23 },
-  track: { height: 20, borderRadius: 10, backgroundColor: '#0A1322', overflow: 'hidden', justifyContent: 'center' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 10, backgroundColor: '#3D78D8' },
-  fillDone: { backgroundColor: '#2C9A5E' },
-  count: { color: '#FFFFFF', fontWeight: '800', fontSize: 12, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  mTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 26 },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  count: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, fontVariant: ['tabular-nums'] },
   act: { alignSelf: 'center', minWidth: 76 },
   stampBox: { alignItems: 'center' },
 });

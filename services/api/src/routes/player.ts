@@ -53,7 +53,7 @@ import { loadActiveConfig } from '../services/config-provider';
 import { storeProductLive } from '../services/store-settlement';
 import { rulesetId } from '../services/content';
 import {
-  claimPending,
+  claimAnyPending,
   creditProjection,
   exchangeQuote,
   executeExchange,
@@ -72,7 +72,7 @@ import {
   renewRoomTicket,
 } from '../services/matches';
 import { roomEntryQuote } from '../services/room-entry';
-import { lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
+import { BOARD_LOOKS_ROWS, boardLooks, lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
 import { topicCatalog } from '../services/topics';
@@ -82,7 +82,7 @@ import { divisionFor, tierFor } from '@ka/game-engine';
 import { claimSeasonReward, seasonRewardView } from '../services/season-rewards';
 import { claimLevels, levelTrack } from '../services/level-track';
 import { publicPlayer } from '../services/players';
-import { activeSeason } from '../services/settlement';
+import { currentSeason } from '../services/settlement';
 import {
   evaluateAwards,
   awardsView,
@@ -115,6 +115,7 @@ import * as ads from '../services/ads';
 
 import * as notices from '../services/announcements';
 import * as club from '../services/club';
+import { readLiveOpsDay } from '../services/liveops-day';
 import { acceptedEnvironments, checkAppTransaction, verifierFor, verifyAppleTransaction } from '../services/iap-apple';
 import { recordGooglePurchase } from '../services/iap-google';
 import { createPurchaseIntent, settleStoreTransaction } from '../services/iap-ledger';
@@ -230,7 +231,6 @@ export function playerRoutes() {
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
     await ensureGuestEconomy(d.sql, config, c.get('profile'), now);
-    await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policyFrom(config), now));
     return ok(c, await meDto(d.sql, config, c.get('profile'), now));
   });
 
@@ -556,9 +556,9 @@ export function playerRoutes() {
   // Daily and weekly missions (operations-ready §3). The board is dealt on first look; claims are idempotent.
   r.get('/me/missions', async (c) => {
     const d = c.get('deps');
-    const { config } = await loadActiveConfig(d.sql, d.now());
+    const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
     if (!config.flags.missions) return ok(c, { enabled: false });
-    return ok(c, await d.sql.begin((tx) => missions.missionsView(tx, config, c.get('profile'), d.now())));
+    return ok(c, await d.sql.begin((tx) => missions.missionsView(tx, config, c.get('profile'), d.now(), releaseId)));
   });
 
   const PeriodKeyZ = z.string().regex(/^(D:\d{4}-\d{2}-\d{2}|W:\d{4}-W\d{2})$/);
@@ -647,7 +647,7 @@ export function playerRoutes() {
     if (q.board === 'topic')
       throw new ApiError('BOARD_REMOVED', 'the topic leaderboard was removed; topic progress is personal');
     if (q.board === 'ranked') {
-      const season = await activeSeason(d.sql, d.now());
+      const season = await currentSeason(d.sql, d.now());
       if (!season) return ok(c, { ...q, seasonId: null, entry: null });
       return ok(c, {
         ...q,
@@ -922,7 +922,7 @@ export function playerRoutes() {
     await ensureGuestEconomy(d.sql, config, c.get('profile'), now);
     const guest = c.get('profile').is_guest;
     const policy = policyFrom(config);
-    await d.sql.begin((tx) => claimPending(tx, c.get('user').userId, policy, now));
+    await claimAnyPending(d.sql, c.get('user').userId, policy, now);
     return ok(c, {
       ...(await creditProjection(d.sql, c.get('user').userId, policy, now, config.credits.entryCost.CLASSIC)),
       // guests see the 柯基幣 offers only (guest policy rule 2, 2026-12-11)
@@ -980,6 +980,9 @@ export function playerRoutes() {
           .string()
           .regex(/^[a-z_]{1,40}$/)
           .optional(),
+        currency: z.enum(['coins', 'gems']).optional(),
+        /** the permanent shelf: what anybody can buy any day; older apps leave it out and get everything visible */
+        sale: z.literal('1').optional(),
         limit: z.coerce.number().int().min(1).max(50).default(24),
         releaseId: z
           .string()
@@ -1001,6 +1004,8 @@ export function playerRoutes() {
     const catalog = await listCatalogPage(d.sql, active.releaseId, c.get('user').userId, now, {
       limit: input.limit,
       ...(input.type ? { type: input.type } : {}),
+      ...(input.currency ? { currency: input.currency } : {}),
+      ...(input.sale ? { forSale: true, rotating: active.config.flags.shopRotation } : {}),
       ...(input.releaseId !== undefined && input.sort !== undefined && input.itemId !== undefined
         ? { cursor: { releaseId: input.releaseId, sort: input.sort, itemId: input.itemId } }
         : {}),
@@ -1689,7 +1694,14 @@ export function playerRoutes() {
   r.get('/friends', async (c) => {
     const config = await socialConfig(c);
     const d = c.get('deps');
-    return ok(c, await social.listFriends(d.sql, config, c.get('profile'), c.req.query('cursor') ?? null, d.now()));
+    const page = await social.listFriends(d.sql, config, c.get('profile'), c.req.query('cursor') ?? null, d.now());
+    const active = await loadActiveConfig(d.sql, d.now());
+    const looks = await boardLooks(
+      d.sql,
+      active,
+      page.friends.slice(0, BOARD_LOOKS_ROWS).map((f) => f.userId),
+    );
+    return ok(c, { ...page, friends: page.friends.map((f) => ({ ...f, looks: looks.get(f.userId) })) });
   });
   r.get('/friends/requests', async (c) => {
     const config = await socialConfig(c);
@@ -1787,11 +1799,12 @@ export function playerRoutes() {
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
     const u = userCtx(c);
+    const today = await readLiveOpsDay(d.sql, u.userId, rewardDay(now, config.global.rewardTimezone), now);
     return ok(c, {
-      ads: await ads.adStatus(d.sql, config, u.userId, u.isGuest, now),
-      clubPass: await club.clubStatus(d.sql, config, u.userId, now),
-      weeklySupply: await club.supplyStatus(d.sql, config, u.userId, now),
-      dailyPlays: await club.dailyPlaysStatus(d.sql, config, u.userId, now),
+      ads: ads.adStatus(today, config, u.isGuest, now),
+      clubPass: club.clubStatus(today, config, now),
+      weeklySupply: club.supplyStatus(today, config),
+      dailyPlays: club.dailyPlaysStatus(today, config, u.userId),
       experience: experience.experienceSettings(config, now),
     });
   });

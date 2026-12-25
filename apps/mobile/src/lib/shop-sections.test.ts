@@ -41,7 +41,7 @@ describe('shop sections', () => {
     expect(records[3]?.unlockOnly).toBe(true);
   });
   it('names acquisition channels', () => {
-    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：於造型館購買取得、成就獎勵');
+    expect(acquisitionText(['SHOP', 'ACHIEVEMENT', 'SHOP', 'WEIRD'])).toBe('取得方式：造型館、成就獎勵');
     expect(acquisitionText(null)).toBe('');
   });
   it('shows owned, unlock-only and real discounts only', () => {

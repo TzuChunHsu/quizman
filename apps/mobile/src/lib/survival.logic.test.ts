@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardOrder,
   categoryName,
   cuesFor,
   eventLine,
+  hostPose,
+  hostSize,
   isMyTurn,
   myRejection,
   parseCatalog,
   pickerCategories,
   parseCsView,
   parseStandings,
-  secondsLeft,
   survivalRoomRequest,
   survivalLobbyLines,
   survivalSeatSteps,
+  turnLine,
   type CsEventView,
   type CsView,
 } from './survival.logic';
@@ -74,17 +75,21 @@ describe('category survival stage', () => {
     expect(parseCsView(view())?.categoryId).toBe('fruits');
   });
 
-  it('reads turn ownership and the countdown from the server state', () => {
-    expect(isMyTurn(view(), 'c')).toBe(true);
-    expect(isMyTurn(view(), 'a')).toBe(false);
-    expect(isMyTurn(view({ phase: 'CATEGORY_REVEAL' }), 'c')).toBe(false);
-    expect(secondsLeft(view(), 4_100)).toBe(6);
-    expect(secondsLeft(view(), 20_000)).toBe(0);
-    expect(secondsLeft(view({ phase: 'SETTLED', turnDeadline: null }), 0)).toBeNull();
-  });
-
-  it('lists survivors in turn order before players who are out', () => {
-    expect(boardOrder(view()).map((p) => p.id)).toEqual(['a', 'c', 'b']);
+  it('lines up who answers and the two after them, without the ones who are out', () => {
+    const at = (currentPlayerId: string | null, over: Partial<CsView> = {}) =>
+      turnLine(view({ currentPlayerId, ...over }));
+    expect(at('a')).toEqual({ now: 'a', next: 'c', after: 'a' });
+    expect(at('c')).toEqual({ now: 'c', next: 'a', after: 'c' });
+    // nobody has been called yet
+    expect(at(null).now).toBe('a');
+    const all = view().players.map((p) => ({ ...p, alive: true }));
+    expect(at('b', { players: all })).toEqual({ now: 'b', next: 'c', after: 'a' });
+    // the last one standing
+    expect(at('a', { players: all.map((p) => ({ ...p, alive: p.id === 'a' })) })).toEqual({
+      now: 'a',
+      next: null,
+      after: 'a',
+    });
   });
 
   it('names the category from the catalog and falls back to the id', () => {
@@ -173,5 +178,29 @@ describe('category search in the room form', () => {
     expect(ids('品種 貓')).toEqual(['c2']);
     expect(ids('品種', 'c0')).toEqual(['c0', 'c1', 'c2']);
     expect(ids('火車')).toEqual([]);
+  });
+});
+
+describe('the host corgi', () => {
+  it('cheers a counted answer, and wonders at a refused one or the last seconds', () => {
+    expect(hostPose({ cheering: true, refused: true, left: 1000 })).toBe('cheer');
+    expect(hostPose({ cheering: false, refused: true, left: 9000 })).toBe('puzzled');
+    expect(hostPose({ cheering: false, refused: false, left: 4000 })).toBe('puzzled');
+    expect(hostPose({ cheering: false, refused: false, left: 9000 })).toBe('listen');
+    expect(hostPose({ cheering: false, refused: false, left: null })).toBe('listen');
+  });
+  it('takes the room the words leave and stays away when there is none', () => {
+    expect(hostSize(260, 0)).toBe(200);
+    expect(hostSize(260, 81)).toBe(167);
+    expect(hostSize(260, 400)).toBe(84);
+    expect(hostSize(150, 0)).toBe(0);
+  });
+});
+
+describe('whose turn', () => {
+  it('comes from the server state', () => {
+    expect(isMyTurn(view(), 'c')).toBe(true);
+    expect(isMyTurn(view(), 'a')).toBe(false);
+    expect(isMyTurn(view({ phase: 'CATEGORY_REVEAL' }), 'c')).toBe(false);
   });
 });

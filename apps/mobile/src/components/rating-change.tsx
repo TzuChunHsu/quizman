@@ -18,6 +18,7 @@ import { RANK_STEP, RANK_UP_BURST } from '../lib/brand-art';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { DISPLAY_FONT, font } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
+import { CutPanel, LEAN } from './block';
 import { RankBadge } from './rank-badge';
 
 export function RatingChange({ rating }: { rating: RatingReceipt }) {
@@ -53,7 +54,7 @@ export function RatingChange({ rating }: { rating: RatingReceipt }) {
   }, [after.progressPct, fill, pop, reduce]);
   const lines = ratingLines(rating);
   return (
-    <View style={[s.card, up && s.cardUp]}>
+    <CutPanel gold={up} tone={up ? 'panel' : 'deep'} cut={16} style={s.card}>
       <View
         style={s.head}
         accessible
@@ -62,7 +63,7 @@ export function RatingChange({ rating }: { rating: RatingReceipt }) {
         <View>
           {up ? (
             <Animated.View style={[s.burst, { opacity: pop, transform: [{ scale: pop }] }]} pointerEvents="none">
-              <Image source={RANK_UP_BURST} style={{ width: 190, height: 190 }} accessible={false} />
+              <Image source={RANK_UP_BURST} style={{ width: 170, height: 170 }} accessible={false} />
             </Animated.View>
           ) : null}
           <Animated.View style={{ transform: [{ scale: pop }] }}>
@@ -108,7 +109,7 @@ export function RatingChange({ rating }: { rating: RatingReceipt }) {
           ))}
         </View>
       ) : null}
-    </View>
+    </CutPanel>
   );
 }
 
@@ -130,36 +131,19 @@ export function RankPlaceBadge({ tier, division, size }: { tier: string; divisio
 }
 
 const s = StyleSheet.create({
-  burst: { position: 'absolute', left: -53, top: -50 },
-  card: {
-    gap: 12,
-    padding: 14,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: '#0D182B',
-    borderWidth: 2,
-    borderColor: '#2B3E5E',
-  },
-  cardUp: { borderColor: '#FFC93C', backgroundColor: '#2B2412' },
+  burst: { position: 'absolute', left: -43, top: -40 },
+  card: { gap: 12, padding: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   place: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title },
   points: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   rating: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.lead, fontVariant: ['tabular-nums'] },
   delta: { color: '#7BE08A', fontFamily: DISPLAY_FONT, fontSize: font.title, fontVariant: ['tabular-nums'] },
   deltaDown: { color: '#FF9A7A' },
-  track: { height: 14, borderRadius: 7, backgroundColor: '#22365A', overflow: 'hidden' },
-  fill: { height: 14, borderRadius: 7, backgroundColor: '#FFC02E' },
-  next: { color: ink.soft, fontSize: font.small, fontWeight: '700' },
-  lines: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: '#1B2D4E',
-  },
-  lineLabel: { color: ink.ink, fontSize: font.small, fontWeight: '700' },
+  track: { height: 14, borderRadius: 4, ...LEAN, backgroundColor: '#081652', overflow: 'hidden' },
+  fill: { height: 14, backgroundColor: '#FFC021' },
+  next: { color: ink.soft, fontSize: font.small, fontFamily: DISPLAY_FONT },
+  lines: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4 },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  lineLabel: { color: ink.ink, fontSize: font.small, fontFamily: DISPLAY_FONT },
   linePoints: { color: '#7BE08A', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
 });

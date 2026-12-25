@@ -40,11 +40,6 @@ export function duelTurn(
   };
 }
 
-export function awardedSpeedBonus(player?: RevealedPlayer, rules?: MatchRulesView | null): number {
-  if (!rules?.speedEnabled || !player?.correct || !player.speedBonus) return 0;
-  return Math.max(0, player.speedBonus);
-}
-
 export function topSpeedBonus(player?: RevealedPlayer, rules?: MatchRulesView | null): number {
   const top = rules?.speedEnabled ? rules.speedBonuses?.[0] : undefined;
   return player?.correct && top && player.speedBonus === top ? top : 0;
@@ -55,31 +50,6 @@ export const starTargets = (count: number, thresholds: readonly number[]) =>
 
 export const harderTier = (difficulty: Difficulty | null) =>
   difficulty === 'EASY' ? 'NORMAL' : difficulty === 'NORMAL' ? 'HARD' : null;
-
-/** Account for the stage and four touch targets before allocating room for the uncropped image. */
-export function questionSizing(
-  viewport: number,
-  width: number,
-  header: number,
-  image: { width: number; height: number } | undefined,
-  hasText: boolean,
-  fontScale: number,
-  choiceCount: number,
-) {
-  const tight = viewport - header < 540;
-  const line = tight ? 24 : 28;
-  const naturalHeight = image && image.width > 0 ? (width * image.height) / image.width : 0;
-  const textBudget = image && hasText ? 4 * line * fontScale + 6 : 0;
-  const twoColumns = choiceCount === 4 && viewport - header < 410;
-  const optionRows = choiceCount ? (twoColumns ? 2 : choiceCount) : 3;
-  const reserved = optionRows * Math.max(48, (tight ? 21 : 23) * fontScale + 18) + (twoColumns ? 84 : 70);
-  return {
-    tight,
-    twoColumns,
-    line,
-    imageHeight: Math.min(naturalHeight, 164, Math.max(52, viewport - header - reserved - textBudget)),
-  };
-}
 
 /** Keep the climax rounds individually visible when earlier rounds are grouped into ten segments. */
 export function matchProgressSegments(count: number, index: number, climax: readonly number[]) {

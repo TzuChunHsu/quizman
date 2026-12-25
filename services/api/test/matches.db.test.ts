@@ -9,7 +9,7 @@ import { purgeHistory, purgeMatchPlans } from '../src/jobs/lifecycle';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { ROOM_JOIN_PER_ADDRESS_PER_MIN } from '../src/routes/player';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
-import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
+import { SECRETS, call, newIsolate, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
 let topicId: string;
@@ -426,6 +426,7 @@ describe('ranked', () => {
       FROM content.release_variants rv
       WHERE rv.release_id = 'r-mp-1' AND rv.category = 'sports'
       ON CONFLICT DO NOTHING`;
+    newIsolate();
     try {
       const ticket = await call(h, 'POST', '/v1/matchmaking/tickets', {
         token: await token(h, uid()),
@@ -437,6 +438,7 @@ describe('ranked', () => {
       });
     } finally {
       await h.admin`DELETE FROM content.revoked_questions WHERE reason = 'ranked live health fixture'`;
+      newIsolate();
     }
   });
 

@@ -10,7 +10,8 @@ export function useTopicCatalog() {
   const query = useQuery({
     queryKey: TOPIC_CATALOG_KEY,
     queryFn: ({ signal }) => api<TopicCatalog>('/v1/topics', { signal }),
-    staleTime: 60_000,
+    // the largest answer of all (100 KB); a finished run marks it as old, and the catalogue changes with a release only
+    staleTime: 10 * 60_000,
   });
   useFocusEffect(
     useCallback(() => {

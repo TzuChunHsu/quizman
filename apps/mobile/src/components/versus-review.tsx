@@ -1,14 +1,20 @@
 /**
- * 1v1 review: both fighters side by side. Every line compares the same number for the two of them and lights the
- * better one, and the pips show who got which question. All numbers come from MATCH_END; nothing is recomputed.
+ * 1v1 review: the winner's plate on top and larger, the loser's under it, both as wide as the screen. The table below
+ * compares the same number for the two and lights the better one, and the pips show who got which question. All numbers
+ * come from MATCH_END; nothing is recomputed.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
-import { reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
+import { reviewOrder, reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
-import { DISPLAY_FONT, font } from '../theme';
-import { AnimatedNumber } from './play-feedback';
-import { PlayerBanner } from './player-card';
+import { spriteOf } from '../lib/cosmetic-scenes.logic';
+import { fitName, textEm } from '../lib/stage-fit.logic';
+import { DISPLAY_FONT, font, space } from '../theme';
+import { CutPanel, LEAN, LeanTag } from './block';
+import { PlateStrip } from './plate-strip';
+import { AnimatedNumber, PlaySprite, Pop } from './play-feedback';
+import { PlayerFace, TitleChip } from './player-card';
 
 export function VersusReview({
   mine,
@@ -22,44 +28,109 @@ export function VersusReview({
   rival: ReviewStanding;
   mineOutfit?: EquipmentArt;
   rivalOutfit?: EquipmentArt;
-  /** 極限攻防 counts legs, not points */
-  unit: '分' | '局';
+  /** 極限攻防 counts rounds and 逛三園 answers, not points */
+  unit: '分' | '局' | '個';
   onOpenRival: () => void;
 }) {
+  const { width } = useWindowDimensions();
   const rows = reviewRows(mine, rival);
   const decided = mine.rank !== rival.rank;
-  const side = (p: ReviewStanding, outfit: EquipmentArt | undefined, me: boolean) => (
-    <View>
-      <PlayerBanner
-        nickname={p.nickname}
+  const won = decided ? (mine.rank === 1 ? mineOutfit : rivalOutfit) : undefined;
+  const custom = spriteOf('victory_animation', won?.victory_animation, won?.cdn);
+  // the animation takes the winner's place first, then the winner steps in
+  const [playing, setPlaying] = useState(!won?.victory_animation || !!custom);
+  const strip = (p: ReviewStanding) => {
+    const me = p === mine;
+    const outfit = me ? mineOutfit : rivalOutfit;
+    const first = decided && p.rank === 1;
+    // a narrow phone gives the name its room back
+    const narrow = width < 380;
+    const height = first ? (narrow ? 90 : 98) : narrow ? 72 : 78;
+    const size = height + 6;
+    // the name keeps to one line in what the face and the score leave
+    const digits = first ? (narrow ? 35 : 40) : narrow ? 29 : 32;
+    const score = Math.max(100, textEm(p.total.toLocaleString('zh-TW')) * digits + (narrow ? 48 : 54));
+    const room = width - 8 - size - 16 - score;
+    const letters = fitName(p.nickname, room, first ? 27 : 23);
+    return (
+      <PlateStrip
+        key={p.userId}
         outfit={outfit}
         side={me ? 'red' : 'blue'}
-        faceSize={58}
-        style={[{ minHeight: 92 }, decided && p.rank === 1 && s.lit]}
-        right={
-          <View style={s.points} accessible accessibilityLabel={`${p.total} ${unit}`}>
-            <AnimatedNumber value={p.total} skip={false} style={s.score} />
-            <Text style={s.unit}>{unit}</Text>
-          </View>
-        }
-      />
-      {decided && p.rank === 1 ? <Text style={s.crown}>本場勝者</Text> : null}
-    </View>
-  );
-  return (
-    <View style={{ gap: 12 }}>
-      <View style={{ gap: 12 }}>
-        {side(mine, mineOutfit, true)}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`查看 ${rival.nickname} 的玩家檔案`}
-          onPress={onOpenRival}
+        height={height}
+        covered={score}
+        style={s.strip}
+      >
+        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+          {first && playing ? (
+            <PlaySprite kind="victory" size={size} custom={custom} onDone={() => setPlaying(false)} />
+          ) : (
+            <Pop event={first ? 'winner' : undefined}>
+              <PlayerFace outfit={outfit} size={size} />
+            </Pop>
+          )}
+        </View>
+        <View style={s.who}>
+          <Text allowFontScaling={false} numberOfLines={letters.numberOfLines} style={[s.name, letters.font]}>
+            {p.nickname}
+          </Text>
+          <TitleChip outfit={outfit} />
+        </View>
+        <View
+          style={[s.points, { width: score }]}
+          accessible
+          accessibilityLabel={`${first ? '本場勝者，' : ''}${p.total} ${unit}`}
         >
-          {side(rival, rivalOutfit, false)}
-        </Pressable>
+          <View style={[StyleSheet.absoluteFill, LEAN, s.pointsFace]} />
+          {first ? <LeanTag text="本場勝者" tone="gold" size={14} style={{ alignSelf: 'flex-end' }} /> : null}
+          <View style={s.pointsRow}>
+            <AnimatedNumber
+              value={p.total}
+              skip={false}
+              style={[
+                s.score,
+                { fontSize: digits, lineHeight: Math.ceil(digits * 1.22) },
+                (first || !decided) && { color: '#FFE27A' },
+              ]}
+            />
+            <Text allowFontScaling={false} style={s.unit}>
+              {unit}
+            </Text>
+          </View>
+        </View>
+      </PlateStrip>
+    );
+  };
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={s.board}>
+        {reviewOrder(mine, rival).map((p) =>
+          p === mine ? (
+            strip(p)
+          ) : (
+            <Pressable
+              key={p.userId}
+              accessibilityRole="button"
+              accessibilityLabel={`查看 ${rival.nickname} 的玩家檔案`}
+              onPress={onOpenRival}
+            >
+              {strip(p)}
+            </Pressable>
+          ),
+        )}
       </View>
       {rows.length ? (
-        <View style={s.table}>
+        <CutPanel tone="deep" cut={14} lip={5} style={s.table}>
+          {/* the strips stand one above the other, so the columns say whose they are */}
+          <View style={s.row}>
+            <View style={s.head}>
+              <LeanTag text="你" tone="red" size={15} style={{ alignSelf: 'center' }} />
+            </View>
+            <View style={{ width: s.label.width }} />
+            <View style={s.head}>
+              <LeanTag text="對手" tone="blue" size={15} style={{ alignSelf: 'center' }} />
+            </View>
+          </View>
           {rows.map((r) => (
             <View
               key={r.label}
@@ -78,7 +149,7 @@ export function VersusReview({
               <Pips marks={rival.marks ?? []} label="對手每題的對錯" rival />
             </View>
           ) : null}
-        </View>
+        </CutPanel>
       ) : null}
     </View>
   );
@@ -93,7 +164,7 @@ function Pips({ marks, label, rival }: { marks: readonly boolean[]; label: strin
     >
       {marks.map((ok, i) => (
         <View key={i} style={[s.pip, ok ? (rival ? s.pipBlue : s.pipRed) : null]}>
-          <Text allowFontScaling={false} style={[s.pipText, !ok && { color: '#7488A8' }]}>
+          <Text allowFontScaling={false} style={[s.pipText, !ok && { color: '#9DB4FF' }]}>
             {ok ? '✓' : '✕'}
           </Text>
         </View>
@@ -102,33 +173,34 @@ function Pips({ marks, label, rival }: { marks: readonly boolean[]; label: strin
   );
 }
 
+const shadow = {
+  textShadowColor: 'rgba(8, 12, 40, 0.75)',
+  textShadowRadius: 3,
+  textShadowOffset: { width: 0, height: 2 },
+} as const;
+
 const s = StyleSheet.create({
-  lit: { borderColor: '#FFD36B', borderWidth: 3 },
-  crown: {
-    position: 'absolute',
-    top: -9,
-    left: 18,
-    color: '#4A2300',
-    backgroundColor: '#FFD36B',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 13,
-    lineHeight: 18,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    overflow: 'hidden',
+  // edge to edge; a frame may reach a little past its strip
+  board: { marginHorizontal: -space.lg, gap: 10 },
+  strip: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, gap: 8 },
+  who: { flex: 1, minWidth: 0, gap: 2 },
+  name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, ...shadow },
+  points: {
+    alignSelf: 'stretch',
+    marginVertical: 3,
+    paddingLeft: 20,
+    paddingRight: 14,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
-  points: { alignItems: 'center', minWidth: 66, paddingHorizontal: 7, borderRadius: 14, backgroundColor: '#0A1428B8' },
-  score: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 36, fontVariant: ['tabular-nums'] },
-  unit: { color: '#D5E0F2', fontSize: 12, fontWeight: '700', marginTop: -4, paddingBottom: 4 },
-  table: {
-    borderRadius: 20,
-    backgroundColor: '#0D182B',
-    borderWidth: 2,
-    borderColor: '#2B3E5E',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 38 },
+  // past the screen's edge, so only its near side leans
+  pointsFace: { left: 4, right: -24, backgroundColor: 'rgba(9, 17, 60, 0.9)' },
+  pointsRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  score: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontVariant: ['tabular-nums'], ...shadow },
+  unit: { color: '#FFFFFF', fontSize: 16, fontFamily: DISPLAY_FONT, ...shadow },
+  table: { paddingHorizontal: 14, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 33 },
+  head: { flex: 1, alignItems: 'center' },
   value: {
     flex: 1,
     textAlign: 'center',
@@ -138,18 +210,18 @@ const s = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   better: { color: '#FFD04F' },
-  label: { width: 96, textAlign: 'center', color: ink.ink, fontSize: font.small + 1, fontWeight: '700' },
+  label: { width: 96, textAlign: 'center', color: ink.ink, fontSize: font.small + 1, fontFamily: DISPLAY_FONT },
   pips: { flexDirection: 'row', gap: 4 },
   pip: {
     flex: 1,
     aspectRatio: 1,
-    maxHeight: 28,
+    maxHeight: 24,
     borderRadius: 7,
-    backgroundColor: '#1A2942',
+    backgroundColor: '#0B1B5E',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pipRed: { backgroundColor: '#D34B2E' },
-  pipBlue: { backgroundColor: '#2F6BDD' },
-  pipText: { color: '#FFFFFF', fontWeight: '900', fontSize: 12 },
+  pipRed: { backgroundColor: '#C4243A' },
+  pipBlue: { backgroundColor: '#3F7BFF' },
+  pipText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 12 },
 });

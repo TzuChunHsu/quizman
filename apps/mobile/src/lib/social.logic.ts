@@ -45,6 +45,11 @@ export function presenceText(p: Presence): string {
   return p === 'ONLINE' ? '在線上' : p === 'IN_GAME' ? '對戰中' : '離線';
 }
 
+/** What the host reads after inviting: the friend's app shows it with its next heartbeat, a closed app cannot. */
+export function sentText(p: Presence): string {
+  return p === 'ONLINE' ? '送出了，兩分鐘內會收到' : p === 'IN_GAME' ? '打完這場就會收到' : '不在線上，再傳房號提醒';
+}
+
 export type Relation = 'SELF' | 'FRIEND' | 'REQUESTED' | 'REQUESTED_YOU' | 'NONE';
 export function relationText(r: Relation): string | null {
   switch (r) {
@@ -86,8 +91,6 @@ export function socialErrorText(code: string, details: unknown, fallback: string
   if (code === 'EXPIRED') return '這則申請已經過期了。';
   return fallback;
 }
-
-export type BindingStatus = 'PENDING' | 'REVIEW' | 'QUALIFIED' | 'REJECTED' | 'VOID';
 export function bindingStatusText(s: string): string {
   switch (s) {
     case 'PENDING':

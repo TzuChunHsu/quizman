@@ -75,7 +75,7 @@ export function AnswerBar({
           onChangeText={write}
           editable={!disabled}
           placeholder={speaking ? (onSkip ? '說答案或說跳過' : '直接說出答案') : placeholder}
-          placeholderTextColor="#7E8FAD"
+          placeholderTextColor="#7C8DBE"
           maxLength={maxLength}
           autoFocus={autoFocus && !speaking}
           autoCorrect={false}
@@ -108,15 +108,17 @@ const s = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    height: 52,
+    height: 54,
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: '#8FB6F0',
+    borderRadius: 8,
+    borderWidth: 3,
+    borderColor: '#FFD24A',
+    borderBottomWidth: 6,
+    borderBottomColor: '#9C5600',
     paddingHorizontal: 14,
-    fontSize: 20,
+    fontSize: 21,
     fontFamily: DISPLAY_FONT,
-    color: '#14233D',
+    color: '#13225E',
   },
   send: { alignSelf: 'center', minWidth: 78 },
   // over whatever is above the row, so a message never moves the box
@@ -127,13 +129,13 @@ const s = StyleSheet.create({
     alignSelf: 'center',
     zIndex: 5,
     color: '#FFFFFF',
-    backgroundColor: '#8E2C1B',
-    borderRadius: 12,
+    backgroundColor: '#C4243A',
+    borderRadius: 6,
     overflow: 'hidden',
     paddingHorizontal: 12,
     paddingVertical: 5,
-    fontWeight: '800',
-    fontSize: 14,
+    fontFamily: DISPLAY_FONT,
+    fontSize: 16,
     textAlign: 'center',
   },
 });

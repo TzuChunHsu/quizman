@@ -2,11 +2,12 @@
  * 經典闖關入口: choose the answer mode, see the rules and personal bests, then confirm the cost in a sheet before
  * anything is charged (handoff §15: 入場前正確顯示消耗 1 個靈感，不要在玩家不知情時扣除資源).
  */
+import { CutPanel } from '../src/components/block';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image } from 'expo-image';
-import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArenaArtShade } from '../src/components/arena-stage';
 import { CostLine, Segmented, Sheet } from '../src/components/game';
 import { ResourceIcon } from '../src/components/icons';
@@ -19,8 +20,7 @@ import type { StatsView } from '../src/lib/record.logic';
 import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
-import { tapFeedback } from '../src/lib/tap';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 const MODES: readonly AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
 const FORMATS = [
@@ -29,7 +29,6 @@ const FORMATS = [
 ] as const;
 
 export default function Classic() {
-  const palette = usePalette();
   const styles = useStyles();
   const d = useDisplay((x) => x.display);
   const router = useRouter();
@@ -119,7 +118,7 @@ export default function Classic() {
           contentPosition={{ top: '42%', left: '50%' }}
           accessible={false}
         />
-        <ArenaArtShade color={palette.floor} />
+        <ArenaArtShade />
         <Display size={font.hero} color="#FFFFFF" header style={styles.heroTitle}>
           經典闖關
         </Display>
@@ -129,14 +128,14 @@ export default function Classic() {
           {FORMATS.map((f) => {
             const on = f.id === format;
             return (
-              <Pressable
+              <CutPanel
                 key={f.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={`${f.title}：${f.lines.join('，')}`}
-                onPressIn={tapFeedback}
+                gold={on}
+                tone={on ? 'blue' : 'deep'}
+                selected={on}
+                label={`${f.title}：${f.lines.join('，')}`}
                 onPress={() => setFormat(f.id)}
-                style={({ pressed }) => [styles.format, on && styles.formatOn, pressed && styles.formatPressed]}
+                style={styles.format}
               >
                 <Text style={[styles.formatBig, on && styles.formatBigOn]}>{f.big}</Text>
                 <Text style={styles.formatTitle}>{f.title}</Text>
@@ -145,7 +144,7 @@ export default function Classic() {
                     {line}
                   </Text>
                 ))}
-              </Pressable>
+              </CutPanel>
             );
           })}
         </View>
@@ -195,7 +194,7 @@ export default function Classic() {
               left={quote.balance.free + quote.balance.reserve - quote.cost}
             />
             {quote.payment.fromReserve > 0 ? (
-              <Body muted small>
+              <Body small>
                 這次會用到 {quote.payment.fromReserve} 個備用的{names.play_credit}；獎勵規則和免費的一樣。
               </Body>
             ) : null}
@@ -226,24 +225,13 @@ const useStyles = makeThemedStyles((palette) =>
     },
     body: { paddingHorizontal: space.lg, gap: space.md },
     formats: { flexDirection: 'row', gap: 10 },
-    format: {
-      flex: 1,
-      minHeight: 148,
-      borderRadius: 20,
-      padding: space.md,
-      gap: 3,
-      backgroundColor: palette.plaster,
-      borderWidth: 2.5,
-      borderColor: '#324766',
-    },
-    formatOn: { borderColor: '#FFC93C', borderBottomColor: '#A95A06', backgroundColor: '#243C66' },
-    formatPressed: { transform: [{ translateY: 3 }] },
-    formatBig: { fontFamily: DISPLAY_FONT, fontSize: 40, lineHeight: 48, color: '#7F93B2' },
-    formatBigOn: { color: '#FFD04F' },
-    formatTitle: { fontFamily: DISPLAY_FONT, fontSize: font.lead + 1, color: palette.ink },
-    formatLine: { color: palette.inkSoft, fontSize: font.small, lineHeight: 19 },
+    format: { flex: 1, minHeight: 156, gap: 2 },
+    formatBig: { fontFamily: DISPLAY_FONT, fontSize: 40, lineHeight: 50, color: '#A9BEFF' },
+    formatBigOn: { color: '#FFE27A' },
+    formatTitle: { fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 29, color: palette.white },
+    formatLine: { fontFamily: DISPLAY_FONT, color: '#DCE6FF', fontSize: 14, lineHeight: 20 },
     bests: { flexDirection: 'row', alignItems: 'baseline', gap: space.lg, paddingHorizontal: space.xs },
-    bestLabel: { color: palette.inkSoft, fontSize: font.small, flex: 1 },
+    bestLabel: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small, flex: 1 },
     bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.chalk, fontVariant: ['tabular-nums'] },
     cost: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     costText: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: '#4A2300' },

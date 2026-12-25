@@ -6,9 +6,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0C1422",
+    "backgroundColor": "#142A82",
     "ios": {
-      "backgroundColor": "#0C1422",
+      "backgroundColor": "#142A82",
       "bundleIdentifier": "com.example.knowledgearena",
       "supportsTablet": true,
       "usesAppleSignIn": true,
@@ -21,7 +21,7 @@
       "buildNumber": "1"
     },
     "android": {
-      "backgroundColor": "#0C1422",
+      "backgroundColor": "#142A82",
       "package": "com.example.knowledgearena",
       "softwareKeyboardLayoutMode": "resize",
       "intentFilters": [
@@ -69,10 +69,10 @@
           "image": "./assets/brand/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#0C1422",
+          "backgroundColor": "#142A82",
           "dark": {
             "image": "./assets/brand/splash-icon.png",
-            "backgroundColor": "#0C1422"
+            "backgroundColor": "#142A82"
           }
         }
       ]

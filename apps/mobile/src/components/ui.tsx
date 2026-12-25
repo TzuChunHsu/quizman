@@ -18,15 +18,13 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { useAppTabsOwnBottomInset } from './app-navigation-shell';
-import { Image } from 'expo-image';
-import { stageChrome as broadcast } from '../lib/stage-chrome';
-import { ARENA_MAIN } from '../lib/battle-art';
+import { ArenaStage, LeanFace, TONE } from './block';
 import { useFont } from '../state/text-scale';
-import { contentColumn, DISPLAY_FONT, font, lip, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { contentColumn, DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
 import { tapFeedback } from '../lib/tap';
 import { Icon } from './icons';
 
-/** Low-contrast set behind the shared chrome. Equipped scenes replace this layer. */
+/** The arena behind a page. Equipped scenes replace this layer. */
 export function Floor({
   children,
   style,
@@ -39,15 +37,7 @@ export function Floor({
   const palette = usePalette();
   return (
     <View style={[{ flex: 1, backgroundColor: palette.floor }, style]}>
-      {stage && (
-        <Image
-          source={ARENA_MAIN}
-          pointerEvents="none"
-          accessible={false}
-          contentFit="cover"
-          style={[StyleSheet.absoluteFill, { opacity: 0.13 }]}
-        />
-      )}
+      {stage && <ArenaStage />}
       {children}
     </View>
   );
@@ -64,29 +54,34 @@ export function Screen({
   edges = ['bottom'],
   footer,
   padded = true,
-  compactStage = false,
+  bleed = false,
   backdrop,
   onClose,
+  title,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   footer?: ReactNode;
   padded?: boolean;
-  compactStage?: boolean;
+  /** a question page: it draws to the edges itself, under the status bar too */
+  bleed?: boolean;
   /** a decorative layer behind the content (an equipped background, operations-ready §5) */
   backdrop?: ReactNode;
   /** full-screen game pages have no header, only a floating ✕ over their own art */
   onClose?: () => void;
+  /** a page that scrolls keeps its name and the ✕ on a bar of their own, or they would lie on what passes under them */
+  title?: string;
 }) {
   const styles = useStyles();
-  const pad = compactStage ? styles.compactStage : padded ? styles.content : styles.contentFlush;
+  const pad = bleed ? null : padded ? styles.content : styles.contentFlush;
   const tabsOwnBottom = useAppTabsOwnBottomInset();
   const top = useSafeAreaInsets().top;
-  const own: Edge[] = onClose && !edges.includes('top') ? ['top', ...edges] : edges;
+  const own: Edge[] = onClose && !title && !edges.includes('top') ? ['top', ...edges] : edges;
   return (
     <Floor stage={!backdrop}>
       {backdrop}
+      {title ? <PageHeader title={title} onClose={onClose} /> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
         <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? own.filter((edge) => edge !== 'bottom') : own}>
           {scroll ? (
@@ -97,12 +92,13 @@ export function Screen({
               {children}
             </ScrollView>
           ) : (
-            <View style={[pad, contentColumn, { flex: 1 }]}>{children}</View>
+            // a list of its own runs down to the edge of the page
+            <View style={[pad, { paddingBottom: 0 }, contentColumn, { flex: 1 }]}>{children}</View>
           )}
           {footer ? <View style={[styles.footer, contentColumn]}>{footer}</View> : null}
         </SafeAreaView>
       </KeyboardAvoidingView>
-      {onClose ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
+      {onClose && !title ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
     </Floor>
   );
 }
@@ -162,39 +158,14 @@ export function Body({
   return <Text style={[styles.body, f, muted && { color: palette.inkSoft }, style]}>{children}</Text>;
 }
 
-/** Tabular numbers for scores, timers and balances so digits do not jump while they change. */
-export function Num({
-  children,
-  size = font.body,
-  color: inputcolor,
-  style,
-}: {
-  children: ReactNode;
-  size?: number;
-  color?: string;
-  style?: StyleProp<TextStyle>;
-}) {
-  const palette = usePalette();
-  const color = inputcolor === undefined ? palette.ink : inputcolor;
-  const f = useFont(size);
-  return <Text style={[{ fontFamily: DISPLAY_FONT, color, fontVariant: ['tabular-nums'] }, f, style]}>{children}</Text>;
-}
-
 export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger';
 
-/** Key colours: face, its lit upper half, the lip under it, and the label. */
-const KEYS = {
-  primary: { face: '#FFB31F', light: '#FFD04F', lip: '#A95A06', edge: '#FFE9A3', text: '#4A2300' },
-  secondary: { face: '#2C62C9', light: '#3E7BE6', lip: '#173A80', edge: '#86B0FF', text: '#FFFFFF' },
-  quiet: { face: '#2A3B57', light: '#334867', lip: '#16233A', edge: '#506A92', text: '#E6EDF8' },
-  danger: { face: '#C9321F', light: '#DE4A34', lip: '#741506', edge: '#FF9A86', text: '#FFFFFF' },
-} as const;
+const KEY_TONE = { primary: 'gold', secondary: 'blue', quiet: 'deep', danger: 'red' } as const;
 
 /**
- * The game key. Every button is one moulded piece: a two-tone face on a thick lip, and pressing pushes the face down
- * into the lip with a tap sound and a tick of haptics. `primary` is gold and appears once per screen; `secondary`
- * is blue; `quiet` is slate for leaving and skipping; `danger` is red for destructive choices. No icons: the label
- * and the optional cost at the right edge say everything.
+ * The game key: one thick leaning piece on a solid edge, and pressing pushes it down with a tap sound and a tick of
+ * haptics. `primary` is gold and appears once per screen; `secondary` is blue; `quiet` is dark for leaving and
+ * skipping; `danger` is red for destructive choices. No icons: the label and the optional cost say everything.
  */
 export function Button({
   label,
@@ -214,7 +185,7 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
   accessibilityHint?: string;
-  /** a short cost or status shown at the right edge (e.g. the resource the action spends) */
+  /** a short cost or status beside the label (e.g. the resource the action spends) */
   detail?: ReactNode;
   compact?: boolean;
   /** the one oversized key a screen exists for */
@@ -223,12 +194,10 @@ export function Button({
 }) {
   const styles = useStyles();
   const small = compact || kind === 'quiet';
-  const f = useFont(hero ? font.display - 2 : small ? font.body : font.lead + 1);
+  const f = useFont(hero ? 29 : small ? 17 : 20);
   const off = !!disabled || !!busy;
-  const key = KEYS[kind];
-  const height = hero ? 68 : small ? 42 : 54;
-  const depth = hero ? 4 : small ? 2 : 3;
-  const round = hero ? 22 : small ? 14 : 18;
+  const tone = KEY_TONE[kind];
+  const depth = hero ? 8 : small ? 5 : 6;
   return (
     <Pressable
       accessibilityRole="button"
@@ -242,47 +211,34 @@ export function Button({
       disabled={off}
       hitSlop={small ? 4 : 0}
       style={[
-        styles.keyLip,
-        { borderRadius: round, backgroundColor: key.lip, paddingBottom: depth },
-        disabled && { opacity: 0.42 },
+        styles.key,
+        { minHeight: (hero ? 70 : small ? 40 : 52) + depth, paddingBottom: depth, paddingHorizontal: small ? 16 : 20 },
+        disabled && { opacity: 0.45 },
         style,
       ]}
     >
       {({ pressed }) => (
-        <View
-          style={[
-            styles.keyFace,
-            {
-              minHeight: height,
-              borderRadius: round,
-              backgroundColor: key.face,
-              borderColor: key.edge,
-              paddingHorizontal: small ? space.md : space.lg,
-              transform: [{ translateY: pressed && !off ? depth - 1 : 0 }],
-            },
-          ]}
-        >
-          <View
-            pointerEvents="none"
-            style={[styles.keyLight, { backgroundColor: key.light, borderRadius: round - 4 }]}
-          />
-          {busy ? (
-            <ActivityIndicator color={key.text} />
-          ) : (
-            <>
-              <Text style={[styles.keyText, f, { color: key.text }]} numberOfLines={2}>
-                {label}
-              </Text>
-              {detail ? <View style={styles.detail}>{detail}</View> : null}
-            </>
-          )}
-        </View>
+        <>
+          <LeanFace tone={tone} pressed={pressed && !off} depth={depth} round={hero ? 11 : 9} />
+          <View style={[styles.keyRow, pressed && !off && { transform: [{ translateY: depth - 2 }] }]}>
+            {busy ? (
+              <ActivityIndicator color={TONE[tone].text} />
+            ) : (
+              <>
+                <Text style={[styles.keyText, f, { color: TONE[tone].text }]} numberOfLines={2}>
+                  {label}
+                </Text>
+                {detail ? <View style={styles.detail}>{detail}</View> : null}
+              </>
+            )}
+          </View>
+        </>
       )}
     </Pressable>
   );
 }
 
-/** The small round ✕ that leaves a full-screen game page. */
+/** The ✕ that leaves a full-screen game page. */
 export function CloseButton({
   onPress,
   label = '離開',
@@ -298,13 +254,16 @@ export function CloseButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
-      onPress={() => {
-        tapFeedback();
-        onPress();
-      }}
-      style={({ pressed }) => [styles.close, pressed && { transform: [{ translateY: 2 }], opacity: 0.85 }, style]}
+      onPressIn={tapFeedback}
+      onPress={onPress}
+      style={[styles.close, style]}
     >
-      <Icon name="close" size={17} color="#FFFFFF" />
+      {({ pressed }) => (
+        <>
+          <LeanFace tone="blue" depth={4} pressed={pressed} />
+          <Icon name="close" size={19} color="#FFFFFF" />
+        </>
+      )}
     </Pressable>
   );
 }
@@ -314,50 +273,14 @@ export function PageHeader({ title, onClose, corner }: { title: string; onClose?
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.pageHeader, { paddingTop: insets.top + 6 }]}>
-      <Display size={font.title} header numberOfLines={1} style={{ flex: 1 }}>
+    <View style={[styles.pageHeader, { paddingTop: insets.top + 8 }]}>
+      <Display size={font.display - 2} header numberOfLines={1} style={{ flex: 1 }}>
         {title}
       </Display>
       {corner}
       {onClose ? <CloseButton onPress={onClose} label="返回" /> : null}
     </View>
   );
-}
-
-export type CardTone = 'plaster' | 'wainscot' | 'navy' | 'board';
-
-/**
- * A panel on the wall. Tones carry meaning: `plaster` for reading content, `wainscot` for secondary or grouped
- * controls, `navy` for identity (the player's own things), `board` for game content. A solid lip replaces blurred
- * shadows so panels read as printed objects.
- */
-export function Card({
-  children,
-  style,
-  onPress,
-  label,
-  tone = 'plaster',
-}: {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-  onPress?: () => void;
-  label?: string;
-  tone?: CardTone;
-}) {
-  const styles = useStyles();
-  const toneStyle = useTones()[tone];
-  if (onPress)
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={({ pressed }) => [styles.card, toneStyle, style, pressed && styles.cardPressed]}
-      >
-        {children}
-      </Pressable>
-    );
-  return <View style={[styles.card, toneStyle, style]}>{children}</View>;
 }
 
 /**
@@ -381,10 +304,10 @@ export function Banner({
     success: { bg: palette.correctSoft, fg: palette.correct },
     warn: { bg: palette.goldSoft, fg: palette.chalkDeep },
   }[kind];
-  const f = useFont(font.body - 1, 21);
+  const f = useFont(font.body - 1, 22);
   return (
     <View style={[styles.banner, { backgroundColor: map.bg }]} accessibilityLiveRegion="polite">
-      <Text style={[{ color: map.fg, flex: 1, fontWeight: '600' }, f]}>{text}</Text>
+      <Text style={[{ color: map.fg, flex: 1, fontFamily: DISPLAY_FONT }, f]}>{text}</Text>
       {action ? <Button label={action.label} kind="secondary" compact onPress={action.onPress} /> : null}
     </View>
   );
@@ -402,75 +325,31 @@ export function TransientNotice({ notice, floating = false }: { notice: Operatio
     return () => clearTimeout(timer);
   }, [notice]);
   if (!notice || notice === dismissed) return null;
+  const tone = notice.kind === 'error' ? 'red' : notice.kind === 'success' ? 'green' : 'blue';
   return (
     <View pointerEvents="box-none" style={floating ? [noticeStyles.overlay, { top: top + 8 }] : undefined}>
-      <View style={noticeStyles.outer} accessibilityLiveRegion="polite">
-        <View style={[noticeStyles.mark, notice.kind === 'error' && { backgroundColor: '#DB9B8C' }]} />
-        <Text style={noticeStyles.copy}>{notice.text}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="關閉通知"
-          onPress={() => setDismissed(notice)}
-          style={noticeStyles.dismiss}
-        >
-          <Text style={noticeStyles.dismissText}>關閉</Text>
-        </Pressable>
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint="點一下關閉通知"
+        accessibilityLiveRegion="polite"
+        onPress={() => setDismissed(notice)}
+        style={noticeStyles.outer}
+      >
+        <LeanFace tone={tone} depth={5} />
+        <Text style={[noticeStyles.copy, { color: TONE[tone].text }]}>{notice.text}</Text>
+      </Pressable>
     </View>
   );
 }
 
 const noticeStyles = StyleSheet.create({
   overlay: { position: 'absolute', left: 12, right: 12, zIndex: 100, elevation: 6, maxWidth: 560, alignSelf: 'center' },
-  outer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#253346',
-    borderColor: '#667281',
-    borderWidth: 1,
-    borderRadius: 10,
-    minHeight: 48,
-    paddingLeft: 10,
-    gap: 8,
-  },
-  mark: { width: 3, height: 22, borderRadius: 2, backgroundColor: '#CBB789' },
-  copy: { flex: 1, paddingVertical: 7, color: '#F8F0E3', fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  dismiss: { justifyContent: 'center', minWidth: 46, minHeight: 44, paddingHorizontal: 8 },
-  dismissText: { color: '#E2C68D', fontSize: 13, fontWeight: '700' },
+  outer: { minHeight: 53, paddingBottom: 5, paddingHorizontal: 20, justifyContent: 'center' },
+  copy: { paddingVertical: 9, fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center' },
 });
-
-export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space.sm }, style]}>{children}</View>;
-}
-
-/** Red-pen grading stamp; text always accompanies the colour. */
-export function Stamp({ ok, label }: { ok: boolean; label?: string }) {
-  const palette = usePalette();
-  const styles = useStyles();
-  return (
-    <View
-      style={[styles.stamp, { borderColor: ok ? palette.correct : palette.wrong }]}
-      accessibilityLabel={label ?? (ok ? '答對' : '答錯')}
-    >
-      <Display size={font.title} color={ok ? palette.correct : palette.wrong}>
-        {ok ? '◯ 答對了' : '✕ 答錯了'}
-      </Display>
-    </View>
-  );
-}
-
-const useTones = makeThemedStyles(
-  (palette): Record<CardTone, ViewStyle> => ({
-    plaster: { backgroundColor: palette.plaster, borderColor: palette.line },
-    wainscot: { backgroundColor: palette.wainscot, borderColor: palette.line },
-    navy: { backgroundColor: palette.navyFill, borderColor: palette.navyDeep },
-    board: { backgroundColor: palette.board, borderColor: palette.boardDeep },
-  }),
-);
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    compactStage: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
     content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
     contentFlush: { gap: space.md, paddingBottom: space.xxl },
     footer: {
@@ -479,67 +358,29 @@ const useStyles = makeThemedStyles((palette) =>
       paddingBottom: space.sm,
       gap: space.sm,
     },
-    body: { fontSize: font.body, color: palette.ink, lineHeight: 24 },
-    keyLip: { alignSelf: 'stretch' },
-    keyFace: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.sm,
-      borderWidth: 1.5,
-      paddingVertical: 4,
-      overflow: 'hidden',
-    },
-    keyLight: { position: 'absolute', left: 3, right: 3, top: 3, height: '46%' },
+    body: { fontFamily: DISPLAY_FONT, fontSize: font.body, color: palette.ink, lineHeight: 24 },
+    key: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+    keyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 3 },
     keyText: { fontFamily: DISPLAY_FONT, textAlign: 'center', flexShrink: 1 },
-    close: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#22324C',
-      borderWidth: 1.5,
-      borderColor: '#5C7499',
-    },
+    close: { width: 48, height: 44, paddingBottom: 4, alignItems: 'center', justifyContent: 'center' },
     floatClose: { position: 'absolute', right: 12, zIndex: 50 },
     pageHeader: {
+      minHeight: 56,
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
       paddingHorizontal: space.lg,
-      paddingBottom: 6,
-      backgroundColor: broadcast.shell,
+      paddingBottom: 8,
+      backgroundColor: palette.floor,
     },
-    detail: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
-    card: {
-      shadowColor: '#071A32',
-      shadowOpacity: 0.13,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
-      borderRadius: radius.tile,
-      padding: space.lg,
-      borderWidth: 1,
-      borderBottomWidth: 1 + lip.sm,
-      gap: space.sm,
-    },
-    cardPressed: { transform: [{ translateY: 1 }], opacity: 0.94 },
+    detail: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
       borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm + 2,
-    },
-    stamp: {
-      borderWidth: 3,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.xs,
-      alignSelf: 'center',
-      transform: [{ rotate: '-6deg' }],
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
     },
   }),
 );

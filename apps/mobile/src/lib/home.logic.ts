@@ -12,21 +12,6 @@ export function taipeiBoardDate(nowMs: number): string {
   return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 星期${WEEKDAYS[d.getUTCDay()]}`;
 }
 
-/**
- * The home sign's line by Taipei hour, written for adults as much as students (no school-day vocabulary). Two
- * short lines, broken at the comma, so a narrow phone never leaves one character alone on the second line.
- */
-export function boardGreeting(nowMs: number): string {
-  const h = new Date(nowMs + TAIPEI_OFFSET_MS).getUTCHours();
-  if (h < 5) return '還沒睡？\n來一題就好';
-  if (h < 11) return '早安，\n先來一題醒腦';
-  if (h < 14) return '午休時間，\n考一題就好？';
-  if (h < 18) return '下午有點累？\n來比一場提神';
-  // 20:00 typing hint (2026Q4 retention): evening is when typed-answer play peaks
-  if (h === 20) return '晚上八點，\n來一局打字題？';
-  return '收工了嗎？\n讓我考考你！';
-}
-
 export type ModeEntry = { title: string; caption: string } & (
   | { key: 'topics'; href: '/topics' }
   | { key: 'room'; href: '/room' }
@@ -47,14 +32,9 @@ export function modeEntries(cards: readonly string[] | undefined): ModeEntry[] {
   return order.map((k) => all[k]);
 }
 
-/** HUD play-credit text: "5/5", or "3/5 +2" when reserve credits are waiting. */
-export function creditText(c: { free: number; freeCap: number; reserve: number }): string {
-  return `${c.free}/${c.freeCap}${c.reserve ? ` +${c.reserve}` : ''}`;
-}
-
-/** Compact counter for the HUD: 12,345 → "1.2萬" so three counters fit on a small phone. */
+/** A balance in full with its commas; only from a million on in 萬, so three counters fit on a small phone. */
 export function compactCount(n: number): string {
   if (n >= 100_000_000) return `${Math.floor(n / 10_000_000) / 10}億`;
-  if (n >= 10_000) return `${Math.floor(n / 1_000) / 10}萬`;
-  return String(n);
+  if (n >= 1_000_000) return `${Math.floor(n / 1_000) / 10}萬`;
+  return n.toLocaleString('zh-TW');
 }

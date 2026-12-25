@@ -37,8 +37,20 @@ export function requireSession(user: AuthUser): string {
   return user.sessionId;
 }
 
+/**
+ * The project's public keys, one set per isolate. The verifier itself is built anew for every request, and a key set
+ * made with it would download the keys from Supabase again each time. jose reads them again after 10 minutes, or at
+ * once for a key id it does not know (key rotation), and never waits for a download another request started.
+ */
+const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+function keySet(url: string) {
+  let set = keySets.get(url);
+  if (!set) keySets.set(url, (set = createRemoteJWKSet(new URL(url))));
+  return set;
+}
+
 export function jwksVerifier(opts: { jwksUrl: string; issuer: string; audience: string }): AuthVerifier {
-  const jwks = createRemoteJWKSet(new URL(opts.jwksUrl));
+  const jwks = keySet(opts.jwksUrl);
   return {
     async verify(token) {
       try {

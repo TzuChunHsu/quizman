@@ -33,6 +33,10 @@ Status: implemented behind `flags.friends` and `flags.referrals` (both default *
   transaction. A blocked player cannot be found by code.
 - Room invitations only work for the host of an open room and only between friends; accepting returns the room code
   and the app joins through the normal room join, so all room rules still apply.
+- An invitation reaches the friend with the answer to their presence heartbeat (`invites`, at most three, only rooms
+  that are still open), so it costs no request of its own and takes up to `presenceWriteIntervalS`. The app drops a card
+  (`room-invite.tsx`) over any page except a game, the ranked queue, sign-in and joining a room; one that arrives during a
+  game is shown right after it. 先不要 declines it. The host reads when the friend will see it.
 
 ## 好友集結大作戰 (SOC-06 to SOC-09)
 
@@ -79,5 +83,5 @@ how to enter it. The AASA file lists `/f/*` next to `/r/*` and the Android inten
   (which includes 複製) and the `/f/` link cover the same need. Can be added later as its own reviewed dependency.
 - **A separate copy-to-clipboard button.** Needs `expo-clipboard`, a native module. The code text is selectable and
   the system share sheet offers 複製 on iOS and Android.
-- **Push notifications for requests and invitations.** There is no push provider yet; the app checks for room
-  invitations every 30 s while the 好友申請 section is open and shows the incoming count in 我的.
+- **Push notifications for requests and invitations.** There is no push provider yet, so an invitation only
+  reaches a friend whose app is open. The 申請 section also asks for invitations every 30 s while it is on screen.

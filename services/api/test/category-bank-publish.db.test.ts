@@ -5,7 +5,7 @@ import { seededRng, type CategoryBank } from '@ka/game-engine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { createDbCategoryBankSource } from '../src/services/category-banks';
-import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
+import { SECRETS, call, newIsolate, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
 
 const draft = (id: string, patch: Partial<CategoryBank> = {}): CategoryBank => ({
   ...JSON.parse(readFileSync(resolve(__dirname, `../../../content/category-bank/categories/${id}.json`), 'utf8')),
@@ -119,6 +119,7 @@ describe('category banks from the CMS', () => {
 
   it('a database without the table has no categories', async () => {
     await h.admin`ALTER TABLE content.category_banks RENAME TO category_banks_away`;
+    newIsolate();
     expect(await ids()).toEqual([]);
     expect((await pin('fruits', 'r-cb-1')).status).toBe(409);
     await h.admin`ALTER TABLE content.category_banks_away RENAME TO category_banks`;

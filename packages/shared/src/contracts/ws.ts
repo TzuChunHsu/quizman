@@ -7,6 +7,7 @@ import { EMOTE_IDS } from '../config/schema';
 
 export const WS_PROTOCOL_VERSION = 1;
 export const WS_MAX_INBOUND_BYTES = 8 * 1024;
+export { WS_KEEPALIVE } from './ws-keepalive';
 /**
  * Rooms with more than two players send "who has locked" as one delta per window instead of one frame per answer
  * (plan §09: 12-player rooms coalesce locked deltas, 1v1 shows the opponent at once). It never moves the question

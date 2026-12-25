@@ -1,7 +1,8 @@
+import { CutPanel } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
- * Official mailbox (NEW-MAIL-05): official notices, event rewards and maintenance compensation. Each letter carries a
- * round postmark with its Taipei date (the one local touch on this screen); rewards waiting to be claimed sort first.
+ * Official mailbox (NEW-MAIL-05): official notices, event rewards and maintenance compensation. Rewards
+ * waiting to be claimed sort first and have the gold rim.
  * The server decides what the player can see and claim. Claims send an Idempotency-Key, so a retry never pays twice.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { announceGain } from '../src/state/feedback';
 import { useSession } from '../src/state/session';
-import { font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
+import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 const KIND_TONE: Record<MailKind, 'navy' | 'corgi' | 'green'> = {
   NOTICE: 'navy',
@@ -219,21 +220,6 @@ export default function MailScreen() {
   );
 }
 
-function Postmark({ iso, now, unread }: { iso: string; now: number; unread: boolean }) {
-  const palette = usePalette();
-  const styles = useStyles();
-  const when = sentText(iso, now);
-  return (
-    <View style={[styles.postmark, unread && styles.postmarkNew]} accessible={false}>
-      <Text style={[styles.postmarkText, unread && { color: palette.buzzerDeep }]} numberOfLines={1}>
-        {when}
-      </Text>
-      <View style={[styles.postmarkBar, unread && { backgroundColor: palette.buzzer }]} />
-      <Text style={[styles.postmarkSub, unread && { color: palette.buzzerDeep }]}>考考你</Text>
-    </View>
-  );
-}
-
 function Letter({
   m,
   now,
@@ -255,14 +241,13 @@ function Letter({
   onClaim: () => void;
   onArchive: () => void;
 }) {
-  const palette = usePalette();
   const styles = useStyles();
   const parts = attachmentParts(m.attachments, names);
   const due = expiryText(m, now);
   const state = m.claimable ? '附件未領取' : m.claimed ? '附件已領取' : m.read ? '已讀' : '未讀';
   const archivable = !m.claimable;
   return (
-    <View style={[styles.letter, m.claimable && styles.letterReward]}>
+    <CutPanel gold={m.claimable} tone={m.read && !m.claimable ? 'deep' : 'panel'} style={{ gap: space.sm }}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
@@ -270,25 +255,22 @@ function Letter({
         accessibilityLabel={`${KIND_LABEL[m.kind]}，${m.title}，${sentText(m.sentAt, now)}，${state}${due ? `，${due}` : ''}`}
         style={styles.letterHead}
       >
-        <Postmark iso={m.sentAt} now={now} unread={!m.read} />
+        <Icon name="mail" size={46} />
         <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.tagRow}>
             <Tag text={KIND_LABEL[m.kind]} tone={KIND_TONE[m.kind]} />
+            <Text style={styles.when}>{sentText(m.sentAt, now)}</Text>
             {due ? <Text style={styles.due}>{due}</Text> : null}
           </View>
-          <Text style={[styles.title, !m.read && styles.titleNew]} numberOfLines={open ? undefined : 2}>
+          <Text style={styles.title} numberOfLines={open ? undefined : 2}>
             {m.title}
           </Text>
           {parts.length > 0 ? (
             <View style={styles.attachRow}>
               {parts.map((p) => (
-                <View key={p.kind + p.text} style={[styles.attach, m.claimed && styles.attachDone]}>
-                  {p.kind === 'item' ? (
-                    <Icon name="sparkle" size={18} color={palette.navy} />
-                  ) : (
-                    <ResourceIcon kind={p.kind} size={18} />
-                  )}
-                  <Text style={[styles.attachText, m.claimed && { color: palette.inkSoft }]}>{p.text}</Text>
+                <View key={p.kind + p.text} style={[styles.attach, m.claimed && { opacity: 0.6 }]}>
+                  {p.kind === 'item' ? <Icon name="gift" size={26} /> : <ResourceIcon kind={p.kind} size={28} />}
+                  <Text style={styles.attachText}>{p.text}</Text>
                 </View>
               ))}
               {m.claimed ? <Text style={styles.claimed}>已領取</Text> : null}
@@ -306,77 +288,26 @@ function Letter({
           </View>
         </View>
       ) : null}
-      {m.claimable ? (
-        <Button
-          compact
-          kind="secondary"
-          label="領取附件"
-          busy={busy}
-          disabled={locked}
-          onPress={onClaim}
-          style={{ marginTop: space.sm }}
-        />
-      ) : null}
-    </View>
+      {m.claimable ? <Button label="領取附件" busy={busy} disabled={locked} onPress={onClaim} /> : null}
+    </CutPanel>
   );
 }
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    count: { color: palette.inkSoft, fontSize: font.small, fontWeight: '700' },
-    letter: {
-      backgroundColor: palette.plaster,
-      borderRadius: radius.tile,
-      borderWidth: 1,
-      borderColor: palette.line,
-      padding: space.md,
-    },
-    letterReward: { borderColor: palette.corgi, borderWidth: 2 },
+    count: { color: palette.inkSoft, fontSize: font.small, fontFamily: DISPLAY_FONT },
     letterHead: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-    postmark: {
-      width: 58,
-      height: 58,
-      borderRadius: 29,
-      borderWidth: 2,
-      borderColor: palette.inkSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      transform: [{ rotate: '-8deg' }],
-      flexGrow: 0,
-      flexShrink: 0,
-      flexBasis: 'auto',
-    },
-    postmarkNew: { borderColor: palette.buzzer },
-    postmarkText: { color: palette.inkSoft, fontSize: font.small, fontWeight: '900' },
-    postmarkBar: { width: 40, height: 2, backgroundColor: palette.inkSoft, marginVertical: 2 },
-    postmarkSub: { color: palette.inkSoft, fontSize: 10, fontWeight: '700' },
+    when: { color: '#DCE6FF', fontSize: 15, fontFamily: DISPLAY_FONT },
     tagRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-    due: { color: palette.buzzerDeep, fontSize: font.caption, fontWeight: '800' },
-    title: { color: palette.ink, fontSize: font.body, fontWeight: '600', lineHeight: 22 },
-    titleNew: { fontWeight: '900' },
+    due: { color: '#FFE27A', fontSize: 15, fontFamily: DISPLAY_FONT },
+    title: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: 20, lineHeight: 28 },
     attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, alignItems: 'center' },
-    attach: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: palette.corgiSoft,
-      borderRadius: radius.pill,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-    },
-    attachDone: { backgroundColor: palette.wainscot },
-    attachText: { color: palette.corgiDeep, fontSize: font.small, fontWeight: '800' },
-    claimed: { color: palette.inkSoft, fontSize: font.caption, fontWeight: '700' },
-    bodyWrap: {
-      marginTop: space.md,
-      paddingTop: space.md,
-      borderTopWidth: 1,
-      borderTopColor: palette.line,
-      borderStyle: 'dashed',
-      gap: space.sm,
-    },
-    body: { color: palette.ink, fontSize: font.body, lineHeight: 24 },
+    attach: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 6 },
+    attachText: { color: '#FFE27A', fontSize: 19, fontFamily: DISPLAY_FONT },
+    claimed: { color: palette.inkSoft, fontSize: font.caption, fontFamily: DISPLAY_FONT },
+    bodyWrap: { gap: space.sm },
+    body: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: 17, lineHeight: 27 },
     actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   }),
 );

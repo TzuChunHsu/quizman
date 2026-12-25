@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../src/state/session';
+import { useCosmeticEquipment } from '../src/lib/cosmetics';
 import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { useRankedAvailability } from '../src/lib/use-ranked-availability';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { RankedQueueArt } from '../src/components/ArenaMotion';
+import { QueueStage } from '../src/components/battle-stage';
 import { Sheet } from '../src/components/game';
 import { ArenaBackdrop, ArenaTile, arenaInk } from '../src/components/arena-stage';
 import { arenaQueueState, rankedAutoEntry, rankedAutoState } from '../src/lib/arena-stage.logic';
@@ -41,9 +42,12 @@ export default function Ranked() {
   const labels = rankedModeLabels(baseLabels, quizDuel);
   const schedule = useDisplay((x) => x.display.rankedSchedule);
   const router = useRouter();
+  const me = useSession((x) => x.me);
+  const outfit = useCosmeticEquipment();
   const setTicket = useMatchTicket((s) => s.set);
   const params = useLocalSearchParams<{ mode?: string; start?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
+  const caption = `排位競技　${labels[mode]}`;
   const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
   const [autoResolved, setAutoResolved] = useState(false);
   const autoConsumed = useRef(false);
@@ -73,7 +77,7 @@ export default function Ranked() {
     sock.current?.close();
     sock.current = null;
     cue('match_found');
-    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket, matchedAt: Date.now() });
+    setTicket({ kind: 'RANKED', roomId, url: ws.url, ticket: ws.ticket, queue: { mode, caption } });
     router.replace(`/match/${roomId}`);
   };
 
@@ -105,7 +109,7 @@ export default function Ranked() {
         return;
       }
       setSearching(true);
-      setInfo(`目前積分 ${t.rating}，尋找對手中…`);
+      setInfo(`積分 ${t.rating}，配對成功會自動進場`);
       const s = new MatchSocket(
         t.ws.url,
         t.ws.ticket,
@@ -125,7 +129,7 @@ export default function Ranked() {
         },
         (status) => {
           if (status === 'reconnecting') setInfo('正在重新連線至排位佇列…');
-          if (status === 'open') setInfo(`目前積分 ${t.rating}，尋找對手中…`);
+          if (status === 'open') setInfo(`積分 ${t.rating}，配對成功會自動進場`);
           if (status === 'closed') setSearching(false);
         },
         async () => {
@@ -196,105 +200,98 @@ export default function Ranked() {
     // An explicit home tile or rematch consumes exactly one attempt, never waiting for a later reopening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPending, autoState]);
+  if (searching || preparing)
+    return (
+      <QueueStage
+        me={{ userId: me?.userId ?? '', nickname: me?.nickname ?? '你', outfit: outfit.data }}
+        caption={caption}
+        mode={mode}
+        title={searching ? '尋找對手中' : '準備進入配對'}
+        note={err ?? (searching ? info : null)}
+        searching={searching}
+        clock={searching ? <SearchClock /> : null}
+      >
+        {searching ? (
+          <Button label="取消配對" kind="secondary" onPress={cancel} busy={busy} />
+        ) : busy ? null : (
+          <Button label="取消" kind="secondary" onPress={consumeAuto} />
+        )}
+      </QueueStage>
+    );
   return (
     <Screen
       backdrop={<ArenaBackdrop />}
-      onClose={
-        searching || preparing ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/battle'))
-      }
+      onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       edges={['top', 'bottom']}
       footer={
-        searching ? (
-          <Button label="取消配對" kind="secondary" onPress={cancel} busy={busy} />
-        ) : preparing ? (
-          busy ? null : (
-            <Button label="取消" kind="secondary" onPress={consumeAuto} />
-          )
-        ) : (
-          <Button
-            hero
-            label={
-              open
-                ? '登場配對'
-                : !scheduled
-                  ? '目前不開放'
-                  : availability?.[mode] === undefined
-                    ? '確認開放狀態中'
-                    : duelRules
-                      ? '題庫準備中'
-                      : '目前不開放'
-            }
-            onPress={join}
-            busy={busy}
-            disabled={!open}
-          />
-        )
+        <Button
+          hero
+          label={
+            open
+              ? '登場配對'
+              : !scheduled
+                ? '目前不開放'
+                : availability?.[mode] === undefined
+                  ? '確認開放狀態中'
+                  : duelRules
+                    ? '題庫準備中'
+                    : '目前不開放'
+          }
+          onPress={join}
+          busy={busy}
+          disabled={!open}
+        />
       }
     >
       {err && <Banner kind="error" text={err} />}
-      {searching || preparing ? (
-        <View style={styles.search} accessibilityLiveRegion="polite">
-          <RankedQueueArt searching={searching} />
-          <Text style={styles.searchTitle}>{searching ? '正在找實力相近的對手' : '準備進入配對'}</Text>
-          <Text style={styles.searchBody}>{labels[mode]}</Text>
-          {searching && (
-            <>
-              <SearchClock />
-              <Text style={styles.searchBody}>{info}</Text>
-              <Text style={styles.searchHint}>配對成功會自動進場；離開這頁前記得取消。</Text>
-            </>
-          )}
-        </View>
-      ) : (
-        <View style={styles.selection}>
-          <Text style={styles.modeTitle} accessibilityRole="header">
-            選你的擂台
-          </Text>
-          <ArenaTile
-            hero
-            variant="quick"
-            title={labels.MULTIPLE_CHOICE}
-            caption={arenaQueueState(availability?.MULTIPLE_CHOICE, queueOpenNow(schedule.MULTIPLE_CHOICE, now))}
-            selected={mode === 'MULTIPLE_CHOICE'}
-            onPress={() => setMode('MULTIPLE_CHOICE')}
-            style={styles.modeTile}
+      <View style={styles.selection}>
+        <Text style={styles.modeTitle} accessibilityRole="header">
+          選你的擂台
+        </Text>
+        <ArenaTile
+          hero
+          variant="quick"
+          title={labels.MULTIPLE_CHOICE}
+          caption={arenaQueueState(availability?.MULTIPLE_CHOICE, queueOpenNow(schedule.MULTIPLE_CHOICE, now))}
+          selected={mode === 'MULTIPLE_CHOICE'}
+          onPress={() => setMode('MULTIPLE_CHOICE')}
+          style={styles.modeTile}
+        />
+        <ArenaTile
+          hero
+          variant="duel"
+          title={labels.TEXT_ENTRY}
+          caption={arenaQueueState(availability?.TEXT_ENTRY, queueOpenNow(schedule.TEXT_ENTRY, now))}
+          selected={mode === 'TEXT_ENTRY'}
+          onPress={() => setMode('TEXT_ENTRY')}
+          style={styles.modeTile}
+        />
+        <View style={styles.time}>
+          <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>
+          <Button
+            label="規則"
+            kind="quiet"
+            accessibilityHint={`查看${labels[mode]}規則`}
+            onPress={() => setRulesVisible(true)}
+            style={{ alignSelf: 'center' }}
           />
-          <ArenaTile
-            hero
-            variant="duel"
-            title={labels.TEXT_ENTRY}
-            caption={arenaQueueState(availability?.TEXT_ENTRY, queueOpenNow(schedule.TEXT_ENTRY, now))}
-            selected={mode === 'TEXT_ENTRY'}
-            onPress={() => setMode('TEXT_ENTRY')}
-            style={styles.modeTile}
-          />
-          <View style={styles.time}>
-            <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>
-            <Button
-              label="規則"
-              kind="quiet"
-              accessibilityHint={`查看${labels[mode]}規則`}
-              onPress={() => setRulesVisible(true)}
-              style={{ alignSelf: 'center' }}
-            />
-          </View>
-          <SeasonRewardClaim />
-          <View style={{ gap: 8 }}>
-            <Track />
-            <SeasonRewardStrip />
-          </View>
-          <Sheet visible={rulesVisible} title={`${labels[mode]}規則`} onClose={() => setRulesVisible(false)}>
-            <View style={styles.rules}>
-              {ruleLines.map((line) => (
-                <View key={line} style={styles.ruleRow}>
-                  <Text style={styles.ruleText}>{line}</Text>
-                </View>
-              ))}
-            </View>
-            <Button label="回到擂台" kind="secondary" onPress={() => setRulesVisible(false)} />
-          </Sheet>
         </View>
-      )}
+        <SeasonRewardClaim />
+        <View style={{ gap: 8 }}>
+          <Track />
+          <SeasonRewardStrip />
+        </View>
+        <Sheet visible={rulesVisible} title={`${labels[mode]}規則`} onClose={() => setRulesVisible(false)}>
+          <View style={styles.rules}>
+            {ruleLines.map((line) => (
+              <View key={line} style={styles.ruleRow}>
+                <Text style={styles.ruleText}>{line}</Text>
+              </View>
+            ))}
+          </View>
+          <Button label="回到擂台" kind="secondary" onPress={() => setRulesVisible(false)} />
+        </Sheet>
+      </View>
     </Screen>
   );
 }
@@ -309,27 +306,31 @@ function SearchClock() {
   }, []);
   const sec = Math.floor((now - since) / 1000);
   return (
-    <Text
-      style={{ color: arenaInk.brass, fontFamily: DISPLAY_FONT, fontSize: font.title, fontVariant: ['tabular-nums'] }}
-    >
+    <Text allowFontScaling={false} style={styles.clock}>
       {`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`}
     </Text>
   );
 }
 
 const styles = StyleSheet.create({
+  clock: {
+    color: '#FFE27A',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 48,
+    lineHeight: 58,
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(8, 12, 40, 0.75)',
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 2 },
+  },
   selection: { flexGrow: 1, gap: 10 },
   modeTitle: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 30, paddingRight: 48 },
   modeTile: { flexGrow: 1, minHeight: 124 },
-  rules: { backgroundColor: arenaInk.base, borderRadius: 12, padding: space.md, gap: space.sm },
+  rules: { backgroundColor: arenaInk.base, borderRadius: 8, padding: space.md, gap: space.sm },
   ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  ruleText: { color: arenaInk.text, fontSize: font.body, flex: 1 },
+  ruleText: { fontFamily: DISPLAY_FONT, color: arenaInk.text, fontSize: font.body, flex: 1 },
   time: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  timeText: { color: arenaInk.soft, fontSize: font.small, fontWeight: '700', flex: 1 },
-  search: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
-  searchTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: arenaInk.text, textAlign: 'center' },
-  searchBody: { color: arenaInk.text, fontSize: font.body, textAlign: 'center' },
-  searchHint: { color: arenaInk.soft, fontSize: font.small, textAlign: 'center' },
+  timeText: { color: arenaInk.soft, fontSize: font.small, fontFamily: DISPLAY_FONT, flex: 1 },
 });
 
 interface RankedTrack {
@@ -433,38 +434,38 @@ function Prize({ coins, gems }: { coins: number; gems: number }) {
 
 const track = StyleSheet.create({
   strip: {
+    borderBottomWidth: 5,
+    borderBottomColor: '#0B2169',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#1B2D4E',
-    borderWidth: 2,
-    borderColor: '#506A92',
+    borderRadius: 8,
+    backgroundColor: '#1B3FA9',
   },
   title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.body },
-  bar: { height: 12, borderRadius: 6, backgroundColor: '#0A1322', overflow: 'hidden' },
-  fill: { height: 12, borderRadius: 6, backgroundColor: '#FFC02E' },
+  bar: { height: 12, borderRadius: 6, backgroundColor: '#0B1B5E', overflow: 'hidden' },
+  fill: { height: 12, borderRadius: 6, backgroundColor: '#FFC021' },
   amount: { color: '#FFE9A3', fontFamily: DISPLAY_FONT, fontSize: font.body },
   firstWin: {
     alignItems: 'center',
     paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: '#D34B2E',
   },
   firstWinText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 18 },
   row: {
+    borderBottomWidth: 5,
+    borderBottomColor: '#0B2169',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 8,
-    borderRadius: 16,
-    backgroundColor: '#0D182B',
-    borderWidth: 2,
-    borderColor: '#0D182B',
+    borderRadius: 8,
+    backgroundColor: '#0B1B5E',
   },
-  rowNow: { borderColor: '#FFC93C' },
-  note: { color: ink.soft, fontSize: font.small, lineHeight: 20 },
+  rowNow: { borderColor: '#FFD24A' },
+  note: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small, lineHeight: 20 },
 });

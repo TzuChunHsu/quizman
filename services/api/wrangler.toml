@@ -83,6 +83,9 @@ OPERATING_MODE = "SINGLE_OWNER"
 ENVIRONMENT = "staging"
 STORE_ENVIRONMENT = "SANDBOX"
 POOL_GATE = "enforce"
+# A release with the same questions as an earlier one points to that one's question list and stores no copy of its own
+# (docs/CONTENT_RELEASE_DEDUPLICATION.md): about 12 MB a release with 10,000 questions, of the 500 MB the plan has.
+REUSE_CONTENT_BANKS = "true"
 JWT_ISSUER = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1"
 JWT_AUDIENCE = "authenticated"
 SUPABASE_JWKS_URL = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1/.well-known/jwks.json"

@@ -231,7 +231,7 @@ describe('revocation and the flag', () => {
     ).toBe(true);
     await h.api`INSERT INTO content.cosmetic_revocations (asset_version_id, action, reason, actor)
       VALUES (${avatar.assetVersionId}, 'UNREVOKE', 'cleared (test)', 'test')`;
-    forgetRevoked(h.api);
+    forgetRevoked();
     expect(await art()).toBeDefined();
   });
 

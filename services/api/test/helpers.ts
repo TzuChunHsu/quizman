@@ -17,6 +17,8 @@ import { syntheticPublishBody, type SyntheticOptions } from '../src/dev/syntheti
 import { hs256Verifier } from '../src/lib/auth';
 import { clearConfigCache } from '../src/services/config-provider';
 import { publish } from '../src/services/releases';
+/** After a test edits shared content by hand: the next request finds nothing in memory, as in a new isolate. */
+export { clearSharedCaches as newIsolate } from '../src/services/shared-cache';
 
 export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:54329/postgres';
 // Test-only HS256 key for the local DB harness; not a credential (allow-listed in .gitleaks.toml).
@@ -236,6 +238,14 @@ export async function publishSynthetic(
   });
   clearConfigCache();
   return { ...r, manifest: b.manifest };
+}
+
+/** An avatar for 50 汪鑽 in the active release: the synthetic one has no 汪鑽 item on sale besides a title. */
+export async function sellGemAvatar(h: Harness) {
+  await h.admin`INSERT INTO content.release_shop_items
+      (release_id, item_id, item_type, name, description, rarity, currency, price, asset_id, sort, bundle_items)
+    SELECT release_id, 'avatar_gem', 'avatar', '汪鑽頭像', '', 'rare', 'gems', 50, 'avatar_gem', 3, ${[]}
+    FROM content.active_release WHERE id = 1 ON CONFLICT DO NOTHING`;
 }
 
 let counter = 0;

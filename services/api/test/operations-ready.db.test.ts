@@ -289,6 +289,48 @@ describe('missions', () => {
     expect(again.body.data.daily.missions).toEqual(daily);
   });
 
+  it('opens the chest after enough missions, pays its luck, and pays the same when asked twice', async () => {
+    const pays = new Set<number>();
+    for (let i = 0; i < 12; i++) {
+      const p = await player();
+      const daily = (await call(h, 'GET', '/v1/me/missions', { token: p.tok })).body.data.daily;
+      // a board of three, as the real pool deals it, whose chest asks for two
+      const three = ['a', 'b', 'c'].map((k) => mission(`three-${k}`, 'DAILY', { coins: 5 }));
+      await h.admin`UPDATE game.mission_boards SET missions = ${h.admin.json(three as never)},
+          chest = ${h.admin.json({
+            reward: { coins: 100 },
+            needs: 2,
+            luck: [
+              { times: 5, pct: 30 },
+              { times: 2, pct: 40 },
+            ],
+          })}
+        WHERE user_id = ${p.userId} AND period_key = ${daily.periodKey}`;
+      await h.admin`INSERT INTO game.mission_progress (user_id, period_key, mission_id, progress, completed_at)
+        VALUES (${p.userId}, ${daily.periodKey}, 'three-a', 1, now()), (${p.userId}, ${daily.periodKey}, 'three-b', 0, NULL),
+               (${p.userId}, ${daily.periodKey}, 'three-c', 0, NULL)`;
+      const claim = () =>
+        call(h, 'POST', '/v1/me/missions/chest/claim', {
+          token: p.tok,
+          idem: idemKey(),
+          body: { periodKey: daily.periodKey },
+        });
+      const chest = async () => (await call(h, 'GET', '/v1/me/missions', { token: p.tok })).body.data.daily.chest;
+      expect(await chest()).toMatchObject({ needs: 2, claimable: false });
+      expect((await claim()).body.error?.code).toBe('INVALID_STATE');
+      await h.admin`UPDATE game.mission_progress SET progress = 1, completed_at = now()
+        WHERE user_id = ${p.userId} AND mission_id = 'three-c'`;
+      expect(await chest()).toMatchObject({ needs: 2, claimable: true });
+      const first = (await claim()).body.data;
+      expect(first.coins).toBe(100 * first.times);
+      expect((await claim()).body.data).toMatchObject({ alreadyClaimed: true, times: first.times, coins: first.coins });
+      expect(await ledger(p.userId, 'MISSION_CHEST')).toEqual([{ currency: 'coins', amount: first.coins }]);
+      pays.add(first.times);
+    }
+    expect([...pays].every((t) => [1, 2, 5].includes(t))).toBe(true);
+    expect(pays.size).toBeGreaterThan(1);
+  });
+
   it('pays a guest 柯基幣 but never 汪鑽', async () => {
     const g = await player(true);
     const weekly = (await call(h, 'GET', '/v1/me/missions', { token: g.tok })).body.data.weekly;

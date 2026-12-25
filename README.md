@@ -70,6 +70,6 @@ the economy gained rewarded-ad placements, a club pass, a starter pack and weekl
 products are built behind flags and are **not live** (no ad SDK, no store products yet).
 
 - [docs/ECONOMY_REWORK_2026Q4.md](docs/ECONOMY_REWORK_2026Q4.md): numbers and rules
-- [docs/UI_REBRAND_GUIDE.md](docs/UI_REBRAND_GUIDE.md): palette, dark mode, screens
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): colours, shapes, pages
 - [docs/MONETIZATION_PLAN.md](docs/MONETIZATION_PLAN.md): products and ad placements
 - [docs/ADS_AND_IAP_INTEGRATION_STATUS.md](docs/ADS_AND_IAP_INTEGRATION_STATUS.md): what is BLOCKED and the Owner steps

@@ -799,12 +799,10 @@
         "asset_id": "title-studied-today",
         "sort": 402,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -818,12 +816,10 @@
         "asset_id": "title-almost-there",
         "sort": 403,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -837,12 +833,10 @@
         "asset_id": "title-i-know-this",
         "sort": 404,
         "status": "draft",
-        "currency": "coins",
-        "price": 800,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1497,12 +1491,10 @@
         "asset_id": "title-mrt-map",
         "sort": 421,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1516,12 +1508,10 @@
         "asset_id": "title-night-market-foodie",
         "sort": 422,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1535,12 +1525,10 @@
         "asset_id": "title-boba-lover",
         "sort": 423,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1554,12 +1542,10 @@
         "asset_id": "title-guess-master",
         "sort": 424,
         "status": "draft",
-        "currency": "coins",
-        "price": 800,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1573,12 +1559,10 @@
         "asset_id": "title-last-second",
         "sort": 425,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1592,12 +1576,10 @@
         "asset_id": "title-calm-player",
         "sort": 426,
         "status": "draft",
-        "currency": "coins",
-        "price": 800,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1611,12 +1593,10 @@
         "asset_id": "title-trivia-fan",
         "sort": 427,
         "status": "draft",
-        "currency": "coins",
-        "price": 800,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1630,12 +1610,10 @@
         "asset_id": "title-history-buff",
         "sort": 428,
         "status": "draft",
-        "currency": "coins",
-        "price": 800,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1649,12 +1627,10 @@
         "asset_id": "title-movie-buff",
         "sort": 429,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -1668,12 +1644,10 @@
         "asset_id": "title-geography",
         "sort": 430,
         "status": "draft",
-        "currency": "coins",
-        "price": 200,
-        "acquisition": ["SHOP"],
-        "shop_section": "PERMANENT"
+        "unlock_only": true,
+        "acquisition": ["ACHIEVEMENT"]
       },
-      "fill": ["price", "currency", "acquisition", "shop_section"]
+      "fill": ["unlock_only", "acquisition"]
     },
     {
       "collection": "ka_shop_items",
@@ -4094,7 +4068,7 @@
         "reward_coins": 100,
         "reward_credits": null,
         "reward_gems": null,
-        "reward_items": null,
+        "reward_items": ["title-last-second"],
         "sort": 170,
         "status": "draft"
       }
@@ -4262,7 +4236,7 @@
         "reward_coins": 100,
         "reward_credits": null,
         "reward_gems": null,
-        "reward_items": null,
+        "reward_items": ["title-movie-buff"],
         "sort": 240,
         "status": "draft"
       }
@@ -4598,7 +4572,7 @@
         "reward_coins": 200,
         "reward_credits": null,
         "reward_gems": null,
-        "reward_items": null,
+        "reward_items": ["title-studied-today"],
         "sort": 380,
         "status": "draft"
       }
@@ -4790,7 +4764,7 @@
         "reward_coins": 100,
         "reward_credits": null,
         "reward_gems": null,
-        "reward_items": null,
+        "reward_items": ["title-almost-there"],
         "sort": 460,
         "status": "draft"
       }
@@ -4958,7 +4932,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-trivia-fan"],
         "sort": 530,
         "status": "draft"
       }
@@ -5174,7 +5148,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-guess-master"],
         "sort": 620,
         "status": "draft"
       }
@@ -5246,7 +5220,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-i-know-this"],
         "sort": 650,
         "status": "draft"
       }
@@ -5534,7 +5508,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-geography"],
         "sort": 770,
         "status": "draft"
       }
@@ -5558,7 +5532,7 @@
         "reward_coins": 400,
         "reward_credits": null,
         "reward_gems": 20,
-        "reward_items": null,
+        "reward_items": ["title-history-buff"],
         "sort": 780,
         "status": "draft"
       }
@@ -5606,7 +5580,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-mrt-map"],
         "sort": 800,
         "status": "draft"
       }
@@ -5822,7 +5796,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-calm-player"],
         "sort": 890,
         "status": "draft"
       }
@@ -6182,7 +6156,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-night-market-foodie"],
         "sort": 1040,
         "status": "draft"
       }
@@ -6470,7 +6444,7 @@
         "reward_coins": 180,
         "reward_credits": null,
         "reward_gems": 5,
-        "reward_items": null,
+        "reward_items": ["title-boba-lover"],
         "sort": 1160,
         "status": "draft"
       }

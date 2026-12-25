@@ -3,8 +3,9 @@
  * The server scored it (classic.lastPoints); this only makes it felt.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { DISPLAY_FONT } from '../theme';
+import { LeanTag } from './block';
 import { useGameplayReduceMotion } from './play-feedback';
 
 export interface LastPoints {
@@ -54,35 +55,23 @@ export function ScoreBurst({ points, event }: { points: LastPoints; event: strin
         +{points.total}
       </Animated.Text>
       <Animated.View style={[s.why, { opacity: extra, transform: [{ scale: extra }] }]}>
-        {combo ? <Text style={[s.tag, s.combo]}>連對 ×{points.multiplierTenths / 10}</Text> : null}
-        {points.speed ? <Text style={[s.tag, s.speed]}>搶快 +{points.speed}</Text> : null}
+        {combo ? <LeanTag tone="red" size={15} text={`連對 ×${points.multiplierTenths / 10}`} /> : null}
+        {points.speed ? <LeanTag tone="blue" size={15} text={`搶快 +${points.speed}`} /> : null}
       </Animated.View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 52 },
+  wrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
   total: {
     color: '#FFD84D',
     fontFamily: DISPLAY_FONT,
-    fontSize: 42,
-    lineHeight: 52,
+    fontSize: 34,
+    lineHeight: 40,
     textShadowColor: '#A93A00',
     textShadowRadius: 1,
     textShadowOffset: { width: 0, height: 4 },
   },
-  why: { gap: 4 },
-  tag: {
-    color: '#FFFFFF',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 14,
-    paddingHorizontal: 9,
-    paddingVertical: 2,
-    borderRadius: 9,
-    overflow: 'hidden',
-    textAlign: 'center',
-  },
-  combo: { backgroundColor: '#D34B2E' },
-  speed: { backgroundColor: '#1F7FBF' },
+  why: { flexDirection: 'row', gap: 6 },
 });

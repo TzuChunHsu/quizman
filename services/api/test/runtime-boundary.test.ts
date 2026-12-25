@@ -20,6 +20,6 @@ describe('Worker import graphs stay runnable in workerd', () => {
 
   it("the runtime entry of '@ka/db' exports no tooling", async () => {
     const db = await import('@ka/db');
-    expect(Object.keys(db).sort()).toEqual(['connect', 'postgres']);
+    expect(Object.keys(db).sort()).toEqual(['ARRAY_TYPES', 'connect', 'postgres']);
   });
 });

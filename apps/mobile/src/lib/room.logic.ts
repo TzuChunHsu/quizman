@@ -77,3 +77,23 @@ export function roomSettingsRequest(s: {
   ];
   return Object.fromEntries(keys.filter((k) => s[k] !== undefined).map((k) => [k, s[k]]));
 }
+
+/**
+ * A topic or category name on its key: as large as fits on one line of `width`, and over two lines of about the same
+ * length when it is too long for that (a last line of one character looks like a mistake).
+ */
+export function keyName(name: string, width: number): { text: string; size: number } {
+  const units = (t: string) => [...t].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.6 : 1), 0);
+  const total = units(name);
+  for (const size of [16, 15, 14]) if (total * size <= width) return { text: name, size };
+  const chars = [...name];
+  let best = Math.ceil(chars.length / 2);
+  let gap = Infinity;
+  for (let i = 1; i < chars.length; i++) {
+    // never inside a Latin word
+    if (/[\w]/.test(chars[i - 1]!) && /[\w]/.test(chars[i]!)) continue;
+    const d = Math.abs(units(chars.slice(0, i).join('').trim()) - units(chars.slice(i).join('').trim()));
+    if (d < gap) [best, gap] = [i, d];
+  }
+  return { text: `${chars.slice(0, best).join('').trim()}\n${chars.slice(best).join('').trim()}`, size: 14 };
+}

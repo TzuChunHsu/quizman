@@ -148,7 +148,7 @@ export function ReferralEntry({
         autoComplete="off"
         maxLength={9}
         placeholder="ABCD-2345"
-        placeholderTextColor="#7488A8"
+        placeholderTextColor="#9DB4FF"
         accessibilityLabel="推薦邀請碼，8 個英文字母或數字"
         returnKeyType="next"
         onSubmitEditing={() => void check()}
@@ -166,11 +166,29 @@ export function ReferralEntry({
 export function ReferralPrompt({ allowed, onOpenChange }: { allowed: boolean; onOpenChange: (open: boolean) => void }) {
   const enabled = useDisplay((x) => x.display.referralsEnabled);
   const userId = useSession((x) => x.me?.userId);
-  const status = useReferralStatus(enabled).data;
+  const key = userId ? `quizman:referral-asked:${userId}` : null;
+  // once this device has asked (or a code can no longer be entered), no launch asks the server about it again
+  const [unasked, setUnasked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (live && seen === null) setUnasked(key);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  const status = useReferralStatus(enabled && !!key && unasked === key).data;
   const can = !!status?.canBind.allowed && !status.myInviter;
   const [open, setOpen] = useState(false);
   const [bound, setBound] = useState<string | null>(null);
-  const key = userId ? `quizman:referral-asked:${userId}` : null;
+  const never = !!status && !can;
+  useEffect(() => {
+    if (never && key) void AsyncStorage.setItem(key, '1').catch(() => undefined);
+  }, [never, key]);
   useEffect(() => {
     if (!allowed || !can || !key) return;
     let live = true;
@@ -215,15 +233,15 @@ export function ReferralPrompt({ allowed, onOpenChange }: { allowed: boolean; on
 }
 
 const styles = StyleSheet.create({
-  ask: { color: ink.soft, fontSize: font.body, textAlign: 'center' },
+  ask: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.body, textAlign: 'center' },
   readBack: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.title, textAlign: 'center' },
-  meta: { color: ink.soft, fontSize: font.small },
+  meta: { fontFamily: DISPLAY_FONT, color: ink.soft, fontSize: font.small },
   input: {
+    borderBottomWidth: 4,
+    borderBottomColor: '#4A78EC',
     minHeight: 56,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#506A92',
-    backgroundColor: '#0A1322',
+    borderRadius: 8,
+    backgroundColor: '#0B1B5E',
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
     fontSize: font.title,
