@@ -92,9 +92,10 @@ export function LoadingScene({
         alwaysBounceVertical={false}
       >
         <View style={[contentColumn, styles.stage]}>
-          <CutPanel cut={14} lip={5} style={styles.proscenium}>
-            <StageMark compact />
-          </CutPanel>
+          {/* the wordmark sits straight on the scene art, no panel behind it (Owner request 2026-12-25) */}
+          <View style={styles.mark}>
+            <StageMark glow />
+          </View>
           <CutPanel cut={14} lip={5} style={styles.plate}>
             <View style={styles.cue}>
               <View style={styles.lamp} accessible={false} />
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   layout: { flexGrow: 1, paddingHorizontal: space.lg },
   stage: { flexGrow: 1, justifyContent: 'space-between', gap: space.xxl },
-  proscenium: { alignSelf: 'center', paddingHorizontal: space.xl, paddingVertical: space.sm },
+  mark: { alignSelf: 'center', paddingTop: space.sm },
   plate: { padding: space.lg, gap: space.md },
   cue: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   lamp: { height: 8, width: 8, borderRadius: 4, backgroundColor: BRASS },
