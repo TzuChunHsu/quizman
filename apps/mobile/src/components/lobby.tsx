@@ -234,8 +234,9 @@ const s = StyleSheet.create({
   },
   startLight: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    // the face of the key stands 4 in from its box
+    left: 4,
+    right: 4,
     top: 3,
     bottom: KEY_DEPTH,
     borderRadius: 8,
