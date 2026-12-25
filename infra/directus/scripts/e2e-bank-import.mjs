@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PACK_PREFIX, assetIdOfShopItem } from '../extensions/ka-publish/src/art-pack.js';
+import { directusSharp, PICTURE_SIDE } from '../extensions/ka-publish/src/picture-import.js';
 import { variantSpec } from '../extensions/ka-publish/src/cosmetic-assets.js';
 
 const cli = process.env.DIRECTUS_LOCAL_CLI;
@@ -80,6 +81,16 @@ api.stdout.on('data', (d) => {
 });
 const shelf = new Map();
 const game = { active: 'qm-before', published: [] };
+// a noisy 1200×900 picture per name, as the bank's photos are: the import has to make it smaller
+const sharp = directusSharp([resolve(cli)]);
+const photo = (name) => {
+  const pixels = Buffer.alloc(150 * 113 * 3);
+  for (let i = 0; i < pixels.length; i += 32) createHash('sha256').update(`${name}${i}`).digest().copy(pixels, i);
+  return sharp(pixels, { raw: { width: 150, height: 113, channels: 3 } })
+    .resize(1200, 900, { fit: 'fill' })
+    .webp({ quality: 90 })
+    .toBuffer();
+};
 const drive = { asked: [], held: true };
 const upstream = createServer(async (req, res) => {
   const parts = [];
@@ -91,7 +102,8 @@ const upstream = createServer(async (req, res) => {
     const bytes = Buffer.from(dataBase64, 'base64');
     if (!type) {
       const sha256 = createHash('sha256').update(bytes).digest('hex');
-      const data = { objectKey: `${sha256}.webp`, sha256, mime: 'image/webp', width: 1200, height: 900 };
+      const { width, height, format } = await sharp(bytes).metadata();
+      const data = { objectKey: `${sha256}.webp`, sha256, mime: `image/${format}`, width, height };
       return res.end(JSON.stringify({ data: { ...data, bytes: bytes.length }, error: null }));
     }
     const spec = variantSpec(type, variant);
@@ -116,7 +128,7 @@ const upstream = createServer(async (req, res) => {
       return res.end('<html></html>');
     }
     res.setHeader('content-type', 'image/webp');
-    return res.end(Buffer.from(`RIFF0000WEBP${id.replace(/^same.*/, 'same')}`, 'latin1'));
+    return res.end(await photo(id.replace(/^same.*/, 'same')));
   }
   // the API's 逛三園 store: what is on the shelf, by category
   if (req.url === '/internal/admin/survival/banks/publish') {
@@ -415,6 +427,18 @@ try {
     assert.match(done.report, /p2：雲端找不到這張圖/);
     assert.match(done.report, /p5：和另一題共用同一張圖/);
     assert.ok(!drive.asked.includes(id('one')), 'a picture already in is not fetched again');
+    // what players download: smaller than the file it came from, and known again by the original's hash
+    assert.equal(
+      sql(`select string_agg(distinct width || 'x' || height || ' ' || mime, ',') from ka_media`),
+      `${PICTURE_SIDE}x720 image/webp`,
+    );
+    const original = await photo(id('one'));
+    assert.equal(
+      sql(
+        `select count(*) from ka_media where source_sha256 = '${createHash('sha256').update(original).digest('hex')}' and bytes < ${original.length}`,
+      ),
+      '1',
+    );
     // one row per picture: the game stores a picture once
     assert.equal(sql(`select count(*) - count(distinct object_key) from ka_media`), '0');
     assert.equal(sql(`select count(*) from ka_media where status = 'approved'`), '43');

@@ -78,7 +78,8 @@ export function bulkRows(plan, questions, { ranked, now, previews, mediaIds }) {
 }
 
 /**
- * deps: { database, check(csv, images), topics (official catalogue), previews, progress(text), storePicture(bytes) }
+ * deps: { database, check(csv, images), topics (official catalogue), previews, progress(text), storePicture(bytes),
+ *         shrinker() → shrink(bytes) }
  * Returns { created, skipped, ranked, retired, problems }. Nothing is retired unless every part went in.
  */
 export async function importBank(csv, { ranked = false, retireExisting = false }, deps) {
@@ -94,6 +95,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
     retired: 0,
     topics: 0,
     pictures: 0,
+    pictureBytes: 0,
     left: [],
     problems: [],
   };
@@ -228,10 +230,13 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
     const files = new Map(fresh.map((q) => [q.media.file, null]));
     const { problems } = planDraftImport(fresh, bySlug, new Set(), undefined, files);
     if (problems.length) return { ...result, problems: problems.slice(0, 40) };
+    // without the image library nothing is stored: full-size pictures would be a cost for every player
+    const shrink = fresh.length ? deps.shrinker() : null;
     for (let i = 0; i < fresh.length; i += PICTURE_BATCH) {
       const got = await pictureRows(fresh.slice(i, i + PICTURE_BATCH), {
         known,
         store: deps.storePicture,
+        shrink,
         ...(deps.download ? { download: deps.download } : {}),
         newId: randomUUID,
         rightsRef,
@@ -245,6 +250,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
         });
         result.created += got.questions.length;
         result.pictures += got.questions.length;
+        result.pictureBytes += got.media.reduce((n, m) => n + m.bytes, 0);
       }
       await progress(`匯入圖片題：${Math.min(i + PICTURE_BATCH, fresh.length)} / ${fresh.length} 題`);
     }
@@ -279,7 +285,9 @@ export function bankReport(r) {
     ].join('\n');
   return [
     `完成：共 ${r.rows} 題，新增 ${r.created} 題，略過已經有的 ${r.skipped} 題。`,
-    r.pictures ? `其中看圖題 ${r.pictures} 題，圖片已存進媒體庫並核准。` : '',
+    r.pictures
+      ? `其中看圖題 ${r.pictures} 題，圖片壓縮後共 ${Math.ceil(r.pictureBytes / 1_000_000)} MB，已存進媒體庫並核准。`
+      : '',
     r.left?.length
       ? `有 ${r.left.length} 題的圖片不能用，沒有匯入：\n${r.left.slice(0, 40).join('\n')}${r.left.length > 40 ? '\n……' : ''}`
       : '',
