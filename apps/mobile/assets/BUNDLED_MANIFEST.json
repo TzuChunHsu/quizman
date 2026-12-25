@@ -14,7 +14,7 @@
     "feedback": "QuizMan production WebP artwork and original gameplay feedback (docs/GAMEPLAY_FEEDBACK_VALIDATION.md)",
     "battle": "QuizMan production system art for 1v1 battles: default stage bb-01, VS banner vs-01, Climax bars, result ribbon and state art (Owner art Drive, 2026-12-18); tug-of-war corgi strip, its coats and rope derived from the batch 5 sprite (2026-12-22); 34 tug-of-war animals, grounds, ribbon and dust from the batch 6 and round 6 Drive deliveries (2026-12-22)",
     "loading": "QuizMan production loading screens ls-01, ls-02 and loading_01–04, resized to 720×1280 (Owner art Drive, 2026-12-18)",
-    "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md)",
+    "stage": "Owner-provided 考考你 production WebP art, Drive folders 25 through 32, 2026-12-20 (docs/STAGE_ART_HANDOFF.md); wordmark-light-glow.webp derived from wordmark-light.webp by tools/art/wordmark_glow.py",
     "round2": "Owner-approved production WebP and topic thumbnails, Drive folders 33 through 36 (docs/ROUND2_ART_INSTALL.md)",
     "round3": "Owner-provided competition motion production WebPs, Drive folders 37 and 38 (docs/ARENA_MOTION_ART_BRIEF.md)",
     "p0": "QuizMan P0 production art from Owner Drive folders 16 through 24, including locked badge derivatives",
@@ -1818,6 +1818,12 @@
       "path": "stage/wordmark-dark.webp",
       "sha256": "e61ee4b96b1466e7bbb2ae7a89da4f9be3d1b022a82c469501b88a33a585b64e",
       "bytes": 68774,
+      "origin": "stage"
+    },
+    {
+      "path": "stage/wordmark-light-glow.webp",
+      "sha256": "4af313edb78bb6d79594f999c688fabcd9299bca3e82672c2112d29b25926c67",
+      "bytes": 93416,
       "origin": "stage"
     },
     {
