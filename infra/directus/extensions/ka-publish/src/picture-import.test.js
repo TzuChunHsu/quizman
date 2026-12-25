@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driveId, driveUrl, fetchPicture, inParallel, pictureRows, pictureStandIns } from './picture-import.js';
+import {
+  directusSharp,
+  driveId,
+  driveUrl,
+  fetchPicture,
+  inParallel,
+  pictureRows,
+  pictureStandIns,
+  shrinkPicture,
+} from './picture-import.js';
 
 const ID = '1BvHXx1ua13c8y8NFT8LlQgG4X5ZNWn2M';
 const FILE = `drive/${ID}.webp`;
@@ -53,6 +62,7 @@ test('the API refusing one file leaves out that question; any other failure stop
   const deps = {
     known: new Map(),
     download: async () => ({ bytes: webp, sha256: 'a' }),
+    shrink: async (b) => b,
     newId: () => 'id',
     rightsRef: () => 'r',
   };
@@ -62,4 +72,33 @@ test('the API refusing one file leaves out that question; any other failure stop
   });
   assert.deepEqual([out.questions, out.left], [[], ['p1：圖片沒有通過檢查：size']]);
   await assert.rejects(pictureRows([q], { ...deps, store: async () => ({ ok: false, status: 503 }) }), /媒體庫/);
+});
+
+test('a picture that cannot be opened is left out, and one that would grow is kept as it came', async () => {
+  const q = { key: 'p1', media: { file: FILE, alt: 'x' }, text: { canonical: '甲乙', aliases: [] } };
+  const out = await pictureRows([q], {
+    known: new Map(),
+    download: async () => ({ bytes: webp, sha256: 'a' }),
+    shrink: async () => {
+      throw new Error('bad header');
+    },
+    store: () => assert.fail(),
+  });
+  assert.deepEqual(out.left, ['p1：圖片打不開：bad header']);
+  const calls = [];
+  const fake = (result) => () => ({
+    resize(o) {
+      calls.push(o);
+      return this;
+    },
+    webp() {
+      return this;
+    },
+    toBuffer: async () => result,
+  });
+  const small = Buffer.from('x');
+  assert.equal(await shrinkPicture(fake(small), webp), small);
+  assert.equal(await shrinkPicture(fake(Buffer.alloc(99)), webp), webp);
+  assert.equal(calls[0].withoutEnlargement, true);
+  assert.throws(() => directusSharp(['/nowhere/cli.js']), /圖片壓縮工具/);
 });
