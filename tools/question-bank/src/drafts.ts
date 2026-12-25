@@ -20,9 +20,11 @@ export const IMAGE_LICENSES: Record<string, { attribution: boolean }> = {
   PD: { attribution: false },
   'CC0-1.0': { attribution: false },
   'CC-BY-2.0': { attribution: true },
+  'CC-BY-2.5': { attribution: true },
   'CC-BY-3.0': { attribution: true },
   'CC-BY-4.0': { attribution: true },
   'CC-BY-SA-2.0': { attribution: true },
+  'CC-BY-SA-2.5': { attribution: true },
   'CC-BY-SA-3.0': { attribution: true },
   'CC-BY-SA-4.0': { attribution: true },
   /** a photo the Owner took or holds every right to */

@@ -8,7 +8,9 @@
 //   1. refused while flags.aiQuestionsLive is off, and nothing is created;
 //   2. a bank in several parts: topics made from the official catalogue, questions approved, readable ones ranked,
 //      the questions that were live before are retired and their empty topic archived;
-//   3. the same file again adds nothing; a file with one bad row changes nothing.
+//   3. the same file again adds nothing; a file with one bad row changes nothing;
+//   4. picture questions (ADR 0046): the CMS fetches each picture from a stand-in for Google Drive, keeps one row per
+//      picture, leaves out a question whose picture is gone, and carries on where an interrupted import stopped.
 import assert from 'node:assert/strict';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
@@ -64,7 +66,7 @@ const api = spawn(
     `import { createInterface } from 'node:readline';
      const { checkDraftCsv } = await import('@ka/question-bank');
      for await (const line of createInterface({ input: process.stdin }))
-       process.stdout.write(JSON.stringify(checkDraftCsv(JSON.parse(line).csv, Date.now())) + '\\n');`,
+       process.stdout.write(JSON.stringify(checkDraftCsv(JSON.parse(line).csv, Date.now(), JSON.parse(line).images)) + '\\n');`,
   ],
   { cwd: resolve(import.meta.dirname, '../../../services/api'), stdio: ['pipe', 'pipe', 'inherit'] },
 );
@@ -78,6 +80,7 @@ api.stdout.on('data', (d) => {
 });
 const shelf = new Map();
 const game = { active: 'qm-before', published: [] };
+const drive = { asked: [], held: true };
 const upstream = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
@@ -86,6 +89,11 @@ const upstream = createServer(async (req, res) => {
   if (req.url === '/internal/media') {
     const { dataBase64, type, variant } = JSON.parse(Buffer.concat(parts).toString());
     const bytes = Buffer.from(dataBase64, 'base64');
+    if (!type) {
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      const data = { objectKey: `${sha256}.webp`, sha256, mime: 'image/webp', width: 1200, height: 900 };
+      return res.end(JSON.stringify({ data: { ...data, bytes: bytes.length }, error: null }));
+    }
     const spec = variantSpec(type, variant);
     const vp8x = bytes.toString('latin1', 12, 16) === 'VP8X';
     const width = vp8x ? 1 + bytes.readUIntLE(24, 3) : spec.width;
@@ -97,6 +105,18 @@ const upstream = createServer(async (req, res) => {
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     return res.end(JSON.stringify({ data: { sha256, width, height, bytes: bytes.length }, error: null }));
+  }
+  // Google Drive: a file's bytes are made from its id; `gone` is deleted, `held` is refused while drive.held is set
+  if (req.url.startsWith('/drive/')) {
+    const id = req.url.slice('/drive/'.length);
+    drive.asked.push(id);
+    if (id.startsWith('gone') || (id.startsWith('held') && drive.held)) {
+      res.statusCode = id.startsWith('gone') ? 404 : 403;
+      res.setHeader('content-type', 'text/html');
+      return res.end('<html></html>');
+    }
+    res.setHeader('content-type', 'image/webp');
+    return res.end(Buffer.from(`RIFF0000WEBP${id.replace(/^same.*/, 'same')}`, 'latin1'));
   }
   // the API's 逛三園 store: what is on the shelf, by category
   if (req.url === '/internal/admin/survival/banks/publish') {
@@ -131,7 +151,7 @@ const upstream = createServer(async (req, res) => {
   }
   const answer = await new Promise((done) => {
     waiting.push(done);
-    api.stdin.write(JSON.stringify({ csv: JSON.parse(Buffer.concat(parts).toString()).csv }) + '\n');
+    api.stdin.write(JSON.stringify(JSON.parse(Buffer.concat(parts).toString())) + '\n');
   });
   res.end(`{"data":${answer},"error":null}`);
 });
@@ -193,7 +213,21 @@ async function stage() {
   );
   await writeFile(join(dir, 'schema', 'dashboards.json'), JSON.stringify({ dashboards: [] }));
 }
+// the hook calls Google Drive by its real address; this sends that one host to the stand-in above, and skips the waits
+await writeFile(
+  join(temporary, 'drive.mjs'),
+  `const real = globalThis.fetch;
+   globalThis.fetch = (url, init) => {
+     const u = new URL(url);
+     return u.hostname === 'drive.usercontent.google.com'
+       ? real('http://127.0.0.1:${upstream.address().port}/drive/' + u.searchParams.get('id'), init)
+       : real(url, init);
+   };
+   const later = globalThis.setTimeout;
+   globalThis.setTimeout = (f, ms, ...a) => later(f, [2000, 6000, 18000].includes(ms) ? 5 : ms, ...a);`,
+);
 const env = {
+  NODE_OPTIONS: `--import ${join(temporary, 'drive.mjs')}`,
   PATH: process.env.PATH,
   HOME: temporary,
   HOST: '127.0.0.1',
@@ -346,6 +380,50 @@ try {
   assert.match(again.report, /新增 0 題/);
   assert.equal(count(`status = 'approved'`), rows);
   assert.equal(count(`status = 'retired'`), 1);
+
+  // picture questions, fetched from the Drive stand-in
+  if (!official) {
+    sql(`update directus_users set ka_staff_id = '${randomUUID()}' where ka_staff_id is null`);
+    const MEDIA = ',prompt_type,media_file,media_alt,media_license,media_holder,media_source_url';
+    const id = (name) => name.padEnd(33, '_');
+    const picture = (n, file, answer, alt = '一張照片') =>
+      `p${n},pic-p${n},science,deep-space,EASY,這是什麼？,解析 ${n},e2e,https://example.com/,QuizMan original,false,AI_DRAFT,,,,,,${answer},,,IMAGE_TEXT,drive/${id(file)}.webp,${alt},CC-BY-SA-4.0,Someone,https://example.com/p${n}`;
+    const sheet = [
+      HEADER + MEDIA,
+      picture(1, 'one', '火星'),
+      picture(2, 'gone', '金星'),
+      picture(3, 'same1', '木星', '有海王星的照片'),
+      picture(4, 'same2', '土星'),
+      picture(5, 'same3', '海王星'),
+      ...Array.from({ length: 40 }, (_, i) => picture(100 + i, `many${i}`, `星體${i}號`)),
+      picture(6, 'held', '天王星'),
+    ].join('\n');
+    const live = () =>
+      count(`status = 'approved' and id in (select question from ka_prompts where type = 'IMAGE_TEXT')`);
+
+    const stopped = await run('pictures.csv', sheet);
+    assert.equal(stopped.status, 'failed');
+    assert.match(stopped.report, /Google 雲端暫時不給下載/);
+    assert.equal(live(), 38); // the first batch of 40, without the two that cannot go in
+    drive.held = false;
+    drive.asked.length = 0;
+    const done = await run('pictures.csv', sheet);
+    assert.equal(done.status, 'imported', done.report);
+    console.log(done.report);
+    assert.equal(live(), 44);
+    assert.match(done.report, /看圖題 6 題/);
+    assert.match(done.report, /p2：雲端找不到這張圖/);
+    assert.match(done.report, /p5：和另一題共用同一張圖/);
+    assert.ok(!drive.asked.includes(id('one')), 'a picture already in is not fetched again');
+    // one row per picture: the game stores a picture once
+    assert.equal(sql(`select count(*) - count(distinct object_key) from ka_media`), '0');
+    assert.equal(sql(`select count(*) from ka_media where status = 'approved'`), '43');
+    assert.equal(
+      sql(`select rights_ref from ka_media m join ka_prompts p on p.media = m.id
+           join ka_questions q on q.id = p.question where q.explanation = '解析 1'`),
+      'CC-BY-SA-4.0 · Someone · https://example.com/p1',
+    );
+  }
 
   // 全部上架 on its own: drafts with a picture go on sale, the rest stay drafts, and the features open
   const item = (id, type, asset) =>

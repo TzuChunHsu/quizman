@@ -198,7 +198,11 @@ export function validateBank(
         issues.push({ key: q.key, level: 'error', message: `text key: ${it.code} (${it.value})` });
       if (norm(q.prompt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
         issues.push({ key: q.key, level: 'error', message: 'prompt contains the answer' });
-      if (q.media && norm(q.media.alt).includes(norm(q.text.canonical)) && norm(q.text.canonical).length >= 2)
+      // aliases count too: the release check refuses a whole release over one of them
+      if (
+        q.media &&
+        [q.text.canonical, ...q.text.aliases].some((a) => norm(a).length >= 2 && norm(q.media!.alt).includes(norm(a)))
+      )
         issues.push({ key: q.key, level: 'error', message: 'image alt text contains the answer' });
       // 極限攻防 judges image questions by key word (judgeKeyword): any answer that contains a one-character form is
       // accepted, so 雞 alone would also accept 火雞 unless 火雞 is a negative

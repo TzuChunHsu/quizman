@@ -3,7 +3,8 @@
 // halfway loses nothing: importing the same file again skips every question that is already there.
 import { LENGTH_TEXT, readable } from './question-length.js';
 import { randomUUID } from 'node:crypto';
-import { planDraftImport } from './drafts.js';
+import { factFamilyUuid, isImagePrompt, planDraftImport, rightsRef } from './drafts.js';
+import { driveId, PICTURE_BATCH, pictureRows, pictureStandIns } from './picture-import.js';
 
 export const PART_ROWS = 400;
 export const OWNER_BULK_REVIEWER = 'Owner 批次核准';
@@ -39,7 +40,7 @@ export const rankedReadable = (q) =>
   q.mc.options.every((o) => [...o].length <= RANKED_READABLE.option);
 
 /** Rows of one part, ready for a bulk insert. `ranked` marks the readable multiple-choice variants. */
-export function bulkRows(plan, questions, { ranked, now, previews }) {
+export function bulkRows(plan, questions, { ranked, now, previews, mediaIds }) {
   const out = { questions: [], prompts: [], variants: [], options: [] };
   plan.forEach((item, i) => {
     const q = questions[i];
@@ -69,7 +70,7 @@ export function bulkRows(plan, questions, { ranked, now, previews }) {
       verified_at: now,
       prompt_preview: previews.prompt([item.prompt]),
     });
-    out.prompts.push({ id: prompt, question, ...item.prompt });
+    out.prompts.push({ id: prompt, question, ...item.prompt, ...(mediaIds ? { media: mediaIds[i] } : {}) });
     out.variants.push(...variants);
     out.options.push(...options);
   });
@@ -77,21 +78,32 @@ export function bulkRows(plan, questions, { ranked, now, previews }) {
 }
 
 /**
- * deps: { database, check(csv), topics (official catalogue), previews, progress(text) }
+ * deps: { database, check(csv, images), topics (official catalogue), previews, progress(text), storePicture(bytes) }
  * Returns { created, skipped, ranked, retired, problems }. Nothing is retired unless every part went in.
  */
 export async function importBank(csv, { ranked = false, retireExisting = false }, deps) {
   const { database, check, topics: catalogue, previews, progress } = deps;
   const { rows, parts } = csvParts(csv);
   const now = new Date();
-  const result = { rows, created: 0, skipped: 0, tooLong: 0, ranked: 0, retired: 0, topics: 0, problems: [] };
+  const result = {
+    rows,
+    created: 0,
+    skipped: 0,
+    tooLong: 0,
+    ranked: 0,
+    retired: 0,
+    topics: 0,
+    pictures: 0,
+    left: [],
+    problems: [],
+  };
   if (!parts.length) return { ...result, problems: ['檔案裡沒有題目'] };
 
   // check everything first, so a broken file changes nothing
   const checked = [];
   for (const [n, part] of parts.entries()) {
     await progress(`檢查中：第 ${n + 1} / ${parts.length} 批`);
-    const r = await check(part);
+    const r = await check(part, pictureStandIns(part));
     if (!r.ok) return { ...result, problems: [`第 ${n + 1} 批檢查服務沒有回應：${r.error?.message ?? r.status}`] };
     if (!r.data.ok)
       for (const p of (r.data.problems ?? []).filter((x) => x.level === 'error').slice(0, 40))
@@ -105,6 +117,9 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
       ['source_text', q.source?.text],
     ])
       if (value && value.length > 255) result.problems.push(`${q.key}：${label} 超過 255 個字`);
+  for (const q of checked.flat())
+    if (isImagePrompt(q) && !driveId(q.media?.file))
+      result.problems.push(`${q.key}：整批匯入的圖片要寫成 drive/<Google 雲端檔案 ID>.webp`);
   if (result.problems.length) return { ...result, problems: result.problems.slice(0, 40) };
 
   const before = retireExisting ? await database('ka_questions').where({ status: 'approved' }).pluck('id') : [];
@@ -130,7 +145,20 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
   }
 
   const kept = new Set();
-  for (const questions of checked) {
+  const save = async (data) => {
+    await database.transaction(async (trx) => {
+      for (const [table, list] of [
+        ['ka_media', data.media ?? []],
+        ['ka_questions', data.questions],
+        ['ka_prompts', data.prompts],
+        ['ka_variants', data.variants],
+        ['ka_options', data.options],
+      ])
+        if (list.length) await trx.batchInsert(table, list, 200);
+    });
+  };
+  for (const all of checked) {
+    const questions = all.filter((q) => !isImagePrompt(q));
     const texts = questions.map((q) => q.prompt.trim());
     const have = new Map();
     // only live and draft questions count as present: a retired one may come back in a new bank
@@ -147,15 +175,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
       const { problems, plan } = planDraftImport(fresh, bySlug, new Set());
       if (problems.length) return { ...result, problems: problems.slice(0, 40) };
       const data = bulkRows(plan, fresh, { ranked, now, previews });
-      await database.transaction(async (trx) => {
-        for (const [table, list] of [
-          ['ka_questions', data.questions],
-          ['ka_prompts', data.prompts],
-          ['ka_variants', data.variants],
-          ['ka_options', data.options],
-        ])
-          await trx.batchInsert(table, list, 200);
-      });
+      await save(data);
       result.created += fresh.length;
       result.tooLong += fresh.filter(
         (q) => !readable(q.prompt, q.mc?.options) && !(q.text && readable(q.prompt)),
@@ -163,6 +183,71 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
       result.ranked += data.variants.filter((v) => v.ranked_eligible).length;
     }
     await progress(`匯入中：${result.created + result.skipped} / ${rows} 題`);
+  }
+
+  // picture questions: small batches, because each one waits for its downloads and a stop should lose little
+  const pictures = checked.flat().filter(isImagePrompt);
+  if (pictures.length) {
+    // many of them ask the same words, so a question that is already there is told by its fact and its topic
+    const identity = (family, topicIds) => `${family}|${[...topicIds].map(String).sort().join(',')}`;
+    const have = new Map(
+      (
+        await database('ka_questions as q')
+          .join('ka_prompts as p', 'p.question', 'q.id')
+          .whereIn('p.type', ['IMAGE', 'IMAGE_TEXT'])
+          .whereNot('q.status', 'retired')
+          .select('q.id', 'q.fact_family_id', 'q.topics')
+      ).map((q) => [identity(q.fact_family_id, asList(q.topics)), q.id]),
+    );
+    const known = new Map(
+      (
+        await database('ka_media')
+          .where({ status: 'approved' })
+          .whereNotNull('object_key')
+          .select('id', 'alt', 'source_sha256', 'sha256')
+      ).flatMap((m) => [
+        [m.sha256, m],
+        [m.source_sha256 ?? m.sha256, m],
+      ]),
+    );
+    const fresh = [];
+    for (const q of pictures) {
+      const key = identity(
+        factFamilyUuid(q.factFamily),
+        (q.topics ?? []).map((t) => bySlug.get(t)),
+      );
+      const id = have.get(key);
+      if (id) {
+        result.skipped++;
+        if (id !== true) kept.add(id);
+      } else {
+        have.set(key, true);
+        fresh.push(q);
+      }
+    }
+    const files = new Map(fresh.map((q) => [q.media.file, null]));
+    const { problems } = planDraftImport(fresh, bySlug, new Set(), undefined, files);
+    if (problems.length) return { ...result, problems: problems.slice(0, 40) };
+    for (let i = 0; i < fresh.length; i += PICTURE_BATCH) {
+      const got = await pictureRows(fresh.slice(i, i + PICTURE_BATCH), {
+        known,
+        store: deps.storePicture,
+        ...(deps.download ? { download: deps.download } : {}),
+        newId: randomUUID,
+        rightsRef,
+      });
+      result.left.push(...got.left);
+      if (got.questions.length) {
+        const { plan } = planDraftImport(got.questions, bySlug, new Set(), undefined, files);
+        await save({
+          ...bulkRows(plan, got.questions, { ranked, now, previews, mediaIds: got.mediaIds }),
+          media: got.media,
+        });
+        result.created += got.questions.length;
+        result.pictures += got.questions.length;
+      }
+      await progress(`匯入圖片題：${Math.min(i + PICTURE_BATCH, fresh.length)} / ${fresh.length} 題`);
+    }
   }
 
   if (retireExisting) {
@@ -194,6 +279,10 @@ export function bankReport(r) {
     ].join('\n');
   return [
     `完成：共 ${r.rows} 題，新增 ${r.created} 題，略過已經有的 ${r.skipped} 題。`,
+    r.pictures ? `其中看圖題 ${r.pictures} 題，圖片已存進媒體庫並核准。` : '',
+    r.left?.length
+      ? `有 ${r.left.length} 題的圖片不能用，沒有匯入：\n${r.left.slice(0, 40).join('\n')}${r.left.length > 40 ? '\n……' : ''}`
+      : '',
     r.tooLong ? `有 ${r.tooLong} 題超過字數標準（${LENGTH_TEXT}），已匯入但不會上架，縮短後才會出現。` : '',
     r.topics ? `新增主題 ${r.topics} 個。` : '',
     r.ranked

@@ -2,6 +2,8 @@
  * Unauthenticated routes: health, public config, media (signed URLs), leaderboards (cacheable).
  * Consumer of config.leaderboard (page size, cache TTL) and config.tiers (legend rule).
  */
+import { imageCreditsPage } from '../services/image-credits';
+import { PARTS_PREFIX } from '../services/release-parts';
 import { Hono } from 'hono';
 import { tierFor } from '@ka/game-engine';
 import {
@@ -101,7 +103,8 @@ export function publicRoutes() {
     const key = c.req.param('key');
     // archive/ held answer archives (removed 2026-12-12); anything left there awaits the Owner's cleanup and is never
     // served, whatever the signature says
-    if (key.startsWith(ARCHIVE_PREFIX)) throw new ApiError('NOT_FOUND', 'media not found');
+    if (key.startsWith(ARCHIVE_PREFIX) || key.startsWith(PARTS_PREFIX))
+      throw new ApiError('NOT_FOUND', 'media not found');
     const expiry = c.req.queries('exp');
     const signatures = c.req.queries('sig');
     const exp = Number(expiry?.[0]);
@@ -123,6 +126,16 @@ export function publicRoutes() {
         'Cache-Control': `private, max-age=${Math.max(0, Math.min(300, Math.floor((exp - d.now()) / 1000)))}, must-revalidate`,
         'X-Content-Type-Options': 'nosniff',
       },
+    });
+  });
+
+  // 圖片授權: a page for people, so it is not under /v1 and not JSON
+  r.get('/image-credits', async (c) => {
+    const page = Math.min(1_000, Math.max(1, Math.trunc(Number(c.req.query('page') ?? 1)) || 1));
+    return c.html(await imageCreditsPage(c.get('deps').sql, page), 200, {
+      'Cache-Control': 'public, max-age=3600',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'X-Content-Type-Options': 'nosniff',
     });
   });
 
