@@ -4,10 +4,10 @@
  * mastery) and whether it is ready. Search, category, order (推薦/熱門/最新) and format filters narrow the list.
  * Opening a card goes to the topic page, where the run starts after the cost is confirmed.
  */
-import { LeanTabs, LeanTag } from '../../src/components/block';
+import { LeanTabs, LeanTag, SideScroll } from '../../src/components/block';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Chip } from '../../src/components/campus';
 import { Icon } from '../../src/components/icons';
 import { TOPIC_STAGE as stage, TopicCard, TopicStageFloor, TopicStageNotice } from '../../src/components/topic';
@@ -79,11 +79,11 @@ export default function Topics() {
         />
       </View>
       <LeanTabs label="排序" options={SORTS} value={sort} onChange={setSort} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 10 }}>
+      <SideScroll contentContainerStyle={{ paddingRight: 10 }}>
         {categories.map(({ value, label }) => (
           <Chip key={value ?? '*'} label={label} selected={value === category} onPress={() => setCategory(value)} />
         ))}
-      </ScrollView>
+      </SideScroll>
       <View style={styles.formats}>
         {FILTERS.map((f) => (
           <Pressable

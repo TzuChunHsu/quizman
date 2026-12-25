@@ -59,8 +59,12 @@ smaller letters and two lines.
 
 ## Home
 
-The leaning band with the corgi and the main key 「讓我考考你」, three posters (topics, ranked, friends' room), then the
-chest. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
+`lobby.tsx`. A leaning band in the colours of a match: red on the left with the game's name at 16 degrees filling it, blue on
+the right with the corgi on its buzzer, the white seam between them (`home-band.webp`: dots, streaks and rays are baked). The
+main key 「讓我考考你」 is as wide as the page and low (4 pt edge), so it reads as a sign on the stage; it carries no cost. Under
+it three posters (topics, ranked, friends' room), then the chest. On opening, the name lands once and the corgi drops onto the
+buzzer; after that only a little paper drifts and a light runs over the key every few seconds, and only while the page is
+looked at. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
 
 ## Shop
 
@@ -154,6 +158,8 @@ No icon is drawn in code. An icon is one of the Owner's pictures or a character 
 - A set is shown worn: face in its frame at the left end of its name plate, the rest on the plate's edge.
 - Pages slide in from the right and tabs shift sideways. A game is another scene: `scene-wipe.tsx` sweeps a leaning blue
   panel with a gold edge over the change in both directions. Reduced motion has none of the three.
+- A row that goes on past the edge fades out there (`SideScroll`), so half a word never looks like a mistake.
+- A background keeps its middle quiet for text, so a card shows its lower part, where the picture is.
 - Animations sit on top of server state; they never delay a clock or a score. Reduced motion shows the last frame.
 - Clocks are their own components, so a page is not drawn again ten times a second. Long lists are virtualized.
 

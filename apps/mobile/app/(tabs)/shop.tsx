@@ -7,17 +7,8 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  ActivityIndicator,
-  FlatList,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import { CutPanel, LeanChip, LeanTabs, LeanTag, type Tone } from '../../src/components/block';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CutPanel, LeanChip, LeanTabs, LeanTag, SideScroll, type Tone } from '../../src/components/block';
 import { CostLine, HudCounter, Sheet } from '../../src/components/game';
 import { ResourceIcon } from '../../src/components/icons';
 import { ItemScene, ItemShowcase } from '../../src/components/item-scene';
@@ -387,23 +378,14 @@ export default function ShopScreen() {
         </Text>
         <View style={[styles.purse, narrow && { gap: 6, paddingHorizontal: 2 }]}>
           {(['coins', 'gems'] as const).map((kind) => (
-            <HudCounter
-              key={kind}
-              tight={narrow}
-              r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }}
-            />
+            <HudCounter key={kind} tight r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
           ))}
         </View>
         <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
       </View>
       <LeanTabs label="貨架" options={shelfTabs} value={shelf} onChange={chooseShelf} />
       <View style={styles.filters}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.chips}
-        >
+        <SideScroll style={{ flex: 1 }} contentContainerStyle={styles.chips}>
           {[null, ...shelfTypes].map((t) => (
             <LeanChip
               key={t ?? '*'}
@@ -412,7 +394,7 @@ export default function ShopScreen() {
               onPress={() => setType(t)}
             />
           ))}
-        </ScrollView>
+        </SideScroll>
         {(['coins', 'gems'] as const).map((kind) => (
           <LeanChip
             key={kind}

@@ -9,8 +9,8 @@ import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
-import { Dimensions, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LeanChip, LeanTabs, LeanTag } from '../src/components/block';
+import { Dimensions, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LeanChip, LeanTabs, LeanTag, SideScroll } from '../src/components/block';
 import { ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
@@ -263,16 +263,11 @@ export default function WardrobeScreen() {
       />
       {SHORT ? null : tools}
       <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.slots}
-          accessibilityRole="tablist"
-        >
+        <SideScroll contentContainerStyle={styles.slots} accessibilityRole="tablist">
           {slots.map((x) => (
             <LeanChip key={x} label={SLOT_LABEL[x] ?? x} selected={x === current} onPress={() => setSlot(x)} />
           ))}
-        </ScrollView>
+        </SideScroll>
       </View>
       <View style={{ paddingHorizontal: 14 }}>
         <LeanTabs

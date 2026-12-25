@@ -47,7 +47,9 @@ export function HudCounter({
   // the whole balance is always on the plate: a longer number gets smaller figures
   const digits = r.value.length;
   // (the ＋ of a counter that leads somewhere takes the room of one of them)
-  const f = useFont((tight && digits > 5) || digits > 7 || (digits > 5 && r.onPress) ? 13 : digits > 5 ? 15 : 18);
+  const f = useFont(
+    (tight && digits > 5) || digits > 7 || (digits > 5 && r.onPress) ? 13 : (tight ? digits > 3 : digits > 5) ? 15 : 18,
+  );
   const reduce = useGameplayReduceMotion();
   const settings = useExperience();
   // V7 §13: only an announced grant (deduplicated by its ledger id) shows "+N"; a refetch or resume never does
@@ -71,7 +73,7 @@ export function HudCounter({
   const inner = (
     <>
       <View style={[StyleSheet.absoluteFill, LEAN, styles.hudPlate]} />
-      <ResourceIcon kind={r.kind} size={tight && digits > 5 ? 20 : digits > 5 ? 25 : 31} />
+      <ResourceIcon kind={r.kind} size={tight && digits > 5 ? 20 : tight || digits > 5 ? 25 : 31} />
       <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <Text style={[styles.hudNum, f]} numberOfLines={1} adjustsFontSizeToFit>
           {r.value}

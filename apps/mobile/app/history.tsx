@@ -149,12 +149,14 @@ function Entry({ when, title, result }: { when: string; title: string; result: s
   const styles = useStyles();
   // a plain score is worth large figures; a longer outcome gets a line of its own
   const short = Array.from(result).length <= 9;
+  // the name of the game alone on its line; how it was played stands with the date
+  const [game, ...how] = title.split('・');
   return (
     <CutPanel cut={12} lip={5} style={styles.entry} label={`${when}，${title}，${result}`}>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title}>{game}</Text>
         {short ? null : <Text style={styles.result}>{result}</Text>}
-        <Text style={styles.when}>{when}</Text>
+        <Text style={styles.when}>{[...how, when].join('　')}</Text>
       </View>
       {short ? <Text style={styles.score}>{result}</Text> : null}
     </CutPanel>

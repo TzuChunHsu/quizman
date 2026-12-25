@@ -170,7 +170,6 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
             <View style={s.nodeRow}>
               <Medal level={r.level} kind={r.milestone ? 'big' : 'next'} />
             </View>
-            {r.item ? <PetThumb item={r.item} size={34} /> : null}
             <View style={s.pay}>
               <ResourceIcon kind="coins" size={15} />
               <Text style={s.payText}>{r.coins}</Text>
@@ -181,6 +180,7 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
                 <Text style={s.payText}>{r.gems}</Text>
               </View>
             ) : null}
+            {r.item ? <PetThumb item={r.item} size={34} /> : null}
           </View>
         ))}
       </View>

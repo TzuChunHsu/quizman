@@ -147,7 +147,7 @@ export default function MissionsScreen() {
           <Text style={styles.hello} accessibilityRole="header">
             {rewards > 0 ? `${rewards} 份獎勵等你領` : '做任務，開寶箱'}
           </Text>
-          <Text style={styles.reset}>每天 00:00 換新，週任務每週一換新</Text>
+          <Text style={styles.reset}>每天 0 點換新，週任務週一換新</Text>
         </View>
       </View>
       <TransientNotice notice={msg} />
