@@ -190,8 +190,8 @@
     },
     {
       "path": "audio/equip.m4a",
-      "sha256": "c6d667e6e2dc8ee4021a2fb210df8e6a53b988fbbfcfed5cf6bc49db54c10e66",
-      "bytes": 3788,
+      "sha256": "99e951cea2b058bed025875500529c7bbb1de5ce8dd65a4bcb764a539a52eea1",
+      "bytes": 3935,
       "origin": "audio"
     },
     {
@@ -244,14 +244,14 @@
     },
     {
       "path": "audio/lock.m4a",
-      "sha256": "6dc5ea4a2c24bc6a321f5e3eedb3cecfa22198559c4ffc8b208f0fab34520e42",
-      "bytes": 2462,
+      "sha256": "0bd545667010d1328ab078088650dacc023e25f74fa34acdf4ab6a126a5c3689",
+      "bytes": 3466,
       "origin": "audio"
     },
     {
       "path": "audio/manifest.json",
-      "sha256": "ed1f64b3f65e3fda7694b59035467596689b01d442e994a1b019b82f2c5aa250",
-      "bytes": 12729,
+      "sha256": "f9e56e867514f8f71be793256f0ee7e2280f9374f7350370923a9af5265d2efe",
+      "bytes": 12730,
       "origin": "audio"
     },
     {
@@ -316,8 +316,8 @@
     },
     {
       "path": "audio/ui_tap.m4a",
-      "sha256": "25b8cad14d4bca13c1debe44b223f74195caff56125b5b3028b842a613b70d38",
-      "bytes": 1781,
+      "sha256": "39b9746eafcb5c311bb142bf1b0cbd222911f865fd2d6c35abbd476edb7467bf",
+      "bytes": 2251,
       "origin": "audio"
     },
     {

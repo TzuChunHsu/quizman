@@ -8,10 +8,10 @@
       "label": "按鈕",
       "kind": "sfx",
       "file": "ui_tap.m4a",
-      "durationMs": 90,
-      "pcmSha256": "7e55da8251180deb",
-      "bytes": 1781,
-      "fileSha256": "25b8cad14d4bca13"
+      "durationMs": 160,
+      "pcmSha256": "26f00ba9a347cf85",
+      "bytes": 2251,
+      "fileSha256": "39b9746eafcb5c31"
     },
     "buzz_in": {
       "label": "搶答",
@@ -26,10 +26,10 @@
       "label": "鎖定",
       "kind": "sfx",
       "file": "lock.m4a",
-      "durationMs": 200,
-      "pcmSha256": "b9dbdbe1ebbaa627",
-      "bytes": 2462,
-      "fileSha256": "6dc5ea4a2c24bc6a"
+      "durationMs": 360,
+      "pcmSha256": "98b334cd6b95e3d9",
+      "bytes": 3466,
+      "fileSha256": "0bd545667010d132"
     },
     "correct": {
       "label": "答對",
@@ -260,10 +260,10 @@
       "label": "裝備造型",
       "kind": "sfx",
       "file": "equip.m4a",
-      "durationMs": 400,
-      "pcmSha256": "f27c4c52d5d10a50",
-      "bytes": 3788,
-      "fileSha256": "c6d667e6e2dc8ee4"
+      "durationMs": 440,
+      "pcmSha256": "3d222ae912a1edf9",
+      "bytes": 3935,
+      "fileSha256": "99e951cea2b058be"
     },
     "spark_gain": {
       "label": "獲得靈感",

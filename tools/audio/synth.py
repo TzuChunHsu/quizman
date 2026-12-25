@@ -163,9 +163,28 @@ def chord(notes, dur, voice, gains=None):
 # Pitch centre: C major / A minor family so cues sit together; stage cues lean on a bright fifth.
 
 
+def kalimba(n: float, decay: float) -> np.ndarray:
+    """Soft thumb-piano tine: a warm fundamental, a quiet octave and a very short upper partial."""
+    t = t_axis(0.5)
+    x = sum(
+        g * np.sin(2 * np.pi * note(n) * ratio * t) * np.exp(-t / d)
+        for ratio, g, d in ((1, 1.0, decay), (2, 0.22, decay * 0.6), (5.8, 0.09, 0.014))
+    )
+    a_n = int(0.003 * SR)
+    x[:a_n] *= 0.5 - 0.5 * np.cos(np.pi * np.arange(a_n) / a_n)
+    return x
+
+
+# The three button cues share the kalimba voice (Owner choice 2026-12-25). Their peaks are set by perceived loudness:
+# the tap is heard most often, so it stays the quietest.
+
+
 def sfx_ui_tap():
-    x = pluck(note(84), 0.09, 0.3) * 0.6 + sine(note(96), 0.09) * env_perc(int(0.09 * SR), 0.001, 0.015) * 0.4
-    return finish(highpass(x, 300), 0.6)
+    out = canvas(0.16)
+    place(out, kalimba(76, 0.045), 0)
+    return finish(out, 0.330)
+
+
 
 
 def sfx_buzz_in():
@@ -179,12 +198,12 @@ def sfx_buzz_in():
 
 
 def sfx_lock():
-    x = canvas(0.2)
-    click = highpass(noise(0.02), 2500) * env_perc(int(0.02 * SR), 0.0005, 0.004)
-    place(x, click, 0, 0.8)
-    place(x, sine(note(76), 0.18) * env_perc(int(0.18 * SR), 0.001, 0.05), 0.01, 0.6)
-    place(x, sine(note(83), 0.14) * env_perc(int(0.14 * SR), 0.001, 0.04), 0.03, 0.4)
-    return finish(x, 0.7)
+    out = canvas(0.36)
+    for n, decay, at, gain in ((72, 0.08, 0, 0.75), (79, 0.1, 0.07, 1.0)):
+        place(out, kalimba(n, decay), at, gain)
+    return finish(reverb(out, 0.1, 0.12), 0.525)
+
+
 
 
 def sfx_correct():
@@ -394,12 +413,12 @@ def sfx_timeout():
 
 
 def sfx_equip():
-    out = canvas(0.4)
-    click = highpass(noise(0.015), 2000) * env_perc(int(0.015 * SR), 0.0005, 0.004)
-    place(out, click, 0, 0.6)
-    place(out, fm_bell(note(84), 0.3, 3.0, 0.9, 0.12), 0.02, 0.5)
-    place(out, fm_bell(note(88), 0.3, 3.0, 0.9, 0.12), 0.08, 0.4)
-    return finish(reverb(out, 0.15, 0.15), 0.7)
+    out = canvas(0.44)
+    for n, decay, at, gain in ((72, 0.08, 0, 0.7), (76, 0.09, 0.065, 0.8), (79, 0.12, 0.13, 1.0)):
+        place(out, kalimba(n, decay), at, gain)
+    return finish(reverb(out, 0.1, 0.12), 0.521)
+
+
 
 
 def sfx_spark_gain():
