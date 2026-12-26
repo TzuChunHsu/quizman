@@ -531,6 +531,558 @@
       "origin": "badges"
     },
     {
+      "path": "badges/own-active-days-100.webp",
+      "sha256": "0a4245c1b2968edda0f0c82f09a1d617cc5efc7caaad6152baf3dd1c4a05f5e2",
+      "bytes": 7388,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-active-days-30.webp",
+      "sha256": "9ce88831a996e20cd4440db4281dc447cb258583646c10fa95ff460f939c537f",
+      "bytes": 5616,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-chests-30.webp",
+      "sha256": "38257f3b0384ecf946cbb43fe158673c40ad4547f7257549ad89b64641d61326",
+      "bytes": 7812,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-chests-7.webp",
+      "sha256": "1d5761ebd95d7b6cd8ea74778759d8c9230ecc08a5ad5bb3b45b355bc214241c",
+      "bytes": 8960,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-chain-10.webp",
+      "sha256": "d0eb7cc7e27c498a253d036ececbe0b3c4f0ef1e922e5f4fafcb9b6186a74098",
+      "bytes": 6940,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-chain-5.webp",
+      "sha256": "3d9c40059b969eb8c7cc715e2c6b7048162bb815f58e8ebf0ab79df76e96ba8b",
+      "bytes": 5286,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-games-200.webp",
+      "sha256": "11c1fa47c428b93f4702854c45c394c86d288acd3d63f0c08fc06b83aa8bc7f7",
+      "bytes": 6682,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-level-10.webp",
+      "sha256": "82e79131f8359dab39a53185044dc81058b637d1596f1abfb3d59131041a2aad",
+      "bytes": 6534,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-level-15.webp",
+      "sha256": "3bfff57e604dbe0a6d7c114153fb55664f5d49d80e56a620af9bba69aefb22f6",
+      "bytes": 8042,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-level-20.webp",
+      "sha256": "9ed9c939a580a325e6cc3886db536c3cbb973310e3b3968feb7ee18b0a795b8a",
+      "bytes": 6442,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-right-2500.webp",
+      "sha256": "376eacc35910d6ad84f09f8854bb2251cecd08867f10ef4254b4e2a2eea2c37f",
+      "bytes": 6752,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-right-500.webp",
+      "sha256": "aa745efc6ea06495f176c45903185b0f06db2771590dc944f0a3e02760cfc27a",
+      "bytes": 6050,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-runs-100.webp",
+      "sha256": "9038ae4cc085330ff288f474c7fe6593bb137a827760c866fd03119f35b5f293",
+      "bytes": 9096,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-runs-25.webp",
+      "sha256": "87ffc2b9c381ccd38e012372347a2ecd28f488cc3a2fa76f799051eaef5652bb",
+      "bytes": 7176,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-classic-runs-5.webp",
+      "sha256": "561f73ebc5ddc0c864b8b830acb162b7add01b0f06527d2d64ca3775e7a61d42",
+      "bytes": 5308,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-collect-20.webp",
+      "sha256": "61526b435e668c68f012812e73c23700aa3bfc8bbe4d50648f4b59a767ed7e5a",
+      "bytes": 5964,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-collect-5.webp",
+      "sha256": "fb6f8d945bd4b1a63afe1ca45b518ace3f540baeee7e4251ae82372160a12d91",
+      "bytes": 6432,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-collect-50.webp",
+      "sha256": "575f31e1f7990c3b20d79dbe901866b057cde19e2ef558f5df0e5454088fc41d",
+      "bytes": 7754,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-days-played-14.webp",
+      "sha256": "ad87b695a5249e8f0231519742bcaf8635d99ec8fe1226aff8492caf53178ce7",
+      "bytes": 6518,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-days-played-60.webp",
+      "sha256": "bc959c83f9be2bac95038420bae23874e99203b44eb4b1cd9043af625c578336",
+      "bytes": 7804,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-first-ten-right.webp",
+      "sha256": "2b75f8c2a940ef1712fa18243e620c9532117f89ae4820a07aa3dbcbcc4126d3",
+      "bytes": 6172,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-games-200.webp",
+      "sha256": "57629adc8384bcfab0a7b47b08de78e63a5c14b87dc9c80cff4bb7f7333278df",
+      "bytes": 7082,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-runs-100.webp",
+      "sha256": "031d01d3d34993b468e0e752dd1e56dfd7f5aa648d54ffb9e87a7f00cf4e9f8f",
+      "bytes": 8302,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-runs-25.webp",
+      "sha256": "1043022893128d392896c41cd92c813c256ef71b696530377fecd34cb56d4ad3",
+      "bytes": 6164,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-runs-5.webp",
+      "sha256": "b4ffe6118126324407c5cc99c67af4f00d895a2606686ebaa30e361c34bbe2f8",
+      "bytes": 5996,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-win-10.webp",
+      "sha256": "6bbc0cf8ffe0b34c0928393b67b4a0f79f1d45cb1a8ea3c097830cb08daf95ae",
+      "bytes": 6062,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-win-50.webp",
+      "sha256": "977061d2c272f16144603d73ab3b88fa77e5a98ae28d7e0c9237b1111bcd475d",
+      "bytes": 7806,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-words-100.webp",
+      "sha256": "88c7f94aff2a0df33d3c9631c713a193c7d53cce1f13e34011f2394728e8beca",
+      "bytes": 5584,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-garden-words-500.webp",
+      "sha256": "00419e33b0c32a3a292c8b81f733ea257d07bd6051f881b3034db0e910193ffe",
+      "bytes": 7184,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-login-3.webp",
+      "sha256": "c6bef676bedaa3f0e4bb2f17fd6172ee916442339525bad5d2de541af9edc768",
+      "bytes": 5348,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-login-30.webp",
+      "sha256": "c41a88c586deb44d1c707bc34b2ac9bdfa51cf0437cb105bcb1862c9362aeb7b",
+      "bytes": 6186,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-missions-10.webp",
+      "sha256": "0a3552739d15ee74007ca348e051bb45a6e029930d8f4b50b410ac24cccbc848",
+      "bytes": 5152,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-missions-100.webp",
+      "sha256": "c5ccc8ddc0146fe2c1d6fa689567748adabf1263a50b1c0d0faa7b15d10da440",
+      "bytes": 8584,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-missions-500.webp",
+      "sha256": "c8a759ba6f35e3b7093de2c78a0995701f2687d67ea8c07344ee96d53d8a77c1",
+      "bytes": 5736,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-perfect-10.webp",
+      "sha256": "086546472865781427aba6427504ce2c6dcb75311fa0b3963920bfece6b309d9",
+      "bytes": 5874,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-perfect-50.webp",
+      "sha256": "0a43e6f00df876a15689157d537e876a2e6e34e9dd0a503cd5ee4988908cd9f8",
+      "bytes": 6322,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-questions-1000.webp",
+      "sha256": "98f15fa987e3b29e92892dff8c9f3c13f30323099e986902b08ad834bcdd6826",
+      "bytes": 5850,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-questions-5000.webp",
+      "sha256": "30d4688b6d2d7a422c6d43866a36347f207cf9bdbb8fb16240a8324ab4f706ca",
+      "bytes": 8016,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-break-25.webp",
+      "sha256": "633bdd23515544a9ecf98cb9c040cd7e485c0d4d01e808ee6c51261d403936f4",
+      "bytes": 5546,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-break-3.webp",
+      "sha256": "0098f60fae5686f36adade416fb047544ac5a649789afa7025c357dcdc808bcc",
+      "bytes": 5700,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-break-5.webp",
+      "sha256": "f7b351dab9b0bddc7e7d3102008da536b15e6031fd7b94aa43e2bbe34fbcad95",
+      "bytes": 11594,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-games-25.webp",
+      "sha256": "123da36cb04912a891e0d647269451a808c45c62b7f2f83fe9d24f1787f67cb6",
+      "bytes": 7128,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-games-250.webp",
+      "sha256": "08de512d702206140b1d151f349377f603df0c0a58ca9de7e29957bd58a53fb3",
+      "bytes": 5020,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-games-5.webp",
+      "sha256": "fc55e984d3c2e2aa70d9f76ef4149502c1539ec61c2a735975ab64866de3d61b",
+      "bytes": 4706,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-right-2500.webp",
+      "sha256": "d6d3dbfe210092682394c984f3cfc1ecc1888b6c24728566f2839e8d4c4329ce",
+      "bytes": 5556,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-rank-right-500.webp",
+      "sha256": "f06c8bb6310b63a5051f32ab6c9ec16949ec752894905f73474e073a31c0f460",
+      "bytes": 7318,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-ranked-first-win.webp",
+      "sha256": "bd27338757a25856bc95a644fad4320ee270be51df4290ee8797620252619bef",
+      "bytes": 5642,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-ranked-games-100.webp",
+      "sha256": "76a42533a418b5a160f858dca5b72e58738218f88e13756a855b112ee29e96bc",
+      "bytes": 6372,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-ranked-wins-10.webp",
+      "sha256": "d04f2092c2ca013039d936d9fefe266ff78ffee6b4e8b91fab9d9c33c67d59d1",
+      "bytes": 8288,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-ranked-wins-50.webp",
+      "sha256": "1fd985e75f013ab298029de50087a5276ce46e2f209f6e5d966cd5d6a5e69750",
+      "bytes": 6426,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-right-1000.webp",
+      "sha256": "2e93b0b747e01cd53449d4e146bd21a85cb0d25d722fb4a939f4af0fb6c85f0b",
+      "bytes": 6586,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-right-10000.webp",
+      "sha256": "9186226cbd265ac8139918a95f98700c89885717095ca190f0908fff5a68983f",
+      "bytes": 6112,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-right-5000.webp",
+      "sha256": "a94dd6fcd38788ac71777d62a24f742e43cc543b5cc0960feb87d0694b34af72",
+      "bytes": 6366,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-10.webp",
+      "sha256": "2e393ea422aa551a4175f073af8762c87633ac4b8ad684dcf6765d71ca884b6d",
+      "bytes": 6012,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-50.webp",
+      "sha256": "cfd79c3bcb7db59dd1241407e59fc55bba3619dd996ba359ff5ae8b59d36df00",
+      "bytes": 6464,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-right-100.webp",
+      "sha256": "b45e64eba2dd6249f52b02b13bd83d6c4e9d58749d0c65cf4516992cdbf31dce",
+      "bytes": 8162,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-right-500.webp",
+      "sha256": "71460068d69715749561942056709b5752f25918053b1d3ff0eb40b626d0b45f",
+      "bytes": 6836,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-sessions-100.webp",
+      "sha256": "aa880cf8c858301949e4520e4187544909db06c9ffa725499f0a1d14b06b20ae",
+      "bytes": 5514,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-sessions-25.webp",
+      "sha256": "ac3063f1c0edcf0f95aee3ee76bbe570f133b6b3d48254f2d2821657e5e29146",
+      "bytes": 6928,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-room-sessions-5.webp",
+      "sha256": "b00148425d198c8959dc1d6ea05cdae05310a9ad5d2618351cf1d7493280eaf0",
+      "bytes": 7010,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-solo-250.webp",
+      "sha256": "34ef49d2d1ee1e7f851a278f7bdd3efd498c25f20c4f1b8431680a10d53e7137",
+      "bytes": 5838,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-solo-50.webp",
+      "sha256": "3d25a88e32641e16014466849c82dbda5f52eb4a9297fb4b7b0d77433715266e",
+      "bytes": 5516,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-streak-breaker-10.webp",
+      "sha256": "cfdb758ec7340863d1a63327b5bcf20a3586efa56b22c3fe7f08e265e1b46ca7",
+      "bytes": 7996,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-survival-10.webp",
+      "sha256": "b7053d7819758b7c97cb2d16219122c5d936ea49d195d68bea0ca5ab2ec80faa",
+      "bytes": 5440,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-survival-50.webp",
+      "sha256": "e3c3a5b7ef24df05d9e3078ed4fffaf06c8d2068c65ce353b3d26ef9959ec2ef",
+      "bytes": 7878,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-three-star-10.webp",
+      "sha256": "4ee9b14f5b9db94c7207da3c069c2224d76abd7d7d814ff3f08c90b04a6ccc4b",
+      "bytes": 5158,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-three-star-30.webp",
+      "sha256": "fecfa1f14fcff4fe9defadf0ac35fe416c1a725dbc420f86de475dcd9be90f65",
+      "bytes": 5270,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-chain-10.webp",
+      "sha256": "77125ba06e349b1156c4d59a21b04787cb8dc74a0cfe818a0029f3b47f544982",
+      "bytes": 6426,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-chain-3.webp",
+      "sha256": "6bad97609d394ab99ad4a25bc07c890f47964cd6422abd7886049211fdef299a",
+      "bytes": 4904,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-chain-5.webp",
+      "sha256": "50830c7a9751f3dc9f987e9585ec9f96d3081e9ba2b16a027128aa30845825b9",
+      "bytes": 5740,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-choice-50.webp",
+      "sha256": "637f9c7d70c1574ca7b1230425e81ff5d0babd0b96c8ba72ac7f90cc6bd8887d",
+      "bytes": 4596,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-choice-500.webp",
+      "sha256": "45b923b2be2e16707fd502cd1fe06399e9abb256c50cfb65d51715817aedfa6e",
+      "bytes": 9450,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-choice-5000.webp",
+      "sha256": "3edff95b267e817576d6089f1d46e4497a451bf14296f1afc900a08d9bb9356f",
+      "bytes": 6230,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-mastery-5.webp",
+      "sha256": "be0a88f70225b9fbcb13e0d2ddb27831e11fa9db6f630223d7f3b2edb9193ee0",
+      "bytes": 9996,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-right-2500.webp",
+      "sha256": "ffb90a46ce67122c139ea0c0da46b624a942c11f960c130d27fa15912f14efe5",
+      "bytes": 6484,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-right-50.webp",
+      "sha256": "c9a79911896981c320ff1f663dff752e58dfe20a331df7617cebb70a3ac5d7e7",
+      "bytes": 5246,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-runs-100.webp",
+      "sha256": "184e8d915d065317c354f909bb4c626d0915f03a4370d8c1bbc8d9357e80dcef",
+      "bytes": 4992,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-runs-25.webp",
+      "sha256": "9e8ae67bd9c34c4d2b89f154c9e7fafefb94b3ab63b8a34eeed9e20e899ac1ce",
+      "bytes": 6212,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-runs-5.webp",
+      "sha256": "1de6763a1647dac24cdc879f8ebf52d28fb81ba211d4482de20a751507d282e7",
+      "bytes": 5726,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-type-10.webp",
+      "sha256": "b427964a06696caf57e2f301e233c216e4acad724d77e1e0bad611d1987b38d9",
+      "bytes": 5826,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-topic-type-250.webp",
+      "sha256": "4e29f6fb866eb53535e4435b36443319638ba936eadf55fdc98ecf30835d637a",
+      "bytes": 3948,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-type-right-1000.webp",
+      "sha256": "bd79497371a1159964d27173f82f37265819ea8ad776b1e61cffef74900a698b",
+      "bytes": 4780,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-type-right-5000.webp",
+      "sha256": "f21df41b4d9fedccee62445860606a63866ba82a811ccb8f3b2d5d62f6530c8b",
+      "bytes": 7932,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-typist-100.webp",
+      "sha256": "2d28e167c291dc1c7396deb28a066e9769f26579e1036fbf99679cb5ea727115",
+      "bytes": 6660,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-typist-500.webp",
+      "sha256": "652316cafdd4e12967a9baa2bd1ff5842d8c7e31e417a616de3df96c3b604dcf",
+      "bytes": 6578,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-wardrobe-10.webp",
+      "sha256": "93fa4bc80135769b8c37ca37ee88a2a9da72d01aa0a22c0395aadcd78ca1dac5",
+      "bytes": 5174,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-wardrobe-3.webp",
+      "sha256": "4850c98c722f8468dac83db0eba7e709533d6fb3b9e63b5cb5615c2a5320e8c5",
+      "bytes": 7058,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-wardrobe-30.webp",
+      "sha256": "493bd96fb91ad52b4a08e19f8d6cecc15ae6dfca5ea02409ecf534f99d1b143a",
+      "bytes": 5346,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-weekly-done-1.webp",
+      "sha256": "d449cd8fc71a9b8cfe31c1ec0e163a8a15dcbecedec909105dfe6e8875c19880",
+      "bytes": 7076,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-weekly-done-5.webp",
+      "sha256": "87e8c2042f12a34609f78610855eb5064d2c34eba3076ed42b260f2af1972e51",
+      "bytes": 8458,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-weekly-done-50.webp",
+      "sha256": "52502fb8fd84dc0667a75334a911ac987476dc86aa680de27087ee79833a20cf",
+      "bytes": 6656,
+      "origin": "badges"
+    },
+    {
+      "path": "badges/own-weekly-missions-10.webp",
+      "sha256": "94d5da0fed439857ae6d839e4eda09ca8c416bf7c86f1e5a603313c0e3f60077",
+      "bytes": 8854,
+      "origin": "badges"
+    },
+    {
       "path": "badges/shine.webp",
       "sha256": "8de11a042248eb97d7280927832cd1578782cb52934738e1b287e38e5ec5330a",
       "bytes": 30046,
