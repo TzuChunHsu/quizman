@@ -14,7 +14,7 @@ import { addCounter, readCounter } from './counters';
 import { grantCredits, policyFrom } from './credits';
 import type { LiveOpsDay } from './liveops-day';
 
-import { credit, ensureWallets } from './wallet';
+import { credit, ensureWallets, lockWallet } from './wallet';
 
 export interface ActivePass {
   passId: string;
@@ -88,21 +88,28 @@ export function clubStatus(today: LiveOpsDay, cfg: GameConfig, now: number) {
 export async function claimPassDaily(tx: TxSql, cfg: GameConfig, userId: string, now: number) {
   if (!cfg.flags.clubPass) throw new ApiError('MODE_DISABLED', 'QuizMan 俱樂部月卡 is off');
 
+  // Purchases and refunds also lock the gems wallet before changing a pass.
+  // Recheck eligibility after taking that lock, including for coin-only days.
+  await ensureWallets(tx, userId);
+  const wallet = await lockWallet(tx, userId, 'gems');
   const pass = await activePass(tx, userId, now);
   if (!pass) throw new ApiError('FORBIDDEN', 'no active QuizMan 俱樂部月卡');
   const day = dayKey(now, cfg.global.rewardTimezone);
-  await ensureWallets(tx, userId);
   const { dailyGems, dailyCoins } = cfg.shop.clubPass;
+  // A renewal can start at noon. Keep the granting pass in sourceId for refunds
+  // but check the whole player's reward day before issuing either currency.
+  const [paid] = await tx`SELECT 1 FROM economy.ledger
+    WHERE user_id = ${userId} AND source_type = 'PASS_DAILY' AND day_key = ${day} LIMIT 1`;
+  if (paid || (!dailyGems && !dailyCoins)) return { gems: 0, coins: 0, replayed: true, balance: wallet.balance };
   const source = {
     sourceType: 'PASS_DAILY',
     sourceId: `${pass.passId}:${day}`,
     transactionGroup: newId(),
     dayKey: day,
   };
-  const e = await credit(tx, userId, 'gems', dailyGems, source);
-  // the 汪鑽 entry decides whether today is paid, so a changed amount never pays the 柯基幣 on its own later
-  if (dailyCoins > 0 && !e.replayed) await credit(tx, userId, 'coins', dailyCoins, source);
-  return { gems: dailyGems, coins: dailyCoins, replayed: e.replayed, balance: e.balanceAfter };
+  const gems = dailyGems ? await credit(tx, userId, 'gems', dailyGems, source) : null;
+  if (dailyCoins) await credit(tx, userId, 'coins', dailyCoins, source);
+  return { gems: dailyGems, coins: dailyCoins, replayed: false, balance: gems?.balanceAfter ?? wallet.balance };
 }
 
 // ------------------------------------------------------------------ 每週補給

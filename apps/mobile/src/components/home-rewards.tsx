@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLiveOps } from '../lib/liveops';
-import type { LiveOps } from '../lib/liveops.logic';
+import { clubReady, type LiveOps } from '../lib/liveops.logic';
 import { missionsQuery } from '../lib/missions-query';
 import { tapFeedback } from '../lib/tap';
 import { useSession } from '../state/session';
@@ -54,7 +54,7 @@ function useWaiting(liveops: LiveOps | undefined) {
   const season = (useSeasonRewards().data?.ready.length ?? 0) > 0;
   const w = liveops?.weeklySupply;
   const supply = !guest && !!w?.nextDay && !w.claimedToday;
-  const club = !!liveops?.clubPass?.active && !liveops.clubPass.dailyClaimed;
+  const club = clubReady(liveops?.clubPass);
   return { levels, season, supply, club, count: [levels, season, supply, club].filter(Boolean).length };
 }
 

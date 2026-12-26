@@ -158,7 +158,13 @@ export function CutShape({
   const tall = h - lip;
   const rim = gold ? 4 : 0;
   return (
-    <Svg width={w} height={h} style={s.shape} pointerEvents="none" accessible={false}>
+    <Svg
+      width={w}
+      height={h}
+      style={s.shape}
+      pointerEvents="none"
+      accessible={Platform.OS === 'web' ? undefined : false}
+    >
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={t.top} />
@@ -234,8 +240,19 @@ export function LeanTabs<T extends string | number>({
   disabled?: boolean;
   height?: number;
 }) {
+  const [rowWidth, setRowWidth] = useState(0);
+  const count = options.length;
+  const compact = count >= 3 && options.some((o) => o.label.length >= 4);
+  // Use the actual row width, including when rendered in a padded room sheet.
+  const slot = compact && rowWidth ? (rowWidth - 5 * (count - 1)) / count : 0;
+  const small = compact && slot < 108;
   return (
-    <View style={[s.tabs, disabled && { opacity: 0.5 }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View
+      onLayout={compact ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}
+      style={[s.tabs, disabled && { opacity: 0.5 }]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -247,14 +264,19 @@ export function LeanTabs<T extends string | number>({
             disabled={disabled}
             onPressIn={tapFeedback}
             onPress={() => onChange(o.value)}
-            style={[s.tab, { height: height + 6 }]}
+            style={[s.tab, { height: height + 6 }, small && { paddingHorizontal: 4 }]}
           >
             <LeanFace tone={on ? 'gold' : 'blue'} />
             <Text
               allowFontScaling={false}
-              numberOfLines={1}
+              numberOfLines={small ? 2 : 1}
               adjustsFontSizeToFit
-              style={[s.tabText, options.length > 3 && { fontSize: 16 }, { color: on ? TONE.gold.text : '#FFFFFF' }]}
+              style={[
+                s.tabText,
+                options.length > 3 && { fontSize: 16 },
+                small && { fontSize: slot < 80 ? 14 : 16, lineHeight: 19, textAlign: 'center' },
+                { color: on ? TONE.gold.text : '#FFFFFF' },
+              ]}
             >
               {o.label}
             </Text>

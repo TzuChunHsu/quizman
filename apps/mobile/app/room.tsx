@@ -32,6 +32,7 @@ import {
   type CsOutcome,
   type CsValidationMode,
   availableModes,
+  randomCategoryLimit,
   validationModeHint,
   validationModeLabel,
 } from '../src/lib/survival.logic';
@@ -65,34 +66,40 @@ export default function Room() {
     queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
     retry: false,
   });
-  const cs = catalog.data ?? null;
+  const modes = availableModes(catalog.data ?? null);
+  const cs = modes.length ? catalog.data : null;
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const { game: requested } = useLocalSearchParams<{ game?: string }>();
   const [pickedGame, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL' | null>(null);
   const game =
-    pickedGame ??
-    (requested === 'DUEL' && quizDuel.friendRooms ? 'DUEL' : requested === 'SURVIVAL' && cs ? 'SURVIVAL' : 'QUIZ');
+    pickedGame === 'SURVIVAL' && !cs
+      ? 'QUIZ'
+      : (pickedGame ??
+        (requested === 'DUEL' && quizDuel.friendRooms ? 'DUEL' : requested === 'SURVIVAL' && cs ? 'SURVIVAL' : 'QUIZ'));
   const survival = game === 'SURVIVAL' && !!cs;
   // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
   const duelRoom = game === 'DUEL' && quizDuel.friendRooms;
-  const [categoryId, setCategoryId] = useState('random');
+  const [pickedCategory, setCategoryId] = useState('random');
+  const categoryId = cs?.categories.some((c) => c.id === pickedCategory) ? pickedCategory : 'random';
   const [csQuery, setCsQuery] = useState('');
   const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
-  const modes = availableModes(cs);
   // the creator's pick, else the server's default for this release; a mode switched off since falls back to strict
   const validationMode: CsValidationMode =
     pickedMode && modes.includes(pickedMode)
       ? pickedMode
       : cs?.defaultValidationMode && modes.includes(cs.defaultValidationMode)
         ? cs.defaultValidationMode
-        : 'SYSTEM_STRICT';
+        : (modes[0] ?? 'SYSTEM_STRICT');
   const [customTitle, setCustomTitle] = useState('');
   const custom = validationMode === 'CUSTOM_CATEGORY' && !!cs?.customEnabled;
   const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
   const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
   const [csPlayers, setCsPlayers] = useState(4);
   const csShown = pickerCategories(cs?.categories ?? [], csQuery, categoryId);
-  const csCategory = custom ? null : (cs?.categories.find((c) => c.id === categoryId) ?? null);
+  const csCategory =
+    custom || !cs
+      ? null
+      : (cs.categories.find((c) => c.id === categoryId) ?? { maxPlayers: randomCategoryLimit(cs.categories) });
   const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
@@ -354,11 +361,6 @@ export default function Room() {
               {cs.categories.length > 0 && csShown.length === 0 ? (
                 <Body muted small>
                   找不到「{csQuery.trim()}」，換個字試試。
-                </Body>
-              ) : null}
-              {cs.categories.length === 0 ? (
-                <Body muted small>
-                  目前還沒有開放的分類，請稍後再試。
                 </Body>
               ) : null}
             </>

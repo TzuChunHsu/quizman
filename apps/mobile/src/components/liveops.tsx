@@ -20,6 +20,7 @@ import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
 import { Pop } from './play-feedback';
 import {
+  clubReady,
   adButton,
   canPlayAd,
   nextPlaysTier,
@@ -356,6 +357,7 @@ export function ClubCard({
   const refresh = useRefreshRewards();
   const [busy, setBusy] = useState(false);
   const [claimVersion, markClaim] = useState(0);
+  const inFlight = useRef(false);
   const c = liveops?.clubPass;
   if (!liveops || !c?.active) return null;
   return (
@@ -372,27 +374,31 @@ export function ClubCard({
           : ''}
       </Text>
       <Pop event={claimVersion || undefined}>
-        {c.dailyClaimed ? (
-          <Text style={s.clubText}>
-            今天的 {c.dailyGems} {names.gems}領過了
-          </Text>
+        {!clubReady(c) ? (
+          <Text style={s.clubText}>{c.dailyClaimed ? '今日福利已領取' : '今日沒有可領取的福利'}</Text>
         ) : (
           <Button
-            label={`領今天的 ${c.dailyGems} ${names.gems}${c.dailyCoins ? `和 ${c.dailyCoins} ${names.coins}` : ''}`}
+            label={`領取 ${supplyDayText({ gems: c.dailyGems, coins: c.dailyCoins }, names)}`}
             compact
             busy={busy}
             onPress={() => {
+              const user = useSession.getState().me?.userId;
+              if (!user || inFlight.current) return;
+              inFlight.current = true;
               setBusy(true);
               claimClubDaily()
                 .then((paid) => {
+                  if (useSession.getState().me?.userId !== user || paid.replayed) return;
                   markClaim((n) => n + 1);
-                  cue('gem_claim');
-                  showPrize(`${paid.gems} ${names.gems}`, paid);
+                  cue(paid.gems ? 'gem_claim' : 'coin_claim');
+                  showPrize(supplyDayText(paid, names), paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
-                  setBusy(false);
-                  void refresh();
+                  void refresh().finally(() => {
+                    inFlight.current = false;
+                    setBusy(false);
+                  });
                 });
             }}
           />

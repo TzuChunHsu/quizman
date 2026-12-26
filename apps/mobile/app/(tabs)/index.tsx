@@ -3,7 +3,7 @@
  * to be claimed is counted on the missions icon at the top (Owner 2026-12-25), so nothing pushes the game down the page.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { ArenaTile } from '../../src/components/arena-stage';
@@ -30,6 +30,9 @@ import { xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
 import { compactCount, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { useService } from '../../src/state/service';
+import { useUpdateGate } from '../../src/state/update-gate';
+import { clubReady } from '../../src/lib/liveops.logic';
 import { useLiveOps } from '../../src/lib/liveops';
 import { badgeText } from '../../src/lib/mail.logic';
 import { missionsBadge } from '../../src/lib/missions.logic';
@@ -80,6 +83,10 @@ export default function HomeScreen() {
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   const liveops = useLiveOps();
+  const focused = useIsFocused();
+  const updating = useUpdateGate((x) => !!x.gate);
+  const maintenance = useService((x) => x.maintenance);
+  const blocked = updating || maintenance || !!home.data?.maintenance;
   const rewards = useRewardCount(liveops.data);
   const [chooseRank, setChooseRank] = useState(false);
   const rankAfterLowSparks = useRef(false);
@@ -133,6 +140,7 @@ export default function HomeScreen() {
   const notice = boardNotice(home.data?.announcements);
   // an unread urgent notice, else the once-per-player login popup (operations-ready §7)
   const urgent = launchNotice(home.data?.announcements, dismissed);
+  const allowPrompt = focused && !blocked && !!home.data && !urgent && !lowSparks && !chooseRank;
   const urgentDestination = urgent ? noticeDestination(urgent) : null;
   const closeUrgent = () => {
     if (!urgent) return;
@@ -148,7 +156,7 @@ export default function HomeScreen() {
 
   return (
     <Floor>
-      <Sheet visible={chooseRank} title="排位競技" onClose={() => setChooseRank(false)}>
+      <Sheet visible={chooseRank && !blocked && !urgent} title="排位競技" onClose={() => setChooseRank(false)}>
         {homeRankedOptions.map(({ mode, title }) => (
           <ArenaTile
             key={mode}
@@ -194,6 +202,11 @@ export default function HomeScreen() {
             </View>
           }
         />
+        {!blocked && !m.isGuest && currentUser === m.userId && clubReady(liveops.data?.clubPass) && (
+          <View style={{ paddingHorizontal: space.lg }}>
+            <Strip text="月卡福利待領取 ›" tone="gold" onPress={() => router.push('/store')} />
+          </View>
+        )}
         <HomeBand
           cost={d.entryCost.CLASSIC}
           costLabel={names.play_credit}
@@ -241,10 +254,10 @@ export default function HomeScreen() {
           ) : null}
           <DailyChest liveops={liveops.data} onMessage={setMsg} />
         </View>
-        <LevelUpMoment user={me.data?.userId} />
+        {allowPrompt && !askingReferral && <LevelUpMoment user={me.data?.userId} />}
       </ScrollView>
       <Dialog
-        visible={!!urgent}
+        visible={focused && !updating && !maintenance && !!urgent}
         title={urgent ? `【${categoryLabel(urgent.category)}】${urgent.title}` : ''}
         onClose={closeUrgent}
       >
@@ -261,17 +274,17 @@ export default function HomeScreen() {
         )}
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
-      <ReferralPrompt allowed={!!home.data && !urgent && !lowSparks} onOpenChange={setAskingReferral} />
+      <ReferralPrompt key={`referral:${m.userId}`} allowed={allowPrompt} onOpenChange={setAskingReferral} />
       <SupplyPopup
         key={m.userId}
         liveops={currentUser === m.userId ? liveops.data : undefined}
         userId={m.userId}
         isGuest={m.isGuest}
-        announcementOpen={askingReferral || !!urgent || !home.data || lowSparks || !!home.data.maintenance}
+        announcementOpen={askingReferral || !allowPrompt}
         onMessage={setMsg}
       />
       <LowSparksSheet
-        visible={lowSparks}
+        visible={lowSparks && !blocked && !urgent}
         onClose={() => setLowSparks(false)}
         onDismiss={() => {
           if (!rankAfterLowSparks.current) return;

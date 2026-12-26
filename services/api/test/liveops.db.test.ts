@@ -312,6 +312,9 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 60 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
+    expect(
+      (await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: idemKey('after-refund') })).status,
+    ).toBe(403);
   });
 
   it('starter pack: extras once (limit 1), a second purchase grants gems only', async () => {
@@ -579,4 +582,67 @@ it('accepts one timestamped AdMob transaction per bound session', async () => {
   await expect(run(event)).resolves.toBe('ALREADY');
   await expect(run({ ...event, transaction_id: newId() })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   await expect(run({ ...event, custom_data: other })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+});
+
+it('settles concurrent club claims once per Taipei day without missions, including renewals and expiry', async () => {
+  const start = h.clock.t;
+  try {
+    h.clock.t = Math.floor(start / 86400000) * 86400000 + 16 * 3600000 - 1000;
+    const { id, tok } = await player();
+    expect((await buy(id, 'quizman.club.30d', 'club-boundary')).status).toBe('PROCESSED');
+    const get = (t: string, k = idemKey('daily')) => call(h, 'POST', '/v1/club/daily', { token: t, body: {}, idem: k });
+    const key = idemKey('first');
+    const pair = await Promise.all([get(tok, key), get(tok)]);
+    expect(pair.map((x) => x.status)).toEqual([200, 200]);
+    expect(pair.map((x) => x.body.data.replayed).sort()).toEqual([false, true]);
+    expect((await get(tok, key)).body.data).toEqual(pair[0]!.body.data);
+    expect(await wallet(tok)).toMatchObject({ gems: 330, coins: 100 });
+    h.clock.advance(1000);
+    expect((await get(tok)).body.data).toMatchObject({ gems: 30, coins: 100, replayed: false });
+    expect(await wallet(tok)).toMatchObject({ gems: 360, coins: 200 });
+    expect((await buy(id, 'quizman.club.30d', 'club-renewal')).status).toBe('PROCESSED');
+    h.clock.advance(30 * 86400000 - 2000);
+    const renewal = await later(id);
+    expect((await get(renewal)).body.data.replayed).toBe(false);
+    h.clock.advance(1000);
+    expect((await get(renewal)).body.data).toMatchObject({ replayed: true, gems: 0, coins: 0 });
+    expect((await call(h, 'GET', '/v1/liveops', { token: renewal })).body.data.clubPass.dailyClaimed).toBe(true);
+    h.clock.advance(30 * 86400000);
+    expect((await get(await later(id))).status).toBe(403);
+  } finally {
+    h.clock.t = start;
+  }
+});
+
+it('pays coin-only club days once, including after switching the daily currency', async () => {
+  const { id } = await player();
+  await buy(id, 'quizman.club.30d', 'coins-only');
+  const { config } = await loadActiveConfig(h.api, h.clock.now(), { fresh: true });
+  const { claimPassDaily } = await import('../src/services/club');
+  const take = (dailyGems: number) =>
+    h.api.begin((tx) =>
+      claimPassDaily(
+        tx,
+        { ...config, shop: { ...config.shop, clubPass: { ...config.shop.clubPass, dailyGems } } },
+        id,
+        h.clock.now(),
+      ),
+    );
+  expect(await take(0)).toMatchObject({ coins: 100, gems: 0, replayed: false });
+  expect(await take(30)).toMatchObject({ coins: 0, gems: 0, replayed: true });
+  expect(await wallet(await later(id))).toMatchObject({ coins: 100, gems: 300 });
+});
+
+it('leaves no daily benefits after a refund racing a claim', async () => {
+  const { id, tok } = await player();
+  const productId = 'quizman.club.30d';
+  const txId = 'club-refund-race';
+  await buy(id, productId, txId);
+  const [paid, refund] = await Promise.all([
+    call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: idemKey('race') }),
+    rc({ id: 'ev-refund-race', type: 'REFUND', userId: id, productId, txId }),
+  ]);
+  expect([200, 403]).toContain(paid.status);
+  expect(refund.status).toBe('PROCESSED');
+  expect(await wallet(tok)).toMatchObject({ coins: 0, gems: 0 });
 });

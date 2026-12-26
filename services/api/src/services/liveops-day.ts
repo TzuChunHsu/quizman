@@ -37,8 +37,8 @@ export async function readLiveOpsDay(sql: AnySql, userId: string, day: string, n
       (SELECT json_object_agg(counter, value) FROM economy.daily_counters
        WHERE user_id = ${userId} AND day_key = ${day}) AS counters,
       (SELECT pass_id FROM pass) AS pass_id, (SELECT ends_at FROM pass) AS pass_ends,
-      EXISTS (SELECT 1 FROM economy.ledger l JOIN pass ON l.source_id = pass.pass_id || ':' || ${day}::text
-              WHERE l.source_type = 'PASS_DAILY' AND l.user_id = ${userId}) AS pass_claimed,
+      EXISTS (SELECT 1 FROM pass) AND EXISTS (SELECT 1 FROM economy.ledger l
+              WHERE l.source_type = 'PASS_DAILY' AND l.user_id = ${userId} AND l.day_key = ${day}) AS pass_claimed,
       s.claimed_days, s.last_day_key,
       (SELECT max(claimed_at) FROM economy.ad_sessions
        WHERE user_id = ${userId} AND placement = 'shopFreeCoins' AND status = 'CLAIMED') AS free_coins_at,

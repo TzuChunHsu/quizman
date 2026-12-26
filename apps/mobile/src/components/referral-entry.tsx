@@ -190,30 +190,37 @@ export function ReferralPrompt({ allowed, onOpenChange }: { allowed: boolean; on
     if (never && key) void AsyncStorage.setItem(key, '1').catch(() => undefined);
   }, [never, key]);
   useEffect(() => {
-    if (!allowed || !can || !key) return;
+    if (!enabled || !allowed || !can || !key || unasked !== key || open) return;
     let live = true;
     void AsyncStorage.getItem(key)
       .then(async (seen) => {
         if (seen !== null || !live) return;
-        await AsyncStorage.setItem(key, '1');
-        if (!live) return;
         setOpen(true);
-        onOpenChange(true);
+        await AsyncStorage.setItem(key, '1');
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed, can, key]);
+  }, [allowed, can, key, enabled, open, unasked]);
+  // Native dialogs sit above the root views. Hide on the same render as
+  // an urgent gate, even if the referral has already been presented.
+  const visible = open && allowed && enabled && !!status;
+  useEffect(() => {
+    if (visible) {
+      onOpenChange(true);
+      return;
+    }
+    const timer = setTimeout(() => onOpenChange(false), 400);
+    return () => clearTimeout(timer);
+  }, [visible, onOpenChange]);
   const close = () => {
     setOpen(false);
-    // let this dialog leave the screen before the next one is presented
-    setTimeout(() => onOpenChange(false), 400);
+    setUnasked(null);
   };
   if (!status) return null;
   return (
-    <Dialog visible={open} title={bound ? '綁定好了' : '有朋友推薦你來嗎？'} onClose={close}>
+    <Dialog visible={visible} title={bound ? '綁定好了' : '有朋友推薦你來嗎？'} onClose={close}>
       {bound ? (
         <>
           <Body>邀請人是 {bound}。完成條件後，獎勵會寄到官方信箱。</Body>

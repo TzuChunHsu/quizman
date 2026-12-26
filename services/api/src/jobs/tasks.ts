@@ -304,7 +304,20 @@ export async function pruneEphemeral(sql: Sql, now: number) {
 }
 
 /** Close an ended season, soft-reset ratings into the next one. Creates the first season if none exists. */
-export async function rolloverSeason(sql: Sql, now: number) {
+export async function rolloverSeason(sql: Sql, now: number, canRetry = () => true) {
+  try {
+    return await rolloverOnce(sql, now);
+  } catch (err) {
+    // Retry one rolled-back transaction, never an individual grant or an
+    // ambiguous disconnect. The next minute's scheduler rechecks any backlog.
+    const code = (err as { code?: string })?.code;
+    const timedOut = code === '57014' && (err as Error).message.includes('statement timeout');
+    if (!(timedOut || code === '40001' || code === '40P01' || code === '55P03') || !canRetry()) throw err;
+    return rolloverOnce(sql, now);
+  }
+}
+
+async function rolloverOnce(sql: Sql, now: number) {
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('season.rollover'))`;
     const [cur] = await tx<
@@ -530,7 +543,7 @@ export async function runScheduled(
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
     ['expire', () => expireReservationsAndRooms(sql, now)],
-    ['season', () => rolloverSeason(sql, now)],
+    ['season', () => rolloverSeason(sql, now, () => clock() - t0 + 15_000 < budget)],
     ...(revoke
       ? ([['realtimeDeletions', () => deliverRealtimeDeletions(sql, now, revoke)]] as [
           string,

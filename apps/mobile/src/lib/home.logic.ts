@@ -38,3 +38,9 @@ export function compactCount(n: number): string {
   if (n >= 1_000_000) return `${Math.floor(n / 1_000) / 10}萬`;
   return n.toLocaleString('zh-TW');
 }
+
+/** Keep both balances together when the title and top-up button leave too little space. */
+export function stackShopWallet(width: number, fontScale: number, coins: number, gems: number) {
+  const length = Math.max(compactCount(coins).length, compactCount(gems).length);
+  return fontScale > 1.1 || width < 356 + Math.max(0, length - 3) * 24;
+}

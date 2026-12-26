@@ -23,7 +23,7 @@ import { isArtType, type CosmeticArt } from '../../src/lib/cosmetics.logic';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { cue } from '../../src/lib/feedback';
-import { compactCount } from '../../src/lib/home.logic';
+import { compactCount, stackShopWallet } from '../../src/lib/home.logic';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, placement } from '../../src/lib/liveops.logic';
@@ -363,7 +363,18 @@ export default function ShopScreen() {
   const loading = shop.isLoading || (shelf !== 'permanent' && rotation.isLoading);
   const wallet = me?.wallet;
   const balance = confirm ? wallet?.[confirm.currency] : undefined;
-  const narrow = useWindowDimensions().width < 380;
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < 380;
+  const stackWallet = stackShopWallet(width, fontScale, wallet?.coins ?? 0, wallet?.gems ?? 0);
+  const purse = (
+    <View
+      style={[styles.purse, stackWallet ? { width: '100%' } : { flex: 1 }, narrow && { gap: 6, paddingHorizontal: 2 }]}
+    >
+      {(['coins', 'gems'] as const).map((kind) => (
+        <HudCounter key={kind} tight r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
+      ))}
+    </View>
+  );
   const chooseShelf = (next: typeof shelf) => {
     setShelf(next);
     setCurrencyFilter(null);
@@ -376,13 +387,10 @@ export default function ShopScreen() {
         <Text style={[styles.title, narrow && { fontSize: 23, lineHeight: 32 }]} accessibilityRole="header">
           造型館
         </Text>
-        <View style={[styles.purse, narrow && { gap: 6, paddingHorizontal: 2 }]}>
-          {(['coins', 'gems'] as const).map((kind) => (
-            <HudCounter key={kind} tight r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
-          ))}
-        </View>
+        {stackWallet ? <View style={{ flex: 1 }} /> : purse}
         <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
       </View>
+      {stackWallet && purse}
       <LeanTabs label="貨架" options={shelfTabs} value={shelf} onChange={chooseShelf} />
       <View style={styles.filters}>
         <SideScroll style={{ flex: 1 }} contentContainerStyle={styles.chips}>
@@ -669,7 +677,7 @@ const useStyles = makeThemedStyles(() =>
     pair: { gap: 10, justifyContent: 'space-between' },
     header: { gap: 10, paddingTop: 8 },
     top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    purse: { flex: 1, flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
+    purse: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
     title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 38 },
     filters: { flexDirection: 'row', alignItems: 'center' },
     chips: { alignItems: 'center', paddingRight: 8 },

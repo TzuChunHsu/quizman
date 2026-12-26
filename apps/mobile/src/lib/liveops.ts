@@ -2,7 +2,9 @@ import { playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, newKey } from './api';
+import { useEffect } from 'react';
+import { nextRewardRefresh } from './liveops.logic';
+import { ApiError, api, newKey, serverClock } from './api';
 import type { AdPlacement, LiveOps } from './liveops.logic';
 import { useSession } from '../state/session';
 import { announceGain } from '../state/feedback';
@@ -15,6 +17,25 @@ export function useLiveOps() {
     enabled: !!me,
     staleTime: 30_000,
   });
+}
+
+// Mount once. Keep already-open screens current across midnight and a pass change.
+export function RewardClock() {
+  const qc = useQueryClient();
+  const { data, dataUpdatedAt } = useLiveOps();
+  const end = data?.clubPass?.active ? data.clubPass.endsAt : undefined;
+  useEffect(() => {
+    if (!dataUpdatedAt) return;
+    const now = serverClock.now();
+    const timer = setTimeout(
+      () => {
+        for (const key of ['liveops', 'missions', 'credits', 'me']) void qc.invalidateQueries({ queryKey: [key] });
+      },
+      nextRewardRefresh(now, end) - now + 250,
+    );
+    return () => clearTimeout(timer);
+  }, [qc, dataUpdatedAt, end]);
+  return null;
 }
 
 /** Refresh what a reward changes: the wallet, 靈感 and the live-ops status. */
@@ -152,7 +173,10 @@ export async function watchAndClaim(placement: Exclude<AdPlacement, 'reviveClass
 }
 
 export const claimClubDaily = () =>
-  api<{ gems: number }>('/v1/club/daily', { method: 'POST', idempotencyKey: newKey() });
+  api<{ gems: number; coins: number; replayed: boolean }>('/v1/club/daily', {
+    method: 'POST',
+    idempotencyKey: newKey(),
+  });
 /** Claim today's 每週補給 and show the "+N" in the HUD once, keyed by the supply cycle and day. */
 export async function claimSupply() {
   const r = await api<{ day: number; cycle: number; reward: { coins?: number; gems?: number; credits?: number } }>(

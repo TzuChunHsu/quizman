@@ -166,7 +166,12 @@ export function parseCatalog(v: unknown): CsCatalog | null {
   const options = v.turnSecondsOptions.filter((n): n is number => Number.isInteger(n) && (n as number) > 0);
   if (!options.length) return null;
   const categories = v.categories.filter(
-    (c): c is CsCategory => isObj(c) && typeof c.id === 'string' && typeof c.nameZhTW === 'string',
+    (c): c is CsCategory =>
+      isObj(c) &&
+      typeof c.id === 'string' &&
+      typeof c.nameZhTW === 'string' &&
+      Number.isInteger(c.maxPlayers) &&
+      Number(c.maxPlayers) >= 2,
   );
   const def = Number(v.defaultTurnSeconds);
   return {
@@ -184,9 +189,10 @@ export function parseCatalog(v: unknown): CsCatalog | null {
   };
 }
 
-/** Modes the room creator can pick, in display order; the strict mode is always offered. */
+/** Modes the room creator can pick, in display order; system modes require a published category. */
 export function availableModes(cs: CsCatalog | null): CsValidationMode[] {
-  if (!cs) return ['SYSTEM_STRICT'];
+  if (!cs) return [];
+  if (!cs.categories.length) return cs.customEnabled ? ['CUSTOM_CATEGORY'] : [];
   return [
     'SYSTEM_STRICT',
     ...(cs.challengeEnabled ? (['SYSTEM_CHALLENGE'] as const) : []),
@@ -229,6 +235,11 @@ export function voteRuleText(v: NonNullable<CsView['activeVote']>): string {
   if (v.policy === 'UNANIMOUS') return '所有具資格玩家皆須同意';
   const need = v.threshold ?? Math.floor(v.totalEligible / 2) + 1;
   return `需 ${need} 票同意（過半）`;
+}
+
+// Random play must fit at least one of the published banks.
+export function randomCategoryLimit(categories: CsCategory[]) {
+  return categories.reduce((cap, c) => Math.max(cap, c.maxPlayers), 0);
 }
 
 /** Seats to offer for a category: 2 up to the smallest of the room cap and the category's own cap. */

@@ -33,6 +33,7 @@ import { useDisplay } from '../src/state/display';
 import { prepareAdPrivacy } from '../src/lib/rewarded';
 import { useGameAudio } from '../src/lib/feedback';
 import { useSession } from '../src/state/session';
+import { RewardClock } from '../src/lib/liveops';
 import { useUpdateGate } from '../src/state/update-gate';
 import { useService } from '../src/state/service';
 import { Icon } from '../src/components/icons';
@@ -419,6 +420,8 @@ export default function RootLayout() {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
   const still = useGameplayReduceMotion();
+  const updating = useUpdateGate((x) => !!x.gate);
+  const maintenance = useService((x) => x.maintenance);
   // a game page comes in under the wipe, so it only fades
   const cut = { animation: still ? ('none' as const) : ('fade' as const) };
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
@@ -436,6 +439,7 @@ export default function RootLayout() {
           <PublicConfig />
           <AuthGate />
           <ProfileSync />
+          <RewardClock />
           <PresenceHeartbeat />
           <QueryPolicy />
           <AppNavigationShell>
@@ -484,12 +488,12 @@ export default function RootLayout() {
             </Stack>
             <SceneWipe />
           </AppNavigationShell>
-          <RoomInviteCard />
+          {!updating && !maintenance && <RoomInviteCard />}
           <RewardChest />
-          <LinkReminder />
+          {!updating && !maintenance && <LinkReminder />}
           <StoreRecovery />
           <OfflineStrip />
-          <MaintenanceScreen />
+          {!updating && <MaintenanceScreen />}
           <UpdateGateScreen />
         </QueryClientProvider>
       </SafeAreaProvider>

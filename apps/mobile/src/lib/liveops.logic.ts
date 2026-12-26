@@ -58,6 +58,18 @@ export interface LiveOps {
   };
 }
 
+export function clubReady(pass: LiveOps['clubPass'] | undefined) {
+  return !!pass?.active && !pass.dailyClaimed && (pass.dailyGems > 0 || (pass.dailyCoins ?? 0) > 0);
+}
+
+/** The server's reward timezone is fixed to Taipei. A pass can also roll over mid-day. */
+export function nextRewardRefresh(now: number, endsAt?: string) {
+  const day = 86_400_000;
+  const midnight = now + day - ((now + 8 * 3_600_000) % day);
+  const end = Date.parse(endsAt ?? '');
+  return end > now ? Math.min(midnight, end) : midnight;
+}
+
 export interface Names {
   coins: string;
   gems: string;
