@@ -30,6 +30,7 @@ export interface DisplayConfig {
     hapticsDefault: boolean;
     feverTiers: [number, number];
   };
+  rivals?: Record<AnswerModeId, boolean> & { daily: number; season: number; elo: number; ceiling: number };
   /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
   rankedSchedule: Record<AnswerModeId, QueueSchedule>;
   /** friend-room choices the server accepts (room.* in the published config); the server re-validates on create */
@@ -158,6 +159,22 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   if (typeof r.ui?.reportCard === 'boolean') out.ui.reportCard = r.ui.reportCard;
   const per = r.ui?.stickerGridPerRow;
   if (typeof per === 'number' && Number.isInteger(per) && per >= 5 && per <= 20) out.ui.stickerGridPerRow = per;
+  const ai = r.rivals;
+  if (
+    ai &&
+    typeof ai.daily === 'number' &&
+    typeof ai.season === 'number' &&
+    typeof ai.elo === 'number' &&
+    typeof ai.ceiling === 'number'
+  )
+    out.rivals = {
+      MULTIPLE_CHOICE: ai.MULTIPLE_CHOICE === true,
+      TEXT_ENTRY: ai.TEXT_ENTRY === true,
+      daily: ai.daily,
+      season: ai.season,
+      elo: ai.elo,
+      ceiling: ai.ceiling,
+    };
   const sched = ((raw as { ranked?: { schedule?: Record<string, unknown> } }).ranked?.schedule ?? {}) as Record<
     string,
     unknown

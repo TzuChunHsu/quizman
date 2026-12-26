@@ -71,7 +71,7 @@ Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
   enough unique ranked-eligible questions (`rankedReady`), and every weighted category and difficulty has as many
   fact families as one match may ask of it (the planner fills those quotas exactly). Thinner slices only warn.
 - Matchmaking: ±100 rating, widened by 100 every 10 s up to ±400; avoids an immediate rematch; after 60 s the player
-  is asked to keep waiting or cancel. No bots.
+  is asked to keep waiting or cancel. Optional [adaptive AI opponents](adr/0047-ranked-rivals.md) require a published switch and player consent. Human pairings take priority.
 - Elo: initial 1000, K 32, floor 0 (ADR 0006). An even 1000 vs 1000 win → 1016 / 984.
   Season 60 days; soft reset `1000 + round((r − 1000) × 0.4)`. A match settles in the season it started in.
 - Points for how a match was played (`rating.performance`, `packages/game-engine/src/ranked-score.ts`) are added to Elo:

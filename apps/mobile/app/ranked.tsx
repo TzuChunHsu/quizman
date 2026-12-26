@@ -47,6 +47,9 @@ export default function Ranked() {
   const setTicket = useMatchTicket((s) => s.set);
   const params = useLocalSearchParams<{ mode?: string; start?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
+  const rivals = useDisplay((x) => x.display.rivals);
+  const [allowRival, setAllowRival] = useState(false);
+  const ai = rivals?.[mode] ? rivals : undefined;
   const caption = `排位競技　${labels[mode]}`;
   const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
   const [autoResolved, setAutoResolved] = useState(false);
@@ -111,7 +114,7 @@ export default function Ranked() {
       setSearching(true);
       setInfo(`積分 ${t.rating}，配對成功會自動進場`);
       const s = new MatchSocket(
-        t.ws.url,
+        ai && allowRival ? t.ws.url + '?rivals=1' : t.ws.url,
         t.ws.ticket,
         (m: ServerEnvelope) => {
           const p = m.payload as Record<string, unknown>;
@@ -195,9 +198,10 @@ export default function Ranked() {
   useEffect(() => {
     if (!autoPending || autoConsumed.current || autoState === 'checking') return;
     consumeAuto();
-    if (autoState === 'join') void join();
-    else setErr('此擂台目前無法配對，請查看開放時間或選另一種作答方式。');
-    // An explicit home tile or rematch consumes exactly one attempt, never waiting for a later reopening.
+    if (autoState === 'join') {
+      if (!ai) void join();
+    } else setErr('此擂台目前無法配對，請查看開放時間或選另一種作答方式。');
+    // When rivals are available, let players choose the queue terms before entering.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPending, autoState]);
   if (searching || preparing)
@@ -276,6 +280,24 @@ export default function Ranked() {
             style={{ alignSelf: 'center' }}
           />
         </View>
+        {ai && (
+          <View style={{ gap: 6 }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: allowRival }}
+              onPress={() => setAllowRival((v) => !v)}
+              style={{ paddingVertical: 10 }}
+            >
+              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受 AI 對手</Text>
+            </Pressable>
+            <Text style={styles.timeText}>
+              {ai.daily && ai.season && ai.elo
+                ? `AI 勝敗按基礎積分的 ${ai.elo}% 計算，每日共 ${ai.daily} 場，每季各擂台最多淨增 ${ai.season} 分，最高 ${ai.ceiling} 分。達上限後僅供練習。`
+                : 'AI 對局僅供練習。'}
+              不累計真人連勝、勳章或賽季場次。
+            </Text>
+          </View>
+        )}
         <SeasonRewardClaim />
         <View style={{ gap: 8 }}>
           <Track />

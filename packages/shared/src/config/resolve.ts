@@ -158,6 +158,18 @@ export function publicConfig(c: GameConfig, version: string) {
       defaultTimeMs: c.room.defaultTimeMs,
     },
     ranked: { timezone: c.ranked.timezone, schedule: c.ranked.schedule },
+    ...(c.matchmaking.rivals?.enabled
+      ? {
+          rivals: {
+            MULTIPLE_CHOICE: c.matchmaking.rivals.mcEnabled,
+            TEXT_ENTRY: c.matchmaking.rivals.duelEnabled,
+            daily: c.matchmaking.rivals.dailyRated,
+            season: c.matchmaking.rivals.seasonGain,
+            elo: c.matchmaking.rivals.eloPct,
+            ceiling: Math.min(1499, c.tiers.thresholds[3] - 1),
+          },
+        }
+      : {}),
     // 極限攻防: the rules players see before they start; the room and the API apply the same published values
     quizDuel: {
       initialSeconds: c.quizDuel.initialSeconds,

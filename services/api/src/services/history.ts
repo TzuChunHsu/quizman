@@ -148,6 +148,7 @@ export async function history(sql: AnySql, userId: string, q: HistoryQuery) {
              mp.rank,
              mp.outcome, mp.abandoned, mp.coins_awarded,
              mp.rating_delta, mp.rating_after,
+             EXISTS(SELECT 1 FROM ops.settlement_inbox i WHERE i.match_id=m.match_id AND i.result->>'rival'='true') AS rival,
              (SELECT count(*)::int FROM game.match_players o WHERE o.match_id = m.match_id) AS players
       FROM game.match_players mp JOIN game.matches m ON m.match_id = mp.match_id
       WHERE mp.user_id = ${userId}

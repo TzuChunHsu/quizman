@@ -319,6 +319,21 @@ describe('ranked 極限攻防 topic pick (ADR 0037)', () => {
     return r2.state;
   }
 
+  it('locks the AI topic before the private human pick and submits both together', async () => {
+    const { drawRival, schedule, rivalTick } = await import('./rival');
+    const rng = seededRng('blind-pick');
+    const bot = { ...drawRival(cfg.matchmaking.rivals!, 1350, rng), userId: B };
+    const start = duelTopicsLoaded(cfg, waiting(), options, 1000).state;
+    const move = schedule(start, bot, 1000, rng)!;
+    for (const id of [T1, T2]) {
+      const s = pickDuelTopic(cfg, start, A, id, 1200).state;
+      const result = rivalTick(cfg, s, { ...bot, move }, move.at);
+      expect(result.effects).toContainEqual(
+        expect.objectContaining({ kind: 'REQUEST_PLAN', topicPicks: { [A]: id, [B]: move.value } }),
+      );
+    }
+  });
+
   it('asks for the plan with both picks once both players picked, and hides the opponent’s pick', () => {
     let r = duelTopicsLoaded(cfg, waiting(), options, 1_000);
     expect(r.out.map((o) => o.to).sort()).toEqual([A, B]);
@@ -376,4 +391,17 @@ describe('ranked 極限攻防 topic pick (ADR 0037)', () => {
     expect([...loaded.duel!.streams[A]!, ...loaded.duel!.streams[B]!].every((i) => i < 10)).toBe(true);
     expect(snapshotFor(loaded, A, 3_000)).toMatchObject({ duelLegs: legPlan.legs });
   });
+});
+
+it('uses the duel clock and rejects a stale rival action', async () => {
+  const { drawRival, schedule, rivalTick } = await import('./rival');
+  const { s, now } = firstTurn(rankedDuel());
+  const rng = seededRng('ai-turn');
+  const bot = { ...drawRival(cfg.matchmaking.rivals!, 1100, rng), userId: s.duel!.active };
+  const move = schedule(s, bot, now, rng)!;
+  expect(move.at).toBeGreaterThan(now);
+  const after = rivalTick(cfg, s, { ...bot, move }, move.at).state;
+  expect(after.duel!.rev).toBeGreaterThan(s.duel!.rev);
+  expect(after.duel!.clocks[bot.userId]).toBeLessThan(s.duel!.clocks[bot.userId]!);
+  expect(rivalTick(cfg, after, { ...bot, move }, move.at).state.duel).toEqual(after.duel);
 });

@@ -269,6 +269,9 @@ export const SettlementPlayerZ = z.strictObject({
   fastPct: z.number().int().min(0).max(100).optional(),
 });
 export const SettlementReqZ = z.strictObject({
+  rival: z
+    .strictObject({ userId: uuid, rating: z.int().nonnegative(), ownerShown: z.int().min(0).max(120).optional() })
+    .optional(),
   matchId: uuid,
   kind: z.enum(['ROOM', 'RANKED']),
   answerMode: AnswerModeZ,

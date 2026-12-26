@@ -1151,10 +1151,345 @@
       "default": 3600000
     },
     {
+      "key": "matchmaking.rivals.enabled",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": false,
+      "help": "僅限同意補位的玩家。先找真人，等候期滿後才可遇到 AI。關閉不影響進行中的對局。"
+    },
+    {
+      "key": "matchmaking.rivals.mcEnabled",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "matchmaking.rivals.duelEnabled",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "boolean",
+      "default": true
+    },
+    {
+      "key": "matchmaking.rivals.waitSeconds",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        [
+          8,
+          12
+        ],
+        [
+          10,
+          15
+        ],
+        [
+          12,
+          18
+        ],
+        [
+          15,
+          22
+        ],
+        [
+          20,
+          30
+        ],
+        [
+          25,
+          35
+        ],
+        [
+          30,
+          40
+        ]
+      ],
+      "help": "青銅到宗師各一組最短、最長等待秒數。"
+    },
+    {
+      "key": "matchmaking.rivals.maxGap",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 120,
+      "default": 120
+    },
+    {
+      "key": "matchmaking.rivals.formPct",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 6,
+      "default": 6
+    },
+    {
+      "key": "matchmaking.rivals.specialtyPct",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 15,
+      "default": 12
+    },
+    {
+      "key": "matchmaking.rivals.curve",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        [
+          600,
+          55,
+          33,
+          25,
+          6500,
+          3500,
+          650,
+          25
+        ],
+        [
+          700,
+          60,
+          37,
+          27,
+          6200,
+          3330,
+          620,
+          28
+        ],
+        [
+          800,
+          66,
+          42,
+          29,
+          5900,
+          3160,
+          585,
+          32
+        ],
+        [
+          900,
+          71,
+          47,
+          32,
+          5600,
+          3000,
+          550,
+          35
+        ],
+        [
+          967,
+          75,
+          51,
+          35,
+          5300,
+          2830,
+          520,
+          40
+        ],
+        [
+          1034,
+          78,
+          55,
+          38,
+          5000,
+          2660,
+          485,
+          45
+        ],
+        [
+          1100,
+          82,
+          59,
+          42,
+          4700,
+          2500,
+          450,
+          50
+        ],
+        [
+          1167,
+          85,
+          64,
+          46,
+          4500,
+          2330,
+          430,
+          55
+        ],
+        [
+          1234,
+          88,
+          68,
+          50,
+          4300,
+          2170,
+          405,
+          60
+        ],
+        [
+          1300,
+          90,
+          72,
+          54,
+          4100,
+          2000,
+          380,
+          65
+        ],
+        [
+          1367,
+          92,
+          76,
+          58,
+          3900,
+          1870,
+          360,
+          68
+        ],
+        [
+          1434,
+          93,
+          79,
+          62,
+          3700,
+          1730,
+          340,
+          72
+        ],
+        [
+          1500,
+          94,
+          82,
+          66,
+          3500,
+          1600,
+          320,
+          75
+        ],
+        [
+          1567,
+          95,
+          85,
+          70,
+          3300,
+          1500,
+          305,
+          78
+        ],
+        [
+          1634,
+          96,
+          87,
+          74,
+          3100,
+          1400,
+          285,
+          82
+        ],
+        [
+          1700,
+          97,
+          89,
+          78,
+          2900,
+          1300,
+          270,
+          85
+        ],
+        [
+          1900,
+          98,
+          93,
+          85,
+          2600,
+          1100,
+          230,
+          90
+        ],
+        [
+          2100,
+          99,
+          96,
+          90,
+          2400,
+          1000,
+          210,
+          92
+        ]
+      ],
+      "help": "每列依序為積分、簡單／普通／困難正確率（%）、選擇題反應、回想、每字輸入（毫秒）、不確定時跳過率（%）。積分由低到高排列。"
+    },
+    {
+      "key": "matchmaking.rivals.dailyRated",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 5,
+      "default": 5,
+      "help": "每日計分上限，兩擂台共用，勝敗皆算。設為 0 僅練習。"
+    },
+    {
+      "key": "matchmaking.rivals.seasonGain",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 100,
+      "help": "各擂台每季淨加分上限。達上限後只可練習。"
+    },
+    {
+      "key": "matchmaking.rivals.eloPct",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 50
+    },
+    {
+      "key": "matchmaking.rivals.coinPct",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 60,
+      "default": 60
+    },
+    {
+      "key": "matchmaking.rivals.xpPct",
+      "group": "matchmaking",
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 80,
+      "default": 80
+    },
+    {
       "key": "matchmaking.rangeStart",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 10,
       "max": 1000,
@@ -1163,8 +1498,8 @@
     {
       "key": "matchmaking.rangeStep",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 10,
       "max": 1000,
@@ -1173,8 +1508,8 @@
     {
       "key": "matchmaking.stepIntervalMs",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 3000,
       "max": 60000,
@@ -1183,8 +1518,8 @@
     {
       "key": "matchmaking.rangeMax",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 10,
       "max": 2000,
@@ -1193,8 +1528,8 @@
     {
       "key": "matchmaking.promptAfterMs",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 15000,
       "max": 120000,
@@ -1203,8 +1538,8 @@
     {
       "key": "matchmaking.acceptWindowMs",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "integer",
       "min": 5000,
       "max": 30000,
@@ -1213,8 +1548,8 @@
     {
       "key": "matchmaking.maxRttMs",
       "group": "matchmaking",
-      "groupLabel": "配對",
-      "highRisk": false,
+      "groupLabel": "配對與 AI 對手",
+      "highRisk": true,
       "kind": "json",
       "default": 0
     },

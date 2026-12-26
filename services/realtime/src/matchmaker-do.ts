@@ -1,3 +1,6 @@
+import { cryptoRng, networkVerdict, randomInt } from '@ka/game-engine';
+import { rivalEnabled } from '@ka/shared';
+import { drawRival, type Rival } from './rival';
 /** One ranked queue per answer mode. The API owns season, schedule and activity locks. */
 import {
   ClientMessageZ,
@@ -31,6 +34,7 @@ interface RankedState {
 }
 
 interface Handoff extends Pairing, RankedState {
+  rival?: Rival;
   matchId: string;
   retryUntil: number;
   /** Reservations already committed; defer to the existing room-aware timeout instead of making another match. */
@@ -40,6 +44,7 @@ interface Handoff extends Pairing, RankedState {
 interface SavedQueue {
   queue: QueueState;
   pending: Handoff[];
+  recentRivals?: Record<string, number[]>;
   /** Only retained while an exact socket can still be present; blocks outbound handoff and old frames. */
   deletionBlocks?: Record<string, string>;
 }
@@ -198,6 +203,7 @@ export class MatchmakerDO implements DurableObject {
         releaseId: req.headers.get('X-KA-Release')!,
         lockId: req.headers.get('X-KA-Lid')!,
         sessionId: req.headers.get('X-KA-Sid')!,
+        ...(req.headers.get('X-KA-Rivals') === '1' ? { allowRival: true } : {}),
         joinedAt: Date.now(),
         ...lookField(headerLooks(req.headers.get('X-KA-Looks'))),
       };
@@ -327,10 +333,44 @@ export class MatchmakerDO implements DurableObject {
     const online = state.queue.tickets.filter((t) => this.sockets(t).length > 0);
     const offline = state.queue.tickets.filter((t) => !this.sockets(t).length);
     const result = matchTick(cfg.matchmaking, { ...state.queue, tickets: online }, now);
+    // Only opted-in, online tickets left over after the entire human matching pass are eligible.
+    const rules = cfg.matchmaking.rivals;
+    const rivals = new Map<string, Rival>();
+    if (rivalEnabled(rules, answerMode)) {
+      const rng = cryptoRng();
+      result.state.tickets = result.state.tickets.filter((t) => {
+        if (!t.allowRival || networkVerdict(cfg.matchmaking, t.rttMs) !== 'ok') return true;
+        const tier = cfg.tiers.thresholds.filter((n) => t.rating >= n).length;
+        const [low, high] = rules.waitSeconds[tier]!;
+        t.rivalAt ??= t.joinedAt + 1000 * low + randomInt(rng, (high - low) * 1000 + 1);
+        if (now < t.rivalAt) return true;
+        const rival = {
+          ...drawRival(rules, t.rating, rng, state.recentRivals?.[t.userId]),
+          userId: crypto.randomUUID(),
+        };
+        rivals.set(t.userId, rival);
+        result.pairs.push({
+          a: t,
+          b: {
+            userId: rival.userId,
+            nickname: rival.nickname,
+            rating: rival.rating,
+            sessionId: '',
+            lockId: '',
+            seasonId: t.seasonId,
+            releaseId: t.releaseId,
+            joinedAt: now,
+            prompted: false,
+          },
+        });
+        return false;
+      });
+    }
     // Record lastOpponent only after a successful handoff, not while a reservation or room init is pending.
     state.queue.tickets = [...result.state.tickets, ...offline].sort((a, b) => a.joinedAt - b.joinedAt);
     const created = result.pairs.map((pair) => ({
       ...pair,
+      ...(rivals.has(pair.a.userId) ? { rival: rivals.get(pair.a.userId) } : {}),
       ...ranked,
       matchId: crypto.randomUUID(),
       retryUntil: now + cfg.matchmaking.acceptWindowMs,
@@ -348,6 +388,7 @@ export class MatchmakerDO implements DurableObject {
         });
     }
     for (const prompt of result.prompts) {
+      if (rivals.has(prompt.userId)) continue;
       const ticket = state.queue.tickets.find(({ userId }) => userId === prompt.userId)!;
       for (const ws of this.sockets(ticket))
         this.send(ws, 'QUEUE_STATUS', {
@@ -359,7 +400,11 @@ export class MatchmakerDO implements DurableObject {
     }
     for (const handoff of created) await this.complete(state, handoff);
     const activeTickets = state.queue.tickets.filter((ticket) => this.sockets(ticket).length);
-    const next = nextQueueAlarm(cfg.matchmaking, { ...state.queue, tickets: activeTickets }, Date.now()) ?? Infinity;
+    const at = Date.now();
+    const next = activeTickets.reduce(
+      (time, t) => (t.rivalAt && t.rivalAt > now ? Math.min(time, Math.max(at + 1, t.rivalAt)) : time),
+      nextQueueAlarm(cfg.matchmaking, { ...state.queue, tickets: activeTickets }, at) ?? Infinity,
+    );
     await this.save(
       state.pending.length
         ? Date.now() + RETRY_MS
@@ -389,7 +434,7 @@ export class MatchmakerDO implements DurableObject {
 
   private async complete(state: SavedQueue, match: Handoff) {
     const { a, b, matchId, seasonId, releaseId, configHash } = match;
-    const players = [a, b] as const;
+    const players = match.rival ? [a] : [a, b];
     const mode = state.queue.answerMode;
     const room = this.env.ROOMS.get(this.env.ROOMS.idFromName(matchId));
     if (Date.now() >= match.retryUntil) {
@@ -407,6 +452,7 @@ export class MatchmakerDO implements DurableObject {
     if (match.waitForRoomTimeout) return;
     try {
       await apiCall(this.env, 'POST', '/internal/activity-locks/match', {
+        ...(match.rival ? { rival: true } : {}),
         players: players.map(({ userId, lockId, sessionId }) => ({ userId, lockId, sessionId })),
         matchId,
         answerMode: mode,
@@ -459,7 +505,8 @@ export class MatchmakerDO implements DurableObject {
         releaseId,
         configHash,
         seasonId,
-        expected: players.map((player) => player.userId),
+        expected: [a.userId, b.userId],
+        ...(match.rival ? { rival: match.rival } : {}),
         expectedLocks: Object.fromEntries(players.map((player) => [player.userId, player.lockId])),
         matchId,
       }),
@@ -486,13 +533,20 @@ export class MatchmakerDO implements DurableObject {
       for (const ws of recipients) {
         const sent = this.send(ws, 'MATCH_FOUND', {
           matchId,
-          opponent: { nickname: players[index === 0 ? 1 : 0].nickname },
+          opponent: { nickname: (index === 0 ? b : a).nickname },
           ws: { url: `${this.env.PUBLIC_WS_URL ?? ''}/rooms/${matchId}/ws`, ticket },
         });
         if (sent) ws.close(1000, 'match found');
       }
     }
-    rememberPair(state.queue.lastOpponent, a.userId, b.userId);
+    if (match.rival) {
+      const recent = (state.recentRivals ??= {});
+      const prior = recent[a.userId] ?? [];
+      delete recent[a.userId];
+      recent[a.userId] = [match.rival.id, ...prior.slice(0, 19)];
+      const keys = Object.keys(recent);
+      if (keys.length > 1000) delete recent[keys[0]!];
+    } else rememberPair(state.queue.lastOpponent, a.userId, b.userId);
     state.pending = state.pending.filter((p) => p !== match);
     await this.save(Date.now() + RETRY_MS);
   }

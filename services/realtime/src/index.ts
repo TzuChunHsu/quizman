@@ -72,6 +72,7 @@ export default {
         const stub = env.ROOMS.get(env.ROOMS.idFromName(roomWs[1]!));
         return stub.fetch(new Request('https://room/ws', { headers }));
       }
+      if (url.searchParams.get('rivals') === '1') headers.set('X-KA-Rivals', '1');
       headers.set('X-KA-Mode', t.answerMode);
       headers.set('X-KA-Rating', String(t.rating));
       headers.set('X-KA-Season', String(t.seasonId));

@@ -119,3 +119,8 @@ it('shows survival results without quiz denominators or ranked changes', () => {
   expect(matchResult(row)).toBe('獲勝・答對 5 題');
   expect(matchResult({ ...row, abandoned: true })).toBe('中途離開・答對 5 題');
 });
+
+it('labels AI history without counting it as a one-person room', () => {
+  expect(matchTitle(match({ rival: true, players: 1 }), labels)).toContain('AI 對手');
+  expect(matchTitle(match({}), labels)).not.toContain('AI 對手');
+});

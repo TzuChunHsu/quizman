@@ -492,13 +492,14 @@ export function playerRoutes() {
     const [receipt] = await d.sql`
  SELECT mp.coins_awarded::int + COALESCE((SELECT sum(l.delta) FROM economy.ledger l
  WHERE l.user_id=mp.user_id AND l.source_type='STREAK_BREAKER' AND l.source_id=mp.match_id::text AND l.currency='coins'),0)::int AS coins,
- mp.xp_awarded AS xp, x.p->'bonus' AS bonus, x.p->'ratingParts' AS "ratingParts", mp.rating_before AS "ratingBefore", mp.rating_after AS "ratingAfter",
+ mp.xp_awarded AS xp, x.p->'rival' AS rival,x.p->'rated' AS rated,x.p->'opponentRating' AS "opponentRating", x.p->'bonus' AS bonus, x.p->'ratingParts' AS "ratingParts", mp.rating_before AS "ratingBefore", mp.rating_after AS "ratingAfter",
  (SELECT r.current_win_streak FROM game.matches m JOIN game.ratings r ON r.season_id=m.season_id AND r.answer_mode=m.answer_mode
  AND r.user_id=mp.user_id WHERE m.match_id=mp.match_id) AS streak FROM game.match_players mp
  LEFT JOIN LATERAL (SELECT p FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) x ON true
  WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
     if (!receipt) return ok(c, { receipt: null });
-    const { bonus, ratingParts, ratingBefore, ratingAfter, streak, ...paid } = receipt;
+    const { bonus, ratingParts, ratingBefore, ratingAfter, streak, rival, rated, opponentRating, ...paid } = receipt;
+    if (rival) Object.assign(paid, { rival, rated, opponentRating });
     if (ratingAfter === null || ratingAfter === undefined)
       return ok(c, { receipt: { ...paid, ...(bonus ? { bonus } : {}) } });
     const { config } = await loadActiveConfig(d.sql, d.now());

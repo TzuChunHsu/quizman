@@ -30,6 +30,7 @@ export interface MatchRow {
   outcome: 'WIN' | 'LOSS' | 'DRAW' | null;
   abandoned: boolean;
   coins_awarded: number;
+  rival?: boolean;
   rating_delta: number | null;
   rating_after: number | null;
   players: number;
@@ -95,7 +96,7 @@ export function runResult(r: RunRow): string {
 
 export function matchTitle(m: MatchRow | SurvivalHistoryRow, labels: Record<AnswerMode, string>): string {
   if (m.kind === 'CATEGORY_SURVIVAL') return `逛三園・${m.players} 人`;
-  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${m.duel ? '極限攻防' : labels[m.answer_mode]}・${m.players} 人`;
+  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${m.duel ? '極限攻防' : labels[m.answer_mode]}・${m.rival ? 'AI 對手' : m.players + ' 人'}`;
 }
 
 export function matchResult(m: MatchRow | SurvivalHistoryRow): string {
