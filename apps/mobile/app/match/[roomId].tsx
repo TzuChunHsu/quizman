@@ -109,6 +109,9 @@ import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
 type Receipt = {
+  rival?: boolean;
+  rated?: boolean;
+  opponentRating?: number;
   coins: number;
   xp: number;
   bonus?: {
@@ -1103,7 +1106,14 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <Standings rows={end.standings} meId={me?.userId} outfitOf={outfitOf} onOpen={setProfileOf} />
         )}
         {/* what a ranked player looks for first */}
-        {ranked && done && receipt?.rating ? <RatingChange rating={receipt.rating} /> : null}
+        {receipt?.rival && (
+          <Text style={styles.reason}>
+            AI 對手・模擬積分 {receipt.opponentRating}・{receipt.rated ? '限額計分' : '練習賽，不計積分及獎勵'}
+          </Text>
+        )}
+        {ranked && done && receipt?.rating && (!receipt.rival || receipt.rated) ? (
+          <RatingChange rating={receipt.rating} />
+        ) : null}
         {done ? (
           <MatchRecap
             matchId={end.matchId}
@@ -1114,7 +1124,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
         ) : null}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
-        {receipt && (receipt.coins || receipt.bonus) ? (
+        {receipt && (receipt.coins || receipt.bonus || receipt.xp) ? (
           <View style={styles.earned}>
             {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
             {receipt.bonus?.gems ? <Earned kind="gems" value={receipt.bonus.gems} /> : null}

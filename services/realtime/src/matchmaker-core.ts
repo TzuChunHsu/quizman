@@ -18,6 +18,8 @@ export interface QueueTicket {
   lockId: string;
   sessionId: string;
   joinedAt: number;
+  allowRival?: boolean;
+  rivalAt?: number;
   prompted: boolean;
   /** Recent round trips the queue measured itself (newest last, at most RTT_SAMPLES); never a client-reported value. */
   rttMs?: number[];
@@ -91,9 +93,15 @@ export function enqueue(s: QueueState, t: Omit<QueueTicket, 'prompted'>): QueueS
   // re-joining (reconnect) keeps the original position and widening window
   return {
     ...s,
-    tickets: [...others, { ...t, joinedAt: prior?.joinedAt ?? t.joinedAt, prompted: prior?.prompted ?? false }].sort(
-      (x, y) => x.joinedAt - y.joinedAt,
-    ),
+    tickets: [
+      ...others,
+      {
+        ...t,
+        ...(prior?.rivalAt && t.allowRival ? { rivalAt: prior.rivalAt } : {}),
+        joinedAt: prior?.joinedAt ?? t.joinedAt,
+        prompted: prior?.prompted ?? false,
+      },
+    ].sort((x, y) => x.joinedAt - y.joinedAt),
   };
 }
 

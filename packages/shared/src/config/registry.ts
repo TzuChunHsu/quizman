@@ -80,12 +80,22 @@ export const CONFIG_REGISTRY: RegistryGroup[] = [
   {
     group: 'matchmaking',
     directusCollection: 'ka_config#matchmaking',
-    label: '配對',
+    label: '配對與 AI 對手',
     effect: 'NEW_QUEUE',
     approvers: ['GameOps'],
-    highRisk: false,
-    consumers: ['services/realtime/src/matchmaker-do.ts', 'services/realtime/src/room-core.ts'],
-    tests: ['services/realtime/src/matchmaker-core.test.ts', 'services/realtime/src/room-core.test.ts'],
+    highRisk: true,
+    consumers: [
+      'services/realtime/src/matchmaker-do.ts',
+      'services/api/src/services/rival-settlement.ts',
+      'services/realtime/src/room-core.ts',
+    ],
+    tests: [
+      'services/realtime/src/matchmaker-core.test.ts',
+      'services/realtime/src/matchmaker-do.test.ts',
+      'services/realtime/src/room-core.test.ts',
+      'services/realtime/src/rival.test.ts',
+      'services/api/test/rival.db.test.ts',
+    ],
   },
   {
     group: 'ranked',

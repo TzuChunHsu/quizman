@@ -1,3 +1,4 @@
+import { settleRival } from './rival-settlement';
 /**
  * Multiplayer settlement inbox (plan §06, §09 DO 結算, T04-05, T05-03/04, T04-08).
  * The DO posts one signed settlement per match_id; this endpoint is idempotent (same hash → same result,
@@ -85,7 +86,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
       const players = [
         ...(await lockActiveExposureUsers(
           tx,
-          req.players.map((p) => p.userId),
+          req.players.filter((p) => p.userId !== req.rival?.userId).map((p) => p.userId),
         )),
       ];
       const counts = players.map((userId) => req.exposedQuestions?.[userId] ?? 0);
@@ -138,7 +139,8 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
     const ranked = rankScores(req.players);
     const results: Record<string, unknown>[] = [];
 
-    if (req.kind === 'RANKED') {
+    if (req.rival) results.push(await settleRival(tx, cfg, req, endedAt));
+    else if (req.kind === 'RANKED') {
       if (req.players.length !== 2) throw new ApiError('VALIDATION_FAILED', 'ranked needs exactly 2 players');
       const [a, b] = [...req.players].sort((x, y) => (x.userId < y.userId ? -1 : 1)) as [
         SettlementReq['players'][0],
@@ -382,8 +384,13 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
         });
       }
     }
-    await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('match', ${req.matchId}, 'UPSERT', ${tx.json({ kind: req.kind, answerMode: req.answerMode, status: req.status, players: req.players.length } as never)})`;
-    const result = { matchId: req.matchId, status: req.status, players: results };
+    await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload) VALUES ('match', ${req.matchId}, 'UPSERT', ${tx.json({ kind: req.kind, answerMode: req.answerMode, status: req.status, players: req.rival ? 1 : req.players.length, ...(req.rival ? { rival: true } : {}) } as never)})`;
+    const result = {
+      matchId: req.matchId,
+      status: req.status,
+      ...(req.rival ? { rival: true } : {}),
+      players: results,
+    };
     await tx`INSERT INTO ops.settlement_inbox (match_id, payload_hash, status, result) VALUES (${req.matchId}, ${payloadHash}, 'PROCESSED', ${tx.json(result as never)})`;
     return { replayed: false, result };
   });

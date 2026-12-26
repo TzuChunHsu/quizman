@@ -1,3 +1,4 @@
+import { rivalEnabled } from '@ka/shared';
 /**
  * REST side of multiplayer (plan §03.3 房間 / 排位, §06 DO, §09 WS tickets). Consumer of config.room and config.ranked.
  * - Rooms: the API validates settings against config.room, reserves the user's activity lock, generates the code with
@@ -531,6 +532,7 @@ async function issueQueueTicket(
 }
 
 interface RankedHandoff {
+  rival?: boolean;
   players: { userId: string; lockId: string; sessionId: string }[];
   matchId: string;
   answerMode: AnswerMode;
@@ -541,6 +543,7 @@ interface RankedHandoff {
 export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => number) {
   await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${p.matchId}, 0))`;
+    if (p.players.length !== (p.rival ? 1 : 2)) throw new ApiError('VALIDATION_FAILED', 'invalid ranked seats');
     const rows = await lockRows(
       tx,
       p.players.map((player) => player.userId),
@@ -582,6 +585,8 @@ export async function matchRankedLocks(sql: Sql, p: RankedHandoff, now: () => nu
     await tx`SELECT 1 FROM game.seasons WHERE status = 'ACTIVE' FOR SHARE`;
     const at = now();
     const active = await loadActiveConfig(tx, at, { fresh: true });
+    if (p.rival && !rivalEnabled(active.config.matchmaking.rivals, p.answerMode))
+      throw new ApiError('QUEUE_CLOSED', 'AI opponents disabled');
     const current = await rankedState(tx, active, p.answerMode, at);
     if (current.releaseId !== p.releaseId || current.seasonId !== p.seasonId)
       throw new ApiError('CONFLICT', 'ranked release or season changed');
@@ -663,6 +668,7 @@ export async function leaveQueue(sql: Sql, user: Omit<TicketUser, 'nickname'>, n
 
 /** What game.match_plans keeps (DBL-04): the choices, never the content the immutable variants already hold. */
 interface StoredMatchPlan {
+  rival?: { userId: string; rating: number; owner: string };
   v: 2;
   matchId: string;
   kind: 'RANKED' | 'ROOM';
@@ -762,6 +768,7 @@ export async function createMatchPlan(
     kind: 'RANKED' | 'ROOM';
     answerMode: AnswerMode;
     userIds: string[];
+    rival?: { userId: string; rating: number };
     questionCount?: number;
     topicIds?: string[];
     difficulty?: Difficulty | 'MIXED';
@@ -777,6 +784,18 @@ export async function createMatchPlan(
   if (existing) return expandMatchPlan(sql, deps, active, existing.plan);
   const releaseId = p.releaseId ?? active.releaseId;
   const config = releaseId === active.releaseId ? active.config : await releaseConfig(sql, releaseId);
+  const owners = p.userIds.filter((u) => u !== p.rival?.userId);
+  if (p.rival) {
+    const rules = config.matchmaking.rivals;
+    if (p.kind !== 'RANKED' || !rivalEnabled(rules, p.answerMode) || p.userIds.length !== 2 || owners.length !== 1)
+      throw new ApiError('VALIDATION_FAILED', 'invalid AI plan');
+    const [seat] = await sql<{ rating: number }[]>`SELECT r.rating FROM game.activity_reservations l
+      JOIN game.ratings r USING(user_id,season_id,answer_mode)
+      WHERE l.match_id=${p.matchId} AND l.user_id=${owners[0]!} AND l.kind='MATCH'
+      AND l.release_id=${releaseId} AND l.answer_mode=${p.answerMode}`;
+    if (!seat || Math.abs(seat.rating - p.rival.rating) > rules.maxGap)
+      throw new ApiError('CONFLICT', 'AI seat mismatch');
+  }
   const rules =
     p.kind === 'RANKED'
       ? rankedScoringRules(config, p.answerMode)
@@ -821,7 +840,7 @@ export async function createMatchPlan(
             releaseId,
             kind: p.kind,
             answerMode: p.answerMode,
-            userIds: p.userIds,
+            userIds: owners,
             questionCount: config.quizDuel.topicLegQuestions,
             topicIds: [l.topicId],
             difficulty: 'MIXED',
@@ -853,7 +872,7 @@ export async function createMatchPlan(
       releaseId,
       kind: p.kind,
       answerMode: p.answerMode,
-      userIds: p.userIds,
+      userIds: owners,
       questionCount: count,
       topicIds: p.topicIds,
       difficulty: duel ? 'MIXED' : p.difficulty,
@@ -914,6 +933,7 @@ export async function createMatchPlan(
     i++;
   }
   const stored: StoredMatchPlan = {
+    ...(p.rival ? { rival: { ...p.rival, owner: owners[0]! } } : {}),
     v: 2,
     matchId: p.matchId,
     kind: p.kind,

@@ -751,6 +751,7 @@ export function internalRoutes() {
         kind: z.enum(['RANKED', 'ROOM']),
         answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
         userIds: z.array(uuid).min(1).max(12),
+        rival: z.strictObject({ userId: uuid, rating: z.int().nonnegative() }).optional(),
         questionCount: z.number().int().min(1).max(30).optional(),
         topicIds: z.array(uuid).max(10).optional(),
         difficulty: z.enum(['EASY', 'NORMAL', 'HARD', 'MIXED']).optional(),
@@ -802,8 +803,15 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, SettlementReqZ);
     const [plan] = await d.sql<
-      { release_id: string }[]
-    >`SELECT release_id FROM game.match_plans WHERE match_id = ${req.matchId}`;
+      { release_id: string; rival: { userId: string; rating: number; owner: string } | null }[]
+    >`SELECT release_id,plan->'rival' AS rival FROM game.match_plans WHERE match_id = ${req.matchId}`;
+    if (
+      plan &&
+      (plan.rival?.userId !== req.rival?.userId ||
+        plan.rival?.rating !== req.rival?.rating ||
+        (plan.rival && !req.players.some((x) => x.userId === plan.rival!.owner)))
+    )
+      throw new ApiError('CONFLICT', 'opponent does not match plan');
     // A settled match keeps its receipt (ops.settlement_inbox) forever, but its plan is deleted 7 days after
     // settlement (P0-02): a replay of a stored settlement is answered from the receipt and needs no plan.
     if (!plan) {
@@ -826,9 +834,12 @@ export function internalRoutes() {
     const req = await body(
       c,
       z.strictObject({
+        rival: z.literal(true).optional(),
         players: z
-          .tuple([PlayerLockZ, PlayerLockZ])
-          .refine(([a, b]) => a.userId !== b.userId, 'players must be distinct'),
+          .array(PlayerLockZ)
+          .min(1)
+          .max(2)
+          .refine(([a, b]) => !b || a?.userId !== b.userId, 'players must be distinct'),
         matchId: uuid,
         answerMode: AnswerModeZ,
         seasonId: uuid,

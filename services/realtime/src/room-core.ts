@@ -101,6 +101,7 @@ export interface PlanQuestion {
     profile: string | null;
   };
   /** from the API plan; used to pair fair duel questions */
+  category?: string;
   difficulty?: string | null;
   /** ranked 極限攻防 topic pick: the leg this question belongs to */
   leg?: number;

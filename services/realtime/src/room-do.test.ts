@@ -798,3 +798,52 @@ describe('Category Survival room', () => {
     }
   });
 });
+
+it('restores a scheduled AI seat from storage and only sends real lock transitions', async () => {
+  const { drawRival } = await import('./rival');
+  const f = roomHarness();
+  const st = f.state();
+  const rival = { ...drawRival(DEFAULT_CONFIG.matchmaking.rivals!, 1200, engine.seededRng('restart')), userId: A };
+  Object.assign(f.stored()!, { rival });
+  Object.assign(st, {
+    phase: 'COUNTDOWN',
+    kind: 'RANKED',
+    matchId: ROOM,
+    phaseEndsAt: 10000,
+    expected: [B, A],
+    rules: DEFAULT_CONFIG.pvp.mc,
+    plan: {
+      rules: DEFAULT_CONFIG.pvp.mc,
+      textLimits: { maxScalars: 64, maxBytes: 256 },
+      questions: [
+        {
+          index: 0,
+          public: { questionId: ROOM, answerMode: 'MULTIPLE_CHOICE' },
+          key: { answerMode: 'MULTIPLE_CHOICE', optionIds: ['a', 'b', 'c', 'd'], correctOptionId: 'a' },
+        },
+      ],
+    },
+  });
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(10000);
+  try {
+    await f.object().alarm();
+    expect(f.state().phase).toBe('QUESTION');
+    const at = f.alarm()!;
+    expect(at).toBeGreaterThan(10000);
+    expect(at).toBeLessThan(f.state().qDeadline);
+    clock.mockReturnValue(at);
+    await f.object().alarm();
+    expect(f.state().players[A]!.answered).toBe(1);
+    clock.mockReturnValue(f.state().qDeadline);
+    await f.object().alarm();
+    expect(f.state().phase).toBe('REVEAL');
+    clock.mockReturnValue(f.state().phaseEndsAt);
+    f.settlementReply({ replayed: false, result: { matchId: ROOM, status: 'COMPLETED' } });
+    await f.object().alarm();
+    expect(f.settlementCalls[0]).toMatchObject({ rival: { userId: A, rating: rival.rating } });
+    expect(f.effects).toHaveLength(1);
+    expect(f.effects[0]).toMatchObject({ changes: [{ userId: B, to: 'SETTLEMENT_PENDING' }] });
+  } finally {
+    clock.mockRestore();
+  }
+});

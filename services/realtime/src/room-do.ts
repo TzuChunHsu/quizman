@@ -1,3 +1,4 @@
+import { schedule, rivalTick, type Rival, type RivalState } from './rival';
 /**
  * Room / match Durable Object (plan §06). One instance per room (friend room) or per ranked match.
  * - WebSocket Hibernation API: sockets survive DO eviction; state lives in DO storage.
@@ -42,6 +43,7 @@ import { headerLooks } from './looks';
 import { doTicketStore, TicketGuard } from './ticket-guard';
 
 interface Persisted {
+  rival?: RivalState;
   state: core.RoomState;
   pendingSettlement: boolean;
   /** Room-local access fence keyed by the deleted subject; shown to neither clients nor settlement. */
@@ -144,12 +146,25 @@ export class RoomDO implements DurableObject {
         configHash: string;
         seasonId?: string | null;
         expected?: string[];
+        rival?: Rival;
         expectedLocks?: Record<string, string>;
         matchId?: string | null;
       };
       const cfg = await releaseConfig(this.env, input.releaseId);
-      const state = core.createRoomState({ ...input, hostId: input.hostUserId, now: Date.now(), cfg });
-      await this.save(cfg, { state, pendingSettlement: false, lockOutbox: [] });
+      let state = core.createRoomState({ ...input, hostId: input.hostUserId, now: Date.now(), cfg });
+      const rival = input.kind === 'RANKED' ? input.rival : undefined;
+      if (rival)
+        state = core.join(
+          cfg,
+          state,
+          {
+            userId: rival.userId,
+            nickname: rival.nickname,
+            ...(cfg.flags.opponentCosmetics ? { looks: rival.looks } : {}),
+          },
+          Date.now(),
+        ).state;
+      await this.save(cfg, { state, ...(rival ? { rival } : {}), pendingSettlement: false, lockOutbox: [] });
       return Response.json({ ok: true });
     }
     // Only the signed Worker route forwards deletion notices.
@@ -395,7 +410,7 @@ export class RoomDO implements DurableObject {
 
   alarm(): Promise<void> {
     return this.serial(async () => {
-      await this.apply((cfg, s) => core.tick(cfg, s, Date.now()), undefined, true);
+      await this.apply((cfg, s) => rivalTick(cfg, s, this.data?.rival, Date.now()), undefined, true);
       const d = this.data;
       if (d && terminal(d.state)) {
         await this.guard.prune(Date.now());
@@ -459,8 +474,17 @@ export class RoomDO implements DurableObject {
     const r = fn(cfg, data.state);
     if (!fromAlarm && r.state === data.state && r.out.length === 0 && r.effects.length === 0) return;
     const next: Persisted = { ...data, state: { ...r.state } };
+    if (
+      fromAlarm &&
+      next.rival?.move?.key.startsWith('reveal') &&
+      next.rival.move.at <= Date.now() &&
+      next.state.phase === 'REVEAL'
+    ) {
+      next.rival = { ...next.rival, move: { ...next.rival.move, value: null, at: next.state.phaseEndsAt } };
+    }
     const lockChanges = r.effects
       .flatMap((e) => (e.kind === 'LOCKS' ? e.changes : []))
+      .filter((c) => c.userId !== data.rival?.userId)
       .map((change) => ({ ...change, eventId: crypto.randomUUID() }));
     if (lockChanges.length) next.lockOutbox = [...(next.lockOutbox ?? []), ...lockChanges];
     const entryEffects = r.effects
@@ -559,6 +583,7 @@ export class RoomDO implements DurableObject {
     const retryAt = retries ? (data.retryAt ?? Date.now() + RETRY_MS) : undefined;
     const terminalAt = terminal(data.state) ? (data.terminalAt ?? Date.now()) : undefined;
     const next = { ...data, retryAt, terminalAt };
+    if (data.rival) next.rival = { ...data.rival, move: schedule(next.state, data.rival, Date.now(), cryptoRng()) };
     const time = core.nextAlarm(cfg, next.state);
     // an ended room with nothing to retry wakes once more, to delete its state
     const purgeAt = terminalAt !== undefined && !retries ? terminalAt + PURGE_AFTER_MS : undefined;
@@ -569,6 +594,7 @@ export class RoomDO implements DurableObject {
     const historyAt = next.survivalHistory ? (next.survivalHistory.nextAttemptAt ?? Date.now() + RETRY_MS) : undefined;
     const alarm = Math.min(
       time ?? Infinity,
+      next.rival?.move?.at ?? Infinity,
       retryAt ?? Infinity,
       purgeAt ?? Infinity,
       candidateAt ?? Infinity,
@@ -678,6 +704,7 @@ export class RoomDO implements DurableObject {
         kind: s.kind,
         answerMode: s.settings.answerMode,
         userIds: request.userIds,
+        ...(this.data!.rival ? { rival: { userId: this.data!.rival.userId, rating: this.data!.rival.rating } } : {}),
         releaseId: s.releaseId,
         // 極限攻防 plans use config.quizDuel for their size and difficulty mix (the API decides the count)
         ...(core.isDuel(s) ? { mode: 'QUIZ_DUEL' } : {}),
@@ -790,7 +817,21 @@ export class RoomDO implements DurableObject {
       return;
     }
     if ((data.lockOutbox?.length ?? 0) > 0) return; // the alarm retries once the lock changes are through
-    const body = { ...core.settlementPayload(st), rulesetHash: await sha256(canonicalJson(st.rules)) };
+    const body = {
+      ...core.settlementPayload(st),
+      ...(data.rival
+        ? {
+            rival: {
+              userId: data.rival.userId,
+              rating: data.rival.rating,
+              ...(st.duel
+                ? { ownerShown: st.duel.stats[st.expected.find((id) => id !== data.rival!.userId)!]!.shown }
+                : {}),
+            },
+          }
+        : {}),
+      rulesetHash: await sha256(canonicalJson(st.rules)),
+    };
     const summaryHash = await sha256(canonicalJson(body));
     try {
       const ack = await apiCall<{

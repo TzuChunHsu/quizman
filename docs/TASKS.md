@@ -387,3 +387,7 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 | DUEL-TXT-01 | One rule for ranked 極限攻防: topic tagged `duel` + approved typed question, picture or text; no switch | In review                    |
 | DUEL-TXT-02 | Large, evenly wrapped text questions with a gold blank on all match screens                             | In review, no native run yet |
 | DUEL-TXT-03 | The topic picker offers eight random ready topics per match                                             | In review                    |
+
+## Adaptive ranked rivals
+
+T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-ranked-rivals.md). In review, disabled by default. Ranking and economy approval, device validation and human calibration remain open.

@@ -1107,3 +1107,23 @@ describe('opponent cosmetic sync', () => {
     expect(lobbyView(s).players[0]).not.toHaveProperty('looks');
   });
 });
+
+it('persists the rival decision before human input and runs an entire match without leaking it', async () => {
+  const { drawRival, schedule, rivalTick } = await import('./rival');
+  const rng = seededRng('mc-rival');
+  const bot = { ...drawRival(cfg.matchmaking.rivals!, 1170, rng), userId: B };
+  let s = ranked();
+  for (let i = 0; i < 10; i++) {
+    s = tick(cfg, s, s.phaseEndsAt).state;
+    const move = schedule(s, bot, s.qOpenedAt, rng)!;
+    expect(move.at).toBeGreaterThan(s.qOpenedAt);
+    expect(JSON.stringify(snapshotFor(s, A))).not.toContain('"move"');
+    const saved = structuredClone({ ...bot, move });
+    s = answer(cfg, s, A, ans(i, i % 2 ? 'a' : 'b'), s.qOpenedAt + 100).state;
+    expect(schedule(s, saved, s.qOpenedAt + 200, rng)).toEqual(move);
+    s = rivalTick(cfg, s, saved, Math.min(s.qDeadline, move.at)).state;
+    expect(s.phase).toBe('REVEAL');
+    expect(s.players[B]!.answers[i]?.optionId).toBe(move.value);
+  }
+  expect(tick(cfg, s, s.phaseEndsAt).state.phase).toBe('FINISHED');
+});

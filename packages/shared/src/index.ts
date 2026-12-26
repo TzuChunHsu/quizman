@@ -1,3 +1,4 @@
+export * from './config/rivals';
 export * from './config/schema';
 export * from './config/resolve';
 export * from './config/registry';

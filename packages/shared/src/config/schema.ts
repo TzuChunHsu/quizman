@@ -1,3 +1,4 @@
+import { DEFAULT_RIVALS, RivalRulesSchema } from './rivals';
 import { ClassicV2 } from './classic-v2';
 /**
  * Game configuration contract (plan §07.2, §07.3, §07.4, §19.7).
@@ -210,6 +211,7 @@ export const RoomSchema = z
 
 export const MatchmakingSchema = z
   .strictObject({
+    rivals: RivalRulesSchema.optional(),
     rangeStart: int(10, 1000),
     rangeStep: int(10, 1000),
     stepIntervalMs: ms(3, 60),
@@ -1339,7 +1341,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     pressure: { enabled: false, minElapsedMs: 12_000, remainingMs: 8_000 },
     inviteTtlMs: 3_600_000,
   },
-  matchmaking: { ...DEFAULT_MATCHMAKING_RULES },
+  matchmaking: { ...DEFAULT_MATCHMAKING_RULES, rivals: DEFAULT_RIVALS },
   ranked: {
     timezone: 'Asia/Taipei',
     schedule: {
