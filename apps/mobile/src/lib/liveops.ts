@@ -32,7 +32,8 @@ export function RewardClock() {
       () => {
         void refreshGrant(qc, 'clock');
       },
-      nextRewardRefresh(now, end) - now + 250,
+      // spread over twenty seconds, so every open app does not ask at the same moment of midnight
+      nextRewardRefresh(now, end) - now + 250 + Math.random() * 20_000,
     );
     return () => clearTimeout(timer);
   }, [qc, dataUpdatedAt, end]);

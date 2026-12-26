@@ -191,10 +191,10 @@ export function PlayerHud({
             {nickname}
           </Display>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text allowFontScaling={false} style={styles.hudLevel}>
+            <Text allowFontScaling={false} numberOfLines={1} style={styles.hudLevel}>
               {level} 級
             </Text>
-            <LeanBar fraction={xpFraction} label={xpLabel} style={{ width: 92 }} />
+            <LeanBar fraction={xpFraction} label={xpLabel} style={{ width: 92, flexShrink: 1 }} />
           </View>
         </Pressable>
         {trailing}
@@ -672,7 +672,7 @@ const useStyles = makeThemedStyles((palette) =>
     hud: { paddingHorizontal: space.lg, gap: space.md },
     hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     hudIconButton: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
-    hudLevel: { color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 16 },
+    hudLevel: { flexShrink: 0, color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 16 },
     hudRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
     hudCounter: {
       flex: 1,

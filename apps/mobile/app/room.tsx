@@ -211,35 +211,37 @@ export default function Room() {
       title="好友房"
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
-        <Button
-          label={
-            survival
-              ? '開逛三園房'
-              : duelWaiting
-                ? '題庫準備中'
-                : topicIds.length === 0
-                  ? '先選至少一個主題'
-                  : duelRoom
-                    ? '開極限攻防房'
-                    : '開房'
-          }
-          busy={busy === 'create'}
-          disabled={
-            busy !== null ||
-            (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
-          }
-          onPress={() => void create()}
-        />
+        <View style={{ gap: 8 }}>
+          {/* beside the key that was pressed: the top of this long page is usually out of sight by then */}
+          {err ? (
+            <Banner
+              kind="error"
+              text={err}
+              action={resume ? { label: '繼續挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
+            />
+          ) : null}
+          <Button
+            label={
+              survival
+                ? '開逛三園房'
+                : duelWaiting
+                  ? '題庫準備中'
+                  : topicIds.length === 0
+                    ? '先選至少一個主題'
+                    : duelRoom
+                      ? '開極限攻防房'
+                      : '開房'
+            }
+            busy={busy === 'create'}
+            disabled={
+              busy !== null ||
+              (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
+            }
+            onPress={() => void create()}
+          />
+        </View>
       }
     >
-      {err && (
-        <Banner
-          kind="error"
-          text={err}
-          action={resume ? { label: '回到未完成的挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
-        />
-      )}
-
       <SectionTitle>有房號？直接進去</SectionTitle>
       <View style={styles.join}>
         <TextInput

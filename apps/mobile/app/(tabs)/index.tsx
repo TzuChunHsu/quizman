@@ -203,11 +203,16 @@ export default function HomeScreen() {
             </View>
           }
         />
-        {!blocked && !m.isGuest && currentUser === m.userId && clubReady(liveops.data?.clubPass) && (
+        {/* the missions icon counts this one too; it needs a line of its own only while missions are off */}
+        {!blocked &&
+        missions.data?.enabled === false &&
+        !m.isGuest &&
+        currentUser === m.userId &&
+        clubReady(liveops.data?.clubPass) ? (
           <View style={{ paddingHorizontal: space.lg }}>
             <Strip text="月卡福利待領取 ›" tone="gold" onPress={() => router.push('/store')} />
           </View>
-        )}
+        ) : null}
         <HomeBand
           cost={d.entryCost.CLASSIC}
           costLabel={names.play_credit}

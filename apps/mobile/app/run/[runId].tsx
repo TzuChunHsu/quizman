@@ -538,7 +538,7 @@ function RunScreen({ runId }: { runId: string }) {
       if (!result || !active()) return;
       if (result.confirm) {
         setRevised(result.confirm);
-        setMsg({ kind: 'error', text: '費用或餘額已更新，請再按一次確認。' });
+        setMsg({ kind: 'error', text: '費用已更新，請再按一次確認。' });
       } else if (result.runId) router.replace(`/run/${result.runId}`);
       else
         setMsg({

@@ -35,9 +35,10 @@ export function rematchActions(deps: {
         pending = { userId: input.userId, advance: input.advance, quote, key: deps.key(), submitted: false };
       } else pending = cached;
       const { quote, key } = pending;
-      const balance = quote.balance.free + quote.balance.reserve;
-      if (!pending.submitted && (expired || input.preview.cost !== quote.cost || input.preview.balance !== balance))
-        return { confirm: { cost: quote.cost, balance } };
+      // Only another price needs a second tap. The balance on screen is often a little old (credits refill with time),
+      // and the server refuses the quote itself when it is too low.
+      if (!pending.submitted && input.preview.cost !== quote.cost)
+        return { confirm: { cost: quote.cost, balance: quote.balance.free + quote.balance.reserve } };
       pending.submitted = true;
       try {
         const result = await deps.create(quote.quoteId, key, input.format);

@@ -41,7 +41,7 @@ it('does no speculative work and accepts just one explicit tap, retaining the cl
   expect(create).toHaveBeenCalledTimes(1);
   expect(create).toHaveBeenCalledWith('offer', 'same-key', 'TEN');
 });
-it('quotes only the chosen tier and waits for consent if the displayed price or balance changed', async () => {
+it('quotes only the chosen tier and waits for consent if the displayed price changed', async () => {
   const { quote, create, start, input } = fixture();
   const harder = {
     ...input,
@@ -55,13 +55,18 @@ it('quotes only the chosen tier and waits for consent if the displayed price or 
   expect(await start(harder)).toEqual({ runId: 'new' });
   expect(quote).toHaveBeenCalledTimes(1);
 });
-it('renews expired unsubmitted offers without charging', async () => {
+it('starts on the first tap when only the balance on screen was old', async () => {
+  const { quote, start, input } = fixture();
+  expect(await start({ ...input, preview: { cost: 1, balance: 2 } })).toEqual({ runId: 'new' });
+  expect(quote).toHaveBeenCalledTimes(1);
+});
+it('renews an expired unsubmitted offer before it is used', async () => {
   const { quote, create, start, input, expire } = fixture();
-  await start({ ...input, preview: { cost: 1, balance: 2 } });
+  await start({ ...input, preview: { cost: 0, balance: 4 } });
   expire();
-  expect(await start(input)).toEqual({ confirm: input.preview });
+  expect(await start(input)).toEqual({ runId: 'new' });
   expect(quote).toHaveBeenCalledTimes(2);
-  expect(create).not.toHaveBeenCalled();
+  expect(create).toHaveBeenCalledTimes(1);
 });
 it('replays an ambiguous create with the same quote and key even after expiry', async () => {
   const { quote, create, start, input, expire } = fixture();
