@@ -25,7 +25,7 @@ import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
 import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
-import { ScoreBurst } from '../../src/components/score-burst';
+import { SCORE_ARRIVES_MS, ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
 import { MatchProgress } from '../../src/components/match';
 import { QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
@@ -128,6 +128,8 @@ function RunScreen({ runId }: { runId: string }) {
   const [leaving, setLeaving] = useState(false);
   const [leavingClassic, setLeavingClassic] = useState(false);
   const [gain, setGain] = useState(0);
+  // the total as the player has seen it arrive; a chest opens when the count gets there, not before
+  const [landed, setLanded] = useState<number | null>(null);
   const allowedExit = useRef(false);
   const activeTopic = shouldConfirmTopicExit(signedIn, run);
   const refundOnExit = canRefundUnopenedTopic(run);
@@ -235,9 +237,21 @@ function RunScreen({ runId }: { runId: string }) {
       won ? '挑戰成功！' : '下次再拚',
       () => setReadyForBadges(true),
       // a chest art for a good run, the consoling corgi for a bad one
-      won ? {} : { mood: 'lose' },
+      // the score on the page counts up first, then the chest opens over it
+      { waitMs: 900, ...(won ? {} : { mood: 'lose' as const }) },
     );
   }, [summaryVisible, settlement, won]);
+  const chestsOpen =
+    run?.topic?.starThresholdsPct && landed !== null
+      ? starTargets((run.topic.questionCount ?? 10) * 125, run.topic.starThresholdsPct).filter((at) => landed >= at)
+          .length
+      : null;
+  const chestsHeard = useRef<number | null>(null);
+  useEffect(() => {
+    if (chestsOpen === null) return;
+    if (chestsHeard.current !== null && chestsOpen > chestsHeard.current) cue('gift_open');
+    chestsHeard.current = chestsOpen;
+  }, [chestsOpen]);
   const comboCount = run?.classic?.streak ?? run?.topic?.streak ?? 0;
   const fever = disp.presentation.feverTiers[0];
   useEffect(() => {
@@ -641,9 +655,15 @@ function RunScreen({ runId }: { runId: string }) {
                 ? `第 ${run.classic.level} 關`
                 : `答對 ${run.topic?.correct ?? 0}`}
           </Text>
-          <Pop event={run.score || undefined}>
+          <Pop event={landed || undefined}>
             <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
-              <AnimatedNumber value={run.score} skip={false} fromCurrent />
+              <AnimatedNumber
+                value={run.score}
+                skip={false}
+                fromCurrent
+                delayMs={SCORE_ARRIVES_MS}
+                onLand={setLanded}
+              />
               <Text style={styles.scoreUnit}> 分</Text>
             </Text>
           </Pop>
@@ -654,7 +674,7 @@ function RunScreen({ runId }: { runId: string }) {
         {run.topic && chests.length > 0 ? (
           <View style={styles.chests}>
             {chests.map((threshold, i) => {
-              const reached = run.score >= threshold;
+              const reached = Math.min(run.score, landed ?? run.score) >= threshold;
               return (
                 <Pop key={threshold} event={reached ? threshold : undefined} style={styles.chest}>
                   <Image
@@ -677,11 +697,13 @@ function RunScreen({ runId }: { runId: string }) {
         result ? (
           <View style={styles.spentClock}>
             {run.classic?.lastPoints?.total ? (
-              <ScoreBurst points={run.classic.lastPoints} event={question.questionId} />
+              <ScoreBurst points={run.classic.lastPoints} event={question.questionId} rise={52} />
             ) : run.topic && gain > 0 ? (
               <ScoreBurst
                 points={{ total: gain, base: 100, multiplierTenths: 10, speed: Math.max(0, gain - 100) }}
                 event={question.questionId}
+                // the row of chests stands between the two
+                rise={chests.length ? 84 : 52}
               />
             ) : timeUp ? (
               <Text style={styles.timeUp}>時間到，這題算答錯</Text>
@@ -904,11 +926,6 @@ function RunScreen({ runId }: { runId: string }) {
                       challenge.quote.cost,
                       challenge.quote.balance.free + challenge.quote.balance.reserve,
                     )}
-                    detail={
-                      <Text style={[styles.costChipText, { color: ink.shell }]}>
-                        {names.play_credit} ×{challenge.quote.cost}
-                      </Text>
-                    }
                     busy={busy}
                     onPress={() => void playAgain(challenge, true)}
                   />
@@ -920,12 +937,6 @@ function RunScreen({ runId }: { runId: string }) {
                     accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
                     onPress={() => void playAgain(again)}
                     busy={busy}
-                    detail={
-                      <View style={styles.costChip}>
-                        <ResourceIcon kind="play_credit" size={18} />
-                        <Text style={styles.costChipText}>×{again.quote.cost}</Text>
-                      </View>
-                    }
                   />
                 ) : again?.err ? (
                   <>
@@ -939,7 +950,8 @@ function RunScreen({ runId }: { runId: string }) {
                 ) : null}
                 {again?.quote ? (
                   <Text style={styles.note}>
-                    現在有 {again.quote.balance.free + again.quote.balance.reserve} 個{names.play_credit}
+                    每場 {again.quote.cost} 個{names.play_credit}，還有{' '}
+                    {again.quote.balance.free + again.quote.balance.reserve} 個
                   </Text>
                 ) : null}
                 <TransientNotice notice={msg} />
@@ -952,6 +964,7 @@ function RunScreen({ runId }: { runId: string }) {
                   />
                 ) : null}
                 <ResultActionRow>
+                  <ResultAction label="回到大廳" onPress={() => router.dismissTo('/')} />
                   <ShareScore
                     extra={`答對 ${run.correct} / ${ten ? 10 : run.questionIndex} 題　·　${run.questionIndex ? Math.round((run.correct * 100) / (ten ? 10 : run.questionIndex)) : 0}%`}
                     title={run.classic ? (run.classic.format === 'TEN' ? '經典十題' : '生存挑戰') : undefined}
@@ -1159,6 +1172,8 @@ const useStyles = makeThemedStyles((palette) =>
     footNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
     spentClock: {
       height: CLOCK_HEIGHT,
+      // over the picture band under it, which draws later: the points bounce past the edge as they land
+      zIndex: 21,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: ink.deep,

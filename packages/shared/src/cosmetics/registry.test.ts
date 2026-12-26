@@ -85,6 +85,9 @@ describe('cosmetic registry', () => {
     expect(variantsFor('avatar', ['list'])).toEqual(['icon', 'thumb']);
     expect(variantsFor('nameplate', ['equipped'])).toEqual(['slice_left', 'slice_mid', 'slice_right', 'full']);
     expect(variantsFor('title', ['detail'])).toEqual(['icon']);
+    // the app plays a worn effect only when it has the sheet and the still
+    for (const type of ['answer_effect', 'victory_animation'] as const)
+      expect(variantsFor(type, ['equipped']).sort()).toEqual(['sprite', 'static']);
   });
 
   it('resolves sticker files and unknown variants', () => {

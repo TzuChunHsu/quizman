@@ -1,4 +1,6 @@
 import { CutPanel } from '../src/components/block';
+import { SceneWipe } from '../src/components/scene-wipe';
+import { useGameplayReduceMotion } from '../src/components/play-feedback';
 import { RewardChest } from '../src/components/RewardChest';
 import { focusManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { loginSupply } from '../src/lib/lobby.logic';
@@ -416,6 +418,9 @@ export default function RootLayout() {
   useEffect(() => {
     void prepareAdPrivacy().catch(() => undefined);
   }, []);
+  const still = useGameplayReduceMotion();
+  // a game page comes in under the wipe, so it only fades
+  const cut = { animation: still ? ('none' as const) : ('fade' as const) };
   const playCreditName = useDisplay((d) => d.display.resources.displayNames.play_credit);
   const [fontsLoaded, fontError] = useFonts({ [DISPLAY_FONT]: require('../assets/fonts/QuizManBlock.ttf') });
   useEffect(() => {
@@ -444,15 +449,18 @@ export default function RootLayout() {
                   />
                 ),
                 contentStyle: { backgroundColor: stage.shell },
+                // the same move on both platforms; Android's own default is a slow zoom
+                animation: still ? 'none' : 'slide_from_right',
+                animationDuration: 240,
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="welcome" options={{ headerShown: false }} />
+              <Stack.Screen name="welcome" options={{ headerShown: false, ...cut }} />
               <Stack.Screen name="classic" options={{ headerShown: false }} />
-              <Stack.Screen name="run/[runId]" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="run/[runId]" options={{ headerShown: false, gestureEnabled: false, ...cut }} />
               <Stack.Screen name="ranked" options={{ headerShown: false }} />
               <Stack.Screen name="room" options={{ headerShown: false }} />
-              <Stack.Screen name="match/[roomId]" options={{ headerShown: false, gestureEnabled: false }} />
+              <Stack.Screen name="match/[roomId]" options={{ headerShown: false, gestureEnabled: false, ...cut }} />
               <Stack.Screen name="credits" options={{ title: playCreditName }} />
               <Stack.Screen name="leaderboard" options={{ title: '排行榜' }} />
               <Stack.Screen name="history" options={{ title: '對局紀錄' }} />
@@ -474,6 +482,7 @@ export default function RootLayout() {
               <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />
               <Stack.Screen name="tutorial" options={{ title: '新手教學' }} />
             </Stack>
+            <SceneWipe />
           </AppNavigationShell>
           <RoomInviteCard />
           <RewardChest />

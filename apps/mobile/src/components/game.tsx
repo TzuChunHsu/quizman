@@ -36,12 +36,20 @@ export interface HudResource {
 }
 
 /** One resource counter: item mark, tabular number, and a small "+" when it leads somewhere to get more. */
-export function HudCounter({ r }: { r: HudResource }) {
+export function HudCounter({
+  r,
+  tight = false,
+}: {
+  r: HudResource;
+  /** little room, e.g. beside a page title */ tight?: boolean;
+}) {
   const styles = useStyles();
   // the whole balance is always on the plate: a longer number gets smaller figures
   const digits = r.value.length;
   // (the ＋ of a counter that leads somewhere takes the room of one of them)
-  const f = useFont(digits > 7 || (digits > 5 && r.onPress) ? 13 : digits > 5 ? 15 : 18);
+  const f = useFont(
+    (tight && digits > 5) || digits > 7 || (digits > 5 && r.onPress) ? 13 : (tight ? digits > 3 : digits > 5) ? 15 : 18,
+  );
   const reduce = useGameplayReduceMotion();
   const settings = useExperience();
   // V7 §13: only an announced grant (deduplicated by its ledger id) shows "+N"; a refetch or resume never does
@@ -54,14 +62,18 @@ export function HudCounter({ r }: { r: HudResource }) {
     const motion = feedbackMotion(settings.feedback, reduce);
     if (!motion.show) return;
     setGain({ id: pending.txId, amount: pending.amount });
-    const t = setTimeout(() => setGain(undefined), motion.durationMs + 600);
+  }, [pending, reduce, settings.feedback]);
+  // its own effect: taking the grant changes `pending`, and a timer that belonged to it was cancelled right away
+  useEffect(() => {
+    if (!gain) return;
+    const t = setTimeout(() => setGain(undefined), feedbackMotion(settings.feedback, reduce).durationMs + 600);
     return () => clearTimeout(t);
-  }, [pending, r.kind, reduce, settings.feedback]);
+  }, [gain, reduce, settings.feedback]);
   const rise = gain && feedbackMotion(settings.feedback, reduce).animate ? gain.id : undefined;
   const inner = (
     <>
       <View style={[StyleSheet.absoluteFill, LEAN, styles.hudPlate]} />
-      <ResourceIcon kind={r.kind} size={digits > 5 ? 25 : 31} />
+      <ResourceIcon kind={r.kind} size={tight && digits > 5 ? 20 : tight || digits > 5 ? 25 : 31} />
       <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <Text style={[styles.hudNum, f]} numberOfLines={1} adjustsFontSizeToFit>
           {r.value}

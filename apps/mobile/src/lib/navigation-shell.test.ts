@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { appTabForSegments, homeRankedOptions, shouldLeaveFriendRoom, showAppTabs } from './navigation-shell.logic';
+import {
+  appTabForSegments,
+  homeRankedOptions,
+  isGameRoute,
+  shouldLeaveFriendRoom,
+  showAppTabs,
+} from './navigation-shell.logic';
 
 describe('mobile navigation shell', () => {
   it('keeps the tab bar in achievements and ordinary menus', () => {
@@ -35,6 +41,11 @@ describe('mobile navigation shell', () => {
     expect(shouldLeaveFriendRoom('a', room, 'ROOM', true)).toBe(false);
     expect(shouldLeaveFriendRoom('b', room, 'ROOM', false)).toBe(false);
     expect(shouldLeaveFriendRoom('a', null, 'ROOM', false)).toBe(false);
+  });
+
+  it('treats only a game in play as another scene', () => {
+    expect(['run', 'match'].every(isGameRoute)).toBe(true);
+    expect(['(tabs)', 'topic', 'ranked', 'room', undefined].some(isGameRoute)).toBe(false);
   });
 
   it('keeps exactly the two direct home ranked mode choices', () => {

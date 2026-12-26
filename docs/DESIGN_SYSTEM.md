@@ -59,8 +59,16 @@ smaller letters and two lines.
 
 ## Home
 
-The leaning band with the corgi and the main key 「讓我考考你」, three posters (topics, ranked, friends' room), then the
-chest. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
+`lobby.tsx` (Owner 2026-12-25). From the top: the game's name by itself on the stage, then the corgi on its buzzer before a wall
+of four topic paintings between two gold lines (`home-band.webp`, washed with the stage's blue so the corgi leads). The name
+never touches the corgi. There is no start key: the whole piece starts a classic run, and rings leave the buzzer to say so.
+A small line 「拍下搶答鈕開始」 helps players below level 4 and then goes away. Under it three posters (topics, ranked, friends'
+room), then the chest.
+
+The corgi is two pictures that lie exactly on each other (`home-corgi-ready`, `home-corgi-buzzer`) with the flash
+(`home-buzzer-burst`) behind them. It hits the buzzer when the page opens, every five seconds and at a touch. All of it moves
+only while the page is looked at, and stands still with reduced motion. Counters show whole numbers. Rewards that wait are
+counted on the missions icon, not on the page.
 
 ## Shop
 
@@ -69,6 +77,8 @@ stands on a baked rarity plate and may stick out of it. 「看實際畫面」 op
 (`item-scene.tsx`): a sticker pack in the match bubble, a banner on the VS page, an effect on the reveal. After a purchase:
 購買成功 → 確認 → 現在穿上嗎？ → 穿好了. A preview never starts with the standard effect.
 
+- A theme (a set with nothing worn on a plate) is shown as its battle scene with the VS banner across it and the win picture
+  standing out over the edge; a set of worn things is shown on the player's plate.
 - The permanent shelf holds a small base set. Everything else takes turns on the daily and weekly shelves; no type fills
   more than a quarter of a shelf (`shelf` in `services/experience.ts`).
 - Titles are never sold. They come from achievements, levels, events and top-up packs (`TITLE_REWARDS`).
@@ -123,7 +133,8 @@ end. The winner's own victory animation plays in their place first, then the win
 column is whose. Under the ribbon stands one line from the CMS copy deck. Ranked shows the rating right below. Rooms of three or more list everybody; 逛三園 shows no places.
 
 A solo result runs in this order: what was won, today's chest (`today-chest.tsx`: how far it is, or that it can be opened),
-the key for the next game, the recap, the longer goals. The thing to do next is always on the first page.
+the keys for the next game, 「回到大廳」 and sharing, the recap, the longer goals. A key does not carry its cost: the line under it
+says what a game takes and what is left. The thing to do next is always on the first page.
 
 ## Leaderboard
 
@@ -148,6 +159,13 @@ No icon is drawn in code. An icon is one of the Owner's pictures or a character 
 - A reveal says something back: a short line from the CMS copy deck, 「✓ 太神啦」 or 「✕ 差一點點」, never the same twice in a
   row.
 - The free daily chest keeps its luck to itself until the lid is open, then the ×2 or ×5 stands beside the 柯基幣.
+- Points: there is one 「+N」. It lands in the row under the score, flies up into the total and is gone; the total counts,
+  and only then does a chest open. The reasons beside it (連對, 搶快) fade a moment later, so nothing earned stays behind.
+- A set is shown worn: face in its frame at the left end of its name plate, the rest on the plate's edge.
+- Pages slide in from the right and tabs shift sideways. A game is another scene: `scene-wipe.tsx` sweeps a leaning blue
+  panel with a gold edge over the change in both directions. Reduced motion has none of the three.
+- A row that goes on past the edge fades out there (`SideScroll`), so half a word never looks like a mistake.
+- A background keeps its middle quiet for text, so a card shows its lower part, where the picture is.
 - Animations sit on top of server state; they never delay a clock or a score. Reduced motion shows the last frame.
 - Clocks are their own components, so a page is not drawn again ten times a second. Long lists are virtualized.
 

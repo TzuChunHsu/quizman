@@ -549,6 +549,18 @@
       "origin": "battle"
     },
     {
+      "path": "battle/pets/blue-magpie-still.webp",
+      "sha256": "1631b277543ab8823ecc9da6f75b3176527997cf9cfd6e3aeff6ce0bf035ea61",
+      "bytes": 10088,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/blue-magpie.webp",
+      "sha256": "fdaabed69ebdd68743b8382f5095192fe08a64e100239c969c7e8d2c8fce6d23",
+      "bytes": 121294,
+      "origin": "battle"
+    },
+    {
       "path": "battle/pets/border-collie-still.webp",
       "sha256": "179d9018c7e3935111f3ea176a1e70947f705f7e1635a04a0a210a31b9816e51",
       "bytes": 17062,
@@ -678,6 +690,18 @@
       "path": "battle/pets/chihuahua.webp",
       "sha256": "5d8a1c10b5fe4464d096e63932507a4c33800b47746ee41d3def95ac1b8c36c4",
       "bytes": 87060,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/clouded-leopard-still.webp",
+      "sha256": "0f4661b2f9eb7196a08d67b798477953fd6bf20ff4e291fb1487d5d24ad62310",
+      "bytes": 15824,
+      "origin": "battle"
+    },
+    {
+      "path": "battle/pets/clouded-leopard.webp",
+      "sha256": "51499062797f66cc8ac772e3c5c811b3547d033c4e4777d82580cdbfe0384b9d",
+      "bytes": 165166,
       "origin": "battle"
     },
     {
@@ -1006,8 +1030,26 @@
     },
     {
       "path": "block/home-band.webp",
-      "sha256": "76d4a4bb143837fa63a5157546f667e31ad3b45c6631bbdb4632c48e9d5cab77",
-      "bytes": 38348,
+      "sha256": "b40f7e891d90b825493c6ac756c979fcb6a2809b82a1e73611e834065019492e",
+      "bytes": 64120,
+      "origin": "block"
+    },
+    {
+      "path": "block/home-buzzer-burst.webp",
+      "sha256": "2e77f030e7f5ebf8e26ba1af94fb605dbbf10a792d20af711ccc492bcca01d81",
+      "bytes": 93404,
+      "origin": "block"
+    },
+    {
+      "path": "block/home-corgi-buzzer.webp",
+      "sha256": "7e196b9c389044e93a6dc951ce718dd9430b74481202187c795abeba5eab0410",
+      "bytes": 103938,
+      "origin": "block"
+    },
+    {
+      "path": "block/home-corgi-ready.webp",
+      "sha256": "761b265a50e37f090534ead32d616643f200e5ac1eb8ed00641a554ff2b17a7f",
+      "bytes": 108396,
       "origin": "block"
     },
     {
@@ -1128,12 +1170,6 @@
       "path": "feedback/ee-50.static.webp",
       "sha256": "f85ee81e692f72af6299284c2864ce4c436f523acd25b2110b08d158dcb53960",
       "bytes": 39410,
-      "origin": "feedback"
-    },
-    {
-      "path": "feedback/onboarding_corgi_buzzer.webp",
-      "sha256": "be8c7603add7cabb77e3287d628ce58962d7c86bfe5c0950d53ce88ec673385c",
-      "bytes": 52026,
       "origin": "feedback"
     },
     {

@@ -103,7 +103,16 @@ import {
   requestDeletion,
 } from '../services/profiles';
 import { renameNickname, renameQuote } from '../services/nickname';
-import { equip, equippedArt, listCatalogPage, listShop, purchase, quote, visibleItem } from '../services/shop';
+import {
+  equip,
+  equippedArt,
+  listCatalogPage,
+  listShop,
+  pictured,
+  purchase,
+  quote,
+  visibleItem,
+} from '../services/shop';
 import { artScope, cdnFields, itemArt, withArt } from '../services/cosmetic-art';
 import * as mail from '../services/mail';
 import * as redemption from '../services/redemption';
@@ -1012,13 +1021,7 @@ export function playerRoutes() {
     });
     // ASSET-09: list variants only; the ETag covers the CDN base and every hash, so new art is a new representation
     const scope = artScope(active.config, c.req.header('X-Client-Version'));
-    const art = await itemArt(
-      d.sql,
-      active.releaseId,
-      catalog.items.map((i) => i.itemId),
-      ['list'],
-      { scope, now },
-    );
+    const art = await itemArt(d.sql, active.releaseId, pictured(catalog.items), ['list'], { scope, now });
     const data = {
       ...catalog,
       items: withArt(catalog.items, art),
@@ -1074,16 +1077,15 @@ export function playerRoutes() {
     const rotation = await experience.shopRotation(d.sql, config, releaseId, c.get('user').userId, now);
     if (!rotation.enabled) return ok(c, rotation, 200, { 'Cache-Control': 'private, no-store' });
     const scope = artScope(config, c.req.header('X-Client-Version'));
-    const art = await itemArt(
-      d.sql,
-      releaseId,
-      rotation.items.map((item) => item.itemId),
-      ['list'],
-      { scope, now },
+    const art = await itemArt(d.sql, releaseId, pictured(rotation.items), ['list'], { scope, now });
+    // the pictures of what is in a set travel on the set, as they do in the catalogue
+    const items = rotation.items.map((i) => ('contents' in i ? { ...i, contents: withArt(i.contents, art) } : i));
+    return ok(
+      c,
+      art.size ? { ...rotation, items, ...cdnFields(scope, art), art: Object.fromEntries(art) } : rotation,
+      200,
+      { 'Cache-Control': 'private, no-store' },
     );
-    return ok(c, art.size ? { ...rotation, ...cdnFields(scope, art), art: Object.fromEntries(art) } : rotation, 200, {
-      'Cache-Control': 'private, no-store',
-    });
   });
 
   r.get('/shop', async (c) => {

@@ -34,6 +34,8 @@ export const BUNDLED_ART = [
   'tug_pet-fox',
   'tug_pet-raccoon',
   'tug_pet-sloth',
+  'tug_pet-clouded-leopard',
+  'tug_pet-blue-magpie',
   'frame-ranked-season',
   'frame-ranked-season-2',
   'nameplate-ranked-season',

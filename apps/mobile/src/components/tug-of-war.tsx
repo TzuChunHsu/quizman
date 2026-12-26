@@ -195,7 +195,7 @@ export function TugOfWar({
       ) : null}
       {hot ? (
         <View style={styles.hot} accessible={false}>
-          <LeanTag text={`分數 ×${tenths / 10}`} tone={tenths >= 20 ? 'red' : 'gold'} size={15} />
+          <LeanTag text={`分數 ×${tenths / 10}`} tone={tenths >= 20 ? 'red' : 'gold'} size={15} style={styles.hotTag} />
         </View>
       ) : null}
     </View>
@@ -233,4 +233,6 @@ function Paws({ at, way, top, w, on }: { at: number; way: 1 | -1; top: number; w
 
 const styles = StyleSheet.create({
   hot: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
+  // a tag stands at the left by itself, where it covered the animal on that side
+  hotTag: { alignSelf: 'center' },
 });

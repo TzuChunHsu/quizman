@@ -1,7 +1,5 @@
-/** What waits for the player: one strip on the home page, and the rewards themselves on the missions page. */
+/** What waits for the player: one number on the missions icon, and the rewards themselves on the missions page. */
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLiveOps } from '../lib/liveops';
 import type { LiveOps } from '../lib/liveops.logic';
@@ -64,13 +62,6 @@ function useWaiting(liveops: LiveOps | undefined) {
 export function useRewardCount(liveops: LiveOps | undefined): number {
   const missions = useQuery({ ...missionsQuery, enabled: false }).data;
   return useWaiting(liveops).count + (missions?.enabled ? missions.claimable : 0);
-}
-
-/** On the home page: how many rewards wait, which leads to them; with none, whatever the page has to say instead. */
-export function HomeRewards({ count, children }: { count: number; children?: ReactNode }) {
-  const router = useRouter();
-  if (!count) return children;
-  return <Strip tone="green" text={`有 ${count} 份獎勵等你領`} onPress={() => router.push('/missions')} />;
 }
 
 /** At the top of the missions page: every reward that waits, each with its own key. */

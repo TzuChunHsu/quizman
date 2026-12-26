@@ -61,6 +61,13 @@ Delivered by the Owner in chat for this project (made with Gemini): the 逛三�
 `05_Frames_200x` folders were re-cut (no new drawing) and are delivered as CMS import packs. The champion's crown on the
 leaderboard (`r8/champion-crown.webp`) is cut out of the Owner's Round 6 ranked-win badge (`tools/art/champion_crown.py`).
 
+## Round 9 (2026-12-25)
+
+Delivered by the Owner for this project (Drive folders `63_r7_home_3layers` to `66_r7_tug_pets_2_and_nameplates_8`). In the
+app: `apps/mobile/assets/block/home-corgi-ready.webp`, `home-corgi-buzzer.webp` and `home-buzzer-burst.webp`, and the
+clouded leopard and blue magpie in `apps/mobile/assets/battle/pets/`; cropped and resized only. In the CMS: 25 theme items
+and 8 name plates, with the light at the edge of effect cells faded out (`tools/cosmetics/art_pack.py`).
+
 ## Regenerating the brand sizes
 
 ```sh

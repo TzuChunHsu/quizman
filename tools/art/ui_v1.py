@@ -38,7 +38,6 @@ CORGI = {
     # FIX-01..03: redrawn early brand corgis replace the files already in the app
     'state_offline_maintenance': ('battle/state-offline.webp', 512),
     'state_matchmaking_empty': ('battle/state-matchmaking.webp', 512),
-    'onboarding_corgi_buzzer': ('feedback/onboarding_corgi_buzzer.webp', 512),
 }
 for i, tier in enumerate(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster', 'legend'], 1):
     for px in (256, 64):

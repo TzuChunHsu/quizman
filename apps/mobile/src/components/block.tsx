@@ -14,6 +14,8 @@ import {
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
+  ScrollView,
+  type ScrollViewProps,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { ARENA } from '../lib/battle-art';
@@ -264,6 +266,36 @@ export function LeanTabs<T extends string | number>({
   );
 }
 
+/**
+ * A row that goes on past the edge. What is cut off there fades into the page, so a half word reads as "there is more"
+ * and not as a mistake; at the end of the row the fade is gone.
+ */
+export function SideScroll({ children, style, ...rest }: ScrollViewProps) {
+  const [more, setMore] = useState(false);
+  const at = useRef({ x: 0, box: 0, all: 0 });
+  const look = (seen: Partial<{ x: number; box: number; all: number }>) => {
+    Object.assign(at.current, seen);
+    const { x, box, all } = at.current;
+    setMore(box > 0 && all - box - x > 6);
+  };
+  return (
+    <View style={style}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => look({ x: e.nativeEvent.contentOffset.x })}
+        onLayout={(e) => look({ box: e.nativeEvent.layout.width })}
+        onContentSizeChange={(all) => look({ all })}
+        {...rest}
+      >
+        {children}
+      </ScrollView>
+      {more ? <View style={s.fade} pointerEvents="none" /> : null}
+    </View>
+  );
+}
+
 /** One filter in a row of filters: plain words, the chosen one on a leaning white plate. */
 export function LeanChip({
   label,
@@ -468,6 +500,14 @@ const s = StyleSheet.create({
   panel: { padding: 14, gap: 8, ...(Platform.OS === 'web' && { zIndex: 0 }) },
   panelGold: { padding: 16 },
   fill: { position: 'absolute', left: 4, right: 4, top: 0, bottom: 0 },
+  fade: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 38,
+    backgroundImage: 'linear-gradient(90deg, rgba(21, 45, 136, 0), rgba(21, 45, 136, 0.9))',
+  },
   tabs: { flexDirection: 'row', gap: 5 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 6, paddingHorizontal: 9 },
   tabText: { fontFamily: DISPLAY_FONT, fontSize: font.lead },

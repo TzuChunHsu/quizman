@@ -26,6 +26,9 @@ const IMMERSIVE_ROUTES = new Set([
   'store',
 ]);
 
+/** A game in play or its result: entering and leaving it is a cut to another scene, not a page of the lobby. */
+export const isGameRoute = (first: string | undefined) => first === 'run' || first === 'match';
+
 export function showAppTabs(segments: readonly string[], blocked: boolean): boolean {
   return segments.length > 0 && !blocked && !IMMERSIVE_ROUTES.has(segments[0] ?? '');
 }

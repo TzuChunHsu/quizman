@@ -2,6 +2,7 @@ import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
 import { bankReport, importBank } from './bulk-import.js';
 import { sendRelease } from './release-parts.js';
+import { directusSharp, shrinkPicture } from './picture-import.js';
 import { linkArt, packReport, readArtPack, readZip } from './art-pack.js';
 import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, launchWaits, relabelShop } from './launch.js';
 import { publishReport, reviewText } from './publish-report.js';
@@ -586,6 +587,10 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
           topics: officialTopics,
           check: (csv, images) => signedFetch(env, 'POST', '/internal/question-drafts/check', { csv, images }),
           storePicture,
+          shrinker: () => {
+            const sharp = directusSharp();
+            return (bytes) => shrinkPicture(sharp, bytes);
+          },
           previews: { prompt: promptPreview, answer: answerPreview },
           progress: (text) => finish('running', text),
         },

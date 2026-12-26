@@ -24,6 +24,8 @@ export function QuestionPicture({
 }) {
   const [open, setOpen] = useState(false);
   const window = useWindowDimensions();
+  // the frame, the soft copy behind it and the full-screen view are one download; the link is new for every question,
+  // so nothing is written to the phone's disk
   const source = { uri: media.url };
   return (
     <>
@@ -35,12 +37,20 @@ export function QuestionPicture({
         onPress={() => setOpen(true)}
         style={[s.frame, height === undefined ? { flex: 1 } : { height }, { borderRadius: radius }]}
       >
-        <Image source={source} style={s.fill} contentFit="cover" blurRadius={22} transition={0} accessible={false} />
+        <Image
+          source={source}
+          cachePolicy="memory"
+          style={s.fill}
+          contentFit="cover"
+          blurRadius={22}
+          transition={0}
+          accessible={false}
+        />
         <View style={[s.fill, s.veil]} />
         <Image
           source={source}
           recyclingKey={media.url}
-          cachePolicy="none"
+          cachePolicy="memory"
           style={s.fill}
           contentFit="contain"
           transition={0}
@@ -64,6 +74,7 @@ export function QuestionPicture({
               <Pressable accessibilityRole="button" accessibilityLabel="關閉放大圖片" onPress={() => setOpen(false)}>
                 <Image
                   source={source}
+                  cachePolicy="memory"
                   style={{ width: window.width, height: window.height * 0.8 }}
                   contentFit="contain"
                   transition={0}

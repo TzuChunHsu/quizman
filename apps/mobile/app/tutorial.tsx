@@ -179,8 +179,7 @@ export default function Tutorial() {
             <CorgiArt pose="tutorialWelcome" size={140} />
             <Text style={styles.introTitle}>先練習五題</Text>
             <Text style={styles.introBody}>
-              先試試選擇題和打字快答。練習不花{credit}
-              、不計戰績、不發獎勵，隨時可以略過或再看一次。
+              練習不花{credit}，也不計戰績和獎勵。{'\n'}隨時可以略過，之後還能再看。
             </Text>
           </View>
           <View style={styles.steps}>

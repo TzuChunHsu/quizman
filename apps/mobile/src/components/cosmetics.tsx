@@ -65,7 +65,14 @@ export function CosmeticImage({
       cachePolicy="memory-disk"
       contentFit={fit ?? 'contain'}
       // a nameplate is dark under the name and painted at its far end, so that end is the one to keep
-      contentPosition={type === 'nameplate' ? 'right' : 'center'}
+      // and a background keeps its middle quiet for the text on it: a card shows the ground, where the picture is
+      contentPosition={
+        type === 'nameplate'
+          ? 'right'
+          : type === 'profile_background' || type === 'battle_background'
+            ? 'bottom'
+            : 'center'
+      }
       transition={0}
     />
   );

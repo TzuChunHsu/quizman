@@ -978,6 +978,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <ResultActionDeck>
           {roomAgain}
           <ResultActionRow>
+            <ResultAction label="回到大廳" onPress={() => router.dismissTo('/')} />
             <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
           </ResultActionRow>
         </ResultActionDeck>
@@ -1140,6 +1141,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 }}
               />
             )}
+            <ResultAction label="回到大廳" onPress={() => router.dismissTo('/')} />
             <ResultAction label="回對戰" onPress={() => router.dismissTo('/battle')} />
           </ResultActionRow>
         </ResultActionDeck>
