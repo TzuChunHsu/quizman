@@ -59,13 +59,16 @@ smaller letters and two lines.
 
 ## Home
 
-`lobby.tsx`. A leaning band in the colours of a match: red on the left with the game's name at 16 degrees filling it, blue on
-the right with the corgi on its buzzer, the white seam between them (`home-band.webp`: dots, streaks and rays are baked). The
-main key 「讓我考考你」 is as wide as the page and low (4 pt edge), so it reads as a sign on the stage; it carries no cost. Under
-it three posters (topics, ranked, friends' room), then the chest. On opening, the name lands once and the corgi hits the
-buzzer: two pictures that lie exactly on each other (`home-corgi-ready`, `home-corgi-buzzer`) with the flash
-(`home-buzzer-burst`) behind them. It hits again every five seconds and when the key is touched; a little paper drifts and a
-light runs over the key. All of it moves only while the page is looked at. Counters show whole numbers. Rewards wait in the chest, the missions and the player page, not on the home page.
+`lobby.tsx` (Owner 2026-12-25). From the top: the game's name by itself on the stage, then the corgi on its buzzer before a wall
+of four topic paintings between two gold lines (`home-band.webp`, washed with the stage's blue so the corgi leads). The name
+never touches the corgi. There is no start key: the whole piece starts a classic run, and rings leave the buzzer to say so.
+A small line 「拍下搶答鈕開始」 helps players below level 4 and then goes away. Under it three posters (topics, ranked, friends'
+room), then the chest.
+
+The corgi is two pictures that lie exactly on each other (`home-corgi-ready`, `home-corgi-buzzer`) with the flash
+(`home-buzzer-burst`) behind them. It hits the buzzer when the page opens, every five seconds and at a touch. All of it moves
+only while the page is looked at, and stands still with reduced motion. Counters show whole numbers. Rewards that wait are
+counted on the missions icon, not on the page.
 
 ## Shop
 

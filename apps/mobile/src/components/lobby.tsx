@@ -1,4 +1,4 @@
-/** The pieces of the home page (docs/DESIGN_SYSTEM.md §Home): the slanted band with the corgi, and the three posters. */
+/** The pieces of the home page (docs/DESIGN_SYSTEM.md §Home): the name, the corgi before its wall of topics, three posters. */
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
@@ -6,7 +6,6 @@ import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, Vie
 import type { ModeEntry } from '../lib/home.logic';
 import { tapFeedback } from '../lib/tap';
 import { DISPLAY_FONT } from '../theme';
-import { LeanFace } from './block';
 import { useGameplayReduceMotion } from './play-feedback';
 
 const BAND = require('../../assets/block/home-band.webp') as number;
@@ -17,132 +16,48 @@ const FLASH = require('../../assets/block/home-buzzer-burst.webp') as number;
 /** The corgi hits the buzzer when the lobby opens, and again every few seconds. */
 const HIT_EVERY_MS = 5200;
 const MARK = require('../../assets/stage/wordmark-light.webp') as number;
-const KEY_DEPTH = 4;
 const POSTER = {
   topics: require('../../assets/block/mode-topics.webp') as number,
   ranked: require('../../assets/block/mode-ranked.webp') as number,
   room: require('../../assets/block/mode-room.webp') as number,
 } satisfies Record<ModeEntry['key'], number>;
 
-/** Paper in the air over the band: where each piece starts (share of the width and height), its size, turn and colour. */
-const PAPER = [
-  [0.07, 0.2, 7, 24, '#FFD84D'],
-  [0.2, 0.72, 6, -30, '#FFFFFF'],
-  [0.33, 0.13, 8, 60, '#FF9A6B'],
-  [0.45, 0.8, 6, 12, '#7FC0FF'],
-  [0.56, 0.1, 6, -18, '#FFE9A0'],
-  [0.88, 0.16, 8, 40, '#FFD84D'],
-  [0.95, 0.44, 6, -50, '#FFFFFF'],
-  [0.12, 0.85, 8, 75, '#FFD84D'],
-] as const;
-
-/** Decoration that moves only while the page is looked at; without motion the paper lies still. */
-function Paper({ live }: { live: boolean }) {
-  const t = useRef(new Animated.Value(0)).current;
+/** Rings that leave the buzzer one after the other: this is the thing to press. Without motion one ring stands still. */
+function Rings({ live }: { live: boolean }) {
+  const t = useRef(new Animated.Value(0.35)).current;
   useEffect(() => {
     if (!live) return;
-    const drift = Animated.loop(
-      Animated.sequence(
-        [1, 0].map((toValue) =>
-          Animated.timing(t, {
-            toValue,
-            duration: 3200,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-            isInteraction: false,
-          }),
-        ),
-      ),
-    );
-    drift.start();
-    return () => drift.stop();
-  }, [live, t]);
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
-      {PAPER.map(([x, y, size, turn, colour], i) => (
-        <Animated.View
-          key={x}
-          style={{
-            position: 'absolute',
-            left: `${x * 100}%`,
-            top: `${y * 100}%`,
-            width: size,
-            height: size * (i % 2 ? 1 : 1.7),
-            backgroundColor: colour,
-            transform: [
-              { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, i % 2 ? 14 : -12] }) },
-              { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${turn}deg`, `${turn + 70}deg`] }) },
-            ],
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** The main key: as wide as the page and low, so it reads as a sign on the stage; a light runs over it now and then. */
-function StartKey({
-  live,
-  hint,
-  onTouch,
-  onPress,
-}: {
-  live: boolean;
-  hint: string;
-  onTouch: () => void;
-  onPress: () => void;
-}) {
-  const { width } = useWindowDimensions();
-  const light = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!live) return;
-    light.setValue(0);
+    t.setValue(0);
     const run = Animated.loop(
-      Animated.timing(light, {
+      Animated.timing(t, {
         toValue: 1,
-        delay: 2600,
-        duration: 900,
-        easing: Easing.inOut(Easing.quad),
+        duration: 2400,
+        easing: Easing.linear,
         useNativeDriver: true,
         isInteraction: false,
       }),
     );
     run.start();
     return () => run.stop();
-  }, [live, light]);
+  }, [live, t]);
+  // the second ring is half a turn behind the first
+  const second = Animated.modulo(Animated.add(t, 0.5), 1);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="讓我考考你"
-      accessibilityHint={hint}
-      onPressIn={() => {
-        tapFeedback();
-        onTouch();
-      }}
-      onPress={onPress}
-      style={s.start}
-    >
-      {({ pressed }) => (
-        <>
-          <LeanFace tone="gold" depth={KEY_DEPTH} round={8} pressed={pressed} />
-          <View style={s.startLight} pointerEvents="none">
-            <Animated.View
-              style={[
-                s.lightBar,
-                { transform: [{ translateX: light.interpolate({ inputRange: [0, 1], outputRange: [-90, width] }) }] },
-              ]}
-            />
-          </View>
-          <Text
-            allowFontScaling={false}
-            numberOfLines={1}
-            style={[s.startText, pressed && { transform: [{ translateY: KEY_DEPTH - 2 }] }]}
-          >
-            讓我考考你
-          </Text>
-        </>
-      )}
-    </Pressable>
+    <>
+      {([t, second] as Pick<Animated.Value, 'interpolate'>[]).map((at, i) => (
+        <Animated.View
+          key={i}
+          style={[
+            s.ring,
+            {
+              opacity: at.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.9, 0] }),
+              // the buzzer is seen from above, so its rings are flat
+              transform: [{ scaleY: 0.62 }, { scale: at.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.5] }) }],
+            },
+          ]}
+        />
+      ))}
+    </>
   );
 }
 
@@ -192,11 +107,24 @@ function BuzzerCorgi({ hit }: { hit: Animated.Value }) {
   );
 }
 
-/** The one thing this page is for: the name of the game, the corgi on its buzzer and the key that starts a classic run. */
-export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel: string; onStart: () => void }) {
+/**
+ * The name of the game over the corgi and its wall of topics. The whole piece starts a classic run: there is no key, the
+ * buzzer is the key. `hint` says so to a player who has not played much.
+ */
+export function HomeBand({
+  cost,
+  costLabel,
+  hint,
+  onStart,
+}: {
+  cost: number;
+  costLabel: string;
+  hint: boolean;
+  onStart: () => void;
+}) {
   const reduce = useGameplayReduceMotion();
   const live = useIsFocused() && !reduce;
-  // a short phone keeps the three doors under the key on the first page
+  // a short phone keeps the three doors on the first page
   const low = useWindowDimensions().height < 700;
   const land = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   const hit = useRef(new Animated.Value(reduce ? 1 : 0)).current;
@@ -239,43 +167,49 @@ export function HomeBand({ cost, costLabel, onStart }: { cost: number; costLabel
     return () => a.stop();
   }, [land, reduce]);
   return (
-    <View>
-      <View style={[s.band, low && s.bandLow]}>
-        <Image source={BAND} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} accessible={false} />
-        <Paper live={live} />
-        <Animated.View
-          style={[
-            s.corgi,
-            low && s.corgiLow,
-            { transform: [{ translateY: land.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] }) }] },
-          ]}
-        >
-          <BuzzerCorgi hit={hit} />
-        </Animated.View>
-        <Animated.View
-          style={[
-            s.mark,
-            low && s.markLow,
-            {
-              opacity: land.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: 'clamp' }),
-              transform: [
-                { rotate: '-16deg' },
-                { scale: land.interpolate({ inputRange: [0, 1], outputRange: [1.5, 1] }) },
-              ],
-            },
-          ]}
-        >
-          <Image
-            source={MARK}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            transition={0}
-            accessibilityLabel="考考你"
-          />
-        </Animated.View>
-      </View>
-      <StartKey live={live} hint={`開始經典闖關，${costLabel} ${cost}`} onTouch={strike} onPress={onStart} />
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="讓我考考你"
+      accessibilityHint={`開始經典闖關，${costLabel} ${cost}`}
+      onPressIn={() => {
+        tapFeedback();
+        strike();
+      }}
+      onPress={onStart}
+      style={[s.block, low && s.blockLow]}
+    >
+      <Animated.View
+        style={[
+          s.mark,
+          low && s.markLow,
+          {
+            opacity: land.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [
+              { rotate: '-3deg' },
+              { scale: land.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) },
+            ],
+          },
+        ]}
+      >
+        <Image source={MARK} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} accessible={false} />
+      </Animated.View>
+      <Image source={BAND} style={[s.band, low && s.bandLow]} contentFit="fill" transition={0} accessible={false} />
+      <Animated.View
+        style={[
+          s.corgi,
+          low && s.corgiLow,
+          { transform: [{ translateY: land.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] }) }] },
+        ]}
+      >
+        <Rings live={live} />
+        <BuzzerCorgi hit={hit} />
+      </Animated.View>
+      {hint ? (
+        <Text allowFontScaling={false} style={[s.hint, low && s.hintLow]}>
+          拍下搶答鈕開始
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -298,42 +232,42 @@ export function ModePoster({ entry, note, onPress }: { entry: ModeEntry; note: s
 }
 
 const s = StyleSheet.create({
-  band: { width: '100%', aspectRatio: 390 / 276 },
-  corgi: { position: 'absolute', right: '-3%', top: '-7%', width: '62%', aspectRatio: 1 },
-  // centred on the red dome, which stands at 76 % and 73 % of the picture
-  flash: { position: 'absolute', left: '34%', top: '31%', width: '84%', height: '84%' },
-  bandLow: { aspectRatio: 390 / 238 },
-  corgiLow: { width: '54%', top: '-8%', right: '-1%' },
-  markLow: { top: '25%', left: '-7%', width: '72%' },
+  // 390 x 358 pt on the usual phone; every piece keeps its place in shares of it
+  block: { width: '100%', aspectRatio: 390 / 358 },
   // the picture has a wide empty margin, so its box is larger than the letters
-  mark: { position: 'absolute', left: '-9%', top: '29%', width: '77%', aspectRatio: 3 },
-  start: {
-    height: 64 + KEY_DEPTH,
-    marginHorizontal: 24,
-    marginTop: -30,
-    justifyContent: 'center',
-    paddingBottom: KEY_DEPTH,
-  },
-  startLight: {
+  mark: { position: 'absolute', left: '8.7%', top: '-2.6%', width: '82.6%', aspectRatio: 3 },
+  band: { position: 'absolute', left: 0, width: '100%', bottom: '6%', aspectRatio: 390 / 226 },
+  corgi: { position: 'absolute', left: '15%', width: '70%', bottom: '1.6%', aspectRatio: 1 },
+  blockLow: { aspectRatio: 390 / 296 },
+  markLow: { left: '20%', top: '-1%', width: '60%' },
+  bandLow: { bottom: '3%' },
+  corgiLow: { left: '19%', width: '58%', bottom: '0%' },
+  // both are centred on the red dome, which stands at 76 % and 73 % of the picture
+  flash: { position: 'absolute', left: '34%', top: '31%', width: '84%', height: '84%' },
+  ring: {
     position: 'absolute',
-    // the face of the key stands 4 in from its box
-    left: 4,
-    right: 4,
-    top: 3,
-    bottom: KEY_DEPTH,
-    borderRadius: 8,
-    overflow: 'hidden',
-    transform: [{ skewX: '-9deg' }],
+    left: '59%',
+    top: '56%',
+    width: '34%',
+    aspectRatio: 1,
+    borderRadius: 999,
+    borderWidth: 3,
+    borderColor: '#FFD65A',
   },
-  lightBar: {
+  hint: {
     position: 'absolute',
-    top: 0,
+    left: 24,
     bottom: 0,
-    left: 0,
-    width: 54,
-    backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.55), rgba(255,255,255,0))',
+    color: '#FFFFFF',
+    fontFamily: DISPLAY_FONT,
+    fontSize: 17,
+    lineHeight: 22,
+    textShadowColor: 'rgba(4, 10, 50, 0.95)',
+    textShadowRadius: 4,
+    textShadowOffset: { width: 0, height: 1 },
   },
-  startText: { color: '#4A2300', fontFamily: DISPLAY_FONT, fontSize: 33, lineHeight: 44, textAlign: 'center' },
+  // no room under the wall on a short phone: two lines beside the buzzer
+  hintLow: { left: '77%', width: '22%', bottom: '12%', fontSize: 15, lineHeight: 20 },
   // the picture is wider than its place in the row, because it leans over its neighbours
   poster: { flex: 1, aspectRatio: 104 / 185 },
   posterArt: { position: 'absolute', top: 0, bottom: 0, left: '-14.4%', width: '128.8%' },

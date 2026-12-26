@@ -1,5 +1,5 @@
 /**
- * The home page: the player, the one big key, three ways to play and today's chest, all on one screen. What waits
+ * The home page: the player, the corgi on its buzzer, three ways to play and today's chest, all on one screen. What waits
  * to be claimed is counted on the missions icon at the top (Owner 2026-12-25), so nothing pushes the game down the page.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -194,7 +194,13 @@ export default function HomeScreen() {
             </View>
           }
         />
-        <HomeBand cost={d.entryCost.CLASSIC} costLabel={names.play_credit} onStart={start} />
+        <HomeBand
+          cost={d.entryCost.CLASSIC}
+          costLabel={names.play_credit}
+          // the first levels take a few runs; after that everybody knows the buzzer
+          hint={m.xp.level < 4}
+          onStart={start}
+        />
         <View style={styles.posters}>
           {modeEntries(home.data?.cards)
             .filter((e) => e.key !== 'room' || d.roomsEnabled)

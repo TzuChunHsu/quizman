@@ -1,6 +1,6 @@
 """Bake the arena UI surfaces (docs/DESIGN_SYSTEM.md) from the Owner's delivered art into apps/mobile/assets/block.
 
-A phone draws each of these as one texture: the graded stage behind every page, the slanted band of the home page, the
+A phone draws each of these as one texture: the graded stage behind every page, the wall of topics on the home page, the
 three mode posters, the red and blue clash behind a match and the shop's item plates. Nothing is painted here; the
 script grades, crops and frames pictures that are already in the app.
 
@@ -62,28 +62,18 @@ def solo() -> str:
 
 
 def band() -> str:
-    # 390 x 290 pt: the band leans 4 degrees with gold on both edges. The two colours and the white seam are the ones of a
-    # match (docs/DESIGN_SYSTEM.md, Battle); the dots and streaks are plain shapes that keep the red from being empty.
-    import random
-
-    r = random.Random(4)
-    streaks = "".join(
-        f'<i style="position:absolute;left:{r.uniform(-12, 88):.0f}%;top:{r.uniform(4, 94):.0f}%;width:{r.uniform(50, 170):.0f}px;'
-        f'height:{r.choice([2, 3, 5])}px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.26));transform:rotate(-10deg)"></i>'
-        for _ in range(20)
+    # 390 x 226 pt: four topic paintings side by side between two gold lines, all leaning like the rest of the app. A wash
+    # of the stage's blue keeps them behind the corgi, darker at the foot where it stands
+    edge = "polygon(0 14px,100% 0,100% calc(100% - 14px),0 100%)"
+    walls = (("taiwan-food", -215), ("basketball", -130), ("science", -60), ("night-market", -170))
+    panes = "".join(
+        f'<div style="position:absolute;left:{i * 118 - 58}px;top:0;width:115px;height:100%;transform:skewX(-12deg);overflow:hidden">'
+        f'<img src="{A}topics/{t}.webp" style="position:absolute;left:{x}px;top:-2px;height:232px;transform:skewX(12deg);filter:brightness(1.05) saturate(1.1)"></div>'
+        for i, (t, x) in enumerate(walls)
     )
-    red = "polygon(0 0,51% 0,40% 100%,0 100%)"
-    seam = "polygon(51% 0,53% 0,42% 100%,40% 100%)"
-    return f"""<div style="position:absolute;left:-24px;right:-24px;top:20px;height:244px;transform:skewY(-4deg);background:{GOLD};box-shadow:0 5px 0 {LIP}">
-<div style="position:absolute;left:0;right:0;top:5px;bottom:5px;overflow:hidden">
-<div style="position:absolute;inset:-30px 0;transform:skewY(4deg)"><img src="{A}topics/arena.webp" style="width:100%;height:100%;object-fit:cover;filter:brightness(1.75) saturate(1.5)"></div>
-<div style="position:absolute;inset:0;background:linear-gradient(rgba(63,151,255,.55),rgba(28,85,214,.6))"></div>
-<div style="position:absolute;inset:0;background:repeating-conic-gradient(from 4deg at 71% 60%,rgba(255,255,255,.17) 0 12deg,transparent 12deg 24deg);-webkit-mask:radial-gradient(circle at 71% 60%,#000 10%,transparent 74%)"></div>
-<div style="position:absolute;inset:0;background:linear-gradient(#ff4a55,#cf1d38);clip-path:{red}">
-<div style="position:absolute;inset:0;background:radial-gradient(rgba(120,0,24,.34) 32%,transparent 34%) 0 0/11px 11px;-webkit-mask:linear-gradient(200deg,transparent 30%,#000 95%)"></div></div>
-{streaks}
-<div style="position:absolute;inset:0;background:#fff;clip-path:{seam}"></div>
-</div></div>"""
+    return f"""<div style="position:absolute;inset:0;clip-path:{edge};background:linear-gradient(#ffe56f,#f0a526)">
+<div style="position:absolute;left:0;right:0;top:4px;bottom:4px;overflow:hidden;clip-path:{edge};background:#ffd04a">{panes}
+<div style="position:absolute;inset:0;background:linear-gradient(rgba(14,34,120,.18) 50%,rgba(10,24,90,.62))"></div></div></div>"""
 
 
 def poster(src: pathlib.Path, colour: str, pos: str) -> str:
@@ -123,7 +113,7 @@ ITEMS = {
     "clash": (507, 640, 2, clash("#fff"), 84),
     "solo": (390, 180, 3, solo(), 84),
     "clash-rise": (390, 844, 2, clash_rise("#fff"), 80),
-    "home-band": (390, 290, 3, band(), 86),
+    "home-band": (390, 226, 3, band(), 84),
     "mode-topics": (134, 185, 3, poster(REPO / "art/block/mode-topic.webp", "#0b7a62", "50% 20%"), 88),
     "mode-ranked": (134, 185, 3, poster(ROOT / "p0/mode-duel.webp", "#b81f35", "50% 20%"), 88),
     "mode-room": (134, 185, 3, poster(REPO / "art/block/mode-friends.webp", "#c25a0c", "50% 20%"), 88),
