@@ -39,9 +39,13 @@ export function Celebration({ ids }: { ids: string[] }) {
   const router = useRouter();
   // a milestone brings nothing to collect, so it stays on the player page and never stops the game
   const achievements = ids.filter((id) => !id.startsWith('ms:'));
+  const selected = achievements.join(',');
+  const path =
+    '/v1/me/achievements?view=unlocked' + (selected.length <= 1600 ? '&ids=' + encodeURIComponent(selected) : '');
   const data = useQuery({
-    queryKey: ['me', 'achievements'],
-    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+    queryKey: ['unlocked', user, path],
+    queryFn: ({ signal }) => api<Pick<AwardsView, 'achievements'>>(path, { signal }),
+    staleTime: 60_000,
     enabled: !closed && achievements.length > 0,
   });
   const unlocked = data.data?.achievements.filter((a) => achievements.includes(a.id) && a.state === 'UNLOCKED') ?? [];

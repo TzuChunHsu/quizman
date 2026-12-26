@@ -1,3 +1,4 @@
+import type { PageTag } from './api';
 import { infiniteQueryOptions, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import type { CosmeticArt } from './cosmetics.logic';
 
@@ -17,7 +18,7 @@ export interface SetItem {
   art?: CosmeticArt;
 }
 
-export interface Shop {
+export interface Shop extends PageTag {
   purchasesEnabled: boolean;
   items: {
     itemId: string;
@@ -67,7 +68,7 @@ export function catalogPath(
 export function shopCatalogOptions(
   userId: string | undefined,
   type: string | null,
-  load: (path: string, signal: AbortSignal) => Promise<Shop>,
+  load: (path: string, signal: AbortSignal, previous?: Shop) => Promise<Shop>,
   currency: 'coins' | 'gems' | null = null,
 ) {
   const queryKey = ['shop', 'catalog', userId, type, currency] as const;
@@ -75,7 +76,11 @@ export function shopCatalogOptions(
     queryKey,
     enabled: !!userId,
     initialPageParam: null as CatalogCursor | null,
-    queryFn: ({ pageParam, signal }) => load(catalogPath(type, pageParam, currency), signal),
+    queryFn: ({ client, pageParam, signal }) => {
+      const path = catalogPath(type, pageParam, currency);
+      const previous = client.getQueryData<InfiniteData<Shop>>(queryKey)?.pages.find((p) => p.validator?.path === path);
+      return previous ? load(path, signal, previous) : load(path, signal);
+    },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
@@ -91,6 +96,7 @@ export async function applyShopPurchase(client: QueryClient, userId: string, gra
         ...previous,
         pages: previous.pages.map((page) => ({
           ...page,
+          validator: undefined,
           items: page.items.map((item) => (!item.owned && ids.has(item.itemId) ? { ...item, owned: true } : item)),
         })),
       },

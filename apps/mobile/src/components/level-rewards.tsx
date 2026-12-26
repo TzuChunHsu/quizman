@@ -2,6 +2,7 @@
  * Level rewards (GET /v1/me/level-rewards). Every level has a reward the player opens, and every fifth level is a big
  * one with 汪鑽. Nothing is shown until the server lists it, and the server pays each level once.
  */
+import { useClaimGate } from '../lib/use-claim-gate';
 import { TITLE_LOOK } from '../lib/title-art';
 import { CutPanel } from './block';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api, errorText, newKey } from '../lib/api';
-import { useRefreshRewards } from '../lib/liveops';
+import { refreshGrant } from '../lib/reward-refresh';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useDisplay } from '../state/display';
 import { useSession } from '../state/session';
@@ -54,14 +55,12 @@ export function useLevelRewards() {
 /** Opens every reward that is ready; one key per attempt, so a retry never pays twice. */
 export function useClaimLevels() {
   const qc = useQueryClient();
-  const refresh = useRefreshRewards();
   const key = useRef(newKey());
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const [error, setError] = useState<string | null>(null);
   /** `quiet` when the caller shows the reward itself */
   const claim = async (quiet = false) => {
-    if (busy) return false;
-    setBusy(true);
+    if (!begin(true)) return false;
     setError(null);
     try {
       const r = await api<{ levels: number[]; coins: number; gems: number; items?: string[] }>(
@@ -78,13 +77,13 @@ export function useClaimLevels() {
           { coins: r.coins, gems: r.gems },
           r.levels.length ? `等級 ${Math.max(...r.levels)} 獎勵` : '升級獎勵',
         );
-      await Promise.all([qc.invalidateQueries({ queryKey: ['me', 'level-rewards'] }), refresh()]);
+      await refreshGrant(qc, 'level-rewards', !!r.items?.length);
       return true;
     } catch (e) {
       setError(errorText(e));
       return false;
     } finally {
-      setBusy(false);
+      finish();
     }
   };
   return { claim, busy, error };

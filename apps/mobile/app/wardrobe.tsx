@@ -18,7 +18,7 @@ import { ItemScene, ItemShowcase } from '../src/components/item-scene';
 import { stickers } from '../src/components/match';
 import { ItemArt, ITEM_TYPE as SLOT_LABEL, rarityPlate } from '../src/components/shop-card';
 import { Button, Screen, TransientNotice } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
+import { api, errorText, privatePage, type PageTag } from '../src/lib/api';
 import { AVATAR_DEFAULT } from '../src/lib/brand-art';
 import { useItemArt } from '../src/lib/cosmetics';
 import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
@@ -47,7 +47,8 @@ export default function WardrobeScreen() {
   const me = useSession((s) => s.me);
   const wardrobe = useQuery({
     queryKey: ['wardrobe', me?.userId],
-    queryFn: ({ signal }) => api<Wardrobe>('/v1/me/wardrobe', { signal }),
+    queryFn: ({ signal }) =>
+      privatePage<Wardrobe>('/v1/me/wardrobe', signal, qc.getQueryData<Wardrobe & PageTag>(['wardrobe', me?.userId])),
     enabled: !!me?.userId,
     staleTime: 0,
   });

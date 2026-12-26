@@ -3,6 +3,7 @@
  * at its end. The strip shows what the player has secured so far and opens the whole ladder; the claim card shows
  * once a finished season has something to open.
  */
+import { useClaimGate } from '../lib/use-claim-gate';
 import { CutPanel } from './block';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { api, errorText, newKey } from '../lib/api';
 import { cue } from '../lib/feedback';
 import { rankTierLabel } from '../lib/leaderboard.logic';
-import { useRefreshRewards } from '../lib/liveops';
+import { refreshGrant } from '../lib/reward-refresh';
 import { seasonRemaining } from '../lib/lobby.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
 import { useSession } from '../state/session';
@@ -138,15 +139,13 @@ export function SeasonRewardStrip() {
 export function SeasonRewardClaim() {
   const { data } = useSeasonRewards();
   const qc = useQueryClient();
-  const refresh = useRefreshRewards();
   const key = useRef(newKey());
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const [error, setError] = useState<string | null>(null);
   const r = data?.ready[0];
   if (!r) return null;
   const claim = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (!begin(true)) return;
     setError(null);
     try {
       const paid = await api<Prize & { alreadyClaimed: boolean }>(`/v1/me/season-rewards/${r.seasonId}/claim`, {
@@ -164,11 +163,11 @@ export function SeasonRewardClaim() {
           { chest: 'gold', mood: 'win' },
         );
       }
-      await Promise.all([qc.invalidateQueries({ queryKey: ['me', 'season-rewards'] }), refresh()]);
+      await refreshGrant(qc, 'season-rewards', !!paid.items?.length);
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
   return (

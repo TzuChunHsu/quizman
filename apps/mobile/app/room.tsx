@@ -2,9 +2,10 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
+import { roomChoices, type RoomChoice } from '../src/lib/topic-catalog-query';
 import { CutPanel, LEAN, RuleLines } from '../src/components/block';
 import { Image } from 'expo-image';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -12,7 +13,6 @@ import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText } from '../src/lib/api';
-import { type TopicCatalog } from '../src/lib/topics.logic';
 import {
   isRoomCode,
   keyName,
@@ -53,10 +53,13 @@ export default function Room() {
   const opts = useDisplay((x) => x.display.room);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
+  const qc = useQueryClient();
   const topics = useQuery({
     enabled,
-    queryKey: ['topics'],
-    queryFn: () => api<TopicCatalog>('/v1/topics'),
+    queryKey: ['topics', 'room'],
+    ...roomChoices(qc),
+    staleTime: 600_000,
+    queryFn: ({ signal }) => api<{ topics: RoomChoice[] }>('/v1/topics?view=room', { signal }),
   });
   // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
   // disabled catalog leaves the quiz room form exactly as it was.

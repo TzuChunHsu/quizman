@@ -30,7 +30,7 @@ export interface MailList {
 }
 
 export interface ClaimAllResult {
-  claimed: unknown[];
+  claimed: { items?: { granted: string[] } }[];
   failed: { mailId: string; code: string }[];
   totals: { coins: number; credits: number; gems?: number };
 }

@@ -38,7 +38,8 @@ import { cue, resultMusic } from '../../src/lib/feedback';
 import { eventText } from '../../src/lib/remote-config.logic';
 import { clearPendingRevive, startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
-import { createRun, entryQuote, type EntryQuote } from '../../src/lib/solo';
+import { rematchActions, type Preview } from '../../src/lib/rematch.logic';
+import { createRun, entryQuote } from '../../src/lib/solo';
 import type { Me, PublicQuestion, Reveal, RunDto } from '../../src/lib/types';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -151,8 +152,11 @@ function RunScreen({ runId }: { runId: string }) {
     const t = setTimeout(() => setReviveReady(true), 1900);
     return () => clearTimeout(t);
   }, [offered]);
-  const [again, setAgain] = useState<{ quote: EntryQuote | null; err: string | null; key: string } | null>(null);
-  const [challenge, setChallenge] = useState<{ quote: EntryQuote; key: string } | null>(null);
+  const player = useSession((state) => state.me);
+  const [revised, setRevised] = useState<Preview | null>(null);
+  const [startRematch] = useState(() =>
+    rematchActions({ quote: entryQuote, create: createRun, key: newKey, now: () => serverClock.now() }),
+  );
   const [resultProfile, setResultProfile] = useState<Me | null>(null);
   const settlementAnnounced = useRef(false);
   const submitting = useRef(false);
@@ -273,7 +277,7 @@ function RunScreen({ runId }: { runId: string }) {
   useEffect(() => {
     if (!complete) return;
     let active = true;
-    if (run?.mode === 'TOPIC') void qc.invalidateQueries({ queryKey: ['topics'], refetchType: 'none' });
+    if (run?.mode === 'TOPIC') void qc.invalidateQueries({ queryKey: ['topics'], exact: true, refetchType: 'none' });
     void qc.invalidateQueries({ queryKey: ['me', 'stats'], refetchType: 'none' });
     void qc.invalidateQueries({ queryKey: ['liveops'] });
     void qc.invalidateQueries({ queryKey: ['missions'] });
@@ -310,35 +314,12 @@ function RunScreen({ runId }: { runId: string }) {
 
   const harder = harderTier(run?.difficulty ?? null);
   const finishedTopic = complete && (run?.topic?.stars ?? 0) > 0 ? run?.topicId : null;
-  const mode = run?.answerMode;
-  useEffect(() => {
-    if (!finishedTopic || !harder || !mode) return;
-    let active = true;
-    void entryQuote({ mode: 'TOPIC', answerMode: mode, topicId: finishedTopic, difficulty: harder })
-      .then((quote) => {
-        if (active) setChallenge({ quote, key: newKey() });
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [finishedTopic, harder, mode]);
-
-  // Prepare "play again": a quote never charges; it shows the exact cost and the balance left.
-  useEffect(() => {
-    if (run?.state !== 'FINISHED' || again) return;
-    const key = newKey();
-    setAgain({ quote: null, err: null, key });
-    entryQuote({
-      mode: run.mode,
-      answerMode: run.answerMode,
-      ...(run.mode === 'TOPIC' && run.topicId && run.difficulty
-        ? { topicId: run.topicId, difficulty: run.difficulty }
-        : {}),
-    })
-      .then((quote) => setAgain({ quote, err: null, key }))
-      .catch((e: unknown) => setAgain({ quote: null, err: errorText(e), key }));
-  }, [run, again]);
+  const preview = revised ?? {
+    cost: disp.entryCost[run?.mode ?? 'CLASSIC'],
+    balance: player?.credits ? player.credits.free + player.credits.reserve : null,
+  };
+  const canChallenge = !!(finishedTopic && harder);
+  const short = preview.balance !== null && preview.balance < preview.cost;
 
   // Time ran out with no answer: the options are disabled locally, so ask the server, which records the timeout
   // itself (GET reconciles: TIMEOUT answer, life lost, state REVEAL). Retries every second until the server agrees.
@@ -491,7 +472,7 @@ function RunScreen({ runId }: { runId: string }) {
       allowedExit.current = true;
       setRun(outcome.run);
       setLeaving(false);
-      void qc.invalidateQueries({ queryKey: ['me'] });
+      void qc.invalidateQueries({ queryKey: ['me'], exact: true });
       void qc.invalidateQueries({ queryKey: ['credits'] });
       if (router.canGoBack()) router.back();
       else router.dismissTo('/topics');
@@ -533,29 +514,47 @@ function RunScreen({ runId }: { runId: string }) {
     }
   };
 
-  const playAgain = async (target: { quote: EntryQuote | null; key: string } | null, advance = false) => {
-    if (!run || !target?.quote || launching.current) return;
+  const playAgain = async (advance = false) => {
+    if (!run || !complete || !player || launching.current || (advance && !canChallenge)) return;
     launching.current = true;
     setBusy(true);
+    setMsg(null);
+    const active = () => navigation.isFocused() && useSession.getState().me?.userId === player.userId;
     try {
-      if (Date.parse(target.quote.expiresAt) <= serverClock.now()) {
-        const quote = await entryQuote({
+      const result = await startRematch({
+        userId: player.userId,
+        advance,
+        preview,
+        active,
+        format: run.classic?.format,
+        request: {
           mode: run.mode,
           answerMode: run.answerMode,
           ...(run.topicId && run.difficulty
             ? { topicId: run.topicId, difficulty: (advance ? harder : run.difficulty) ?? run.difficulty }
             : {}),
+        },
+      });
+      if (!result || !active()) return;
+      if (result.confirm) {
+        setRevised(result.confirm);
+        setMsg({ kind: 'error', text: '費用或餘額已更新，請再按一次確認。' });
+      } else if (result.runId) router.replace(`/run/${result.runId}`);
+      else
+        setMsg({
+          kind: 'error',
+          text: result.retry
+            ? '請再按一次挑戰下一難度，確認上次的開局結果。'
+            : '請再按一次「再挑戰」，確認上次的開局結果。',
         });
-        const refreshed = { quote, key: newKey(), err: null };
-        if (advance) setChallenge(refreshed);
-        else setAgain(refreshed);
-        setErr('費用已更新，請再按一次確認。');
-        return;
-      }
-      const r = await createRun(target.quote.quoteId, target.key, run.classic?.format);
-      router.replace(`/run/${r.run.runId}`);
     } catch (e) {
-      setErr(errorText(e));
+      if (active()) {
+        if (e instanceof ApiError && e.code === 'INSUFFICIENT_PLAY_CREDIT') {
+          setRevised(null);
+          void qc.invalidateQueries({ queryKey: ['me'], exact: true });
+        }
+        setMsg({ kind: 'error', text: errorText(e) });
+      }
     } finally {
       launching.current = false;
       setBusy(false);
@@ -917,43 +916,37 @@ function RunScreen({ runId }: { runId: string }) {
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
               <TodayChest />
               <ResultActionDeck>
-                {challenge && harder && (
+                {canChallenge && harder && (
                   <ResultAction
                     primary
                     label={`挑戰${DIFF_LABEL[harder]}難度`}
-                    accessibilityHint={rematchLabel(
-                      names.play_credit,
-                      challenge.quote.cost,
-                      challenge.quote.balance.free + challenge.quote.balance.reserve,
-                    )}
+                    accessibilityHint={
+                      preview.balance === null
+                        ? '確認費用後開始'
+                        : rematchLabel(names.play_credit, preview.cost, preview.balance)
+                    }
                     busy={busy}
-                    onPress={() => void playAgain(challenge, true)}
+                    onPress={() => void playAgain(true)}
                   />
                 )}
-                {again?.quote ? (
-                  <ResultAction
-                    primary={!challenge}
-                    label="再挑戰"
-                    accessibilityHint={`${rematchLabel(names.play_credit, again.quote.cost, again.quote.balance.free + again.quote.balance.reserve)}；點一下立即開始`}
-                    onPress={() => void playAgain(again)}
-                    busy={busy}
-                  />
-                ) : again?.err ? (
-                  <>
-                    <Banner kind="warn" text={`沒辦法再來一局：${again.err}`} />
-                    <Button
-                      label={`補充${names.play_credit}`}
-                      kind="secondary"
-                      onPress={() => router.push('/credits')}
-                    />
-                  </>
-                ) : null}
-                {again?.quote ? (
-                  <Text style={styles.note}>
-                    每場 {again.quote.cost} 個{names.play_credit}，還有{' '}
-                    {again.quote.balance.free + again.quote.balance.reserve} 個
-                  </Text>
-                ) : null}
+                <ResultAction
+                  primary={!canChallenge}
+                  label="再挑戰"
+                  accessibilityHint={
+                    preview.balance === null
+                      ? '確認費用後開始'
+                      : rematchLabel(names.play_credit, preview.cost, preview.balance)
+                  }
+                  onPress={() => void playAgain()}
+                  busy={busy}
+                />
+                {short && (
+                  <Button label={`補充${names.play_credit}`} kind="secondary" onPress={() => router.push('/credits')} />
+                )}
+                <Text style={styles.note}>
+                  每場 {preview.cost} 個{names.play_credit}
+                  {preview.balance === null ? '' : `，還有 ${preview.balance} 個`}
+                </Text>
                 <TransientNotice notice={msg} />
                 {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
                   <AdRewardButton

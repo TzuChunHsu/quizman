@@ -1,3 +1,4 @@
+import { refreshGrant } from './reward-refresh';
 import { playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,7 +30,7 @@ export function RewardClock() {
     const now = serverClock.now();
     const timer = setTimeout(
       () => {
-        for (const key of ['liveops', 'missions', 'credits', 'me']) void qc.invalidateQueries({ queryKey: [key] });
+        void refreshGrant(qc, 'clock');
       },
       nextRewardRefresh(now, end) - now + 250,
     );
@@ -39,15 +40,9 @@ export function RewardClock() {
 }
 
 /** Refresh what a reward changes: the wallet, 靈感 and the live-ops status. */
-export function useRefreshRewards() {
+export function useRefreshRewards(kind: 'liveops' | 'club' = 'liveops') {
   const qc = useQueryClient();
-  return async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['liveops'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-    ]);
-  };
+  return () => refreshGrant(qc, kind);
 }
 
 interface Started {

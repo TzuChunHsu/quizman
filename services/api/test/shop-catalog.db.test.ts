@@ -243,6 +243,15 @@ it('paginates a release with stable ordering, exact ownership and stale cursor h
   } while (cursor && items.length <= expected.length);
   expect(plain(items)).toEqual(expected);
   expect(items.filter((i) => i.type === 'bundle').every((i) => i.contents?.length)).toBe(true);
+  for (const path of ['/v1/shop/catalog?type=avatar&limit=50', '/v1/me/wardrobe']) {
+    const first = await call(h, 'GET', path, { token: tok });
+    const tag = first.headers.get('etag');
+    expect(tag).toBeTruthy();
+    const check = await h.app.request(path, { headers: { Authorization: `Bearer ${tok}`, 'If-None-Match': tag! } });
+    expect(check.status).toBe(304);
+    expect(await check.text()).toBe('');
+    expect(check.headers.get('Vary')).toContain('Authorization');
+  }
   const avatars = await call(h, 'GET', '/v1/shop/catalog?type=avatar&limit=50', { token: tok });
   expect(avatars.body.data.items).toEqual(expected.filter((i) => i.type === 'avatar'));
   const titles = await call(h, 'GET', '/v1/shop/catalog?type=title&limit=50', { token: tok });

@@ -69,7 +69,10 @@ it('marks a confirmed purchase in all of this player’s cached shelves without 
     owned: false,
     isDefault: false,
   };
-  const data = { pages: [{ ...empty, items: [item] }], pageParams: [null] };
+  const data = {
+    pages: [{ ...empty, validator: { account: 'a', path: '/v1/shop/catalog?sale=1', etag: 'old' }, items: [item] }],
+    pageParams: [null],
+  };
   const a = ['shop', 'catalog', 'a', null];
   const aTheme = ['shop', 'catalog', 'a', 'title'];
   const b = ['shop', 'catalog', 'b', null];
@@ -80,11 +83,28 @@ it('marks a confirmed purchase in all of this player’s cached shelves without 
   await applyShopPurchase(client, 'a', ['frozen-lobby']);
   for (const key of [a, aTheme]) {
     expect(client.getQueryData<typeof data>(key)?.pages[0]?.items[0]?.owned).toBe(true);
+    expect(client.getQueryData<typeof data>(key)?.pages[0]?.validator).toBeUndefined();
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   }
   expect(client.getQueryData(b)).toBe(data);
   expect(client.getQueryState(b)?.isInvalidated).toBe(false);
   expect(client.getQueryState(['me'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['me', 'stats'])?.isInvalidated).toBe(false);
+  client.clear();
+});
+
+it('passes the previous representation only for the matching account and filter', async () => {
+  const client = new QueryClient();
+  const tags: (string | undefined)[] = [];
+  const load = async (path: string, _signal: AbortSignal, previous?: Shop) => {
+    tags.push(previous?.validator?.etag);
+    return { ...empty, validator: { path, account: 'a', etag: 'first' } };
+  };
+  const options = shopCatalogOptions('a', 'frame', load);
+  await client.fetchInfiniteQuery(options);
+  await client.fetchInfiniteQuery(options);
+  await client.fetchInfiniteQuery(shopCatalogOptions('a', 'frame', load, 'coins'));
+  await client.fetchInfiniteQuery(shopCatalogOptions('b', 'frame', load));
+  expect(tags).toEqual([undefined, 'first', undefined, undefined]);
   client.clear();
 });

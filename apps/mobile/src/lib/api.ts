@@ -40,7 +40,9 @@ export const serverClock = new ServerClock();
 
 export const newKey = () => Crypto.randomUUID();
 
+export type PageTag = { validator?: { path: string; account: string; etag: string } };
 interface Opts {
+  conditional?: { previous?: object; tag?: (etag: string | null) => void };
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   idempotencyKey?: string;
@@ -81,6 +83,29 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
   }
 }
 
+// The validator lives only on its matching React Query page, never in device storage.
+export async function privatePage<T extends object>(
+  path: string,
+  signal: AbortSignal,
+  previous?: T & PageTag,
+): Promise<T & PageTag> {
+  const account = requestAccountId;
+  const tag = previous?.validator;
+  const cached = account && tag?.account === account && tag.path === path ? previous : undefined;
+  let etag: string | null = null;
+  const data = await api<T>(path, {
+    signal,
+    headers: cached?.validator ? { 'If-None-Match': cached.validator.etag } : {},
+    conditional: {
+      previous: cached,
+      tag: (value) => {
+        etag = value;
+      },
+    },
+  });
+  return etag && account ? { ...data, validator: { path, account, etag } } : data;
+}
+
 async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -112,6 +137,10 @@ async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Pro
         signal: deadline.signal,
       });
       deadline.assertActive();
+      if (isGet && res.status === 304 && o.conditional?.previous && headers['If-None-Match']) {
+        useService.getState().note({ kind: 'answer', code: null });
+        return o.conditional.previous as T;
+      }
       const json = (await res.json()) as ApiEnvelope<T>;
       deadline.assertActive();
       if (json.server_time) serverClock.sample(Date.parse(json.server_time), sent, Date.now());
@@ -137,6 +166,7 @@ async function request<T>(path: string, o: Opts, deadline: RequestDeadline): Pro
           parseRetryAfterMs(res.headers.get('Retry-After')),
         );
       }
+      o.conditional?.tag?.(res.headers.get('ETag'));
       return json.data as T;
     } catch (e) {
       deadline.assertActive();

@@ -18,7 +18,7 @@ import { AdRewardButton } from '../../src/components/liveops';
 import { PurchaseSuccess } from '../../src/components/purchase-success';
 import { ItemArt, ITEM_RARITY, ITEM_TYPE, SetContents, ShopCard } from '../../src/components/shop-card';
 import { Banner, Body, Button, Screen, TransientNotice } from '../../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../../src/lib/api';
+import { api, ApiError, errorText, newKey, privatePage } from '../../src/lib/api';
 import { prefetchListArt, useCosmeticEquipment, useItemArt, usePrefetchSettings } from '../../src/lib/cosmetics';
 import { isArtType, type CosmeticArt } from '../../src/lib/cosmetics.logic';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
@@ -113,7 +113,7 @@ export default function ShopScreen() {
   const catalogOptions = shopCatalogOptions(
     me?.userId,
     type,
-    async (path, signal) => {
+    async (path, signal, previous) => {
       const page = ahead.current;
       if (page && page.user === me?.userId && page.path === path && page.expires > Date.now()) {
         ahead.current = null;
@@ -123,7 +123,7 @@ export default function ShopScreen() {
           signal.throwIfAborted?.();
         }
       }
-      return api<Shop>(path, { signal });
+      return privatePage<Shop>(path, signal, previous);
     },
     currencyFilter,
   );
@@ -190,7 +190,7 @@ export default function ShopScreen() {
     if (!allow.serverAllows || !allow.prefetchArt || allow.lowDataMode) return;
     const ctrl = new AbortController();
     const path = catalogPath(type, nextCursor, currencyFilter);
-    const request = api<Shop>(path, { signal: ctrl.signal });
+    const request = privatePage<Shop>(path, ctrl.signal);
     ahead.current = { user: me.userId, path, expires: Date.now() + 30000, request };
     request.then((next) => prefetchListArt(next.items, next.cdn, allow)).catch(() => undefined);
     return () => {

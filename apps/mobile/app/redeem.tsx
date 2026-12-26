@@ -1,3 +1,5 @@
+import { useClaimGate } from '../src/lib/use-claim-gate';
+import { refreshGrant } from '../src/lib/reward-refresh';
 import { CutPanel } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
@@ -53,7 +55,7 @@ export default function RedeemScreen() {
   });
   const [code, setCode] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const keys = useRef(new RedeemKeys(newKey));
   const userId = me?.userId;
@@ -71,7 +73,7 @@ export default function RedeemScreen() {
   const submit = async () => {
     const c = code;
     setConfirming(false);
-    setBusy(true);
+    if (!begin(true)) return;
     setMsg(null);
     try {
       const r = await api<RedeemResult>('/v1/me/redeem', {
@@ -90,11 +92,7 @@ export default function RedeemScreen() {
         credits: r.credits.toFree + r.credits.toReserve + r.credits.pending,
         gems: r.gems,
       });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['redeem-history'] }),
-        qc.invalidateQueries({ queryKey: ['me'] }),
-        qc.invalidateQueries({ queryKey: ['credits'] }),
-      ]);
+      await refreshGrant(qc, 'redeem');
     } catch (e) {
       // a refusal is final for this attempt; a network failure keeps the key so "再試一次" replays the same request
       if (e instanceof ApiError && e.code !== 'NETWORK') keys.current.settle(c);
@@ -103,7 +101,7 @@ export default function RedeemScreen() {
         text: e instanceof ApiError ? redeemErrorText(e.code, e.details, errorText(e)) : errorText(e),
       });
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 

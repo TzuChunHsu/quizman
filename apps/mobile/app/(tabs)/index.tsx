@@ -70,20 +70,21 @@ export default function HomeScreen() {
     enabled: !!me.data?.userId,
     select: (representation) => representation.data,
   });
+  const focused = useIsFocused();
   const mailCount = useQuery({
+    staleTime: 30_000,
     queryKey: ['mail-count'],
     queryFn: () => api<{ unread: number; claimable: number }>('/v1/me/mail/unread-count'),
-    enabled: !!me.data?.userId,
+    enabled: focused && !!me.data?.userId,
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   // operations-ready §3: the red dot counts rewards waiting; the entry hides while missions are off
   const missions = useQuery({
     ...missionsQuery,
-    enabled: !!me.data?.userId,
+    enabled: focused && !!me.data?.userId,
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   const liveops = useLiveOps();
-  const focused = useIsFocused();
   const updating = useUpdateGate((x) => !!x.gate);
   const maintenance = useService((x) => x.maintenance);
   const blocked = updating || maintenance || !!home.data?.maintenance;

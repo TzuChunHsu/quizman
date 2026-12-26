@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, fetchAnnouncementsPage, fetchHomeRepresentation, fetchPublicConfig, markAnnouncementRead } from './api';
+import {
+  api,
+  privatePage,
+  fetchAnnouncementsPage,
+  fetchHomeRepresentation,
+  fetchPublicConfig,
+  markAnnouncementRead,
+} from './api';
 
 const f = vi.hoisted(() => ({
   auth: undefined as ((event: string, session: { user: { id: string } } | null) => void) | undefined,
@@ -37,6 +44,28 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('uses a bodyless 304 only for the same account and page', async () => {
+    const signal = new AbortController().signal;
+    const path = '/v1/shop/catalog?type=title';
+    const page = () => new Response(JSON.stringify({ data: { items: ['one'] } }), { headers: { ETag: 'W/"abc"' } });
+    f.fetch
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(body(never, 304))
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page());
+    const cached = await privatePage(path, signal);
+    expect(await privatePage(path, signal, cached)).toBe(cached);
+    await privatePage(path + '&sort=2', signal, cached);
+    f.auth?.('SIGNED_IN', { user: { id: 'second' } });
+    await privatePage(path, signal, cached);
+    expect(f.fetch.mock.calls.map(([, o]) => new Headers(o?.headers).get('If-None-Match'))).toEqual([
+      null,
+      'W/"abc"',
+      null,
+      null,
+    ]);
   });
 
   it.each(['headers', 'body', 'auth'] as const)('times out while waiting for %s', async (phase) => {

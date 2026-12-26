@@ -205,6 +205,20 @@ describe('player stats and awards', () => {
     const tok = await token(h, user);
     await topicRun(tok, 'TEXT_ENTRY', 4);
     const v = (await call(h, 'GET', '/v1/me/achievements', { token: tok })).body.data;
+    const profile = (await call(h, 'GET', '/v1/me/achievements?view=profile', { token: tok })).body.data;
+    const unlocked = (
+      await call(h, 'GET', '/v1/me/achievements?view=unlocked&ids=first_exam,classic_level_20', { token: tok })
+    ).body.data;
+    expect(profile).toMatchObject({
+      total: v.total,
+      unlockedCount: v.unlockedCount,
+      milestones: v.milestones,
+      showcase: v.showcase,
+    });
+    expect(profile.achievements).toHaveLength(4);
+    expect(profile.achievements[0]).not.toHaveProperty('reward');
+    expect(unlocked.achievements).toEqual([expect.objectContaining({ id: 'first_exam', state: 'UNLOCKED' })]);
+    expect(unlocked.achievements[0]).not.toHaveProperty('claimable');
     const byId = new Map(v.achievements.map((a: { id: string }) => [a.id, a]));
     expect(byId.get('first_exam')).toMatchObject({ state: 'UNLOCKED' });
     expect(byId.get('first_ten_right')).toMatchObject({ state: 'IN_PROGRESS', progress: { value: 4, target: 10 } });

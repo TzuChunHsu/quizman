@@ -267,6 +267,18 @@ export interface TopicProgressRow {
   plays: number;
 }
 
+// History and the lobby only render labels. Do not load progress, media or pool health.
+export async function topicNames(sql: AnySql, cfg: GameConfig, releaseId: string, now: number) {
+  const at = new Date(now);
+  const topics = await sql<{ topicId: string; name: string }[]>`
+ SELECT t.topic_id AS "topicId", t.name FROM content.release_topics t
+ WHERE t.release_id = ${releaseId}
+ AND (t.visible_from IS NULL OR t.visible_from <= ${at}) AND (t.visible_to IS NULL OR t.visible_to > ${at})
+ ${cfg.rewards.classicV2 ? sql`AND t.topic_id <> ${cfg.rewards.classicV2.topicId}::uuid` : sql``}
+ ORDER BY t.sort,t.name,t.topic_id`;
+  return { topics };
+}
+
 /** The caller's own progress, rewards and mastery, merged onto the public catalogue. */
 export async function topicCatalog(
   sql: AnySql,
@@ -337,13 +349,7 @@ export async function topicCatalog(
     const { availableDifficulties: _omit, ...rest } = t;
     return {
       ...rest,
-      // kept for clients older than the 2026-12-11 DTO: the same tiers under their old name
       tiers,
-      availableDifficulties: tiers.map((x) => ({
-        answerMode: x.answerMode,
-        difficulty: x.difficulty,
-        available: x.available,
-      })),
       playerProgress: {
         stars: tiers.reduce((n, x) => n + x.stars, 0),
         maxStars: tiers.length * 3,

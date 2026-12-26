@@ -1,3 +1,5 @@
+import { refreshGrant } from '../../src/lib/reward-refresh';
+import { topicLabels } from '../../src/lib/topic-catalog-query';
 import { RuleLines } from '../../src/components/block';
 import { QuestionReport, useReportQuestions } from '../../src/components/QuestionReport';
 import { roomStartBlock } from '../../src/lib/ws.logic';
@@ -26,7 +28,7 @@ import { arenaHeight } from '../../src/lib/stage-fit.logic';
 import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
 import { roomSettingsRequest, secondsText } from '../../src/lib/room.logic';
-import type { TopicCatalog } from '../../src/lib/topics.logic';
+
 import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
@@ -276,8 +278,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const { height: viewportHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const topicCatalog = useQuery({
-    queryKey: ['topics'],
-    queryFn: () => api<TopicCatalog>('/v1/topics'),
+    queryKey: ['topics', 'names'],
+    ...topicLabels(qc),
+    staleTime: 600_000,
+    queryFn: ({ signal }) => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics?view=names', { signal }),
     enabled: !!lobby?.settings?.topicIds?.length && lobby.phase === 'LOBBY',
   });
   const modeLabels = useDisplay((s) => s.display.ui.answerModeLabels);
@@ -749,7 +753,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       setReceipt(paid);
       const move = paid?.rating && rankMove(paid.rating.before, paid.rating.after);
       if (move === 'TIER_UP' || move === 'STEP_UP') cue('rank_up');
-      if (paid) void qc.invalidateQueries({ queryKey: ['me'] });
+      if (paid) void refreshGrant(qc, paid.rating ? 'ranked' : 'match');
       // the game moved the missions and today's chest
       void qc.invalidateQueries({ queryKey: ['missions'] });
       void qc.invalidateQueries({ queryKey: ['liveops'] });

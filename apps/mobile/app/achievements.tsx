@@ -108,6 +108,7 @@ export default function AchievementsScreen() {
       await qc.cancelQueries({ queryKey: AWARDS_QUERY, exact: true });
       if (useSession.getState().me?.userId !== userId) return;
       qc.setQueryData<AwardsView>(AWARDS_QUERY, (view) => view && { ...view, showcase });
+      void qc.invalidateQueries({ queryKey: ['me', 'achievements', 'profile'] });
       setMsg({ kind: 'success', text: '已更新展示的成就。' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });

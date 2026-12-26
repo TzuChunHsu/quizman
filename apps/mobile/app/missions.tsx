@@ -1,3 +1,5 @@
+import { useClaimGate } from '../src/lib/use-claim-gate';
+import { refreshGrant } from '../src/lib/reward-refresh';
 import { CutPanel, LeanBar } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
@@ -46,7 +48,7 @@ export default function MissionsScreen() {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const view = useQuery(missionsQuery);
   const rewards = useRewardCount(useLiveOps().data);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, begin, finish } = useClaimGate<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [now, setNow] = useState(() => serverClock.now());
   const keys = useRef(new Map<string, string>());
@@ -76,19 +78,10 @@ export default function MissionsScreen() {
     );
   const v = view.data;
 
-  const refresh = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['missions'] }),
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-      qc.invalidateQueries({ queryKey: ['wardrobe'] }),
-    ]);
-  };
-
   const run = async (slot: string, path: string, periodKey: string) => {
     const key = keys.current.get(slot) ?? newKey();
     keys.current.set(slot, key);
-    setBusy(slot);
+    if (!begin(slot)) return;
     setMsg(null);
     try {
       const r = await api<RewardPaidView & { times?: number }>(path, {
@@ -107,18 +100,18 @@ export default function MissionsScreen() {
       if (!r.alreadyClaimed)
         showPrize(claimedText(r, names), r, times > 1 ? '手氣爆發！' : undefined, undefined, { times });
       else setMsg({ kind: 'success', text: '已領取。' });
-      await refresh();
+      await refreshGrant(qc, 'missions', !!r.items?.granted.length);
     } catch (e) {
       if (
         e instanceof ApiError &&
         ['INVALID_STATE', 'GUEST_NOT_ALLOWED', 'VALIDATION_FAILED', 'FEATURE_UNAVAILABLE'].includes(e.code)
       ) {
         keys.current.delete(slot);
-        void refresh();
+        void qc.invalidateQueries({ queryKey: ['missions'] });
       }
       setMsg({ kind: 'error', text: claimRefusedText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
-      setBusy(null);
+      finish();
     }
   };
 
