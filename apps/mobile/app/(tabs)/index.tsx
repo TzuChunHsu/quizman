@@ -1,6 +1,6 @@
 /**
- * The home page: the player, the one big key, three ways to play and today's chest, all on one screen. Everything that
- * waits to be claimed is behind a single strip, so nothing pushes the game down the page.
+ * The home page: the player, the one big key, three ways to play and today's chest, all on one screen. What waits
+ * to be claimed is counted on the missions icon at the top (Owner 2026-12-25), so nothing pushes the game down the page.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -10,7 +10,7 @@ import { ArenaTile } from '../../src/components/arena-stage';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
 import { ErrorView } from '../../src/components/campus';
 import { Dialog, HudIconButton, PlayerHud, Sheet, type HudResource } from '../../src/components/game';
-import { HomeRewards, Strip, useRewardCount } from '../../src/components/home-rewards';
+import { Strip, useRewardCount } from '../../src/components/home-rewards';
 import { LevelUpMoment } from '../../src/components/level-up';
 import { DailyChest, LowSparksSheet, SupplyPopup } from '../../src/components/liveops';
 import { LoadingScene } from '../../src/components/loading-scene';
@@ -211,30 +211,28 @@ export default function HomeScreen() {
         </View>
         <View style={styles.foot}>
           {home.data?.maintenance ? <Strip tone="red" text="系統維護中，部分功能暫停；已開始的對局不受影響" /> : null}
-          <HomeRewards count={rewards}>
-            {home.data?.maintenance ? null : c && noCredits ? (
-              <Strip
-                text={
-                  c.nextCreditAt
-                    ? `${formatDuration(Date.parse(c.nextCreditAt) - now)} 後恢復 1 點${names.play_credit}`
-                    : `${names.play_credit}用完了，看看還能做什麼`
-                }
-                onPress={() => setLowSparks(true)}
-              />
-            ) : m.isGuest ? (
-              <Strip text="綁定帳號，換手機也不會遺失" onPress={() => router.push('/settings?section=account')} />
-            ) : notice ? (
-              <Strip
-                text={notice.title}
-                label={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
-                onPress={() => {
-                  const to = notice.home_banner ? noticeDestination(notice) : null;
-                  if (to?.kind === 'screen') router.push(to.route as never);
-                  else router.push('/announcements');
-                }}
-              />
-            ) : null}
-          </HomeRewards>
+          {home.data?.maintenance ? null : c && noCredits ? (
+            <Strip
+              text={
+                c.nextCreditAt
+                  ? `${formatDuration(Date.parse(c.nextCreditAt) - now)} 後恢復 1 點${names.play_credit}`
+                  : `${names.play_credit}用完了，看看還能做什麼`
+              }
+              onPress={() => setLowSparks(true)}
+            />
+          ) : m.isGuest ? (
+            <Strip text="綁定帳號，換手機也不會遺失" onPress={() => router.push('/settings?section=account')} />
+          ) : notice ? (
+            <Strip
+              text={notice.title}
+              label={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
+              onPress={() => {
+                const to = notice.home_banner ? noticeDestination(notice) : null;
+                if (to?.kind === 'screen') router.push(to.route as never);
+                else router.push('/announcements');
+              }}
+            />
+          ) : null}
           <DailyChest liveops={liveops.data} onMessage={setMsg} />
         </View>
         <LevelUpMoment user={me.data?.userId} />
