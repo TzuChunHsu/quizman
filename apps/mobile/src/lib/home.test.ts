@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stackShopWallet, compactCount, modeEntries, taipeiBoardDate } from './home.logic';
+import { splitHomeWallet, stackShopWallet, compactCount, modeEntries, taipeiBoardDate } from './home.logic';
 
 describe('home presentation', () => {
   it('formats the board date in Taipei time, not the device zone', () => {
@@ -25,4 +25,11 @@ it('gives the wallet its own row on small screens or for longer balances', () =>
   for (const w of [360, 375, 390, 430]) expect(stackShopWallet(w, 1, 286, 0)).toBe(false);
   expect(stackShopWallet(390, 1, 0, 999999)).toBe(true);
   expect(stackShopWallet(390, 1.3, 10, 0)).toBe(true);
+});
+
+it('separates home credits from long balances on compact or scaled displays', () => {
+  expect(splitHomeWallet(320, 1, ['20', '286', '0'])).toBe(false);
+  expect(splitHomeWallet(320, 1, ['20', '999,999', '123.4萬'])).toBe(true);
+  expect(splitHomeWallet(320, 1.3, ['20', '286', '120'])).toBe(true);
+  expect(splitHomeWallet(320, 1, ['999,999', '123.4萬'])).toBe(false);
 });

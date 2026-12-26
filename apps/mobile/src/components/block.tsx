@@ -242,10 +242,11 @@ export function LeanTabs<T extends string | number>({
 }) {
   const [rowWidth, setRowWidth] = useState(0);
   const count = options.length;
-  const compact = count >= 3 && options.some((o) => o.label.length >= 4);
+  const longest = options.reduce((n, o) => Math.max(n, o.label.length), 0);
+  const compact = count >= 2 && longest >= 4;
   // Use the actual row width, including when rendered in a padded room sheet.
   const slot = compact && rowWidth ? (rowWidth - 5 * (count - 1)) / count : 0;
-  const small = compact && slot < 108;
+  const small = compact && slot < 24 + longest * font.lead;
   return (
     <View
       onLayout={compact ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}

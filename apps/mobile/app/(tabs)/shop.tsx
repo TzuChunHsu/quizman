@@ -7,6 +7,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useTextScale } from '../../src/state/text-scale';
 import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CutPanel, LeanChip, LeanTabs, LeanTag, SideScroll, type Tone } from '../../src/components/block';
 import { CostLine, HudCounter, Sheet } from '../../src/components/game';
@@ -365,7 +366,7 @@ export default function ShopScreen() {
   const balance = confirm ? wallet?.[confirm.currency] : undefined;
   const { width, fontScale } = useWindowDimensions();
   const narrow = width < 380;
-  const stackWallet = stackShopWallet(width, fontScale, wallet?.coins ?? 0, wallet?.gems ?? 0);
+  const stackWallet = stackShopWallet(width, fontScale * useTextScale(), wallet?.coins ?? 0, wallet?.gems ?? 0);
   const purse = (
     <View
       style={[styles.purse, stackWallet ? { width: '100%' } : { flex: 1 }, narrow && { gap: 6, paddingHorizontal: 2 }]}

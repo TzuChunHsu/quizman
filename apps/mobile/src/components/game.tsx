@@ -7,9 +7,20 @@ import { GOLD_LIP, stageChrome as broadcast } from '../lib/stage-chrome';
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { KeyboardAvoidingView, Platform, ScrollView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFont } from '../state/text-scale';
+import { splitHomeWallet } from '../lib/home.logic';
+import { useFont, useTextScale } from '../state/text-scale';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { TitlePlate } from './title-plate';
 import { CosmeticAvatar } from './cosmetics';
@@ -144,6 +155,13 @@ export function PlayerHud({
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const split = splitHomeWallet(
+    width,
+    fontScale * useTextScale(),
+    resources.map((r) => r.value),
+  );
+  const rows = split ? [resources.slice(0, 1), resources.slice(1)] : [resources];
   const face = outfit?.frame ? (
     <CosmeticAvatar size={62} outfit={outfit} fallback={<AvatarRing size={62} />} />
   ) : (
@@ -181,13 +199,16 @@ export function PlayerHud({
         </Pressable>
         {trailing}
       </View>
-      {resources.length > 0 ? (
-        <View style={styles.hudRow}>
-          {resources.map((r) => (
-            <HudCounter key={r.kind} r={r} />
-          ))}
-        </View>
-      ) : null}
+      {rows.map(
+        (row) =>
+          row.length > 0 && (
+            <View key={row[0]!.kind} style={styles.hudRow}>
+              {row.map((r) => (
+                <HudCounter key={r.kind} r={r} tight={split} />
+              ))}
+            </View>
+          ),
+      )}
       {note}
     </View>
   );
