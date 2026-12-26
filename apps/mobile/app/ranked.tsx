@@ -325,7 +325,8 @@ const styles = StyleSheet.create({
   },
   selection: { flexGrow: 1, gap: 10 },
   modeTitle: { color: arenaInk.text, fontFamily: DISPLAY_FONT, fontSize: 30, paddingRight: 48 },
-  modeTile: { flexGrow: 1, minHeight: 124 },
+  // lower than this and the picture above the words loses the faces
+  modeTile: { flexGrow: 1, minHeight: 172 },
   rules: { backgroundColor: arenaInk.base, borderRadius: 8, padding: space.md, gap: space.sm },
   ruleRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   ruleText: { fontFamily: DISPLAY_FONT, color: arenaInk.text, fontSize: font.body, flex: 1 },

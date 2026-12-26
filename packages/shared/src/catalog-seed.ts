@@ -6,7 +6,7 @@
  */
 import { DEFAULT_XP_RULES } from '@ka/game-engine';
 import { TUG_PETS } from './cosmetics/tug-pets';
-import { PLANNED_ITEMS } from './planned-items';
+import { PLANNED_ITEMS, THEME_SETS } from './planned-items';
 import { DEFAULT_STORE_PRODUCTS } from './config/schema';
 import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
@@ -51,24 +51,38 @@ export const PRICE_TABLE: Record<string, Partial<Record<SeedRarity, SeedPrice | 
     common: { currency: 'coins', price: 500 },
     rare: { currency: 'coins', price: 2000 },
     epic: { currency: 'gems', price: 300 },
+    legendary: { currency: 'gems', price: 680 },
   },
-  battle_background: { rare: { currency: 'coins', price: 2200 }, epic: { currency: 'gems', price: 320 } },
+  battle_background: {
+    common: { currency: 'coins', price: 600 },
+    rare: { currency: 'coins', price: 2200 },
+    epic: { currency: 'gems', price: 320 },
+    legendary: { currency: 'gems', price: 680 },
+  },
   vs_banner: {
     common: { currency: 'coins', price: 400 },
     rare: { currency: 'coins', price: 1800 },
     epic: { currency: 'gems', price: 280 },
+    legendary: { currency: 'gems', price: 680 },
   },
   answer_effect: {
     common: { currency: 'coins', price: 600 },
     rare: { currency: 'coins', price: 2400 },
     epic: { currency: 'gems', price: 350 },
+    legendary: { currency: 'gems', price: 680 },
   },
   tug_pet: {
     common: { currency: 'coins', price: 600 },
     rare: { currency: 'coins', price: 1800 },
     epic: { currency: 'gems', price: 320 },
+    legendary: { currency: 'gems', price: 680 },
   },
-  victory_animation: { rare: { currency: 'coins', price: 2500 }, epic: { currency: 'gems', price: 380 } },
+  victory_animation: {
+    common: { currency: 'coins', price: 700 },
+    rare: { currency: 'coins', price: 2500 },
+    epic: { currency: 'gems', price: 380 },
+    legendary: { currency: 'gems', price: 680 },
+  },
 };
 
 /** The free starter item of each always-on slot (經典柯基, 經典銀環, 經典編輯, 我來考考你). */
@@ -83,7 +97,7 @@ export const FREE_DEFAULT_ITEMS = [
 export const NOT_SOLD_ALONE = ['frame-geo-neon-corgi'];
 
 /**
- * Bundles cost about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 convert at BUNDLE_COINS_PER_GEM (a planning
+ * Bundles cost about 75% of their parts, in 汪鑽 as soon as one part costs 汪鑽. Parts priced in 柯基幣 convert at BUNDLE_COINS_PER_GEM (a planning
  * figure for bundle pricing only, not an exchange the game offers; Owner to confirm).
  */
 export const BUNDLE_DISCOUNT = 0.75;
@@ -91,6 +105,16 @@ export const BUNDLE_COINS_PER_GEM = 10;
 export function bundleGems(parts: readonly SeedPrice[]): number {
   const gems = parts.reduce((n, p) => n + (p.currency === 'gems' ? p.price : p.price / BUNDLE_COINS_PER_GEM), 0);
   return Math.max(1, Math.round((gems * BUNDLE_DISCOUNT) / 10) * 10);
+}
+
+/**
+ * A set of parts that all cost 柯基幣 costs 柯基幣 too: the discount for parts a player already has needs one currency
+ * (services/shop.ts), and nobody has to top up for a set of things they could earn one by one.
+ */
+export function bundlePrice(parts: readonly SeedPrice[]): SeedPrice {
+  if (parts.some((p) => p.currency === 'gems')) return { currency: 'gems', price: bundleGems(parts) };
+  const coins = parts.reduce((n, p) => n + p.price, 0);
+  return { currency: 'coins', price: Math.max(10, Math.round((coins * BUNDLE_DISCOUNT) / 100) * 100) };
 }
 
 export type TitleChannel =
@@ -637,7 +661,7 @@ export function shopTerms(
       if (!p) throw new Error(`bundle ${item.id}: part ${id} has no price`);
       return p;
     });
-    return { currency: 'gems', price: bundleGems(parts), shop_section: 'BUNDLE', acquisition: ['SHOP', ...extra] };
+    return { ...bundlePrice(parts), shop_section: 'BUNDLE', acquisition: ['SHOP', ...extra] };
   }
   if (item.type === 'title') {
     const t = TITLE_CATALOG.find((x) => x.id === item.id);
@@ -782,23 +806,45 @@ export function buildCatalogSeed(current: SeedFile, achievements: readonly Achie
       status: 'draft',
     } as Record<string, unknown>,
   })).filter((r) => !shopIds.has(String(r.item.id)));
-  const plannedRows = PLANNED_ITEMS.filter(([id]) => !shopIds.has(id)).map(
-    ([id, type, name, description, rarity], n) => ({
-      collection: 'ka_shop_items',
-      source: 'catalog-seed',
-      item: {
-        id,
-        type,
-        name,
-        description,
-        rarity,
-        asset_id: type === 'tug_pet' ? id.replace('tug-pet-', 'tug_pet-') : id,
-        sort: 1400 + n,
-        status: 'draft',
-      } as Record<string, unknown>,
-    }),
-  );
-  const shopRows: SeedRow[] = [...kept, ...titleRows, ...seasonRows, ...legendaryRows, ...petRows, ...plannedRows];
+  // numbered over the whole list, so items added later come after the ones that are there
+  const plannedRows = PLANNED_ITEMS.map(([id, type, name, description, rarity], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id,
+      type,
+      name,
+      description,
+      rarity,
+      asset_id: type === 'tug_pet' ? id.replace('tug-pet-', 'tug_pet-') : id,
+      sort: 1400 + n,
+      status: 'draft',
+    } as Record<string, unknown>,
+  })).filter((r) => !shopIds.has(String(r.item.id)));
+  const setRows = THEME_SETS.filter(([id]) => !shopIds.has(id)).map(([id, name, description, rarity, items], n) => ({
+    collection: 'ka_shop_items',
+    source: 'catalog-seed',
+    item: {
+      id,
+      type: 'bundle',
+      name,
+      description,
+      rarity,
+      asset_id: id,
+      sort: 610 + n,
+      status: 'draft',
+      bundle_items: [...items],
+    } as Record<string, unknown>,
+  }));
+  const shopRows: SeedRow[] = [
+    ...kept,
+    ...titleRows,
+    ...seasonRows,
+    ...legendaryRows,
+    ...petRows,
+    ...plannedRows,
+    ...setRows,
+  ];
   const plain = (r: SeedRow) => r.item as { id: string; type: string; rarity: SeedRarity; bundle_items?: string[] };
   const priceOf = (id: string): SeedPrice | null => {
     const r = shopRows.find((x) => x.collection === 'ka_shop_items' && x.item.id === id);

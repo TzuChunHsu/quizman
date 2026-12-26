@@ -99,13 +99,7 @@ export default function Classic() {
             label={ten ? '挑戰十題' : '開始闖關'}
             onPress={() => (out ? setLowSparks(true) : void ask())}
             busy={busy && !quote}
-            accessibilityHint="下一步會先顯示消耗，確認後才開始"
-            detail={
-              <View style={styles.cost}>
-                <ResourceIcon kind="play_credit" size={24} />
-                <Text style={styles.costText}>{d.entryCost.CLASSIC}</Text>
-              </View>
-            }
+            accessibilityHint={`花 ${d.entryCost.CLASSIC} 個${names.play_credit}，確認後才開始`}
           />
         </>
       }
@@ -233,7 +227,5 @@ const useStyles = makeThemedStyles((palette) =>
     bests: { flexDirection: 'row', alignItems: 'baseline', gap: space.lg, paddingHorizontal: space.xs },
     bestLabel: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small, flex: 1 },
     bestNum: { fontFamily: DISPLAY_FONT, fontSize: font.lead, color: palette.chalk, fontVariant: ['tabular-nums'] },
-    cost: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    costText: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: '#4A2300' },
   }),
 );

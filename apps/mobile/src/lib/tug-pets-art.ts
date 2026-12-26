@@ -481,4 +481,32 @@ export const PET_ART: Readonly<
       [0.559, 0.588],
     ],
   },
+  'tug_pet-clouded-leopard': {
+    strip: require('../../assets/battle/pets/clouded-leopard.webp') as number,
+    still: require('../../assets/battle/pets/clouded-leopard-still.webp') as number,
+    grip: [
+      [0.73, 0.398],
+      [0.785, 0.594],
+      [0.742, 0.463],
+      [0.682, 0.357],
+      [0.645, 0.355],
+      [0.74, 0.49],
+      [0.785, 0.508],
+      [0.73, 0.424],
+    ],
+  },
+  'tug_pet-blue-magpie': {
+    strip: require('../../assets/battle/pets/blue-magpie.webp') as number,
+    still: require('../../assets/battle/pets/blue-magpie-still.webp') as number,
+    grip: [
+      [0.891, 0.268],
+      [0.877, 0.459],
+      [0.574, 0.281],
+      [0.506, 0.262],
+      [0.516, 0.27],
+      [0.875, 0.375],
+      [0.885, 0.406],
+      [0.889, 0.268],
+    ],
+  },
 };

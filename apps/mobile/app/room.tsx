@@ -2,9 +2,10 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
+import { roomChoices, type RoomChoice } from '../src/lib/topic-catalog-query';
 import { CutPanel, LEAN, RuleLines } from '../src/components/block';
 import { Image } from 'expo-image';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, useRef } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -12,7 +13,6 @@ import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
 import { activeRunOf, api, errorText } from '../src/lib/api';
-import { type TopicCatalog } from '../src/lib/topics.logic';
 import {
   isRoomCode,
   keyName,
@@ -32,6 +32,7 @@ import {
   type CsOutcome,
   type CsValidationMode,
   availableModes,
+  randomCategoryLimit,
   validationModeHint,
   validationModeLabel,
 } from '../src/lib/survival.logic';
@@ -52,10 +53,13 @@ export default function Room() {
   const opts = useDisplay((x) => x.display.room);
   const router = useRouter();
   const setTicket = useMatchTicket((s) => s.set);
+  const qc = useQueryClient();
   const topics = useQuery({
     enabled,
-    queryKey: ['topics'],
-    queryFn: () => api<TopicCatalog>('/v1/topics'),
+    queryKey: ['topics', 'room'],
+    ...roomChoices(qc),
+    staleTime: 600_000,
+    queryFn: ({ signal }) => api<{ topics: RoomChoice[] }>('/v1/topics?view=room', { signal }),
   });
   // Category Survival shows only when the server's catalog says it is on (flags.categorySurvival); a failed or
   // disabled catalog leaves the quiz room form exactly as it was.
@@ -65,34 +69,40 @@ export default function Room() {
     queryFn: async () => parseCatalog(await api<unknown>('/v1/survival/categories')),
     retry: false,
   });
-  const cs = catalog.data ?? null;
+  const modes = availableModes(catalog.data ?? null);
+  const cs = modes.length ? catalog.data : null;
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const { game: requested } = useLocalSearchParams<{ game?: string }>();
   const [pickedGame, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL' | null>(null);
   const game =
-    pickedGame ??
-    (requested === 'DUEL' && quizDuel.friendRooms ? 'DUEL' : requested === 'SURVIVAL' && cs ? 'SURVIVAL' : 'QUIZ');
+    pickedGame === 'SURVIVAL' && !cs
+      ? 'QUIZ'
+      : (pickedGame ??
+        (requested === 'DUEL' && quizDuel.friendRooms ? 'DUEL' : requested === 'SURVIVAL' && cs ? 'SURVIVAL' : 'QUIZ'));
   const survival = game === 'SURVIVAL' && !!cs;
   // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
   const duelRoom = game === 'DUEL' && quizDuel.friendRooms;
-  const [categoryId, setCategoryId] = useState('random');
+  const [pickedCategory, setCategoryId] = useState('random');
+  const categoryId = cs?.categories.some((c) => c.id === pickedCategory) ? pickedCategory : 'random';
   const [csQuery, setCsQuery] = useState('');
   const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
-  const modes = availableModes(cs);
   // the creator's pick, else the server's default for this release; a mode switched off since falls back to strict
   const validationMode: CsValidationMode =
     pickedMode && modes.includes(pickedMode)
       ? pickedMode
       : cs?.defaultValidationMode && modes.includes(cs.defaultValidationMode)
         ? cs.defaultValidationMode
-        : 'SYSTEM_STRICT';
+        : (modes[0] ?? 'SYSTEM_STRICT');
   const [customTitle, setCustomTitle] = useState('');
   const custom = validationMode === 'CUSTOM_CATEGORY' && !!cs?.customEnabled;
   const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
   const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
   const [csPlayers, setCsPlayers] = useState(4);
   const csShown = pickerCategories(cs?.categories ?? [], csQuery, categoryId);
-  const csCategory = custom ? null : (cs?.categories.find((c) => c.id === categoryId) ?? null);
+  const csCategory =
+    custom || !cs
+      ? null
+      : (cs.categories.find((c) => c.id === categoryId) ?? { maxPlayers: randomCategoryLimit(cs.categories) });
   const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
@@ -201,35 +211,37 @@ export default function Room() {
       title="好友房"
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
-        <Button
-          label={
-            survival
-              ? '開逛三園房'
-              : duelWaiting
-                ? '題庫準備中'
-                : topicIds.length === 0
-                  ? '先選至少一個主題'
-                  : duelRoom
-                    ? '開極限攻防房'
-                    : '開房'
-          }
-          busy={busy === 'create'}
-          disabled={
-            busy !== null ||
-            (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
-          }
-          onPress={() => void create()}
-        />
+        <View style={{ gap: 8 }}>
+          {/* beside the key that was pressed: the top of this long page is usually out of sight by then */}
+          {err ? (
+            <Banner
+              kind="error"
+              text={err}
+              action={resume ? { label: '繼續挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
+            />
+          ) : null}
+          <Button
+            label={
+              survival
+                ? '開逛三園房'
+                : duelWaiting
+                  ? '題庫準備中'
+                  : topicIds.length === 0
+                    ? '先選至少一個主題'
+                    : duelRoom
+                      ? '開極限攻防房'
+                      : '開房'
+            }
+            busy={busy === 'create'}
+            disabled={
+              busy !== null ||
+              (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
+            }
+            onPress={() => void create()}
+          />
+        </View>
       }
     >
-      {err && (
-        <Banner
-          kind="error"
-          text={err}
-          action={resume ? { label: '回到未完成的挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
-        />
-      )}
-
       <SectionTitle>有房號？直接進去</SectionTitle>
       <View style={styles.join}>
         <TextInput
@@ -354,11 +366,6 @@ export default function Room() {
               {cs.categories.length > 0 && csShown.length === 0 ? (
                 <Body muted small>
                   找不到「{csQuery.trim()}」，換個字試試。
-                </Body>
-              ) : null}
-              {cs.categories.length === 0 ? (
-                <Body muted small>
-                  目前還沒有開放的分類，請稍後再試。
                 </Body>
               ) : null}
             </>

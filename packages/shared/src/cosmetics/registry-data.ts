@@ -249,7 +249,8 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
     type: 'answer_effect',
     master: { width: 512, height: 512, alpha: true },
     variants: [
-      square('static', 256, kb(10, 20, 50), ['list']),
+      // worn too: the app plays an effect only with a still picture at hand for reduced motion
+      square('static', 256, kb(10, 20, 50), ['list', 'equipped']),
       {
         name: 'sprite',
         width: 1024,
@@ -268,7 +269,8 @@ export const COSMETIC_TYPE_DATA: Record<CosmeticType, CosmeticTypeData> = {
     type: 'victory_animation',
     master: { width: 768, height: 768, alpha: true },
     variants: [
-      square('static', 384, kb(15, 30, 60), ['list']),
+      // worn too: the app plays an effect only with a still picture at hand for reduced motion
+      square('static', 384, kb(15, 30, 60), ['list', 'equipped']),
       {
         name: 'sprite',
         width: 1536,

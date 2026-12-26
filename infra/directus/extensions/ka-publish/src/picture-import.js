@@ -3,6 +3,8 @@
 // it is a small WebP, and hands it to the API like any other question picture. Nobody uploads thousands of files by
 // hand, and the CMS keeps no second copy.
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 export const DRIVE_FILE = /^drive\/([\w-]{20,80})\.webp$/;
 /** Same limit as the API's /internal/media. */
@@ -23,6 +25,32 @@ export const pictureStandIns = (csv) =>
       createHash('sha256').update(f).digest('hex'),
     ]),
   );
+
+/** A phone shows the picture about 1,080 px wide at most; past this size a player only downloads more. */
+export const PICTURE_SIDE = 960;
+export const PICTURE_QUALITY = 68;
+
+/** The image library Directus itself uses. An extension cannot import it by name, so it is found through Directus. */
+export function directusSharp(from = [join(process.cwd(), 'cli.js'), process.argv[1]]) {
+  for (const start of from.filter(Boolean))
+    try {
+      const sharp = createRequire(createRequire(start).resolve('@directus/api'))('sharp');
+      sharp.concurrency(1); // the CMS has a fraction of one CPU
+      return sharp;
+    } catch {
+      // not there: try the next place
+    }
+  throw new Error('後台找不到圖片壓縮工具，看圖題先不匯入');
+}
+
+/** The picture as players get it: WebP, at most PICTURE_SIDE on its long side, and never larger than it came. */
+export async function shrinkPicture(sharp, bytes) {
+  const out = await sharp(bytes)
+    .resize({ width: PICTURE_SIDE, height: PICTURE_SIDE, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: PICTURE_QUALITY })
+    .toBuffer();
+  return out.length < bytes.length ? out : bytes;
+}
 
 const isWebp = (b) => b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
 
@@ -80,11 +108,16 @@ const answersOf = (q) => [q.text?.canonical, ...(q.text?.aliases ?? [])].filter(
  * this question's answer away.
  * Returns the questions that can go in, each with its media row id, the new rows, and a line for each one left out.
  */
-export async function pictureRows(questions, { known, store, download = fetchPicture, newId, rightsRef }) {
+export async function pictureRows(questions, { known, store, download = fetchPicture, shrink, newId, rightsRef }) {
   const got = await inParallel(questions, async (q) => {
     const p = await download(q.media.file);
     if (p.problem || known.has(p.sha256)) return p;
-    const r = await store(p.bytes);
+    // the hash of the file as it came stays the picture's identity, so a later import knows it again
+    const small = await shrink(p.bytes).catch((e) => ({
+      problem: `圖片打不開：${String(e?.message ?? e).slice(0, 80)}`,
+    }));
+    if (small.problem) return small;
+    const r = await store(small);
     if (r.ok) return { sha256: p.sha256, stored: r.data };
     // a file the API refuses is that file's problem; anything else (rights, storage, network) stops the import
     if (r.status === 400) return { problem: `圖片沒有通過檢查：${r.error?.message ?? r.status}` };

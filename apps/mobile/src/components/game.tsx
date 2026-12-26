@@ -7,9 +7,20 @@ import { GOLD_LIP, stageChrome as broadcast } from '../lib/stage-chrome';
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { KeyboardAvoidingView, Platform, ScrollView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFont } from '../state/text-scale';
+import { splitHomeWallet } from '../lib/home.logic';
+import { useFont, useTextScale } from '../state/text-scale';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space, touch } from '../theme';
 import { TitlePlate } from './title-plate';
 import { CosmeticAvatar } from './cosmetics';
@@ -36,12 +47,20 @@ export interface HudResource {
 }
 
 /** One resource counter: item mark, tabular number, and a small "+" when it leads somewhere to get more. */
-export function HudCounter({ r }: { r: HudResource }) {
+export function HudCounter({
+  r,
+  tight = false,
+}: {
+  r: HudResource;
+  /** little room, e.g. beside a page title */ tight?: boolean;
+}) {
   const styles = useStyles();
   // the whole balance is always on the plate: a longer number gets smaller figures
   const digits = r.value.length;
   // (the ＋ of a counter that leads somewhere takes the room of one of them)
-  const f = useFont(digits > 7 || (digits > 5 && r.onPress) ? 13 : digits > 5 ? 15 : 18);
+  const f = useFont(
+    (tight && digits > 5) || digits > 7 || (digits > 5 && r.onPress) ? 13 : (tight ? digits > 3 : digits > 5) ? 15 : 18,
+  );
   const reduce = useGameplayReduceMotion();
   const settings = useExperience();
   // V7 §13: only an announced grant (deduplicated by its ledger id) shows "+N"; a refetch or resume never does
@@ -54,14 +73,18 @@ export function HudCounter({ r }: { r: HudResource }) {
     const motion = feedbackMotion(settings.feedback, reduce);
     if (!motion.show) return;
     setGain({ id: pending.txId, amount: pending.amount });
-    const t = setTimeout(() => setGain(undefined), motion.durationMs + 600);
+  }, [pending, reduce, settings.feedback]);
+  // its own effect: taking the grant changes `pending`, and a timer that belonged to it was cancelled right away
+  useEffect(() => {
+    if (!gain) return;
+    const t = setTimeout(() => setGain(undefined), feedbackMotion(settings.feedback, reduce).durationMs + 600);
     return () => clearTimeout(t);
-  }, [pending, r.kind, reduce, settings.feedback]);
+  }, [gain, reduce, settings.feedback]);
   const rise = gain && feedbackMotion(settings.feedback, reduce).animate ? gain.id : undefined;
   const inner = (
     <>
       <View style={[StyleSheet.absoluteFill, LEAN, styles.hudPlate]} />
-      <ResourceIcon kind={r.kind} size={digits > 5 ? 25 : 31} />
+      <ResourceIcon kind={r.kind} size={tight && digits > 5 ? 20 : tight || digits > 5 ? 25 : 31} />
       <Pop event={rise} style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <Text style={[styles.hudNum, f]} numberOfLines={1} adjustsFontSizeToFit>
           {r.value}
@@ -132,6 +155,13 @@ export function PlayerHud({
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const split = splitHomeWallet(
+    width,
+    fontScale * useTextScale(),
+    resources.map((r) => r.value),
+  );
+  const rows = split ? [resources.slice(0, 1), resources.slice(1)] : [resources];
   const face = outfit?.frame ? (
     <CosmeticAvatar size={62} outfit={outfit} fallback={<AvatarRing size={62} />} />
   ) : (
@@ -161,21 +191,24 @@ export function PlayerHud({
             {nickname}
           </Display>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text allowFontScaling={false} style={styles.hudLevel}>
+            <Text allowFontScaling={false} numberOfLines={1} style={styles.hudLevel}>
               {level} 級
             </Text>
-            <LeanBar fraction={xpFraction} label={xpLabel} style={{ width: 92 }} />
+            <LeanBar fraction={xpFraction} label={xpLabel} style={{ width: 92, flexShrink: 1 }} />
           </View>
         </Pressable>
         {trailing}
       </View>
-      {resources.length > 0 ? (
-        <View style={styles.hudRow}>
-          {resources.map((r) => (
-            <HudCounter key={r.kind} r={r} />
-          ))}
-        </View>
-      ) : null}
+      {rows.map(
+        (row) =>
+          row.length > 0 && (
+            <View key={row[0]!.kind} style={styles.hudRow}>
+              {row.map((r) => (
+                <HudCounter key={r.kind} r={r} tight={split} />
+              ))}
+            </View>
+          ),
+      )}
       {note}
     </View>
   );
@@ -639,7 +672,7 @@ const useStyles = makeThemedStyles((palette) =>
     hud: { paddingHorizontal: space.lg, gap: space.md },
     hudTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     hudIconButton: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
-    hudLevel: { color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 16 },
+    hudLevel: { flexShrink: 0, color: broadcast.gold, fontFamily: DISPLAY_FONT, fontSize: 16 },
     hudRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
     hudCounter: {
       flex: 1,

@@ -148,7 +148,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: elo.ts, ranked-score.ts, selection.ts, player.ts +3 | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +51 | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +52 | READ |
 | `rating.softResetFactor` | `0.4` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `rating.performance.placementGames` | `5` | integer 0…20 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
@@ -212,28 +212,28 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `rewards.season.minGames` | `10` | integer 1…100 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: season-rewards.ts, season-rewards.tsx | READ |
 | `rewards.season.BRONZE.coins` | `100` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.BRONZE.gems` | `0` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.BRONZE.items` | `[]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.BRONZE.items` | `[]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.SILVER.coins` | `300` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.SILVER.gems` | `10` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.SILVER.items` | `[]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.SILVER.items` | `[]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.GOLD.coins` | `600` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.GOLD.gems` | `20` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.GOLD.items` | `["frame-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.GOLD.items` | `["frame-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.PLATINUM.coins` | `1000` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.PLATINUM.gems` | `40` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.PLATINUM.items` | `["frame-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.PLATINUM.items` | `["frame-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.DIAMOND.coins` | `1500` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.DIAMOND.gems` | `70` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.DIAMOND.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.DIAMOND.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.MASTER.coins` | `2200` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.MASTER.gems` | `110` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.MASTER.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.MASTER.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.GRANDMASTER.coins` | `3000` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: elo.ts, season-rewards.ts | READ |
 | `rewards.season.GRANDMASTER.gems` | `160` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: elo.ts, season-rewards.ts | READ |
-| `rewards.season.GRANDMASTER.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.GRANDMASTER.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.season.LEGEND.coins` | `4000` | integer 0…20000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
 | `rewards.season.LEGEND.gems` | `240` | integer 0…2000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: season-rewards.ts | READ |
-| `rewards.season.LEGEND.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +40 | READ |
+| `rewards.season.LEGEND.items` | `["frame-ranked-season","nameplate-ranked-season"]` | array len 0…5 of string /^[a-z0-9_-]{1,64}$/ | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, api.ts, rewards.ts +41 | READ |
 | `rewards.friendWin` | `20` | integer 0…1000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.friendDailyCap` | `60` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: field-help.ts, category-bank.ts, classic.ts, player.ts +21 | READ |
@@ -252,12 +252,12 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `credits.regenIntervalMs` | `1800000` | integer 600000…36000000 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
 | `credits.reserveCap` | `50` | integer 1…200 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, inspiration.logic.ts | READ |
 | `credits.levelUpGrant` | `3` | integer 0…10 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: rewards.ts | READ |
-| `credits.entryCost.CLASSIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
-| `credits.entryCost.TOPIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
-| `credits.entryCost.DAILY` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
-| `credits.entryCost.ROOM` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
-| `credits.entryCost.RANKED` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
-| `credits.entryCost.TUTORIAL` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +5 | READ |
+| `credits.entryCost.CLASSIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
+| `credits.entryCost.TOPIC` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
+| `credits.entryCost.DAILY` | `1` | integer 0…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
+| `credits.entryCost.ROOM` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
+| `credits.entryCost.RANKED` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
+| `credits.entryCost.TUTORIAL` | `0` | 0 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, profiles.ts, room-entry.ts, solo.ts +6 | READ |
 | `credits.exchangeOffers` | `[{"id":"credit-coins-100","currency":"coins","price":100,"cr` | array len 0…10 of object | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: player.ts, credits.ts, credits.tsx | READ |
 | `pool.recentGlobal` | `50` | integer 0…200 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts, solo-hot.ts | READ |
 | `pool.recentPerTopic` | `30` | integer 0…100 | ka_config#pool | Content | new ruleset/board version | server: tasks.ts, plans.ts | READ |
@@ -289,7 +289,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `shop.ads.provider` | `"none"` | none / mock / admob | ka_config#shop | Finance (2-person) | next request after activation | server+app: missions.ts, player.ts, webhooks.ts, ads.ts +10 | READ |
 | `shop.ads.sessionTtlMs` | `900000` | integer 60000…3600000 | ka_config#shop | Finance (2-person) | next request after activation | server: ads.ts | READ |
 | `shop.ads.placements.reviveClassic.perDay` | `1` | integer 0…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +2 | READ |
-| `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: catalog-seed.ts, api.ts, rewards.ts, player.ts +40 | READ |
+| `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: catalog-seed.ts, api.ts, rewards.ts, player.ts +39 | READ |
 | `shop.ads.placements.sparksRecharge.perDay` | `5` | integer 0…20 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +2 | READ |
 | `shop.ads.placements.resultCoinsDouble.maxBonus` | `100` | integer 0…1000 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ranked-score.ts, ads.ts, liveops.logic.ts | READ |
 | `shop.ads.placements.resultCoinsDouble.perDay` | `3` | integer 0…10 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +2 | READ |
@@ -299,8 +299,8 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `shop.ads.placements.shopFreeCoins.cooldownMs` | `10800000` | integer 600000…86400000 | ka_config#shop | Finance (2-person) | next request after activation | server: ads.ts, room-core.ts | READ |
 | `shop.ads.placements.shopFreeCoins.perDay` | `3` | integer 0…10 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, liveops.tsx +2 | READ |
 | `shop.iap.enabled` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, category-bank.ts, classic.ts, player.ts +21 | READ |
-| `shop.clubPass.dailyGems` | `30` | integer 0…100 | ka_config#shop | Finance (2-person) | next request after activation | server+app: club.ts, liveops.tsx, store-cards.tsx, remote-config.logic.ts +1 | READ |
-| `shop.clubPass.dailyCoins` | `100` | integer 0…1000 | ka_config#shop | Finance (2-person) | next request after activation | server+app: classic.ts, club.ts, liveops.tsx, store-cards.tsx +2 | READ |
+| `shop.clubPass.dailyGems` | `30` | integer 0…100 | ka_config#shop | Finance (2-person) | next request after activation | server+app: club.ts, liveops.tsx, store-cards.tsx, liveops.logic.ts +2 | READ |
+| `shop.clubPass.dailyCoins` | `100` | integer 0…1000 | ka_config#shop | Finance (2-person) | next request after activation | server+app: classic.ts, club.ts, liveops.tsx, store-cards.tsx +3 | READ |
 | `shop.clubPass.sparksCapBonus` | `5` | integer 0…20 | ka_config#shop | Finance (2-person) | next request after activation | server+app: club.ts, credits.ts, store-cards.tsx, remote-config.logic.ts | READ |
 | `shop.clubPass.adFreeTicketsPerDay` | `3` | integer 0…10 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, club.ts, store-cards.tsx, remote-config.logic.ts | READ |
 | `shop.products` | `[{"productId":"quizman.starter.icebreaker","kind":"STARTER",` | array len 0…30 of object | ka_config#shop | Finance (2-person) | next request after activation | server: catalog-seed.ts, player.ts, play-api.ts, iap-ledger.ts +1 | READ |
@@ -311,7 +311,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: player.ts, experience.ts, missions.ts, missions.tsx +2 | READ |
 | `shop.rotation.sections.weekly` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, missions.ts, missions.tsx, experience.ts | READ |
 | `shop.rotation.sections.featured` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, experience.ts | READ |
-| `shop.rotation.sections.all` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: analytics.ts, announcements.ts, deletion-realtime-outbox.ts, experience.ts +17 | READ |
+| `shop.rotation.sections.all` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: analytics.ts, announcements.ts, deletion-realtime-outbox.ts, experience.ts +13 | READ |
 | `shop.rotation.eligibleTypes` | `["avatar","frame","nameplate","title","bundle","emote_pack",` | array len 1…∞ of avatar / frame / nameplate / title / bundle / emote_pack / profile_background / battle_background / vs_banner / answer_effect / victory_animation / tug_pet | ka_config#shop | Finance (2-person) | next request after activation | server: config-provider.ts, experience.ts | READ |
 | `shop.rotation.seed` | `1` | integer 1…1000000 | ka_config#shop | Finance (2-person) | next request after activation | server: synthetic.ts, experience.ts, missions.ts | READ |
 | `shop.rotation.dailyDiscountSlots` | `0` | integer 0…6 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
@@ -340,7 +340,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `flags.creditExchange` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `flags.officialMail` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts | READ |
 | `flags.rewardedAds` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: missions.ts, webhooks.ts, ads.ts, solo.ts | READ |
-| `flags.clubPass` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: ads.ts, club.ts, credits.ts, store-settlement.ts +4 | READ |
+| `flags.clubPass` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: ads.ts, club.ts, credits.ts, store-settlement.ts +7 | READ |
 | `flags.starterPack` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: store-settlement.ts | READ |
 | `flags.weeklySupply` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, experience.ts, home-rewards.tsx, liveops.tsx | READ |
 | `flags.dailyPlays` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: club.ts, solo.ts, [runId].tsx, liveops.tsx +1 | READ |
@@ -364,7 +364,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `flags.paidRename` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: nickname.ts | READ |
 | `flags.supplyPopup` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: experience.ts, experience.ts | READ |
 | `flags.shopRotation` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: player.ts, experience.ts | READ |
-| `flags.wardrobe` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: config-provider.ts, experience.ts, achievements.tsx, missions.tsx +1 | READ |
+| `flags.wardrobe` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: config-provider.ts, experience.ts, achievements.tsx, experience.ts +1 | READ |
 | `flags.appearancePresets` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: experience.ts | READ |
 | `flags.hudFeedback` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: experience.ts | READ |
 | `flags.achievementHints` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: experience.ts | READ |
@@ -373,7 +373,7 @@ Summary: 531 keys in 31 groups; 519 statically read; 12 not read (known gaps). S
 | `flags.cosmeticAssets` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: cosmetic-art.ts, cosmetic-release.ts | READ |
 | `flags.friends` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: tasks.ts, player.ts, players.ts, _layout.tsx +5 | READ |
 | `flags.referrals` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: tasks.ts, referral.ts, [code].tsx, referral.tsx +1 | READ |
-| `flags.missions` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, missions.ts, releases.ts, [roomId].tsx +5 | READ |
+| `flags.missions` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: player.ts, missions.ts, releases.ts, [roomId].tsx +6 | READ |
 | `flags.achievementRewards` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: stats.ts | READ |
 | `flags.opponentCosmetics` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server+app: tickets.ts, player.ts, ticket-looks.ts, looks.ts +3 | READ |
 | `flags.accountCenter` | `false` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | app: AccountCenter.tsx, remote-config.logic.ts | READ |

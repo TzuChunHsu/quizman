@@ -1,3 +1,4 @@
+import { useClaimGate } from '../lib/use-claim-gate';
 import { showPrize } from './RewardChest';
 import { CLUB_BADGE } from '../lib/badge-art';
 import { rewardUnit } from '../lib/rewarded';
@@ -20,6 +21,7 @@ import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
 import { Pop } from './play-feedback';
 import {
+  clubReady,
   adButton,
   canPlayAd,
   nextPlaysTier,
@@ -63,7 +65,7 @@ export function AdRewardButton({
   const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const pending = usePendingAd(which, context);
   const p = placement(liveops, which);
   const b = adButton(p, names, {
@@ -71,7 +73,7 @@ export function AdRewardButton({
     now: Date.now(),
   });
   const go = async () => {
-    setBusy(true);
+    if (!begin(true)) return;
     try {
       const receipt = await watchAndClaim(which, {
         useTicket: !pending.data && b.kind === 'ticket',
@@ -92,7 +94,7 @@ export function AdRewardButton({
       onMessage?.({ kind: 'error', text: errorText(e) });
       await refresh();
     } finally {
-      setBusy(false);
+      finish();
       void pending.refetch();
     }
   };
@@ -120,7 +122,7 @@ export function SupplyCard({
   onMessage?: (m: { kind: 'error' | 'success'; text: string }) => void;
 }) {
   const refresh = useRefreshRewards();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const names = useNames();
   const router = useRouter();
   const guest = useSession((s) => s.me?.isGuest);
@@ -137,8 +139,7 @@ export function SupplyCard({
         label="領取今日補給"
         busy={busy}
         onPress={() => {
-          if (busy) return;
-          setBusy(true);
+          if (!begin(true)) return;
           void claimSupply()
             .then((paid) => {
               cue('gift_open');
@@ -146,8 +147,7 @@ export function SupplyCard({
             })
             .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
             .finally(() => {
-              setBusy(false);
-              void refresh();
+              return refresh().finally(finish);
             });
         }}
       />
@@ -176,7 +176,7 @@ export function SupplyPopup({
   const settings = useExperience();
   const path = usePathname();
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const [failure, setFailure] = useState('');
   const w = liveops?.weeklySupply;
   const key = userId && settings.today ? supplyPopupKey(userId, settings.today) : null;
@@ -265,7 +265,7 @@ export function SupplyPopup({
           label={`領第 ${w.nextDay} 天：${supplyDayText(today, names)}`}
           busy={busy}
           onPress={() => {
-            setBusy(true);
+            if (!begin(true)) return;
             claimSupply()
               .then((paid) => {
                 cue('gift_open');
@@ -274,8 +274,7 @@ export function SupplyPopup({
               })
               .catch((e: unknown) => setFailure(errorText(e)))
               .finally(() => {
-                setBusy(false);
-                void refresh();
+                return refresh().finally(finish);
               });
           }}
         />
@@ -303,7 +302,7 @@ export function DailyChest({
   const s = useStyles();
   const names = useNames();
   const refresh = useRefreshRewards();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
   const d = liveops?.dailyPlays;
   if (!d) return null;
   const next = nextPlaysTier(d);
@@ -312,7 +311,7 @@ export function DailyChest({
   const reward = next ? supplyDayText({ coins: next.coins, credits: next.credits }, names) : '';
   const open = () => {
     if (!next) return;
-    setBusy(true);
+    if (!begin(true)) return;
     claimDailyPlays(next.plays)
       .then((paid) => {
         cue(next.coins ? 'coin_claim' : 'spark_gain');
@@ -320,8 +319,7 @@ export function DailyChest({
       })
       .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
       .finally(() => {
-        setBusy(false);
-        void refresh();
+        return refresh().finally(finish);
       });
   };
   return (
@@ -353,8 +351,8 @@ export function ClubCard({
 }) {
   const s = useStyles();
   const names = useNames();
-  const refresh = useRefreshRewards();
-  const [busy, setBusy] = useState(false);
+  const refresh = useRefreshRewards('club');
+  const { busy, begin, finish } = useClaimGate(false);
   const [claimVersion, markClaim] = useState(0);
   const c = liveops?.clubPass;
   if (!liveops || !c?.active) return null;
@@ -372,27 +370,27 @@ export function ClubCard({
           : ''}
       </Text>
       <Pop event={claimVersion || undefined}>
-        {c.dailyClaimed ? (
-          <Text style={s.clubText}>
-            今天的 {c.dailyGems} {names.gems}領過了
-          </Text>
+        {!clubReady(c) ? (
+          <Text style={s.clubText}>{c.dailyClaimed ? '今日福利已領取' : '今日沒有可領取的福利'}</Text>
         ) : (
           <Button
-            label={`領今天的 ${c.dailyGems} ${names.gems}${c.dailyCoins ? `和 ${c.dailyCoins} ${names.coins}` : ''}`}
+            label={`領取 ${supplyDayText({ gems: c.dailyGems, coins: c.dailyCoins }, names)}`}
             compact
             busy={busy}
             onPress={() => {
-              setBusy(true);
+              const user = useSession.getState().me?.userId;
+              if (!user) return;
+              if (!begin(true)) return;
               claimClubDaily()
                 .then((paid) => {
+                  if (useSession.getState().me?.userId !== user || paid.replayed) return;
                   markClaim((n) => n + 1);
-                  cue('gem_claim');
-                  showPrize(`${paid.gems} ${names.gems}`, paid);
+                  cue(paid.gems ? 'gem_claim' : 'coin_claim');
+                  showPrize(supplyDayText(paid, names), paid);
                 })
                 .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
                 .finally(() => {
-                  setBusy(false);
-                  void refresh();
+                  return refresh().finally(finish);
                 });
             }}
           />

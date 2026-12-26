@@ -53,7 +53,9 @@ describe('operations-ready launch catalog (seed-items.json)', () => {
         continue;
       }
       if (i.type === 'bundle') {
-        expect(i.currency).toBe('gems');
+        // one currency for the whole set, so a player who has a part can still buy the others
+        const parts = (i.bundle_items as string[]).map((id) => shop.find((x) => x.id === id)!);
+        expect(i.currency).toBe(parts.some((p) => p.currency === 'gems') ? 'gems' : 'coins');
         continue;
       }
       const p = LEGENDARY_WAVE.some(([id]) => id === i.id)

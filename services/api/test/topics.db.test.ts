@@ -74,6 +74,21 @@ describe('covers', () => {
     const r1 = await release('r-top-1', 1, () => undefined, null);
     expect(r1.status).toBe('VERIFIED');
     const before = await topicsOf(tok);
+    const names = (await call(h, 'GET', '/v1/topics?view=names', { token: tok })).body.data;
+    const room = (await call(h, 'GET', '/v1/topics?view=room', { token: tok })).body.data;
+    expect(before.topics[0]).not.toHaveProperty('availableDifficulties');
+    expect(names.topics).toEqual(
+      before.topics.map((t: Record<string, unknown>) => ({ topicId: t.topicId, name: t.name })),
+    );
+    expect(room.topics).toEqual(
+      before.topics.map((t: Record<string, unknown>) => ({
+        topicId: t.topicId,
+        name: t.name,
+        tags: t.tags,
+        category: t.category,
+        supportedAnswerModes: t.supportedAnswerModes,
+      })),
+    );
     expect(before.topics[0].firstPublishedAt).toBe(new Date(publication).toISOString());
     expect(before.topics[0].coverImage).toBeNull(); // the app draws its fallback cover
     expect(before.topics[0].thumbnail).toBeNull();

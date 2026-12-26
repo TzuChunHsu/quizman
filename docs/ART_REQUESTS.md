@@ -30,6 +30,11 @@ Round 8 (2026-12-24): the 逛三園 host corgi in three poses (`apps/mobile/asse
 (`art/store/play-feature.png`, 1024×500). The 200 nameplates and 20 avatar frames were cut again from the masters in the
 Drive folder, so no plate shows a black band and no frame a dark patch. They ship as CMS import packs, not in git.
 
+Round 9 (2026-12-25): three layers for the home page, six shop themes (25 items: battle and profile backgrounds, VS banners,
+victory animations, answer effects), two legendary tug-of-war animals and eight redrawn name plates. The home layers and the
+animals ship with the app; the rest is one CMS import pack (`tools/cosmetics/art_pack.py`). Asked for next: an emblem of its
+own for each of the 92 achievements that share one today.
+
 Round 7 (2026-12-23): 15 topic covers, 45 title emblems (four new), the referral banner, ten legendary frames and the
 starter-pack frame 「汪掌桂冠」.
 

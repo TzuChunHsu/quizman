@@ -73,7 +73,7 @@ describe('a battle page that never scrolls', () => {
       expect(a.header + a.tug).toBe(height);
       // the animals always get room to be seen, and the words fit beside the face
       expect(a.tug).toBeGreaterThanOrEqual(56);
-      expect(a.name * 1.25 + 18 + a.score * 1.12).toBeLessThanOrEqual(a.header + 1);
+      expect(a.name * 1.25 + 20 + a.score * 1.12).toBeLessThanOrEqual(a.header + 1);
       // progress row and clock off: the question and four keys keep two thirds of the page
       expect((u - 42 - 34 - height) / u).toBeGreaterThan(0.64);
     }

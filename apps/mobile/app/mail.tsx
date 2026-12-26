@@ -1,3 +1,5 @@
+import { useClaimGate } from '../src/lib/use-claim-gate';
+import { refreshGrant } from '../src/lib/reward-refresh';
 import { CutPanel } from '../src/components/block';
 import { showPrize } from '../src/components/RewardChest';
 /**
@@ -47,19 +49,10 @@ export default function MailScreen() {
   const me = useQuery(profileQueryOptions((signal) => api<Me>('/v1/me', { signal })));
   const mail = useQuery({ queryKey: ['mail'], queryFn: () => api<MailList>('/v1/me/mail') });
   const [open, setOpen] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, begin, finish } = useClaimGate<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   // one key per claim attempt, kept across retries of the same tap so a lost response cannot pay twice
   const keys = useRef(new Map<string, string>());
-
-  const refresh = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['mail'] }),
-      qc.invalidateQueries({ queryKey: ['mail-count'] }),
-      qc.invalidateQueries({ queryKey: ['me'] }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
-    ]);
-  };
 
   const toggle = (m: MailItem) => {
     setOpen((o) => (o === m.mailId ? null : m.mailId));
@@ -83,7 +76,7 @@ export default function MailScreen() {
   const claim = async (m: MailItem) => {
     const key = keys.current.get(m.mailId) ?? newKey();
     keys.current.set(m.mailId, key);
-    setBusy(m.mailId);
+    if (!begin(m.mailId)) return;
     setMsg(null);
     try {
       const r = await api<{ mailId: string; coins: number; alreadyClaimed?: boolean }>(
@@ -98,36 +91,40 @@ export default function MailScreen() {
         .join('、');
       if (!r.alreadyClaimed) showPrize(got, m.attachments);
       else setMsg({ kind: 'success', text: '已領取。' });
-      await refresh();
+      await refreshGrant(qc, 'mail', !!m.attachments.items?.length);
     } catch (e) {
       setMsg({ kind: 'error', text: claimErrorText(e instanceof ApiError ? e.code : undefined, errorText(e)) });
     } finally {
-      setBusy(null);
+      finish();
     }
   };
 
   const claimAll = async () => {
     const key = keys.current.get('*') ?? newKey();
     keys.current.set('*', key);
-    setBusy('*');
+    if (!begin('*')) return;
     setMsg(null);
     try {
       const r = await api<ClaimAllResult>('/v1/me/mail/claim-all', { method: 'POST', idempotencyKey: key });
       keys.current.delete('*'); // the next "全部領取" is a new request
       if (r.claimed.length) showPrize(claimAllText(r, names), r.totals);
       else setMsg({ kind: r.failed.length ? 'error' : 'success', text: claimAllText(r, names) });
-      await refresh();
+      await refreshGrant(
+        qc,
+        'mail',
+        r.claimed.some((m) => !!m.items?.granted.length),
+      );
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     } finally {
-      setBusy(null);
+      finish();
     }
   };
 
   const readAll = async () => {
     try {
       await api('/v1/me/mail/read-all', { method: 'POST', replaySafe: true });
-      await refresh();
+      await refreshGrant(qc, 'inbox');
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     }
@@ -137,7 +134,7 @@ export default function MailScreen() {
     try {
       await api(`/v1/me/mail/${m.mailId}/archive`, { method: 'POST', replaySafe: true });
       setOpen(null);
-      await refresh();
+      await refreshGrant(qc, 'inbox');
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
     }

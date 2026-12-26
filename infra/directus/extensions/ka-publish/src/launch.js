@@ -100,6 +100,10 @@ const FILE_NAMED = new Map(
     ['emote-pack-set05-blackcat-prestige', 'Emote Pack Set05 Blackcat Prestige', '黑貓貴公子'],
     ['emote-pack-set06-calico-sass', 'Emote Pack Set06 Calico Sass', '三花貓傲嬌'],
     ['frame-geo-neon-corgi', '冰晶之翼', '汪掌桂冠'],
+    // name plates with a new picture (round 7 of the shop art, 2026-12-25)
+    ['nameplate-common-041', '普通名牌 041', '海角燈塔'],
+    ['nameplate-common-043', '普通名牌 043', '稻田風車'],
+    ['nameplate-common-045', '普通名牌 045', '雨夜窗邊'],
     ['emote-pack-set07-samoyed-cheer', 'Emote Pack Set07 Samoyed Cheer', '薩摩耶加油'],
     ['emote-pack-set08-husky-drama', 'Emote Pack Set08 Husky Drama', '哈士奇小劇場'],
     ['emote-pack-set09-frenchie-cool', 'Emote Pack Set09 Frenchie Cool', '法鬥耍酷'],

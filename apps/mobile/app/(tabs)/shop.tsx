@@ -7,23 +7,24 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, FlatList, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CutPanel, LeanChip, LeanTabs, LeanTag, type Tone } from '../../src/components/block';
+import { useTextScale } from '../../src/state/text-scale';
+import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CutPanel, LeanChip, LeanTabs, LeanTag, SideScroll, type Tone } from '../../src/components/block';
 import { CostLine, HudCounter, Sheet } from '../../src/components/game';
 import { ResourceIcon } from '../../src/components/icons';
 import { ItemScene, ItemShowcase } from '../../src/components/item-scene';
 import { LinkAccountButtons } from '../../src/components/LinkAccountButtons';
 import { AdRewardButton } from '../../src/components/liveops';
 import { PurchaseSuccess } from '../../src/components/purchase-success';
-import { ItemArt, ITEM_RARITY, ITEM_TYPE, ShopCard } from '../../src/components/shop-card';
+import { ItemArt, ITEM_RARITY, ITEM_TYPE, SetContents, ShopCard } from '../../src/components/shop-card';
 import { Banner, Body, Button, Screen, TransientNotice } from '../../src/components/ui';
-import { api, ApiError, errorText, newKey } from '../../src/lib/api';
+import { api, ApiError, errorText, newKey, privatePage } from '../../src/lib/api';
 import { prefetchListArt, useCosmeticEquipment, useItemArt, usePrefetchSettings } from '../../src/lib/cosmetics';
 import { isArtType, type CosmeticArt } from '../../src/lib/cosmetics.logic';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
 import { cue } from '../../src/lib/feedback';
-import { compactCount } from '../../src/lib/home.logic';
+import { compactCount, stackShopWallet } from '../../src/lib/home.logic';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, placement } from '../../src/lib/liveops.logic';
@@ -112,7 +113,7 @@ export default function ShopScreen() {
   const catalogOptions = shopCatalogOptions(
     me?.userId,
     type,
-    async (path, signal) => {
+    async (path, signal, previous) => {
       const page = ahead.current;
       if (page && page.user === me?.userId && page.path === path && page.expires > Date.now()) {
         ahead.current = null;
@@ -122,7 +123,7 @@ export default function ShopScreen() {
           signal.throwIfAborted?.();
         }
       }
-      return api<Shop>(path, { signal });
+      return privatePage<Shop>(path, signal, previous);
     },
     currencyFilter,
   );
@@ -189,7 +190,7 @@ export default function ShopScreen() {
     if (!allow.serverAllows || !allow.prefetchArt || allow.lowDataMode) return;
     const ctrl = new AbortController();
     const path = catalogPath(type, nextCursor, currencyFilter);
-    const request = api<Shop>(path, { signal: ctrl.signal });
+    const request = privatePage<Shop>(path, ctrl.signal);
     ahead.current = { user: me.userId, path, expires: Date.now() + 30000, request };
     request.then((next) => prefetchListArt(next.items, next.cdn, allow)).catch(() => undefined);
     return () => {
@@ -363,6 +364,18 @@ export default function ShopScreen() {
   const loading = shop.isLoading || (shelf !== 'permanent' && rotation.isLoading);
   const wallet = me?.wallet;
   const balance = confirm ? wallet?.[confirm.currency] : undefined;
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width < 380;
+  const stackWallet = stackShopWallet(width, fontScale * useTextScale(), wallet?.coins ?? 0, wallet?.gems ?? 0);
+  const purse = (
+    <View
+      style={[styles.purse, stackWallet ? { width: '100%' } : { flex: 1 }, narrow && { gap: 6, paddingHorizontal: 2 }]}
+    >
+      {(['coins', 'gems'] as const).map((kind) => (
+        <HudCounter key={kind} tight r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
+      ))}
+    </View>
+  );
   const chooseShelf = (next: typeof shelf) => {
     setShelf(next);
     setCurrencyFilter(null);
@@ -372,24 +385,16 @@ export default function ShopScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.top}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, narrow && { fontSize: 23, lineHeight: 32 }]} accessibilityRole="header">
           造型館
         </Text>
-        <View style={styles.purse}>
-          {(['coins', 'gems'] as const).map((kind) => (
-            <HudCounter key={kind} r={{ kind, label: names[kind], value: compactCount(wallet?.[kind] ?? 0) }} />
-          ))}
-        </View>
+        {stackWallet ? <View style={{ flex: 1 }} /> : purse}
         <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
       </View>
+      {stackWallet && purse}
       <LeanTabs label="貨架" options={shelfTabs} value={shelf} onChange={chooseShelf} />
       <View style={styles.filters}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.chips}
-        >
+        <SideScroll style={{ flex: 1 }} contentContainerStyle={styles.chips}>
           {[null, ...shelfTypes].map((t) => (
             <LeanChip
               key={t ?? '*'}
@@ -398,7 +403,7 @@ export default function ShopScreen() {
               onPress={() => setType(t)}
             />
           ))}
-        </ScrollView>
+        </SideScroll>
         {(['coins', 'gems'] as const).map((kind) => (
           <LeanChip
             key={kind}
@@ -502,9 +507,7 @@ export default function ShopScreen() {
               {preview.owned && !preview.isDefault ? <LeanTag text="已擁有" tone="green" size={16} /> : null}
             </View>
             {preview.type === 'bundle' ? (
-              <View style={{ alignItems: 'center' }}>
-                <ItemArt item={preview} art={tapped} cdn={previewCdn} size={170} />
-              </View>
+              <SetContents contents={preview.contents ?? []} cdn={previewCdn} />
             ) : (
               <ItemScene
                 key={preview.itemId}
@@ -675,7 +678,7 @@ const useStyles = makeThemedStyles(() =>
     pair: { gap: 10, justifyContent: 'space-between' },
     header: { gap: 10, paddingTop: 8 },
     top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    purse: { flex: 1, flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
+    purse: { flexDirection: 'row', gap: 10, paddingHorizontal: 5 },
     title: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: 38 },
     filters: { flexDirection: 'row', alignItems: 'center' },
     chips: { alignItems: 'center', paddingRight: 8 },

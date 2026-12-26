@@ -458,7 +458,7 @@ export const COSMETIC_TYPE_DATA = {
           warnBytes: 20000,
           maxBytes: 50000,
         },
-        use: ['list'],
+        use: ['list', 'equipped'],
       },
       {
         name: 'sprite',
@@ -496,7 +496,7 @@ export const COSMETIC_TYPE_DATA = {
           warnBytes: 30000,
           maxBytes: 60000,
         },
-        use: ['list'],
+        use: ['list', 'equipped'],
       },
       {
         name: 'sprite',

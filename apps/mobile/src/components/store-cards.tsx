@@ -3,7 +3,8 @@
  * of it with its own picture and number, and the price is the key that buys it.
  */
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CLUB_BADGE } from '../lib/badge-art';
 import { RANK_UP_BURST } from '../lib/brand-art';
 import { cue } from '../lib/feedback';
@@ -41,8 +42,13 @@ type Kind = 'starter' | 'club' | 'bundle';
 const TONE: Record<Kind, Tone> = { starter: 'red', club: 'panel', bundle: 'purple' };
 const n = (v: number) => v.toLocaleString('zh-TW');
 
+const COVER = 168;
+const OVERLAP = 0.4;
+
 /** The animals of a pack, side by side on the floor. */
 function Stage({ row, tone }: { row: GemPackRow; tone: Kind }) {
+  const screen = useWindowDimensions().width;
+  const [width, setWidth] = useState(screen - 62);
   const pets = (row.extras?.items ?? []).filter((i) => i.type === 'tug_pet');
   if (tone === 'club')
     return (
@@ -59,14 +65,23 @@ function Stage({ row, tone }: { row: GemPackRow; tone: Kind }) {
       </View>
     );
   const cover = COVERS[row.product_id];
-  const size = cover ? (pets.length > 2 ? 76 : pets.length > 1 ? 96 : 128) : pets.length > 2 ? 104 : 126;
+  // beside a cover the animals overlap and share what is left of the stage, so the last one is never cut off
+  const wanted = pets.length > 2 ? 84 : pets.length > 1 ? 96 : 128;
+  const size = cover
+    ? Math.min(wanted, Math.floor((width - COVER - 6) / (1 + (pets.length - 1) * (1 - OVERLAP))))
+    : pets.length > 2
+      ? 104
+      : 126;
   return (
-    <View style={[s.stage, cover ? { height: 196 } : null]}>
+    <View
+      style={[s.stage, cover ? { height: 196 } : null]}
+      onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
+    >
       <Image source={RANK_UP_BURST} style={s.burst} contentFit="contain" accessible={false} />
       <View style={[s.pets, !cover && pets.length > 1 && { gap: pets.length > 2 ? 4 : 18 }]}>
         {cover ? <Image source={cover} style={s.cover} contentFit="contain" accessible={false} /> : null}
         {pets.map((p, i) => (
-          <View key={p.itemId} style={{ width: size, height: size, marginLeft: cover && i ? -size * 0.36 : 0 }}>
+          <View key={p.itemId} style={{ width: size, height: size, marginLeft: cover && i ? -size * OVERLAP : 0 }}>
             <CosmeticImage type="tug_pet" assetId={p.assetId} art={p.art ?? undefined} cdn={row.extras?.cdn} />
           </View>
         ))}
@@ -222,7 +237,7 @@ export function ClubPassCard({
           </View>
         </View>
         <Text style={s.total}>
-          {x.passDays} 天全部領完：{n(total.gems)} {names.gems}
+          {x.passDays} 天共領 {n(total.gems)} {names.gems}
           {total.coins ? `、${n(total.coins)} ${names.coins}` : ''}
         </Text>
         <Text style={s.perks}>
@@ -314,7 +329,7 @@ const s = StyleSheet.create({
   crest: { width: 38, height: 38 },
   clubGlow: { position: 'absolute', width: 210, height: 210, left: -32, top: 14, opacity: 0.9 },
   pets: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', marginBottom: 6 },
-  cover: { width: 176, height: 184 },
+  cover: { width: COVER, height: 184 },
   flag: { position: 'absolute', left: 26, top: 12 },
   body: { paddingHorizontal: 6, paddingTop: 6, gap: 10 },
   name: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 27, lineHeight: 34 },

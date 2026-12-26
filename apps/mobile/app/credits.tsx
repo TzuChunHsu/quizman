@@ -97,7 +97,10 @@ export default function CreditsScreen() {
       setPick(null);
       cue('coin');
       setMsg({ kind: 'success', text: `換到 ${offer.credits * quantity} 點${pc}，放進備用。` });
-      await qc.invalidateQueries();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['me'], exact: true }),
+        qc.invalidateQueries({ queryKey: ['credits'] }),
+      ]);
     } catch (e) {
       if (e instanceof ApiError && purchaseOutcomeUnknown(e.code, e.status, e.details)) {
         // keep the quote and its Idempotency-Key: confirming again replays the same exchange, never a second charge

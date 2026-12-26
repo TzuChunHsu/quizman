@@ -1,10 +1,8 @@
-/** What waits for the player: one strip on the home page, and the rewards themselves on the missions page. */
+/** What waits for the player: one number on the missions icon, and the rewards themselves on the missions page. */
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLiveOps } from '../lib/liveops';
-import type { LiveOps } from '../lib/liveops.logic';
+import { clubReady, type LiveOps } from '../lib/liveops.logic';
 import { missionsQuery } from '../lib/missions-query';
 import { tapFeedback } from '../lib/tap';
 import { useSession } from '../state/session';
@@ -56,7 +54,7 @@ function useWaiting(liveops: LiveOps | undefined) {
   const season = (useSeasonRewards().data?.ready.length ?? 0) > 0;
   const w = liveops?.weeklySupply;
   const supply = !guest && !!w?.nextDay && !w.claimedToday;
-  const club = !!liveops?.clubPass?.active && !liveops.clubPass.dailyClaimed;
+  const club = clubReady(liveops?.clubPass);
   return { levels, season, supply, club, count: [levels, season, supply, club].filter(Boolean).length };
 }
 
@@ -64,13 +62,6 @@ function useWaiting(liveops: LiveOps | undefined) {
 export function useRewardCount(liveops: LiveOps | undefined): number {
   const missions = useQuery({ ...missionsQuery, enabled: false }).data;
   return useWaiting(liveops).count + (missions?.enabled ? missions.claimable : 0);
-}
-
-/** On the home page: how many rewards wait, which leads to them; with none, whatever the page has to say instead. */
-export function HomeRewards({ count, children }: { count: number; children?: ReactNode }) {
-  const router = useRouter();
-  if (!count) return children;
-  return <Strip tone="green" text={`有 ${count} 份獎勵等你領`} onPress={() => router.push('/missions')} />;
 }
 
 /** At the top of the missions page: every reward that waits, each with its own key. */

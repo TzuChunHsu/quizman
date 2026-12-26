@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
+import { ClubCard } from '../src/components/liveops';
 import { Sheet } from '../src/components/game';
 import { ClubPassCard, GemPackGrid, PackCard } from '../src/components/store-cards';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
@@ -108,6 +109,13 @@ export default function StoreScreen() {
     <Screen title="儲值與禮包" onClose={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}>
       <View style={{ gap: 16, paddingBottom: 24 }}>
         <TransientNotice notice={msg} />
+        {me &&
+          !me.isGuest &&
+          (liveops.error && !liveops.data ? (
+            <ErrorView text={errorText(liveops.error)} onRetry={() => void liveops.refetch()} />
+          ) : (
+            <ClubCard liveops={liveops.data} onMessage={setMsg} />
+          ))}
         {me?.isGuest ? (
           <Banner
             kind="info"

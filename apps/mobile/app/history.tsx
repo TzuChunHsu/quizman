@@ -2,8 +2,9 @@
  * Play history and ranked summary (handoff D, NEW-PROF-02). Presentation only: rows come from GET /v1/me/history
  * (keyset pages, newest first) and season lines from GET /v1/me/ranked. Times are shown in Taipei time.
  */
+import { topicLabels } from '../src/lib/topic-catalog-query';
 import { CutPanel } from '../src/components/block';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
@@ -36,9 +37,12 @@ export default function History() {
   const rankedLabels = rankedModeLabels(labels, quizDuel);
   const lowData = useSession((state) => !!state.settings.lowDataMode);
   const [tab, setTab] = useState<HistoryTab>('SOLO');
+  const qc = useQueryClient();
   const topics = useQuery({
-    queryKey: ['topics'],
-    queryFn: () => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics'),
+    queryKey: ['topics', 'names'],
+    ...topicLabels(qc),
+    staleTime: 600_000,
+    queryFn: ({ signal }) => api<{ topics: { topicId: string; name: string }[] }>('/v1/topics?view=names', { signal }),
   });
   const topicName = (id: string | null) => topics.data?.topics.find((t) => t.topicId === id)?.name;
   const pages = useInfiniteQuery(
@@ -149,12 +153,14 @@ function Entry({ when, title, result }: { when: string; title: string; result: s
   const styles = useStyles();
   // a plain score is worth large figures; a longer outcome gets a line of its own
   const short = Array.from(result).length <= 9;
+  // the name of the game alone on its line; how it was played stands with the date
+  const [game, ...how] = title.split('・');
   return (
     <CutPanel cut={12} lip={5} style={styles.entry} label={`${when}，${title}，${result}`}>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title}>{game}</Text>
         {short ? null : <Text style={styles.result}>{result}</Text>}
-        <Text style={styles.when}>{when}</Text>
+        <Text style={styles.when}>{[...how, when].join('　')}</Text>
       </View>
       {short ? <Text style={styles.score}>{result}</Text> : null}
     </CutPanel>

@@ -114,3 +114,34 @@ it('pays the best tier of a finished season once, and only to players with enoug
     (await call(h, 'POST', `/v1/me/season-rewards/${seasonId}/claim`, { token: fresh.tok, idem: randomUUID() })).status,
   ).toBe(404);
 });
+
+it('rolls back a transient failure after rewards and retries the whole rollover only once', async () => {
+  const { user } = await player();
+  await rate(user, 'TEXT_ENTRY', 1400, 1500, 100);
+  const old = await activeSeason();
+  const now = old.ends_at.getTime() + 100;
+  // Sequences survive rollback, so only the first attempted insert fails.
+  await h.admin`CREATE SEQUENCE game.roll_attempt`;
+  await h.admin`CREATE FUNCTION game.fail_roll_once() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+    BEGIN
+      IF nextval('game.roll_attempt') = 1 THEN
+        RAISE EXCEPTION 'canceling statement due to statement timeout' USING ERRCODE='57014';
+      END IF;
+      RETURN NEW;
+    END $$`;
+  await h.admin`CREATE TRIGGER fail_roll BEFORE INSERT ON game.seasons FOR EACH ROW EXECUTE FUNCTION game.fail_roll_once()`;
+  try {
+    await expect(rolloverSeason(h.api, now, () => false)).rejects.toMatchObject({ code: '57014' });
+    expect((await activeSeason()).season_id).toBe(old.season_id);
+    expect(await h.admin`SELECT 1 FROM game.season_rewards WHERE user_id=${user}`).toHaveLength(0);
+    await h.admin`ALTER SEQUENCE game.roll_attempt RESTART WITH 1`;
+    expect((await rolloverSeason(h.api, now)).action).toBe('rolled');
+    expect((await rolloverSeason(h.api, now)).action).toBe('none');
+    expect(await h.admin`SELECT 1 FROM game.season_rewards WHERE user_id=${user}`).toHaveLength(1);
+    expect(await h.admin`SELECT 1 FROM game.seasons WHERE status='ACTIVE'`).toHaveLength(1);
+  } finally {
+    await h.admin`DROP TRIGGER fail_roll ON game.seasons`;
+    await h.admin`DROP FUNCTION game.fail_roll_once()`;
+    await h.admin`DROP SEQUENCE game.roll_attempt`;
+  }
+});

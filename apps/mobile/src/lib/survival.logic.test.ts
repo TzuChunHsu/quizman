@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   categoryName,
+  availableModes,
+  randomCategoryLimit,
   cuesFor,
   eventLine,
   hostPose,
@@ -53,6 +55,22 @@ describe('category survival catalog', () => {
     expect(c?.turnSecondsOptions).toEqual([10, 15]);
     expect(c?.defaultTurnSeconds).toBe(10);
     expect(c?.categories.map((x) => x.id)).toEqual(['fruits']);
+  });
+
+  it('hides empty banks but keeps custom-only rooms and caps random rooms at the largest playable bank', () => {
+    const empty = { enabled: true, turnSecondsOptions: [15], categories: [], consensusEnabled: true };
+    expect(availableModes(parseCatalog(empty))).toEqual([]);
+    expect(availableModes(parseCatalog({ ...empty, customEnabled: true }))).toEqual(['CUSTOM_CATEGORY']);
+    const catalog = parseCatalog({
+      ...empty,
+      categories: [
+        { id: 'a', nameZhTW: '水果', maxPlayers: 4 },
+        { id: 'b', nameZhTW: '城市', maxPlayers: 3 },
+        { id: 'c', nameZhTW: '動物', maxPlayers: 0 },
+      ],
+    })!;
+    expect(availableModes(catalog)).toEqual(['SYSTEM_STRICT', 'SYSTEM_CONSENSUS']);
+    expect(survivalSeatSteps(8, { maxPlayers: randomCategoryLimit(catalog.categories) })).toEqual([2, 3, 4]);
   });
 
   it('never offers more seats than the room, the mode or the category allows', () => {

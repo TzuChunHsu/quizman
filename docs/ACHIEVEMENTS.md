@@ -45,9 +45,10 @@ The 69 goals added later come in tracks of three steps and pay by step (`TRACK_R
 
 ## Badge art
 
-A badge is one of 28 emblems in the frame of its difficulty (bronze, silver and blue, gold and violet, legendary), with
-the number printed by the app: `docs/ART_REQUESTS.md`, part B. Until that art arrives the achievements page shows the
-category badge on a plaque whose colour, size and light grow with the difficulty.
+A badge is an emblem in the frame of its difficulty (bronze, silver and blue, gold and violet, legendary), with the
+number printed by the app. Every one of the 120 achievements has its own picture: 92 have an emblem of their own
+(`OWN_EMBLEM` in `apps/mobile/src/lib/badge-art.ts`, files `own-<id>.webp`), and the other 28 use the emblem of their
+group. An achievement added later in the CMS shows the emblem of its category.
 
 ## Version 3 rollout
 

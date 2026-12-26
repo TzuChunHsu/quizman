@@ -48,15 +48,18 @@ export default function Profile() {
   const exp = useExperience();
   const friendsOn = useDisplay((x) => x.display.friendsEnabled);
   const referralsOn = useDisplay((x) => x.display.referralsEnabled);
+  const staleTime = useSession((s) => s.settings.lowDataMode) ? 120_000 : 30_000;
   const record = useQuery({
+    staleTime,
     queryKey: ['me', 'stats'],
     enabled: !!me,
     queryFn: ({ signal }) => api<StatsView>('/v1/me/stats', { signal }),
     select: (data) => ({ all: data.scopes.find((s) => s.scope === 'ALL'), collection: data.collection }),
   });
   const achievements = useQuery({
-    queryKey: ['me', 'achievements'],
-    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+    staleTime,
+    queryKey: ['me', 'achievements', 'profile'],
+    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements?view=profile', { signal }),
     enabled: !!me && exp.shareCard?.fields.includes('achievements') === true,
     select: (data) => data.unlockedCount,
   });

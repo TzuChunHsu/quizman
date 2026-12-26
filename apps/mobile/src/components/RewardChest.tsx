@@ -67,6 +67,8 @@ interface PrizeLook {
   note?: string;
   /** the daily chest paid its 柯基幣 this many times over */
   times?: number;
+  /** let the page under it finish counting first */
+  waitMs?: number;
 }
 type Prize = PrizeLook & { at: number; text: string; paid: Paid; title: string; user?: string; done?: () => void };
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
@@ -83,7 +85,10 @@ export function showPrize(
 ) {
   const user = useSession.getState().me?.userId;
   usePrizes.setState((s) => ({
-    queue: [...s.queue, { ...look, text, paid, title, user, done, at: Date.now() + SETTLE_MS }],
+    queue: [
+      ...s.queue,
+      { ...look, text, paid, title, user, done, at: Date.now() + Math.max(SETTLE_MS, look.waitMs ?? 0) },
+    ],
   }));
 }
 

@@ -214,6 +214,7 @@ export default function TopicScreen() {
 
         {tier?.rewards && tier.available ? (
           <View style={styles.prizes}>
+            <Text style={styles.prizeFor}>{DIFF_LABEL[tier.difficulty]}第一次拿到</Text>
             <Prize stars={1} coins={tier.rewards.firstClearCoins} done={tier.rewards.firstClearClaimed} />
             <Prize stars={2} coins={tier.rewards.secondCoins ?? 0} done={!!tier.rewards.secondClaimed} />
             <Prize stars={3} coins={tier.rewards.firstThreeStarCoins} done={tier.rewards.firstThreeStarClaimed} />
@@ -299,8 +300,9 @@ const styles = StyleSheet.create({
   tier: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 14 },
   tierName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 29 },
   best: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
-  prizes: { flexDirection: 'row', gap: 8 },
-  prize: { flex: 1, alignItems: 'center', gap: 4 },
+  prizes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18 },
+  prizeFor: { color: '#DCE6FF', fontSize: 16, lineHeight: 22, fontFamily: DISPLAY_FONT },
+  prize: { alignItems: 'center', gap: 2 },
   prizePay: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   prizeText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, fontVariant: ['tabular-nums'] },
   formatText: { color: '#DCE6FF', fontSize: 16, fontFamily: DISPLAY_FONT, textAlign: 'center' },

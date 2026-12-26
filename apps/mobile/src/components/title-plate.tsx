@@ -67,8 +67,9 @@ export function TitlePlate({
           style={{
             color: tier.text,
             fontFamily: DISPLAY_FONT,
-            fontSize: Math.round(height * 0.56),
-            lineHeight: Math.round(height * 0.8),
+            // a short title is never under 12; a long one would lose its end on a small phone
+            fontSize: Math.max(Array.from(name).length > 4 ? 10 : 12, Math.round(height * 0.56)),
+            lineHeight: Math.max(15, Math.round(height * 0.8)),
             flexShrink: 1,
           }}
         >

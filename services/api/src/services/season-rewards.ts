@@ -63,10 +63,14 @@ const CHUNK = 2000;
 /** Called by the rollover, inside its transaction, for the season that just ended. */
 export async function writeSeasonRewards(tx: TxSql, cfg: GameConfig, seasonId: string): Promise<number> {
   if (!(await seasonRewardsPresent(tx))) return 0;
+  // Drive the scan from this season. The scalar lookup uses profiles' unique
+  // user_id even when fresh bulk loads leave the planner with stale estimates.
+  // A join could scan ratings_board once per profile (user_id is its last key).
   const rows = await tx<RatingRow[]>`
     SELECT r.user_id, r.answer_mode, r.rating, r.peak_rating, r.games, r.wins
-    FROM game.ratings r JOIN game.profiles p ON p.user_id = r.user_id AND p.deleted_at IS NULL AND NOT p.is_guest
-    WHERE r.season_id = ${seasonId} AND r.games > 0`;
+    FROM game.ratings r
+    WHERE r.season_id = ${seasonId} AND r.games > 0
+      AND (SELECT p.deleted_at IS NULL AND NOT p.is_guest FROM game.profiles p WHERE p.user_id = r.user_id)`;
   const results = seasonResults(cfg, rows);
   let written = 0;
   for (let i = 0; i < results.length; i += CHUNK) {

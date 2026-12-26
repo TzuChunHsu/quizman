@@ -68,9 +68,9 @@ export function PlayerRecord() {
     queryFn: ({ signal }) => api<StatsView>('/v1/me/stats', { signal }),
   });
   const awards = useQuery({
-    queryKey: ['me', 'achievements'],
+    queryKey: ['me', 'achievements', 'profile'],
     staleTime,
-    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements', { signal }),
+    queryFn: ({ signal }) => api<AwardsView>('/v1/me/achievements?view=profile', { signal }),
   });
 
   const scopes = useMemo(() => (stats.data ? orderedScopes(stats.data.scopes) : []), [stats.data]);

@@ -45,12 +45,15 @@ export function searchRoomTopics<T extends { name: string; category?: string | n
 export const DUEL_TOPIC_TAG = 'duel';
 
 /** Topics a host may choose: 極限攻防 takes only its own bank; other rooms take any topic with the answer mode. */
-export function roomTopics<T extends Topic>(topics: readonly T[], mode: AnswerMode | 'DUEL'): T[] {
+export function roomTopics<T extends Topic | Required<Pick<Topic, 'tags' | 'supportedAnswerModes'>>>(
+  topics: readonly T[],
+  mode: AnswerMode | 'DUEL',
+): T[] {
   const typed = mode === 'DUEL' ? 'TEXT_ENTRY' : mode;
   return topics.filter(
     (t) =>
       (mode !== 'DUEL' || t.tags.includes(DUEL_TOPIC_TAG)) &&
-      (t.supportedAnswerModes ?? playableModes(t)).includes(typed),
+      (t.supportedAnswerModes ?? ('tiers' in t ? playableModes(t) : [])).includes(typed),
   );
 }
 

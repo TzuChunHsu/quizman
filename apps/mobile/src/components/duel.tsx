@@ -65,8 +65,15 @@ function LegPips({ won, need }: { won: number; need: number }) {
   );
 }
 const pip = StyleSheet.create({
-  dot: { width: 18, height: 12, borderRadius: 3, backgroundColor: 'rgba(8, 20, 70, 0.75)' },
-  won: { backgroundColor: '#FFD24A' },
+  dot: {
+    width: 18,
+    height: 12,
+    borderRadius: 3,
+    backgroundColor: 'rgba(8, 20, 70, 0.85)',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  won: { backgroundColor: '#FFD24A', borderColor: '#FFD24A' },
 });
 
 /** The rival's clock beside the round while the keyboard leaves room for one plate only. */

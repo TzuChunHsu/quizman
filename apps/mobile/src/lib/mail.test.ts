@@ -65,7 +65,7 @@ describe('mail view logic', () => {
   });
 
   it('words claim-all results and the envelope badge', () => {
-    expect(claimAllText({ claimed: [1], failed: [], totals: { coins: 300, credits: 2 } }, names)).toBe(
+    expect(claimAllText({ claimed: [{}], failed: [], totals: { coins: 300, credits: 2 } }, names)).toBe(
       '領到 柯基幣 300、靈感 2。',
     );
     expect(

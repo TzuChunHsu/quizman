@@ -26,3 +26,12 @@ it('gives every achievement a badge of its own', async () => {
   }
   expect(looks.size).toBe(ACHIEVEMENTS.length);
 });
+
+it('draws every achievement with a picture no other one uses', async () => {
+  const src = readFileSync(resolve(import.meta.dirname, '../../../apps/mobile/src/lib/badge-art.ts'), 'utf8');
+  const own = new Set([...src.matchAll(/^ {2}(\w+): require\('[^']+\/own-/gm)].map((m) => m[1]!));
+  expect([...own].filter((id) => !ACHIEVEMENTS.some((a) => a.id === id))).toEqual([]);
+  const badgeLook = await appBadgeLook();
+  const pictures = ACHIEVEMENTS.map((a) => (own.has(a.id) ? a.id : badgeLook(a).split('|')[0]));
+  expect(new Set(pictures).size).toBe(ACHIEVEMENTS.length);
+});

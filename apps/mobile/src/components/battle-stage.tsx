@@ -297,7 +297,11 @@ function Fighter({
   const card = usePlayer(player.userId).data;
   return (
     <PlateStrip outfit={player.outfit} side={side} height={height} style={[styles.plate, { top }]}>
-      <Text allowFontScaling={false} style={[styles.name, nameFont(player.nickname, 29)]} numberOfLines={1}>
+      <Text
+        allowFontScaling={false}
+        style={[styles.name, nameFont(player.nickname, height < 76 ? 24 : 29)]}
+        numberOfLines={1}
+      >
         {player.nickname}
       </Text>
       <View style={styles.nameRow}>

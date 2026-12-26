@@ -75,7 +75,7 @@ import { roomEntryQuote } from '../services/room-entry';
 import { BOARD_LOOKS_ROWS, boardLooks, lookItems, LOOKS_MAX_ITEMS } from '../services/ticket-looks';
 import { survivalCatalog } from '../services/category-banks';
 import * as experience from '../services/experience';
-import { topicCatalog } from '../services/topics';
+import { publicTopics, topicNames, topicCatalog } from '../services/topics';
 import { dayKey as rewardDay } from '@ka/shared';
 import { rankedView } from '../services/ranked-track';
 import { divisionFor, tierFor } from '@ka/game-engine';
@@ -86,6 +86,7 @@ import { currentSeason } from '../services/settlement';
 import {
   evaluateAwards,
   awardsView,
+  compactAwards,
   claimAchievement,
   claimAllAchievements,
   setShowcase,
@@ -103,7 +104,16 @@ import {
   requestDeletion,
 } from '../services/profiles';
 import { renameNickname, renameQuote } from '../services/nickname';
-import { equip, equippedArt, listCatalogPage, listShop, purchase, quote, visibleItem } from '../services/shop';
+import {
+  equip,
+  equippedArt,
+  listCatalogPage,
+  listShop,
+  pictured,
+  purchase,
+  quote,
+  visibleItem,
+} from '../services/shop';
 import { artScope, cdnFields, itemArt, withArt } from '../services/cosmetic-art';
 import * as mail from '../services/mail';
 import * as redemption from '../services/redemption';
@@ -152,6 +162,17 @@ const soloCtx = (c: C): solo.SoloCtx => {
   const d = c.get('deps');
   return { sql: d.sql, now: d.now(), rng: d.rng, media: d.media };
 };
+
+async function privatePage(c: C, data: unknown, cacheControl = 'private, no-cache') {
+  const etag = await sha256(JSON.stringify(data));
+  const headers = {
+    'Cache-Control': cacheControl,
+    ETag: `W/"${etag}"`,
+    Vary: 'Authorization, X-Client-Version',
+  };
+  if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
+  return ok(c, data, 200, headers);
+}
 
 /** Run a value-changing mutation under the caller's idempotency scope. */
 async function idem<T>(c: C, operation: string, payload: unknown, fn: Parameters<typeof withIdempotency<T>>[3]) {
@@ -527,7 +548,12 @@ export function playerRoutes() {
   r.get('/me/achievements', async (c) => {
     const d = c.get('deps');
     const { config, releaseId } = await loadActiveConfig(d.sql, d.now());
-    return ok(c, await awardsView(d.sql, c.get('user').userId, config, releaseId));
+    const { view, ids } = query(
+      c,
+      z.object({ view: z.enum(['profile', 'unlocked']).optional(), ids: z.string().max(1600).optional() }),
+    );
+    const data = await awardsView(d.sql, c.get('user').userId, config, releaseId, !!view);
+    return ok(c, view ? compactAwards(data, view, ids) : data);
   });
 
   // Achievement rewards (operations-ready §1): claimed once each; claim-all before :awardId so the word is not an id.
@@ -755,7 +781,7 @@ export function playerRoutes() {
             cdn: scope.cdn,
           }
         : view;
-    return ok(c, data, 200, { 'Cache-Control': 'private, no-store' });
+    return privatePage(c, data, 'private, no-store');
   });
 
   r.post('/me/wardrobe/outfit', async (c) => {
@@ -800,6 +826,19 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
+    if (c.req.query('view') === 'names') return ok(c, await topicNames(d.sql, active.config, active.releaseId, now));
+    if (c.req.query('view') === 'room') {
+      const topics = await publicTopics(d.sql, active.config, active.releaseId, d.media, now);
+      return ok(c, {
+        topics: topics.map(({ topicId, name, category, tags, supportedAnswerModes }) => ({
+          topicId,
+          name,
+          category,
+          tags,
+          supportedAnswerModes,
+        })),
+      });
+    }
     return ok(c, await topicCatalog(d.sql, active.config, active.releaseId, d.media, c.get('user').userId, now));
   });
 
@@ -1012,27 +1051,14 @@ export function playerRoutes() {
     });
     // ASSET-09: list variants only; the ETag covers the CDN base and every hash, so new art is a new representation
     const scope = artScope(active.config, c.req.header('X-Client-Version'));
-    const art = await itemArt(
-      d.sql,
-      active.releaseId,
-      catalog.items.map((i) => i.itemId),
-      ['list'],
-      { scope, now },
-    );
+    const art = await itemArt(d.sql, active.releaseId, pictured(catalog.items), ['list'], { scope, now });
     const data = {
       ...catalog,
       items: withArt(catalog.items, art),
       ...cdnFields(scope, art),
       purchasesEnabled: cosmeticPurchasesOpen(active.config),
     };
-    const etag = await sha256(JSON.stringify(data));
-    const headers = {
-      'Cache-Control': 'private, no-cache',
-      ETag: `W/"${etag}"`,
-      Vary: 'Authorization, X-Client-Version',
-    };
-    if (isEtagMatch(c.req.header('If-None-Match'), etag)) return new Response(null, { status: 304, headers });
-    return ok(c, data, 200, headers);
+    return privatePage(c, data);
   });
 
   // ASSET-09: one item's detail and equipped variants with render parameters, loaded when the player taps it
@@ -1074,16 +1100,15 @@ export function playerRoutes() {
     const rotation = await experience.shopRotation(d.sql, config, releaseId, c.get('user').userId, now);
     if (!rotation.enabled) return ok(c, rotation, 200, { 'Cache-Control': 'private, no-store' });
     const scope = artScope(config, c.req.header('X-Client-Version'));
-    const art = await itemArt(
-      d.sql,
-      releaseId,
-      rotation.items.map((item) => item.itemId),
-      ['list'],
-      { scope, now },
+    const art = await itemArt(d.sql, releaseId, pictured(rotation.items), ['list'], { scope, now });
+    // the pictures of what is in a set travel on the set, as they do in the catalogue
+    const items = rotation.items.map((i) => ('contents' in i ? { ...i, contents: withArt(i.contents, art) } : i));
+    return ok(
+      c,
+      art.size ? { ...rotation, items, ...cdnFields(scope, art), art: Object.fromEntries(art) } : rotation,
+      200,
+      { 'Cache-Control': 'private, no-store' },
     );
-    return ok(c, art.size ? { ...rotation, ...cdnFields(scope, art), art: Object.fromEntries(art) } : rotation, 200, {
-      'Cache-Control': 'private, no-store',
-    });
   });
 
   r.get('/shop', async (c) => {

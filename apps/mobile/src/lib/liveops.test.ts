@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clubReady,
+  nextRewardRefresh,
   unitFor,
   adButton,
   canPlayAd,
@@ -80,4 +82,30 @@ it('requires a unique placement on the configured publisher', () => {
   expect(unitFor(pub, JSON.stringify({ shopFreeCoins: unit, shopDailyGems: unit }), 'shopFreeCoins')).toBeNull();
   expect(canPlayAd('admob', false, unit)).toBe(true);
   expect(canPlayAd('none', false, unit)).toBe(false);
+});
+
+it('shows unclaimed club benefits independent of missions and store availability', () => {
+  const pass = {
+    active: true as const,
+    dailyGems: 30,
+    dailyCoins: 100,
+    dailyClaimed: false,
+    endsAt: '2027-01-01T00:00:00Z',
+    daysLeft: 10,
+    sparksCapBonus: 5,
+    adFreeTickets: { perDay: 3, usedToday: 0 },
+    badge: true,
+  };
+  expect(clubReady(pass)).toBe(true);
+  expect(clubReady({ ...pass, dailyGems: 0 })).toBe(true);
+  expect(clubReady({ ...pass, dailyGems: 0, dailyCoins: 0 })).toBe(false);
+  expect(clubReady({ ...pass, dailyClaimed: true })).toBe(false);
+  expect(clubReady({ active: false })).toBe(false);
+  expect(clubReady(null)).toBe(false);
+});
+it('refreshes at Taipei midnight or the earlier pass boundary', () => {
+  const reset = Date.parse('2026-12-26T16:00:00Z');
+  expect(nextRewardRefresh(reset - 1000)).toBe(reset);
+  expect(nextRewardRefresh(reset)).toBe(reset + 86400000);
+  expect(nextRewardRefresh(reset - 1000, new Date(reset - 500).toISOString())).toBe(reset - 500);
 });

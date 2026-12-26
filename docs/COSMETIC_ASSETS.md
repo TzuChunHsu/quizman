@@ -68,6 +68,7 @@ animation 768×768 plus a sprite sheet.
   `GET /v1/cosmetics/looks?items=<id,...>` (at most 64 ids, look types of the active release only; `equipped` and
   `match` variants, plus `detail` for emote packs). Ids only travel over the socket, never URLs or art. While the flag
   is off the tickets carry nothing and the route answers `FEATURE_UNAVAILABLE`, so opponents keep the plain look.
+- An animated type sends its still next to its sheet for `equipped`: the app plays a worn effect only when it has both.
 - `art` is left out when the flag is off, the item has no asset version, the version is revoked, the type is not drawn
   by the app yet, or the app did not send `X-Client-Version` or is older than the version's minimum.
 - Download policy in the app: nothing is fetched for items that are not on screen; the next shop page is prefetched

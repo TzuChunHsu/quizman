@@ -166,7 +166,7 @@ export default function ReferralScreen() {
 
       {c ? (
         <>
-          <SectionTitle right={<Tag text={`已成功 ${s.qualified} 位`} tone="gold" />}>集結獎勵</SectionTitle>
+          <SectionTitle right={<Tag text={`已成功 ${s.qualified} 位`} />}>集結獎勵</SectionTitle>
           <View style={{ gap: 8 }}>
             {c.milestones.map((m) => {
               const isNext = m.count === next;

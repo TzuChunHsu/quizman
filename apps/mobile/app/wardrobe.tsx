@@ -9,8 +9,8 @@ import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
-import { Dimensions, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LeanChip, LeanTabs, LeanTag } from '../src/components/block';
+import { Dimensions, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LeanChip, LeanTabs, LeanTag, SideScroll } from '../src/components/block';
 import { ErrorView, SkeletonRows } from '../src/components/campus';
 import { Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
@@ -18,7 +18,7 @@ import { ItemScene, ItemShowcase } from '../src/components/item-scene';
 import { stickers } from '../src/components/match';
 import { ItemArt, ITEM_TYPE as SLOT_LABEL, rarityPlate } from '../src/components/shop-card';
 import { Button, Screen, TransientNotice } from '../src/components/ui';
-import { api, errorText } from '../src/lib/api';
+import { api, errorText, privatePage, type PageTag } from '../src/lib/api';
 import { AVATAR_DEFAULT } from '../src/lib/brand-art';
 import { useItemArt } from '../src/lib/cosmetics';
 import { isArtType, type EquipmentArt } from '../src/lib/cosmetics.logic';
@@ -47,7 +47,8 @@ export default function WardrobeScreen() {
   const me = useSession((s) => s.me);
   const wardrobe = useQuery({
     queryKey: ['wardrobe', me?.userId],
-    queryFn: ({ signal }) => api<Wardrobe>('/v1/me/wardrobe', { signal }),
+    queryFn: ({ signal }) =>
+      privatePage<Wardrobe>('/v1/me/wardrobe', signal, qc.getQueryData<Wardrobe & PageTag>(['wardrobe', me?.userId])),
     enabled: !!me?.userId,
     staleTime: 0,
   });
@@ -263,16 +264,11 @@ export default function WardrobeScreen() {
       />
       {SHORT ? null : tools}
       <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.slots}
-          accessibilityRole="tablist"
-        >
+        <SideScroll contentContainerStyle={styles.slots} accessibilityRole="tablist">
           {slots.map((x) => (
             <LeanChip key={x} label={SLOT_LABEL[x] ?? x} selected={x === current} onPress={() => setSlot(x)} />
           ))}
-        </ScrollView>
+        </SideScroll>
       </View>
       <View style={{ paddingHorizontal: 14 }}>
         <LeanTabs

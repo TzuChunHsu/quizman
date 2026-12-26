@@ -10,7 +10,7 @@ Status: accepted (Owner 2026-12-25). Owner decision: "競技圖片題庫 … 幫
 
 ## Decision
 
-1. In a whole-bank file (`csv_file`, Owner only) a picture is named `drive/<file id>.webp`. The CMS downloads it from `drive.usercontent.google.com` (the host is fixed; the sheet gives only the id), checks that it is a WebP of at most 1 MB, and stores it through `/internal/media`. No copy stays in the CMS file library.
+1. In a whole-bank file (`csv_file`, Owner only) a picture is named `drive/<file id>.webp`. The CMS downloads it from `drive.usercontent.google.com` (the host is fixed; the sheet gives only the id), checks that it is a WebP of at most 1 MB, and stores it through `/internal/media`. Before that it is made smaller with the image library Directus uses: WebP, at most 960 px on the long side, quality 68 (a phone shows a question picture about 1,080 px wide at most). On sample photos that is about 40% of the original size. No copy stays in the CMS file library.
 2. The Owner's import approves the questions and their pictures, as it does for text questions. The licence must be on the accepted list, with author and source page.
 3. A picture that is missing or unusable leaves out its own question and is listed in the report. A download that Google holds back stops the import; importing the same file again continues. A picture question is recognised by its fact family and topic.
 4. One row per picture: the game stores a picture once. A picture already in the CMS is used again, unless its description contains the new answer.

@@ -92,7 +92,8 @@ export function Certificate({
           )}
         </View>
         <View style={styles.score}>
-          <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>
+          {/* four digits get their own size: shrinking to fit is not reliable while the number is still counting */}
+          <Text style={[styles.big, big.length > 3 && styles.bigLong]} adjustsFontSizeToFit numberOfLines={1}>
             {/^\d+$/.test(big) ? <AnimatedNumber value={Number(big)} skip={skipped} /> : big}
             {unit ? <Text style={styles.unit}> {unit}</Text> : null}
           </Text>
@@ -171,6 +172,7 @@ const useStyles = makeThemedStyles((palette) =>
       textShadowRadius: 3,
       textShadowOffset: { width: 0, height: 3 },
     },
+    bigLong: { fontSize: 46, lineHeight: 58 },
     unit: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: ink.ink },
     stats: { flexDirection: 'row', gap: space.sm },
     stat: { flex: 1, alignItems: 'center', gap: 1 },

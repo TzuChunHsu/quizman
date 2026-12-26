@@ -23,7 +23,7 @@ const variants = {
   quick: {
     image: require('../../assets/round2/arena-ranked-choices.webp') as number,
     tone: 'blue',
-    position: { left: '100%', top: '53%' },
+    position: { left: '100%', top: '38%' },
   },
   duel: {
     image: require('../../assets/round2/arena-ranked-duel.webp') as number,

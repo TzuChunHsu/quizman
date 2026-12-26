@@ -46,6 +46,7 @@ async function release(flag: boolean) {
         availableTo: past,
         sort: 5,
       }),
+      shopItem('set-stage', 'bundle', 'bundle-stage', { bundleItems: ['av-shiba', 'np-gold'], sort: 6 }),
     ],
     cosmeticAssets: versions,
   });
@@ -87,6 +88,19 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 describe('catalog (list variants, cdn once, ETag)', () => {
+  it('shows a set by its own items, with their pictures, even when they are on another page', async () => {
+    const { tok } = await player();
+    const r = await get('/v1/shop/catalog?limit=50&type=bundle', tok);
+    expect(r.status).toBe(200);
+    expect(r.body.data.items).toHaveLength(1);
+    const [avatarIn, plateIn, ...rest] = r.body.data.items[0].contents;
+    expect(rest).toEqual([]);
+    expect(avatarIn).toMatchObject({ itemId: 'av-shiba', type: 'avatar', owned: true });
+    expect(avatarIn.art.av).toBe(avatar.assetVersionId);
+    expect(plateIn).toMatchObject({ itemId: 'np-gold', type: 'nameplate', owned: false });
+    expect(r.body.data.cdn).toBe(DEFAULT_CONFIG.cosmetics.cdnBaseUrl);
+  });
+
   it('carries list hashes for drawable, unrevoked versions the app can show', async () => {
     const { tok } = await player();
     const r = await get('/v1/shop/catalog?limit=50', tok);

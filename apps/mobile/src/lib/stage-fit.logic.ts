@@ -267,7 +267,7 @@ export function arenaFit(height: number, width = 390): ArenaFit {
   const score = Math.round(between(height * 0.17, 21, 31) * k);
   // the name, the title under it and the score stand beside the face
   const air = between((height - 150) * 0.2, 0, 8);
-  const header = Math.max(face + 8, Math.round(name * 1.25 + 18 + score * 1.12) + 5 + air);
+  const header = Math.max(face + 8, Math.round(name * 1.25 + 20 + score * 1.12) + 5 + air);
   return { height, header, face, name, score, tug: height - header };
 }
 

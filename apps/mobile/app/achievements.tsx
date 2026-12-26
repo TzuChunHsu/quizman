@@ -6,9 +6,9 @@ import { showPrize } from '../src/components/RewardChest';
 import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, ProgressBar, SkeletonRows } from '../src/components/campus';
-import { CutPanel, LeanChip, LeanTabs, LeanTag, type Tone } from '../src/components/block';
+import { CutPanel, LeanChip, LeanTabs, LeanTag, SideScroll, type Tone } from '../src/components/block';
 import { ResourceIcon } from '../src/components/icons';
 import { Badge, Showcase } from '../src/components/PlayerRecord';
 import { TransientNotice, Button, Screen } from '../src/components/ui';
@@ -108,6 +108,7 @@ export default function AchievementsScreen() {
       await qc.cancelQueries({ queryKey: AWARDS_QUERY, exact: true });
       if (useSession.getState().me?.userId !== userId) return;
       qc.setQueryData<AwardsView>(AWARDS_QUERY, (view) => view && { ...view, showcase });
+      void qc.invalidateQueries({ queryKey: ['me', 'achievements', 'profile'] });
       setMsg({ kind: 'success', text: '已更新展示的成就。' });
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
@@ -258,9 +259,7 @@ export default function AchievementsScreen() {
         value={filter === 'unlocked' ? 'unlocked' : 'locked'}
         onChange={setFilter}
       />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
+      <SideScroll
         contentContainerStyle={{ paddingRight: 10 }}
         accessibilityRole="radiogroup"
         accessibilityLabel="成就等級"
@@ -273,8 +272,8 @@ export default function AchievementsScreen() {
             onPress={() => setTier(t)}
           />
         ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 10 }}>
+      </SideScroll>
+      <SideScroll contentContainerStyle={{ paddingRight: 10 }}>
         {[null, ...categoryStats.map((c) => c.category)].map((c) => (
           <LeanChip
             key={c ?? '*'}
@@ -283,7 +282,7 @@ export default function AchievementsScreen() {
             onPress={() => setCategory(c)}
           />
         ))}
-      </ScrollView>
+      </SideScroll>
       {near.length > 0 && !tier && !category && (
         <View style={{ gap: space.sm }}>
           <Text style={styles.heading}>快完成了</Text>

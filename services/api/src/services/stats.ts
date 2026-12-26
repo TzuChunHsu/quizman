@@ -358,7 +358,13 @@ async function claimedAt(sql: AnySql, userId: string): Promise<Map<string, Date>
 }
 
 /** Achievements and milestones for the profile: progress, unlock time, reward and claim state, next milestone tier. */
-export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, releaseId?: string | null) {
+export async function awardsView(
+  sql: AnySql,
+  userId: string,
+  cfg?: GameConfig,
+  releaseId?: string | null,
+  compact = false,
+) {
   const read = await metricReader(sql, userId);
   const rows = await sql<
     {
@@ -387,7 +393,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
       .map((r) => r.award_id),
   );
   const defs = [...catalog.values()];
-  const claims = await claimedAt(sql, userId);
+  const claims = compact ? new Map<string, Date>() : await claimedAt(sql, userId);
   const open = !!cfg?.flags.achievementRewards;
   const achievements = [...defs]
     .sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0))
@@ -398,7 +404,7 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
       }),
     );
   // display names for reward cosmetics, so the app can say what a reward gives without the whole catalog
-  const rewardIds = [...new Set(achievements.flatMap((a) => a.reward?.items ?? []))];
+  const rewardIds = compact ? [] : [...new Set(achievements.flatMap((a) => a.reward?.items ?? []))];
   const itemRows =
     rewardIds.length && releases.size
       ? await sql<{ item_id: string; name: string; item_type: string }[]>`
@@ -429,6 +435,41 @@ export async function awardsView(sql: AnySql, userId: string, cfg?: GameConfig, 
     rewardItems,
     total: achievements.length,
     milestones,
+  };
+}
+
+// Compact views never carry claim state. Match the mobile preview order and preserve
+// showcase selections even when a pinned achievement falls outside the first four.
+export function compactAwards(
+  view: Awaited<ReturnType<typeof awardsView>>,
+  kind: 'profile' | 'unlocked',
+  ids?: string,
+) {
+  type Row = (typeof view.achievements)[number];
+  const card = ({ reward: _reward, claimedAt: _at, claimable: _claim, ...rest }: Row) => rest;
+  if (kind === 'unlocked') {
+    const wanted = ids === undefined ? null : new Set(ids.split(','));
+    return {
+      achievements: view.achievements.filter((a) => a.state === 'UNLOCKED' && (!wanted || wanted.has(a.id))).map(card),
+    };
+  }
+  const score = (a: Row) =>
+    a.state === 'UNLOCKED'
+      ? 2
+      : a.state === 'IN_PROGRESS'
+        ? 1 + (a.progress ? a.progress.value / a.progress.target : 0) / 2
+        : 0;
+  const top = [...view.achievements]
+    .sort((a, b) => score(b) - score(a) || (b.unlockedAt ?? '').localeCompare(a.unlockedAt ?? ''))
+    .slice(0, 4);
+  const selected = new Set([...view.showcase, ...top.map((a) => a.id)]);
+  const { showcase, unlockedCount, total, milestones } = view;
+  return {
+    showcase,
+    unlockedCount,
+    total,
+    milestones,
+    achievements: view.achievements.filter((a) => selected.has(a.id)).map(card),
   };
 }
 

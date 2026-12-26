@@ -38,3 +38,16 @@ export function compactCount(n: number): string {
   if (n >= 1_000_000) return `${Math.floor(n / 1_000) / 10}萬`;
   return n.toLocaleString('zh-TW');
 }
+
+/** Keep both balances together when the title and top-up button leave too little space. */
+export function stackShopWallet(width: number, fontScale: number, coins: number, gems: number) {
+  const length = Math.max(compactCount(coins).length, compactCount(gems).length);
+  return fontScale > 1.1 || width < 356 + Math.max(0, length - 3) * 24;
+}
+
+/** Keep both currencies together when the three equal-width resource plates no longer fit. */
+export function splitHomeWallet(width: number, scale: number, values: string[]) {
+  if (values.length !== 3) return false;
+  const longest = Math.max(...values.map((v) => v.length));
+  return (width - 66) / 3 < 45 + scale * (Math.min(longest, 3) * 12 + Math.max(0, longest - 3) * 8);
+}

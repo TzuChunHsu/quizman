@@ -1,14 +1,17 @@
 import { Tabs } from 'expo-router';
+import { useGameplayReduceMotion } from '../../src/components/play-feedback';
 import { PageHeader } from '../../src/components/ui';
 import { usePalette } from '../../src/theme';
 
 export default function TabsLayout() {
   const palette = usePalette();
+  const still = useGameplayReduceMotion();
   return (
     <Tabs
       backBehavior="history"
       tabBar={() => null}
       screenOptions={{
+        animation: still ? 'none' : 'shift',
         header: ({ options }) => <PageHeader title={String(options.headerTitle ?? options.title ?? '')} />,
         sceneStyle: { backgroundColor: palette.floor },
       }}
