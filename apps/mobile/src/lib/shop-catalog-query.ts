@@ -97,7 +97,16 @@ export async function applyShopPurchase(client: QueryClient, userId: string, gra
         pages: previous.pages.map((page) => ({
           ...page,
           validator: undefined,
-          items: page.items.map((item) => (!item.owned && ids.has(item.itemId) ? { ...item, owned: true } : item)),
+          items: page.items.map((item) => {
+            if (item.type !== 'bundle' || !item.contents?.length)
+              return !item.owned && ids.has(item.itemId) ? { ...item, owned: true } : item;
+            const contents = item.contents.map((part) => (ids.has(part.itemId) ? { ...part, owned: true } : part));
+            return {
+              ...item,
+              contents,
+              owned: item.owned || ids.has(item.itemId) || contents.every((part) => part.owned),
+            };
+          }),
         })),
       },
   );

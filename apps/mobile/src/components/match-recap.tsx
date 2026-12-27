@@ -9,11 +9,14 @@ import { Image } from 'expo-image';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { ARENA } from '../lib/battle-art';
 import { cue } from '../lib/feedback';
 import {
   recapInvite,
+  recapScore,
+  reviewInterval,
+  retryDeck,
   recapPages,
   runRecapPages,
   type RecapPage,
@@ -84,12 +87,29 @@ export function MatchRecap({
       api<{ questions: ReviewQuestion[] }>(`/v1/me/matches/${matchId}/review`, { signal }).then((r) => r.questions),
     enabled: !!matchId,
     staleTime: 10 * 60_000,
-    refetchInterval: (q) => (q.state.data?.length || q.state.dataUpdateCount > 6 ? false : 1500),
+    retry: false,
+    refetchInterval: ({ state }) =>
+      reviewInterval(
+        state.dataUpdateCount,
+        state.errorUpdateCount,
+        state.data?.length ?? 0,
+        state.error instanceof ApiError ? state.error.status : undefined,
+      ),
   });
   const pages = useMemo(
     () => recapPages(review.data ?? [], { mine, theirs, picks }),
     [mine, picks, review.data, theirs],
   );
+  if (matchId && !pages.length && (review.isError || (review.isSuccess && !review.isFetching)))
+    return (
+      <Button
+        label="重新載入復盤"
+        compact
+        kind="quiet"
+        busy={review.isFetching}
+        onPress={() => void review.refetch()}
+      />
+    );
   return <RecapEntry pages={pages} rivalName={rivalName} contextId={matchId} />;
 }
 
@@ -102,6 +122,16 @@ export function RunRecap({ runId }: { runId: string }) {
     staleTime: 10 * 60_000,
   });
   const pages = useMemo(() => runRecapPages(review.data ?? []), [review.data]);
+  if (review.isError && !pages.length)
+    return (
+      <Button
+        label="重新載入復盤"
+        compact
+        kind="quiet"
+        busy={review.isFetching}
+        onPress={() => void review.refetch()}
+      />
+    );
   return <RecapEntry pages={pages} contextId={runId} />;
 }
 
@@ -118,6 +148,8 @@ export function RecapEntry({
   reportable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [practice, setPractice] = useState<RecapPage[] | null>(null);
+  const retries = useMemo(() => retryDeck(pages), [pages]);
   const mine = pages.every((p) => p.mine !== null) ? pages.map((p) => !!p.mine) : null;
   if (!pages.length) return null;
   return (
@@ -137,6 +169,15 @@ export function RecapEntry({
         </View>
         <Icon name="chevron" size={26} color="#FFE27A" />
       </CutPanel>
+      {retries.length > 0 ? (
+        <Button
+          label={`錯題再戰・${retries.length} 題`}
+          kind="secondary"
+          compact
+          onPress={() => setPractice(retries)}
+        />
+      ) : null}
+      {practice && <RetryMistakes pages={practice} onClose={() => setPractice(null)} />}
       {open && contextId ? (
         <RecapDeck
           pages={pages}
@@ -147,6 +188,83 @@ export function RecapEntry({
         />
       ) : null}
     </>
+  );
+}
+
+function RetryMistakes({ pages, onClose }: { pages: readonly RecapPage[]; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [at, setAt] = useState(0);
+  const page = pages[at];
+  const picked = answers[at];
+  const score = answers.filter((id, i) => pages[i]?.correctOptionId === id).length;
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <View style={[s.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+        <Image source={ARENA} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
+        <View style={[s.head, { width: '100%', maxWidth: 640 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.title}>錯題再戰</Text>
+            <Text style={s.sub}>練習不扣資源，不影響戰績</Text>
+          </View>
+          <CloseButton label="結束練習" onPress={onClose} />
+        </View>
+        {page ? (
+          <>
+            <ScrollView
+              key={page.questionId}
+              style={{ width: '100%', maxWidth: 640 }}
+              contentContainerStyle={{ gap: 10, paddingHorizontal: 14, paddingBottom: 12 }}
+            >
+              <Text style={s.cornerText}>
+                第 {at + 1} / {pages.length} 題
+              </Text>
+              {page.media && <QuestionPicture media={page.media} live={false} height={160} />}
+              {page.promptText && <Text style={s.prompt}>{page.promptText}</Text>}
+              {page.options.map((o) => {
+                const right = picked !== undefined && o.id === page.correctOptionId;
+                const wrong = picked === o.id && !right;
+                return (
+                  <Pressable
+                    key={o.id}
+                    accessibilityRole="button"
+                    disabled={picked !== undefined}
+                    style={({ pressed }) => [
+                      s.practiceKey,
+                      right && s.dotRight,
+                      wrong && s.dotWrong,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                    onPress={() => setAnswers((old) => (old.length === at ? [...old, o.id] : old))}
+                  >
+                    <Text style={s.practiceLabel}>
+                      {right ? '✓ 正解　' : wrong ? '✕ 你的選擇　' : ''}
+                      {o.text}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {picked !== undefined && !!page.explanation && <Text style={s.sub}>{page.explanation}</Text>}
+            </ScrollView>
+            {picked !== undefined && (
+              <View style={{ width: '100%', maxWidth: 640, paddingHorizontal: 14, gap: 6 }}>
+                <Text accessibilityLiveRegion="polite" style={s.sub}>
+                  {picked === page.correctOptionId ? '答對了！' : '再記一次，綠色選項是正解。'}
+                </Text>
+                <Button label={at + 1 === pages.length ? '看練習結果' : '下一題'} onPress={() => setAt(at + 1)} />
+              </View>
+            )}
+          </>
+        ) : (
+          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24, gap: 20 }}>
+            <Text style={s.title}>
+              {score === pages.length ? '全部答對！' : `這次答對 ${score} / ${pages.length} 題`}
+            </Text>
+            <Button label="回到戰報" onPress={onClose} />
+          </View>
+        )}
+      </View>
+    </Modal>
   );
 }
 
@@ -182,7 +300,7 @@ export function RecapDeck({
     setAt(next);
     deck.current?.scrollTo({ x: next * width, animated });
   };
-  const scored = all.some((p) => p.mine !== null);
+  const scored = recapScore(all);
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <View style={[s.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
@@ -192,9 +310,9 @@ export function RecapDeck({
             <Text style={s.title} accessibilityRole="header">
               復盤
             </Text>
-            {scored ? (
+            {scored.total ? (
               <Text style={s.sub}>
-                {all.length} 題答對 {all.length - missed.length} 題
+                {scored.total} 題答對 {scored.correct} 題
               </Text>
             ) : (
               <Text style={s.sub}>這場出現過 {all.length} 題</Text>
@@ -375,6 +493,8 @@ function RecapCard({
 }
 
 const s = StyleSheet.create({
+  practiceKey: { backgroundColor: '#224CB5', borderRadius: 12, padding: 14, minHeight: 52 },
+  practiceLabel: { color: '#FFFFFF', fontSize: 19, lineHeight: 26, fontFamily: DISPLAY_FONT },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   entryArt: { width: 88, height: 76 },
   entryTitle: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 25, lineHeight: 32 },

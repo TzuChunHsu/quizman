@@ -1,6 +1,10 @@
+import { COSMETIC_TYPES } from './cosmetic-registry';
 import { describe, expect, it } from 'vitest';
 import {
   acquisitionText,
+  bundleSelection,
+  tryShopLook,
+  cosmeticUseHint,
   catalogSections,
   currencyShelf,
   lowBalanceRoute,
@@ -95,5 +99,37 @@ describe('rotation caps its independent item cards', () => {
     expect(
       rotationShelfItems([onPage], [item({ itemId: 'avatar' }), item({ itemId: 'frame', type: 'frame' })], 'avatar'),
     ).toEqual([onPage]);
+  });
+});
+
+describe('wearing shop sets', () => {
+  const parts = ['avatar', 'avatar', 'frame', 'nameplate'].map((type, n) => ({
+    type,
+    name: type + n,
+    itemId: type + n,
+    assetId: type + n,
+    owned: n === 0,
+    art: { av: 'v' + n, f: { thumb: 'a'.repeat(64) } },
+  }));
+  it('lets a buyer choose the second avatar without dropping the rest or sending an unrelated choice', () => {
+    const choices = { avatar: 'avatar1', frame: 'other', title: 'unknown' };
+    expect(bundleSelection(parts, {})).toEqual({ avatar: 'avatar0', frame: 'frame2', nameplate: 'nameplate3' });
+    expect(bundleSelection(parts, choices)).toEqual({ avatar: 'avatar1', frame: 'frame2', nameplate: 'nameplate3' });
+    const current = { title: { assetId: 'keep', name: 'title' }, avatar: { assetId: 'old', name: 'avatar' } };
+    const detail = { av: 'v2', f: { full: 'a'.repeat(64) } };
+    const look = tryShopLook(current, parts, choices, parts[2], detail, 'cdn');
+    expect(look.avatar?.itemId).toBe('avatar1');
+    expect(look.avatar?.art).toBe(parts[1]?.art);
+    expect(look.frame?.art).toBe(detail);
+    expect(look.nameplate?.itemId).toBe('nameplate3');
+    expect(look.title).toEqual(current.title);
+    expect(current.avatar.assetId).toBe('old');
+    expect(parts[1]?.owned).toBe(false);
+  });
+  it('rejects empty, nested and unsupported sets and explains every registered type', () => {
+    expect(bundleSelection([], {})).toBeNull();
+    for (const type of ['bundle', 'other', '__proto__'])
+      expect(bundleSelection([...parts, { ...parts[0]!, type }], {})).toBeNull();
+    for (const type of COSMETIC_TYPES) expect(cosmeticUseHint(type)).not.toBe('');
   });
 });

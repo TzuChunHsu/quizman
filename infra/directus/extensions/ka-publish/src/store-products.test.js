@@ -168,3 +168,54 @@ test('the first backgrounds and emote packs get a Chinese title; a title somebod
     ],
   );
 });
+
+test('personal cosmetics and theme bundles move once from the original version, including imported scenes', () => {
+  const seeds = JSON.parse(readFileSync(new URL('../../../schema/seed-items.json', import.meta.url), 'utf8'))
+    .items.filter((r) => r.collection === 'ka_shop_items')
+    .map((r) => r.item);
+  const fx = seeds.find((r) => r.type === 'answer_effect' && r.rarity === 'rare');
+  const bg = seeds.find((r) => r.type === 'battle_background' && r.rarity === 'epic');
+  const set = seeds.find((r) => r.id === 'bundle-dragon-hall');
+  const legacy = {
+    id: 'profile-bg-pb-13',
+    type: 'profile_background',
+    rarity: 'common',
+    currency: 'coins',
+    price: 500,
+  };
+  const rows = [{ ...fx, price: 2400 }, { ...bg, price: 320 }, { ...set, price: 2550 }, legacy].map((r) => ({
+    ...r,
+    status: 'approved',
+    price_version: 1,
+  }));
+  const patches = relabelShop(rows, seeds);
+  assert.deepEqual(
+    patches.map((x) => x.patch.price),
+    [1600, 240, 2120, 400],
+  );
+  assert.ok(patches.every((x) => x.patch.price_version === 2));
+  assert.deepEqual(
+    relabelShop(
+      rows.map((r, i) => ({ ...r, ...patches[i].patch })),
+      seeds,
+    ),
+    [],
+  );
+  for (const change of [
+    { status: 'retired' },
+    { price_version: 2 },
+    { price: 333 },
+    { unlock_only: true },
+    { is_default: true },
+  ]) {
+    assert.deepEqual(
+      relabelShop(
+        rows.map((r) => ({ ...r, ...change })),
+        seeds,
+      ),
+      [],
+    );
+  }
+  assert.deepEqual(relabelShop([{ ...rows[2], bundle_items: ['custom'] }], seeds), []);
+  assert.deepEqual(relabelShop(rows, []), []);
+});

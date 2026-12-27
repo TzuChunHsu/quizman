@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { bundledArt } from '../lib/cosmetics-bundled';
 import { APP_COSMETICS, APP_FRAME_OPENING, APP_PLATES } from '../lib/season-art';
@@ -28,7 +28,9 @@ export function CosmeticImage({
   prefer,
   fit,
   missing,
+  onSettled,
 }: {
+  onSettled?: () => void;
   missing?: ReactNode;
   type: ArtType;
   assetId?: string;
@@ -51,11 +53,18 @@ export function CosmeticImage({
     ...(missing ? [pickArt(type, 'list', art, cdn), pickArt(type, 'detail', art, cdn)] : []),
   ];
   const remote = candidates.find((x) => x && !failed.includes(x.uri));
-  if (local === null && !remote) return missing ?? null;
-  if (type === 'nameplate' && remote?.variant === 'full') return <PlateArt uri={remote.uri} />;
+  const empty = local === null && !remote;
+  useEffect(() => {
+    if (empty) onSettled?.();
+  }, [empty, onSettled]);
+  if (empty) return missing ?? null;
+  if (type === 'nameplate' && remote?.variant === 'full')
+    return <PlateArt uri={remote.uri} trimY={use === 'list' ? 0.2 : 0} />;
   return (
     <Image
+      onDisplay={onSettled}
       onError={() => {
+        if (local !== null) onSettled?.();
         if (remote) setFailed((prev) => (prev.includes(remote.uri) ? prev : [...prev, remote.uri]));
       }}
       // an animal ships with the app, but newer art from the CMS wins
@@ -64,22 +73,15 @@ export function CosmeticImage({
       recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"
       contentFit={fit ?? 'contain'}
-      // a nameplate is dark under the name and painted at its far end, so that end is the one to keep
-      // and a background keeps its middle quiet for the text on it: a card shows the ground, where the picture is
-      contentPosition={
-        type === 'nameplate'
-          ? 'right'
-          : type === 'profile_background' || type === 'battle_background'
-            ? 'bottom'
-            : 'center'
-      }
+      // Background cards share the same centred crop as their full-screen scene.
+      contentPosition={type === 'nameplate' ? 'right' : 'center'}
       transition={0}
     />
   );
 }
 
 /** A nameplate's scene filling whatever box it stands in, edge to edge (plateWindow). */
-export function PlateArt({ uri, at }: { uri: string; at?: number }) {
+export function PlateArt({ uri, at, trimY = 0 }: { uri: string; at?: number; trimY?: number }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   return (
     <View
@@ -93,7 +95,7 @@ export function PlateArt({ uri, at }: { uri: string; at?: number }) {
       {box && box.width > 0 && box.height > 0 ? (
         <Image
           source={{ uri, cacheKey: uri }}
-          style={[{ position: 'absolute' }, plateWindow(box.width, box.height, at)]}
+          style={[{ position: 'absolute' }, plateWindow(box.width, box.height, at, trimY)]}
           recyclingKey={uri}
           cachePolicy="memory-disk"
           contentFit="fill"
@@ -124,7 +126,11 @@ export function CosmeticAvatar({
   size,
   fallback,
   use = 'equipped',
+  onAvatarSettled,
+  onFrameSettled,
 }: {
+  onAvatarSettled?: () => void;
+  onFrameSettled?: () => void;
   outfit?: EquipmentArt;
   size: number;
   fallback: ReactNode;
@@ -148,9 +154,23 @@ export function CosmeticAvatar({
         }}
       >
         {fallback}
-        <CosmeticImage type="avatar" assetId={avatar?.assetId} art={avatar?.art} cdn={outfit?.cdn} use={use} />
+        <CosmeticImage
+          onSettled={onAvatarSettled}
+          type="avatar"
+          assetId={avatar?.assetId}
+          art={avatar?.art}
+          cdn={outfit?.cdn}
+          use={use}
+        />
       </View>
-      <CosmeticImage type="frame" assetId={frame?.assetId} art={frame?.art} cdn={outfit?.cdn} use={use} />
+      <CosmeticImage
+        onSettled={onFrameSettled}
+        type="frame"
+        assetId={frame?.assetId}
+        art={frame?.art}
+        cdn={outfit?.cdn}
+        use={use}
+      />
     </View>
   );
 }
@@ -236,5 +256,7 @@ export function PlateFill({
 
 /** Whether PlateFill will draw anything for this art (the screen otherwise keeps its plain colour). */
 export function hasNameplate(art: CosmeticArt | undefined, cdn: string | null | undefined, assetId?: string) {
-  return plateSlices(art, cdn, 17, assetId) !== null;
+  return (
+    pickArt('nameplate', 'match', art, cdn, 'full')?.variant === 'full' || plateSlices(art, cdn, 17, assetId) !== null
+  );
 }

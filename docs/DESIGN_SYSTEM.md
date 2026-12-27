@@ -65,8 +65,8 @@ never touches the corgi. There is no start key: the whole piece starts a classic
 A small line 「拍下搶答鈕開始」 helps players below level 4 and then goes away. Under it three posters (topics, ranked, friends'
 room), then the chest.
 
-The corgi is two pictures that lie exactly on each other (`home-corgi-ready`, `home-corgi-buzzer`) with the flash
-(`home-buzzer-burst`) behind them. It hits the buzzer when the page opens, every five seconds and at a touch. All of it moves
+The corgi keeps the forward-facing `home-corgi-buzzer` pose with a small strike rebound and the flash
+(`home-buzzer-burst`) behind it. It hits the buzzer when the page opens, every five seconds and at a touch. All of it moves
 only while the page is looked at, and stands still with reduced motion. Counters show whole numbers. Rewards that wait are
 counted on the missions icon, not on the page.
 
@@ -82,6 +82,12 @@ stands on a baked rarity plate and may stick out of it. 「看實際畫面」 op
 - The permanent shelf holds a small base set. Everything else takes turns on the daily and weekly shelves; no type fills
   more than a quarter of a shelf (`shelf` in `services/experience.ts`).
 - Titles are never sold. They come from achievements, levels, events and top-up packs (`TITLE_REWARDS`).
+
+Background thumbnails and small try-on scenes use a portrait crop centred like the equipped stage; a custom stage stays
+visible through the header. The full-size preview uses the same art and darkening as live questions. Nameplate shelf
+windows use the safe inner scene to avoid legacy edge bands; the corrected CMS masters remain the preferred full plates.
+Correct-answer cosmetics briefly appear on the revealed answer key or the duel score band, not over an unanswered
+question. Only the answering player sees their effect. Public looks and rival loadouts omit answer effects in every mode. Effects never change scoring, timing, or rewards.
 
 ## Battle
 

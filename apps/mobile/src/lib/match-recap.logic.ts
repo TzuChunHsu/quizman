@@ -65,3 +65,42 @@ export function recapInvite(mine: readonly boolean[] | null | undefined): string
   const missed = mine.filter((ok) => !ok).length;
   return missed ? `${missed} 題沒答對，來看解析` : '全部答對，看看每題背後的故事';
 }
+
+/** Empty results are expected during settlement. Count failed fetches too and leave permanent errors to the player. */
+export function reviewInterval(count: number, errors: number, questions: number, status?: number) {
+  if (questions || count + errors >= 7 || errors >= 3 || (status !== undefined && status >= 400 && status < 500))
+    return false;
+  return errors ? 3000 : 1500;
+}
+
+export function recapScore(pages: readonly RecapPage[]) {
+  const scored = pages.filter((p) => p.mine !== null);
+  return { total: scored.length, correct: scored.filter((p) => p.mine).length };
+}
+
+/** A short, unranked second chance using only already revealed, objectively gradable questions. */
+export function retryDeck(pages: readonly RecapPage[]) {
+  const seen = new Set<string>();
+  const deck: RecapPage[] = [];
+  for (const p of pages) {
+    if (
+      p.mine !== false ||
+      seen.has(p.questionId) ||
+      !p.correctOptionId ||
+      p.options.length < 2 ||
+      (!p.promptText?.trim() && !p.media)
+    )
+      continue;
+    if (
+      !p.options.some((o) => o.id === p.correctOptionId) ||
+      new Set(p.options.map((o) => o.id)).size !== p.options.length
+    )
+      continue;
+    seen.add(p.questionId);
+    // Reorder choices so the player has to recall the answer, not its position.
+    const offset = 1 + (p.questionIndex % (p.options.length - 1));
+    deck.push({ ...p, options: [...p.options.slice(offset), ...p.options.slice(0, offset)] });
+    if (deck.length === 3) break;
+  }
+  return deck;
+}

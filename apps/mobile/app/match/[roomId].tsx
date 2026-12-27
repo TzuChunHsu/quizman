@@ -90,7 +90,7 @@ import {
   type CsStanding,
   type CsView,
 } from '../../src/lib/survival.logic';
-import type { AnswerMode, Me, PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
+import type { AnswerMode, PublicQuestion, Reveal, ServerEnvelope } from '../../src/lib/types';
 import { MatchSocket } from '../../src/lib/ws';
 import { useSocketWake } from '../../src/lib/ws-wake';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
@@ -246,6 +246,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
   const [duelTicker, setDuelTicker] = useState<string[]>([]);
+  const [duelEffect, setDuelEffect] = useState<{ key: string; userId: string } | null>(null);
   const [duelEnd, setDuelEnd] = useState<DuelOutcome | null>(null);
   // ranked 極限攻防 topic pick: the pick while the room waits, then the topic of every leg
   const [duelTopics, setDuelTopics] = useState<DuelTopicPick | null>(null);
@@ -265,7 +266,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
   /** the next room of the same people, once its host opened it */
   const [nextCode, setNextCode] = useState<string | null>(null);
   const endPlayed = useRef(false);
-  const initialRatings = useRef(me?.ratings);
   const rulesRef = useRef<MatchRulesView | null>(null);
   const played = useRef({
     index: -1,
@@ -355,11 +355,21 @@ function MatchScreen({ roomId }: { roomId: string }) {
       const u = parseDuelUpdate(raw);
       if (!u) return;
       if (!fresh && u.view.rev < duelRev) return; // an older update after a newer one: keep the newer view
+      const newRev = u.view.rev > duelRev;
       duelRev = u.view.rev;
       setDuel(u.view);
       setDuelQuestions((q) => (fresh ? u.questions : { ...q, ...u.questions }));
       const l = live.current;
       const meId = l.me?.userId;
+      if (fresh) setDuelEffect(null);
+      else if (newRev) {
+        const correct = u.events.find((e) => e.type === 'CORRECT');
+        if (correct?.type === 'CORRECT') {
+          setDuelEffect(
+            correct.userId === meId ? { key: `${u.view.leg}:${u.view.rev}`, userId: correct.userId } : null,
+          );
+        } else if (u.view.phase !== 'HANDOFF' && u.view.phase !== 'TURN') setDuelEffect(null);
+      }
       for (const e of u.events) {
         const c = duelCue(e, meId);
         if (c && !(c === 'buzz_in' && l.settings.hideOthersEffects)) cue(c);
@@ -729,6 +739,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const timer = setTimeout(() => void qc.invalidateQueries({ queryKey: ['missions'] }), 1500);
     return () => clearTimeout(timer);
   }, [survivalDone, qc]);
+  const [receiptPending, setReceiptPending] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     const uid = me?.userId;
@@ -756,20 +767,23 @@ function MatchScreen({ roomId }: { roomId: string }) {
       setReceipt(paid);
       const move = paid?.rating && rankMove(paid.rating.before, paid.rating.after);
       if (move === 'TIER_UP' || move === 'STEP_UP') cue('rank_up');
-      if (paid) void refreshGrant(qc, paid.rating ? 'ranked' : 'match');
+      // ProfileSync observes the account query. Refresh once after settlement, including the timeout fallback.
+      void refreshGrant(qc, paid?.rating || (lobby?.kind ?? ticket?.kind) === 'RANKED' ? 'ranked' : 'match');
       // the game moved the missions and today's chest
       void qc.invalidateQueries({ queryKey: ['missions'] });
       void qc.invalidateQueries({ queryKey: ['liveops'] });
       const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
       const chest = bonus?.chest;
       // a match over the daily limits pays nothing: the result page is enough, an empty prize window is not
-      if (paid && !paid.coins && !paid.xp && !bonus?.gems && !bonus?.medals && !chest) return;
+      if (!paid) {
+        setReceiptPending(true);
+        return;
+      }
+      if (!paid.coins && !paid.xp && !bonus?.gems && !bonus?.medals && !chest) return;
       showPrize(
-        paid
-          ? [bonus?.first ? '今天的首勝加碼也算進去了' : '', bonus?.both ? '循環寶箱也一起打開了' : '']
-              .filter(Boolean)
-              .join('、')
-          : '結算還在進行，稍後在對局紀錄看得到。',
+        [bonus?.first ? '今天的首勝加碼也算進去了' : '', bonus?.both ? '循環寶箱也一起打開了' : '']
+          .filter(Boolean)
+          .join('、'),
         { coins: paid?.coins, gems: bonus?.gems, xp: paid?.xp, medals: bonus?.medals },
         chest
           ? `${{ bronze: '銅牌', silver: '銀牌', gold: '黃金', repeat: '循環' }[chest]}寶箱開啟！`
@@ -787,9 +801,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
       abort.abort();
       clearTimeout(timer);
     };
-  }, [allTied, end, me?.userId, myRank, qc]);
+  }, [allTied, end, me?.userId, myRank, qc, lobby?.kind, ticket?.kind]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
-  const ranked = lobby?.kind === 'RANKED';
+  const ranked = (lobby?.kind ?? ticket?.kind) === 'RANKED';
   useEffect(() => {
     if (end?.status === 'COMPLETED' && myRank !== undefined && !endPlayed.current) {
       endPlayed.current = true;
@@ -828,31 +842,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
       current = false;
     };
   }, [csEnd, csCategory, csOutcome, csTurnSeconds, me?.userId]);
-
-  // Settlement may arrive after MATCH_END: wait for the server's updated ratings, so every other page shows them.
-  useEffect(() => {
-    if (!ranked || end?.status !== 'COMPLETED' || myRank === undefined) return;
-    const mode = question?.answerMode ?? lobby?.settings?.answerMode;
-    const before = initialRatings.current?.find((x) => x.answerMode === mode);
-    if (!before) return;
-    let open = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
-    const read = async () => {
-      const profile = await api<Me>('/v1/me', { retries: 0 }).catch(() => null);
-      if (!open) return;
-      const rating = profile?.ratings.find((x) => x.answerMode === mode);
-      if (profile && rating && rating.games > before.games) {
-        qc.setQueryData(['me'], profile);
-        useSession.getState().setMe(profile);
-      } else if (++attempt < 4) timer = setTimeout(() => void read(), 900 * attempt);
-    };
-    timer = setTimeout(() => void read(), 400);
-    return () => {
-      open = false;
-      clearTimeout(timer);
-    };
-  }, [end?.status, lobby?.settings?.answerMode, myRank, qc, question?.answerMode, ranked]);
 
   // 回到房間 (friend rooms only): the host opens the next room with the same settings and tells everyone its code; the
   // others follow with one tap. Ranked never offers the same opponent again.
@@ -900,7 +889,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const quickQueue = () =>
     router.replace({
       pathname: '/ranked',
-      params: { mode: question?.answerMode ?? lobby?.settings?.answerMode, requeue: '1' },
+      params: {
+        mode:
+          duelEnd || duel || lobby?.settings?.mode === 'QUIZ_DUEL'
+            ? 'TEXT_ENTRY'
+            : (question?.answerMode ?? lobby?.settings?.answerMode ?? ticket?.queue?.mode),
+        requeue: '1',
+      },
     });
 
   // the built-in stage is already dark in the middle, where the words stand
@@ -956,7 +951,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <Text style={styles.reason}>大家一共說了 {cs?.accepted.length ?? 0} 個答案</Text>
           {reason ? <Text style={styles.reason}>{reason}</Text> : null}
         </View>
-        {csRival && mine ? (
+        {done && csRival && mine ? (
           <VersusReview
             unit="個"
             mine={{ ...mine, nickname: mine.nickname || nickname(mine.userId), total: mine.accepted }}
@@ -1059,6 +1054,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           nameOf={nickname}
           outfitOf={outfitOf}
           ticker={duelTicker}
+          sceneBackground={!!battleBg}
+          answerEffect={duelEffect}
           notice={null}
           legs={duelLegs}
           onAnswer={(rev, answerText) => sock.current?.send('DUEL_ANSWER', { rev, answerText })}
@@ -1095,7 +1092,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             {allTied ? '大家平手！' : myRank === 1 ? '你是全場第一！' : `你拿下第 ${myRank ?? '—'} 名`}
           </Text>
         ) : null}
-        {own && rival ? (
+        {done && own && rival ? (
           <VersusReview
             mine={own}
             rival={rival}
@@ -1122,6 +1119,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
               />
             )}
           </View>
+        )}
+        {done && receiptPending && (
+          <Banner
+            text="尚未取得結算結果，稍後可到對局紀錄查看。"
+            action={{ label: '對局紀錄', onPress: () => router.push('/history') }}
+          />
         )}
         {ranked && done && receipt?.rating && (!receipt.rival || receipt.rated) ? (
           <RatingChange rating={receipt.rating} />
@@ -1192,6 +1195,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           hud={
             <View style={{ zIndex: 20 }}>
               <StageBand
+                sceneBackground={!!battleBg}
                 onClose={onClose}
                 closeLabel="離開比賽"
                 progress={
@@ -1206,30 +1210,32 @@ function MatchScreen({ roomId }: { roomId: string }) {
                   />
                 }
               >
-                <ScoreStrip
-                  players={board}
-                  outfit={outfit.data}
-                  outfits={outfits}
-                  meId={me?.userId}
-                  answered={
-                    settings.hideOthersEffects
-                      ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : [])
-                      : lockedIds
-                  }
-                  revealed={!!reveal}
-                  points={myReveal?.points}
-                  burst={turn}
-                  gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
-                  question={question.questionIndex}
-                  tenths={climaxTenths}
-                  arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
-                  impact={
-                    rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
-                      ? null
-                      : rankedLock
-                  }
-                  sticker={visibleSticker}
-                />
+                <View style={{ position: 'relative' }}>
+                  <ScoreStrip
+                    players={board}
+                    outfit={outfit.data}
+                    outfits={outfits}
+                    meId={me?.userId}
+                    answered={
+                      settings.hideOthersEffects
+                        ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : [])
+                        : lockedIds
+                    }
+                    revealed={!!reveal}
+                    points={myReveal?.points}
+                    burst={turn}
+                    gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
+                    question={question.questionIndex}
+                    tenths={climaxTenths}
+                    arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
+                    impact={
+                      rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                        ? null
+                        : rankedLock
+                    }
+                    sticker={visibleSticker}
+                  />
+                </View>
               </StageBand>
               {/* the bar keeps its place after the reveal, so the page never jumps */}
               {reveal ? <View style={styles.spentClock} /> : timer}
@@ -1255,6 +1261,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 : null
             }
             graded={myReveal ? myReveal.correct : null}
+            answerBurst={!!reveal && turn?.question === question.questionIndex}
             myOptionId={myOption}
             onAnswerOption={(id) => {
               setMyOption(id);

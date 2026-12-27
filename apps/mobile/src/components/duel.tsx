@@ -45,6 +45,8 @@ export interface DuelStageProps {
   /** what each player wears; missing means the plain tag */
   outfitOf?: (userId: string) => EquipmentArt | undefined;
   ticker: string[];
+  answerEffect?: { key: string; userId: string } | null;
+  sceneBackground?: boolean;
   notice: string | null;
   onClose(): void;
   /** ranked topic pick: the topic of every leg */
@@ -180,7 +182,6 @@ export function DuelStage(p: DuelStageProps) {
   const hint = q ? lengthHintText(q.lengthHint) : null;
   const wrong = view.phase === 'TURN' ? view.wrongOnCurrent : 0;
   const toss = view.phase === 'LEG_BREAK' ? view.coin : undefined;
-  const opening = view.leg === 0 && Object.values(view.clocks).every((ms) => ms === view.rules.initialMs);
   // the coin decides who starts, so the plates roll only after it has landed
   const [answering, setAnswering] = useState(meId ?? view.active);
   if (!toss && answering !== view.active) setAnswering(view.active);
@@ -188,6 +189,7 @@ export function DuelStage(p: DuelStageProps) {
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: keyboardUp ? cover + 6 : 0 }}>
       <StageBand
+        sceneBackground={p.sceneBackground}
         closeLabel="離開房間"
         onClose={p.onClose}
         progress={
@@ -203,27 +205,32 @@ export function DuelStage(p: DuelStageProps) {
         }
         trailing={<View style={{ width: 42 }} />}
       >
-        <TurnBoard
-          active={answering}
-          next={answering === opp ? (meId ?? null) : opp}
-          compact={keyboardUp}
-          player={(id) => {
-            const me = id === meId;
-            const won = view.legsWon[id] ?? 0;
-            const ms = view.clocks[id] ?? 0;
-            return {
-              name: p.nameOf(id),
-              outfit: p.outfitOf?.(id),
-              me,
-              deadline: runningDeadline(view, id),
-              ms,
-              fullMs: view.rules.initialMs,
-              status: me ? '換你答' : '作答中',
-              label: `${me ? '你' : p.nameOf(id)}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局`,
-              extra: <LegPips won={won} need={Math.floor(view.legs / 2) + 1} />,
-            };
-          }}
-        />
+        <View style={{ position: 'relative' }}>
+          <TurnBoard
+            active={answering}
+            next={answering === opp ? (meId ?? null) : opp}
+            compact={keyboardUp}
+            player={(id) => {
+              const me = id === meId;
+              const won = view.legsWon[id] ?? 0;
+              const ms = view.clocks[id] ?? 0;
+              return {
+                name: p.nameOf(id),
+                outfit: p.outfitOf?.(id),
+                me,
+                deadline: runningDeadline(view, id),
+                ms,
+                fullMs: view.rules.initialMs,
+                status: me ? '換你答' : '作答中',
+                label: `${me ? '你' : p.nameOf(id)}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局`,
+                extra: <LegPips won={won} need={Math.floor(view.legs / 2) + 1} />,
+              };
+            }}
+          />
+          {p.answerEffect && p.answerEffect.userId === meId && (view.phase === 'HANDOFF' || view.phase === 'TURN') ? (
+            <CorrectBurst key={p.answerEffect.key} size={90} placement="left" />
+          ) : null}
+        </View>
         <View style={styles.rail} />
       </StageBand>
 
@@ -244,10 +251,6 @@ export function DuelStage(p: DuelStageProps) {
         ) : (
           <View style={styles.textQuestion}>{q?.promptText ? <FittedPrompt text={q.promptText} /> : null}</View>
         )}
-        {/* a turn passes on only after a right answer, so a handoff to the rival is mine */}
-        {duelBeatKind(view.phase, view.active === meId, !!toss) === 'their-handoff' && !opening ? (
-          <CorrectBurst key={`hit-${view.leg}-${view.rev}`} />
-        ) : null}
         {mine ? (
           <Pressable
             accessibilityRole="button"

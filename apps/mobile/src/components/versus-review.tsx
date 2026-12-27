@@ -4,7 +4,7 @@
  * come from MATCH_END; nothing is recomputed.
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { reviewOrder, reviewRows, type ReviewStanding } from '../lib/versus-review.logic';
 import { stageChrome as ink } from '../lib/stage-chrome';
@@ -14,6 +14,8 @@ import { DISPLAY_FONT, font, space } from '../theme';
 import { CutPanel, LEAN, LeanTag } from './block';
 import { PlateStrip } from './plate-strip';
 import { AnimatedNumber, PlaySprite, Pop } from './play-feedback';
+import { Button } from './ui';
+import { useSession } from '../state/session';
 import { PlayerFace, TitleChip } from './player-card';
 
 export function VersusReview({
@@ -35,10 +37,14 @@ export function VersusReview({
   const { width } = useWindowDimensions();
   const rows = reviewRows(mine, rival);
   const decided = mine.rank !== rival.rank;
-  const won = decided ? (mine.rank === 1 ? mineOutfit : rivalOutfit) : undefined;
+  const [replay, setReplay] = useState(false);
+  const hideRival = useSession((s) => s.settings.hideOthersEffects);
+  const won = decided && !(hideRival && mine.rank !== 1) ? (mine.rank === 1 ? mineOutfit : rivalOutfit) : undefined;
   const custom = spriteOf('victory_animation', won?.victory_animation, won?.cdn);
   // the animation takes the winner's place first, then the winner steps in
-  const [playing, setPlaying] = useState(!won?.victory_animation || !!custom);
+  const [finished, setFinished] = useState<string | null>(null);
+  const effectKey = custom?.sheet ?? 'default';
+  const playing = finished !== effectKey && (!won?.victory_animation || !!custom) && !(hideRival && mine.rank !== 1);
   const strip = (p: ReviewStanding) => {
     const me = p === mine;
     const outfit = me ? mineOutfit : rivalOutfit;
@@ -63,7 +69,7 @@ export function VersusReview({
       >
         <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
           {first && playing ? (
-            <PlaySprite kind="victory" size={size} custom={custom} onDone={() => setPlaying(false)} />
+            <PlaySprite kind="victory" size={size} custom={custom} onDone={() => setFinished(effectKey)} />
           ) : (
             <Pop event={first ? 'winner' : undefined}>
               <PlayerFace outfit={outfit} size={size} />
@@ -119,6 +125,34 @@ export function VersusReview({
           ),
         )}
       </View>
+      {custom && (
+        <>
+          <Button
+            kind="quiet"
+            compact
+            label={`看勝利特效・${won?.victory_animation?.name ?? '本場勝者'}`}
+            onPress={() => setReplay(true)}
+          />
+          {replay && (
+            <Modal transparent visible animationType="none" onRequestClose={() => setReplay(false)}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="關閉勝利特效"
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(6,14,35,0.94)',
+                }}
+                onPress={() => setReplay(false)}
+              >
+                <PlaySprite size={Math.min(width - 32, 360)} kind="victory" custom={custom} holdStill />
+                <Text style={s.unit}>輕觸關閉</Text>
+              </Pressable>
+            </Modal>
+          )}
+        </>
+      )}
       {rows.length ? (
         <CutPanel tone="deep" cut={14} lip={5} style={s.table}>
           {/* the strips stand one above the other, so the columns say whose they are */}

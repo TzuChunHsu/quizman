@@ -5,7 +5,7 @@
  * Prices, availability and ownership are always the server's; titles are earned and never sold here.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTextScale } from '../../src/state/text-scale';
 import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -20,20 +20,30 @@ import { ItemArt, ITEM_RARITY, ITEM_TYPE, SetContents, ShopCard } from '../../sr
 import { Banner, Body, Button, Screen, TransientNotice } from '../../src/components/ui';
 import { api, ApiError, errorText, newKey, privatePage } from '../../src/lib/api';
 import { prefetchListArt, useCosmeticEquipment, useItemArt, usePrefetchSettings } from '../../src/lib/cosmetics';
-import { isArtType, type CosmeticArt } from '../../src/lib/cosmetics.logic';
+import { isArtType } from '../../src/lib/cosmetics.logic';
 import { PURCHASE_OUTCOME_UNKNOWN_TEXT, purchaseOutcomeUnknown } from '../../src/lib/errors.logic';
 import { endsInText, rotationShelves, type Rotation } from '../../src/lib/experience';
+import { useExperience } from '../../src/lib/experience-query';
 import { cue } from '../../src/lib/feedback';
 import { compactCount, stackShopWallet } from '../../src/lib/home.logic';
 import { LINK_TO_BUY } from '../../src/lib/link-reminder.logic';
 import { useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, placement } from '../../src/lib/liveops.logic';
 import { rewardUnit } from '../../src/lib/rewarded';
-import { applyShopPurchase, catalogPath, shopCatalogOptions, type Shop } from '../../src/lib/shop-catalog-query';
+import {
+  applyShopPurchase,
+  catalogPath,
+  shopCatalogOptions,
+  type SetItem,
+  type Shop,
+} from '../../src/lib/shop-catalog-query';
 import {
   acquisitionText,
   artworkForPreview,
+  bundleSelection,
+  tryShopLook,
   catalogSections,
+  cosmeticUseHint,
   currencyShelf,
   lowBalanceRoute,
   priceState,
@@ -91,11 +101,28 @@ export default function ShopScreen() {
     unsure?: boolean;
   } | null>(null);
   // the "wear it now?" offer after a purchase
-  const [bought, setBought] = useState<Shop['items'][number] | null>(null);
+  const [receipt, setReceipt] = useState<{
+    item: Shop['items'][number];
+    look: ReturnType<typeof tryShopLook>;
+    choices: Record<string, string>;
+  } | null>(null);
+  const bought = receipt?.item;
   const params = useLocalSearchParams<{ item?: string; category?: string }>();
   const outfit = useCosmeticEquipment();
-  const [previewId, setPreview] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [showcase, setShowcase] = useState(false);
+  const [focusId, setFocusId] = useState<string>();
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const setPreview = useCallback((id: string | null) => {
+    setPreviewId(id);
+    setFocusId(undefined);
+    setChoices({});
+    setShowcase(false);
+  }, []);
+  const tryPart = (part: SetItem) => {
+    setFocusId(part.itemId);
+    setChoices((old) => ({ ...old, [part.type]: part.itemId }));
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [currencyFilter, setCurrencyFilter] = useState<'coins' | 'gems' | null>(null);
   const [type, setType] = useState<string | null>(null);
@@ -176,10 +203,19 @@ export default function ShopScreen() {
 
   const cdn = shop.data?.pages.find((p) => p.cdn)?.cdn;
   // tapped item: its detail and equipped pictures (ASSET-09), loaded only now
-  const previewArt = useItemArt(previewId, !!preview && isArtType(preview.type));
-  const rotationArt = previewId ? rotation.data?.art?.[previewId] : undefined;
+  const { wardrobe } = useExperience();
+  const canWear = (item: Shop['items'][number]) =>
+    item.type !== 'bundle' ||
+    (wardrobe.enabled &&
+      !!bundleSelection(item.contents ?? [], {}) &&
+      item.contents?.every((part) => wardrobe.slots.includes(part.type)));
+  const parts = preview?.type === 'bundle' ? (preview.contents ?? []) : [];
+  const focus = preview?.type === 'bundle' ? (parts.find((part) => part.itemId === focusId) ?? parts[0]) : preview;
+  const previewArt = useItemArt(focus?.itemId, !!focus && isArtType(focus.type));
+  const rotationArt = focus ? rotation.data?.art?.[focus.itemId] : undefined;
   const previewCdn = previewArt.data?.cdn ?? (rotationArt ? rotation.data?.cdn : undefined) ?? cdn;
-  const tapped = artworkForPreview(previewArt.data?.art ?? undefined, rotationArt ?? preview?.art);
+  const tapped = artworkForPreview(previewArt.data?.art ?? undefined, rotationArt ?? focus?.art);
+  const look = tryShopLook(outfit.data, parts, choices, focus, tapped, previewCdn);
   // fetch the next page's list pictures ahead only when the server and the player allow it (§6.3)
   const prefetch = usePrefetchSettings();
   const lastPage = shop.data?.pages[shop.data.pages.length - 1];
@@ -226,6 +262,7 @@ export default function ShopScreen() {
     params.item,
     params.category,
     deepLinkedItemFound,
+    setPreview,
     shop.hasNextPage,
     shop.isFetching,
     shop.error,
@@ -279,9 +316,19 @@ export default function ShopScreen() {
       setConfirm(null);
       if (useSession.getState().me?.userId !== buyer) return;
       cue('purchase');
-      const paid = { ...confirm.item, owned: true };
+      // The receipt shows the chosen member first when a set contains two items for one slot.
+      const contents = confirm.item.contents
+        ?.slice()
+        .sort((a, b) => Number(choices[b.type] === b.itemId) - Number(choices[a.type] === a.itemId));
+      const paid = { ...confirm.item, contents, owned: true };
+      setPreviewId(null);
       // iOS drops a second window while the first is still sliding away
-      setTimeout(() => setBought(paid), Platform.OS === 'ios' ? 420 : 0);
+      setTimeout(
+        () => {
+          if (useSession.getState().me?.userId === buyer) setReceipt({ item: paid, look, choices });
+        },
+        Platform.OS === 'ios' ? 420 : 0,
+      );
       ahead.current = null;
       const rotationKey = ['shop', 'rotation', buyer] as const;
       qc.setQueryData<Rotation>(rotationKey, (old) => {
@@ -315,18 +362,26 @@ export default function ShopScreen() {
     }
   };
 
-  const equip = async (i: Shop['items'][number]): Promise<boolean> => {
+  const equip = async (i: Shop['items'][number], selection = choices): Promise<boolean> => {
     const buyer = me?.userId;
     if (!buyer) return false;
     setBusy(i.itemId);
     try {
-      await api('/v1/me/equipment', {
-        method: 'POST',
-        body: { slot: i.type, itemId: i.itemId },
-      });
+      if (i.type === 'bundle') {
+        const items = bundleSelection(i.contents ?? [], selection);
+        if (!items) return false;
+        await api('/v1/me/wardrobe/outfit', { method: 'POST', body: { items } });
+      } else
+        await api('/v1/me/equipment', {
+          method: 'POST',
+          body: { slot: i.type, itemId: i.itemId },
+        });
       if (useSession.getState().me?.userId !== buyer) return false;
       cue('equip');
-      await qc.invalidateQueries({ queryKey: ['equipment', buyer], exact: true });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['equipment', buyer], exact: true }),
+        qc.invalidateQueries({ queryKey: ['wardrobe', buyer] }),
+      ]);
       return true;
     } catch (e) {
       setMsg({ kind: 'error', text: errorText(e) });
@@ -336,14 +391,6 @@ export default function ShopScreen() {
     }
   };
 
-  // the tried-on look: what I wear, with the opened item on
-  const wearing = (i: Shop['items'][number] | undefined, art: CosmeticArt | undefined, from: string | undefined) => ({
-    ...outfit.data,
-    cdn: from ?? outfit.data?.cdn,
-    ...(i?.assetId && i.type !== 'bundle'
-      ? { [i.type]: { itemId: i.itemId, assetId: i.assetId, name: i.name, art: art ?? i.art } }
-      : {}),
-  });
   const name = me?.nickname ?? '玩家';
   const rotationCdn = rotation.data?.cdn;
   const artOf = (i: Shop['items'][number]) =>
@@ -488,9 +535,8 @@ export default function ShopScreen() {
       />
 
       <Sheet
-        visible={!!preview && !confirm}
+        visible={!!preview && !confirm && !bought && busy !== 'confirm'}
         onClose={() => {
-          setShowcase(false);
           setPreview(null);
         }}
         title={preview?.name ?? '試穿'}
@@ -506,16 +552,23 @@ export default function ShopScreen() {
               />
               {preview.owned && !preview.isDefault ? <LeanTag text="已擁有" tone="green" size={16} /> : null}
             </View>
-            {preview.type === 'bundle' ? (
-              <SetContents contents={preview.contents ?? []} cdn={previewCdn} />
-            ) : (
-              <ItemScene
-                key={preview.itemId}
-                slot={preview.type}
-                name={name}
-                outfit={wearing(preview, tapped, previewCdn)}
-                loading={previewArt.isLoading}
-              />
+            {preview.type === 'bundle' && (
+              <>
+                <Body small>{cosmeticUseHint('bundle')}</Body>
+                <SetContents contents={parts} cdn={previewCdn} selected={focus?.itemId} onSelect={tryPart} />
+              </>
+            )}
+            {focus && (
+              <>
+                <ItemScene
+                  key={focus.itemId}
+                  slot={focus.type}
+                  name={name}
+                  outfit={look}
+                  loading={previewArt.isLoading}
+                />
+                <Body small>{cosmeticUseHint(focus.type)}</Body>
+              </>
             )}
             {previewArt.isError ? (
               <Banner
@@ -527,9 +580,7 @@ export default function ShopScreen() {
             {acquisitionText(preview.acquisition) && !preview.price ? (
               <Body small>{acquisitionText(preview.acquisition)}</Body>
             ) : null}
-            {preview.type === 'bundle' ? null : (
-              <Button label="看實際畫面" kind="secondary" onPress={() => setShowcase(true)} />
-            )}
+            {!focus ? null : <Button label="看實際畫面" kind="secondary" onPress={() => setShowcase(true)} />}
             {!preview.owned && preview.acquisition?.includes('STARTER_PACK') ? (
               <Button
                 label="看儲值與禮包"
@@ -539,9 +590,9 @@ export default function ShopScreen() {
                 }}
               />
             ) : null}
-            {preview.owned && preview.type !== 'bundle' ? (
+            {preview.owned && canWear(preview) ? (
               <Button
-                label="穿上"
+                label={preview.type === 'bundle' ? '套用整組' : '穿上'}
                 busy={busy === preview.itemId}
                 onPress={() => {
                   void equip(preview).then((ok) => {
@@ -565,13 +616,17 @@ export default function ShopScreen() {
                 }
               />
             ) : null}
-            <ItemShowcase
-              visible={showcase}
-              slot={preview.type}
-              itemName={preview.name}
-              outfit={wearing(preview, tapped, previewCdn)}
-              onClose={() => setShowcase(false)}
-            />
+            {focus && (
+              <ItemShowcase
+                key={focus.itemId}
+                visible={showcase}
+                loading={previewArt.isLoading}
+                slot={focus.type}
+                itemName={focus.name}
+                outfit={look}
+                onClose={() => setShowcase(false)}
+              />
+            )}
           </>
         )}
       </Sheet>
@@ -608,21 +663,26 @@ export default function ShopScreen() {
         )}
       </Sheet>
 
-      {bought ? (
+      {bought && receipt ? (
         <PurchaseSuccess
           item={bought}
           {...artOf(bought)}
           name={name}
-          outfit={wearing(bought, tapped ?? artOf(bought).art, previewCdn ?? artOf(bought).cdn)}
+          outfit={receipt.look}
           onWear={
-            bought.type === 'bundle'
+            !canWear(bought)
               ? undefined
               : async () => {
-                  if (!(await equip(bought))) setBought(null);
+                  const ok = await equip(bought, receipt.choices);
+                  if (!ok) {
+                    setReceipt(null);
+                    setPreview(null);
+                  }
+                  return ok;
                 }
           }
           onClose={() => {
-            setBought(null);
+            setReceipt(null);
             setPreview(null);
           }}
         />

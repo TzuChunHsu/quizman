@@ -642,6 +642,7 @@ function RunScreen({ runId }: { runId: string }) {
   const hud = !finished ? (
     <View style={{ zIndex: 20 }}>
       <StageBand
+        sceneBackground={!!battleBg}
         closeLabel="離開挑戰"
         onClose={() => (activeTopic ? setLeaving(true) : setLeavingClassic(true))}
         progress={question || canAdvance ? <MatchProgress count={total} index={shownNumber - 1} climax={[]} /> : null}

@@ -139,14 +139,21 @@ describe('opt-in practice', () => {
   it('offers only currently sold, visible shop art and fails closed on revocation or a stale release', async () => {
     const id = uid(),
       release = 'rival-practice';
-    await h.api`INSERT INTO content.cosmetic_asset_versions
-    (asset_version_id,asset_id,version,item_type,files,render,min_app_version,rights_ref,first_release_id)
-    VALUES (${id},'frame-test',1,'frame',${h.api.json({ icon: { sha256: 'a'.repeat(64) } })},${h.api.json({})},'0.1.0','fixture',${release})`;
+    const effect = uid();
     const now = h.clock.now();
     const pick = (at = now, rel = release) => rivalLooks(h.api, rel, 'TEXT_ENTRY', at, seededRng(3));
-    await h.admin`INSERT INTO content.release_shop_items
+    for (const [version, slot] of [
+      [id, 'frame'],
+      [effect, 'answer_effect'],
+    ] as const) {
+      const item = slot + '-test';
+      await h.api`INSERT INTO content.cosmetic_asset_versions
+    (asset_version_id,asset_id,version,item_type,files,render,min_app_version,rights_ref,first_release_id)
+    VALUES (${version},${item},1,${slot},${h.api.json({ icon: { sha256: 'a'.repeat(64) } })},${h.api.json({})},'0.1.0','fixture',${release})`;
+      await h.admin`INSERT INTO content.release_shop_items
     (release_id,item_id,item_type,name,description,rarity,currency,price,asset_id,asset_version_id,sort,bundle_items,available_from,available_to,shop_section)
-    VALUES (${release},'frame-test','frame','邊框','','rare','coins',100,'frame-test',${id},3,${[]},${new Date(now)},${new Date(now + 5000)},'PERMANENT')`;
+    VALUES (${release},${item},${slot},'測試','','rare','coins',100,${item},${version},3,${[]},${new Date(now)},${new Date(now + 5000)},'PERMANENT')`;
+    }
     // A further priced item outside today's rotation must not fill the second slot.
     await h.admin`INSERT INTO content.release_shop_items
     (release_id,item_id,item_type,name,description,rarity,currency,price,asset_id,sort,bundle_items,shop_section)
@@ -173,6 +180,8 @@ describe('opt-in practice', () => {
     expect(await pick(now, releaseId)).toBeUndefined();
     expect(await pick(now + 5000)).toBeUndefined();
     await h.api`INSERT INTO content.cosmetic_revocations(asset_version_id,action,reason,actor) VALUES (${id},'REVOKE','fixture','owner')`;
+    expect(await pick()).toBeUndefined();
+    await h.api`INSERT INTO content.cosmetic_revocations(asset_version_id,action,reason,actor) VALUES (${effect},'REVOKE','fixture','owner')`;
     expect(await pick()).toBeUndefined();
   });
 });

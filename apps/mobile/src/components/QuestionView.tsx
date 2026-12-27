@@ -18,6 +18,7 @@ import { useGameplayReduceMotion } from './play-feedback';
 import { questionPosition, stageTimerPolicy } from '../lib/play-stage.logic';
 import { CORNER, fitPrompt, fitText, PROMPT_SIDE, TEXT_ONLY_MAX } from '../lib/stage-fit.logic';
 import { AnswerBar } from './answer-bar';
+import { CorrectBurst } from './correct-burst';
 import { BattleQuestion, QuestionBoard, TypedQuestion, type Voter } from './battle-question';
 import { CutPanel, LeanTag } from './block';
 import { useStageViewport } from './StageViewport';
@@ -32,6 +33,8 @@ export interface QuestionViewProps {
   onAnswerText(text: string, pass: boolean): void;
   /** answer-mark shown over the board after judging (solo) */
   graded?: boolean | null;
+  /** Explicitly true only for a fresh competitive reveal; absent preserves the solo animation. */
+  answerBurst?: boolean;
   total?: number;
   position?: number;
   voters?: ReadonlyMap<string, readonly Voter[]>;
@@ -84,6 +87,7 @@ export function QuestionView({
   onAnswerOption,
   onAnswerText,
   graded,
+  answerBurst,
   total,
   position,
   voters,
@@ -141,6 +145,7 @@ export function QuestionView({
           width={stageWidth}
           scale={textScale}
           disabled={disabled}
+          answerBurst={answerBurst}
           correctOptionId={reveal ? reveal.correctOptionId : undefined}
           myOptionId={myOptionId}
           voters={voters}
@@ -174,6 +179,7 @@ export function QuestionView({
             picture={boardHeight - (q.promptText ? typed.lines * typed.line + 16 : 0)}
             prompt={typed}
             live={!reveal}
+            showBurst={answerBurst === undefined}
             onSkip={reveal || disabled ? undefined : pass}
           />
         }
@@ -184,6 +190,7 @@ export function QuestionView({
             <Text style={styles.typedOfficial} numberOfLines={2} adjustsFontSizeToFit>
               {reveal.officialAnswer}
             </Text>
+            {answerBurst === true && graded === true ? <CorrectBurst placement="left" size={76} /> : null}
           </CutPanel>
         ) : (
           <>

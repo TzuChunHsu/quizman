@@ -13,6 +13,8 @@ import { serverClock } from '../lib/api';
 import { OutfitPreview } from '../lib/cosmetics';
 import {
   previewUri,
+  waitingForPreview,
+  sceneUri,
   spriteOf,
   STICKER_SLOTS,
   stickerTray,
@@ -30,7 +32,7 @@ import { SceneBackdrop, useEquippedScene } from './cosmetic-scenes';
 import { ClashFloor } from './clash-floor';
 import { MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
 import { PlaySprite } from './play-feedback';
-import { PlayerBanner } from './player-card';
+import { PlayerBanner, PlayerFace } from './player-card';
 import { QuestionView } from './QuestionView';
 import { ClockBar, StageBand } from './stage-hud';
 import { StageViewport } from './StageViewport';
@@ -135,9 +137,15 @@ export function ItemScene({
   const effect = slot === 'answer_effect' || slot === 'victory_animation' ? (slot as SpriteType) : null;
   const custom = effect ? spriteOf(effect, outfit[effect], outfit.cdn) : null;
   // an effect of its own never starts as the standard one: it waits for its pictures
-  const waits = !!effect && !!outfit[effect] && !custom && !!loading;
+  const unavailable = !!effect && !!outfit[effect] && !custom;
   let scene: ReactNode;
-  if (slot === 'vs_banner') {
+  if (!effect && waitingForPreview(slot, outfit)) {
+    scene = (
+      <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={s.note}>{loading ? '造型載入中' : '完整素材暫時無法顯示'}</Text>
+      </View>
+    );
+  } else if (slot === 'vs_banner') {
     const uri = previewUri('vs_banner', outfit.vs_banner?.art, outfit.cdn);
     scene = (
       <View
@@ -149,19 +157,59 @@ export function ItemScene({
       </View>
     );
   } else if (slot === 'battle_background' || slot === 'profile_background') {
-    const uri = previewUri(slot, outfit[slot]?.art, outfit.cdn);
+    const uri = sceneUri(slot, outfit[slot], outfit.cdn);
+    const battle = slot === 'battle_background';
     scene = (
-      <View style={{ height, justifyContent: 'center', paddingHorizontal: 18 }}>
-        <SceneBackdrop
-          uri={uri ?? STAGE_DEFAULT}
-          scrim={!uri ? 0 : slot === 'battle_background' ? 0.5 : 0.35}
-          scrimColor={ink.deep}
-        />
-        {slot === 'battle_background' ? (
-          <Text style={s.prompt}>台灣最高的山是哪一座？</Text>
-        ) : (
-          <PlayerBanner nickname={name} outfit={outfit} faceSize={70} />
-        )}
+      <View style={{ height, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+        <View
+          style={{
+            height: height - 16,
+            width: Math.round(((height - 16) * 9) / 16),
+            overflow: 'hidden',
+            borderWidth: 2,
+            borderColor: ink.gold,
+          }}
+        >
+          <SceneBackdrop
+            uri={uri ?? STAGE_DEFAULT}
+            scrim={!uri ? 0 : battle ? 0.5 : 0.72}
+            scrimColor={battle ? ink.deep : ink.shell}
+          />
+          {battle ? (
+            <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 6, gap: 4 }}>
+              <Text style={[s.prompt, { fontSize: 12, lineHeight: 15, marginBottom: 8 }]}>台灣最高的山是哪一座？</Text>
+              {['雪山', '玉山', '合歡山', '阿里山'].map((answer, i) => (
+                <View
+                  key={answer}
+                  style={{
+                    backgroundColor: ink.panel,
+                    borderBottomWidth: 2,
+                    borderBottomColor: ink.deep,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    height: 19,
+                  }}
+                >
+                  <Text
+                    style={{ fontFamily: DISPLAY_FONT, color: ink.gold, width: 18, textAlign: 'center', fontSize: 10 }}
+                  >
+                    {'ABCD'[i]}
+                  </Text>
+                  <Text
+                    style={{ fontFamily: DISPLAY_FONT, color: ink.ink, flex: 1, textAlign: 'center', fontSize: 10 }}
+                  >
+                    {answer}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <PlayerFace outfit={outfit} size={46} />
+              <Text style={[s.prompt, { fontSize: 13, lineHeight: 18 }]}>{name}</Text>
+            </View>
+          )}
+        </View>
       </View>
     );
   } else if (effect) {
@@ -173,8 +221,8 @@ export function ItemScene({
             <LeanTag text="答對了 ✓" tone="green" size={16} />
           </View>
         ) : null}
-        {waits ? (
-          <Text style={s.note}>動畫載入中</Text>
+        {unavailable ? (
+          <Text style={s.note}>{loading ? '動畫載入中' : '此造型的完整動畫尚未就緒'}</Text>
         ) : (
           <PlaySprite
             key={`${custom?.sheet ?? 'standard'}:${run}`}
@@ -184,7 +232,7 @@ export function ItemScene({
             holdStill
           />
         )}
-        {waits ? null : (
+        {unavailable ? null : (
           <Button label="再播一次" kind="secondary" compact style={s.again} onPress={() => setRun((n) => n + 1)} />
         )}
       </View>
@@ -265,12 +313,14 @@ const SCENES: Record<string, SceneName[]> = {
 /** The whole screen the item is used on. */
 export function ItemShowcase({
   visible,
+  loading,
   slot,
   itemName,
   outfit,
   onClose,
 }: {
   visible: boolean;
+  loading?: boolean;
   slot: string;
   itemName: string;
   outfit: EquipmentArt;
@@ -284,13 +334,22 @@ export function ItemShowcase({
   const scene = chosen && scenes.includes(chosen) ? chosen : scenes[0]!;
   if (!visible) return null;
   const name = me?.nickname ?? '玩家';
+  const matchBg = scene === 'match' ? sceneUri('battle_background', outfit.battle_background, outfit.cdn) : null;
+  const waiting = waitingForPreview(slot, outfit);
   const playable = slot === 'answer_effect' || slot === 'tug_pet' || scene === 'versus' || scene === 'result';
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <OutfitPreview.Provider value={outfit}>
         <View style={{ flex: 1, backgroundColor: ink.shell }} accessibilityViewIsModal>
+          {scene === 'match' ? (
+            <SceneBackdrop uri={matchBg ?? STAGE_DEFAULT} scrim={matchBg ? 0.5 : 0} scrimColor={ink.deep} />
+          ) : null}
           <View style={{ flex: 1 }}>
-            {scene === 'match' ? (
+            {waiting ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={s.note}>{loading ? '造型載入中' : '完整素材暫時無法顯示，請返回重試。'}</Text>
+              </View>
+            ) : scene === 'match' ? (
               <MatchScene key={run} slot={slot} name={name} outfit={outfit} onClose={onClose} />
             ) : scene === 'versus' ? (
               <MatchIntro
@@ -302,7 +361,7 @@ export function ItemShowcase({
             ) : (
               <PageScene key={run} scene={scene} name={name} level={me?.xp.level ?? 1} outfit={outfit} />
             )}
-            {scene === 'match' ? null : (
+            {scene === 'match' && !waiting ? null : (
               <CloseButton onPress={onClose} label="關閉預覽" style={[s.close, { top: insets.top + 6 }]} />
             )}
           </View>
@@ -317,7 +376,7 @@ export function ItemShowcase({
                 value={scene}
                 onChange={setChosen}
               />
-            ) : playable ? (
+            ) : playable && !waiting ? (
               <Button label="再看一次" compact onPress={() => setRun((n) => n + 1)} />
             ) : null}
           </View>
@@ -359,12 +418,12 @@ function MatchScene({
   const send = (id: StickerSlot) => setSticker({ userId: 'me', id, sequence: ++sequence.current });
   return (
     <>
-      <SceneBackdrop uri={background ?? STAGE_DEFAULT} scrim={background ? 0.5 : 0} scrimColor={ink.deep} />
       <StageViewport
         fixed
         hud={
           <View style={{ zIndex: 20 }}>
             <StageBand
+              sceneBackground={!!background}
               onClose={onClose}
               closeLabel="關閉預覽"
               progress={<MatchProgress count={10} index={2} climax={[8, 9]} />}
@@ -393,6 +452,7 @@ function MatchScene({
               : null
           }
           graded={picked ? picked === 'b' : null}
+          answerBurst={!!picked}
           myOptionId={picked}
           onAnswerOption={setPicked}
           onAnswerText={() => undefined}
@@ -419,7 +479,7 @@ function PageScene({
   return (
     <>
       {scene === 'profile' && profile ? (
-        <SceneBackdrop uri={profile} scrim={0.35} scrimColor={ink.deep} />
+        <SceneBackdrop uri={profile} scrim={0.72} scrimColor={ink.shell} />
       ) : (
         <ArenaStage source={scene === 'result' ? STAGE_DEFAULT : undefined} />
       )}

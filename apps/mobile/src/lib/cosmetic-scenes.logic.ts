@@ -11,7 +11,7 @@
  * URLs come only from pickArt / artUrl, so only content-addressed files on the allowlisted CDN are ever loaded.
  */
 import { COSMETIC_RENDER_DEFAULTS, type CosmeticType } from './cosmetic-registry';
-import { artUrl, pickArt, renderOf, type CosmeticArt, type EquippedSlot } from './cosmetics.logic';
+import { artUrl, pickArt, renderOf, type CosmeticArt, type EquipmentArt, type EquippedSlot } from './cosmetics.logic';
 
 export type SceneType = 'profile_background' | 'battle_background' | 'vs_banner';
 export type SpriteType = 'answer_effect' | 'victory_animation';
@@ -22,7 +22,7 @@ export function sceneUri(
   slot: EquippedSlot | undefined,
   cdn: string | undefined | null,
 ): string | null {
-  return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? null;
+  return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? pickArt(type, 'list', slot?.art, cdn)?.uri ?? null;
 }
 
 export interface SpriteSpec {
@@ -122,4 +122,20 @@ export function previewUri(
   cdn: string | undefined | null,
 ): string | null {
   return pickArt(type, 'detail', art, cdn)?.uri ?? pickArt(type, 'list', art, cdn)?.uri ?? null;
+}
+
+/** Use the same allowlisted theme as the source screen. */
+export function shareBackdrop(profile: boolean, outfit?: EquipmentArt) {
+  const slot = profile ? 'profile_background' : 'battle_background';
+  return sceneUri(slot, outfit?.[slot], outfit?.cdn);
+}
+
+export function waitingForPreview(slot: string, outfit: EquipmentArt) {
+  if (slot === 'answer_effect' || slot === 'victory_animation')
+    return !!outfit[slot] && !spriteOf(slot, outfit[slot], outfit.cdn);
+  if (slot === 'profile_background' || slot === 'battle_background' || slot === 'vs_banner')
+    return !!outfit[slot] && !sceneUri(slot, outfit[slot], outfit.cdn);
+  return (
+    slot === 'emote_pack' && !!outfit.emote_pack && !Object.keys(packStickers(outfit.emote_pack, outfit.cdn)).length
+  );
 }

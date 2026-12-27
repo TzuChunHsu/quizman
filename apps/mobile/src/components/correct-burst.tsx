@@ -3,21 +3,34 @@
  * plays once and leaves; with reduced motion a small still sits in the corner, so it never covers the words.
  */
 import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
 import { useEquippedSprite } from './cosmetic-scenes';
 import { PlaySprite, useGameplayReduceMotion } from './play-feedback';
 
 /** Mount it with a new `key` for every right answer. */
-export function CorrectBurst({ size = 220 }: { size?: number }) {
+export function CorrectBurst({ size = 220, placement = 'middle' }: { size?: number; placement?: 'middle' | 'left' }) {
   const effect = useEquippedSprite('answer_effect');
   const reduce = useGameplayReduceMotion();
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!reduce || placement === 'middle') return;
+    const timer = setTimeout(() => setExpired(true), 850);
+    return () => clearTimeout(timer);
+  }, [reduce, placement]);
+  if (expired) return null;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, reduce ? s.corner : s.middle]}>
-      <PlaySprite kind="spark" size={reduce ? 52 : Math.round(size)} custom={effect} />
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, s.overlay, placement === 'left' ? s.left : reduce ? s.corner : s.middle]}
+    >
+      <PlaySprite kind="spark" size={reduce ? Math.min(52, Math.round(size)) : Math.round(size)} custom={effect} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  overlay: { zIndex: 4 },
+  left: { alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 5 },
   middle: { alignItems: 'center', justifyContent: 'center' },
   corner: { alignItems: 'flex-end', justifyContent: 'flex-end', padding: 6 },
 });

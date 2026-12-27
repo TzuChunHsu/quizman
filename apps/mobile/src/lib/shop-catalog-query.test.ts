@@ -108,3 +108,29 @@ it('passes the previous representation only for the matching account and filter'
   expect(tags).toEqual([undefined, 'first', undefined, undefined]);
   client.clear();
 });
+
+it('refreshes only confirmed bundle parts and recognises a completed set even if a refetch goes offline', async () => {
+  const client = new QueryClient();
+  const key = ['shop', 'catalog', 'a', null];
+  const contents = ['frame', 'avatar'].map((type) => ({ type, name: type, itemId: type, owned: false }));
+  const bundle = {
+    type: 'bundle',
+    name: 'set',
+    itemId: 'set',
+    rarity: 'rare',
+    currency: 'coins' as const,
+    price: 300,
+    owned: false,
+    isDefault: false,
+    contents,
+  };
+  const data = { pages: [{ ...empty, items: [bundle] }], pageParams: [null] };
+  client.setQueryData(key, data);
+  const current = () => client.getQueryData<typeof data>(key)?.pages[0]?.items[0];
+  await applyShopPurchase(client, 'a', ['frame']);
+  expect(current()?.contents.map((item) => item.owned)).toEqual([true, false]);
+  expect(current()?.owned).toBe(false);
+  await applyShopPurchase(client, 'a', ['avatar']);
+  expect(current()?.owned).toBe(true);
+  client.clear();
+});

@@ -30,8 +30,7 @@ export function PurchaseSuccess({
   /** my look with this item on */
   outfit: EquipmentArt;
   name: string;
-  /** left out for a bundle, which has no slot of its own */
-  onWear?: () => Promise<void>;
+  onWear?: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -55,8 +54,7 @@ export function PurchaseSuccess({
     if (!onWear) return;
     setBusy(true);
     try {
-      await onWear();
-      setStep('worn');
+      if (await onWear()) setStep('worn');
     } finally {
       setBusy(false);
     }
@@ -88,7 +86,13 @@ export function PurchaseSuccess({
             </View>
           ) : (
             <View style={{ flex: 1, justifyContent: 'center' }}>
-              <ItemScene slot={item.type} name={name} outfit={outfit} height={250} />
+              {item.type === 'bundle' ? (
+                <View style={{ alignItems: 'center' }}>
+                  <ItemArt item={item} cdn={cdn} size={208} />
+                </View>
+              ) : (
+                <ItemScene slot={item.type} name={name} outfit={outfit} height={250} />
+              )}
             </View>
           )}
           <View style={{ alignItems: 'center', gap: 2 }}>
@@ -96,7 +100,7 @@ export function PurchaseSuccess({
               {item.name}
             </Text>
             <Text style={s.note}>
-              {step === 'worn' ? '大家現在看到的就是這個樣子' : `${ITEM_TYPE[item.type] ?? '造型'}，已經放進衣櫃`}
+              {step === 'worn' ? '已套用到你的衣櫃' : `${ITEM_TYPE[item.type] ?? '造型'}，已經放進衣櫃`}
             </Text>
           </View>
           <View style={s.keys}>
@@ -104,7 +108,11 @@ export function PurchaseSuccess({
               <Button label="確認" onPress={() => (onWear ? setStep('wear') : onClose())} />
             ) : step === 'wear' ? (
               <>
-                <Button label="現在穿上" busy={busy} onPress={() => void wear()} />
+                <Button
+                  label={item.type === 'bundle' ? '套用整組' : '現在穿上'}
+                  busy={busy}
+                  onPress={() => void wear()}
+                />
                 <Button label="之後再說" kind="quiet" onPress={onClose} />
               </>
             ) : (

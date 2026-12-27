@@ -4,7 +4,8 @@
  * shopSection. Prices, discounts and ownership are always the server's; nothing here invents a sale or a countdown.
  */
 
-import type { CosmeticArt } from './cosmetics.logic';
+import type { SetItem } from './shop-catalog-query';
+import { isArtType, type EquipmentArt, type CosmeticArt } from './cosmetics.logic';
 
 export interface SectionItem {
   itemId: string;
@@ -113,4 +114,52 @@ export function rotationShelfItems<T extends SectionItem>(
   for (const item of rotation ?? [])
     if ((!type || item.type === type) && !result.has(item.itemId)) result.set(item.itemId, item);
   return [...result.values()];
+}
+
+/** Tell buyers where the item is worn, not just what the file looks like. */
+const USE_HINT: Record<string, string> = {
+  avatar: '出場、對戰計分板、好友房、玩家名片與分享圖卡。',
+  frame: '跟著你的頭像，在對戰、玩家名片與分享圖卡亮相。',
+  title: '在玩家名稱旁展示你獲得的稱號。',
+  nameplate: '對戰雙方名牌、對決出場與戰績回顧。',
+  tug_pet: '選擇題對戰拔河時，替你衝鋒的夥伴。',
+  emote_pack: '對戰時傳送你的專屬表情，讓對手看見。',
+  profile_background: '玩家頁和分享出去的玩家名片都會換上這張背景。',
+  battle_background: '經典、主題及競技作答時的舞台，也會出現在對局分享卡。',
+  vs_banner: '雙人對決進場時的專屬橫幅。',
+  answer_effect: '答對時播放專屬特效，只有自己看得到。',
+  victory_animation: '勝利結算時播放你的專屬慶祝動畫。',
+  bundle: '點選單品試穿。套用整組時，同類造型只穿上最後選的一件，其餘留在衣櫃。',
+};
+export function cosmeticUseHint(type: string) {
+  return USE_HINT[type] ?? '';
+}
+
+/** Each slot takes one item. Ignore stale choices after a catalog refresh and never send the bundle ID as equipment. */
+export function bundleSelection(contents: readonly SetItem[], choices: Record<string, string>) {
+  const items: Record<string, string> = {};
+  for (const part of contents) {
+    if (!isArtType(part.type) || part.type === 'bundle') return null;
+    if (!items[part.type] || choices[part.type] === part.itemId) items[part.type] = part.itemId;
+  }
+  return contents.length ? items : null;
+}
+
+/** Layer a set on top of the player's current look. Only the focused item needs a detail request. */
+export function tryShopLook(
+  current: EquipmentArt | undefined,
+  contents: readonly SetItem[],
+  choices: Record<string, string>,
+  focus: SetItem | undefined,
+  detail: CosmeticArt | undefined,
+  cdn: string | undefined,
+) {
+  const out: EquipmentArt = { ...current, cdn: cdn ?? current?.cdn };
+  const items = bundleSelection(contents, choices);
+  for (const item of focus ? [...contents, focus] : contents) {
+    const { type, assetId, itemId, name } = item;
+    if (!isArtType(type) || type === 'bundle' || (item !== focus && items?.[type] !== itemId)) continue;
+    out[type] = { assetId: assetId ?? itemId, itemId, name, art: item === focus ? (detail ?? item.art) : item.art };
+  }
+  return out;
 }
