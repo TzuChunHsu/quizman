@@ -1,4 +1,4 @@
-import { settleRival } from './rival-settlement';
+import { settleRival, persistRankedRating } from './rival-settlement';
 /**
  * Multiplayer settlement inbox (plan §06, §09 DO 結算, T04-05, T05-03/04, T04-08).
  * The DO posts one signed settlement per match_id; this endpoint is idempotent (same hash → same result,
@@ -201,17 +201,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
           [a, outA, ra, changeA],
           [b, outB, rb, changeB],
         ] as const) {
-          // The summary (peak, current and best win streak) is kept on the rating row itself (P0-03): a win extends
-          // the current streak, a loss or a draw ends it. Elo, the outcome and the counters are unchanged.
-          await tx`
-            UPDATE game.ratings SET rating = ${after}, games = games + 1,
-              wins = wins + ${out === 'WIN' ? 1 : 0}, losses = losses + ${out === 'LOSS' ? 1 : 0}, draws = draws + ${out === 'DRAW' ? 1 : 0},
-              peak_rating = greatest(COALESCE(peak_rating, rating), ${before}, ${after}),
-                current_win_streak = ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`},
-                best_win_streak = greatest(best_win_streak, ${out === 'WIN' ? tx`current_win_streak + 1` : tx`0`}),
-              updated_at = now()
-            WHERE season_id = ${req.seasonId} AND answer_mode = ${req.answerMode} AND user_id = ${p.userId}`;
-
+          await persistRankedRating(tx, req.seasonId, req.answerMode, p.userId, out, before, after);
           const other = p === a ? b : a;
           // abandoner gets nothing; the opponent's win reward requires a real exchange (had valid submissions)
           const rewardable = !p.abandoned && (other.validSubmissions > 0 || p.validSubmissions > 0);

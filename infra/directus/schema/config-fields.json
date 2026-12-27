@@ -1442,7 +1442,7 @@
       "min": 0,
       "max": 5,
       "default": 0,
-      "help": "每日計分上限，兩擂台共用，勝敗皆算。設為 0 僅練習。"
+      "inactive": "ADR-0047"
     },
     {
       "key": "matchmaking.rivals.seasonGain",
@@ -1453,7 +1453,7 @@
       "min": 0,
       "max": 100,
       "default": 100,
-      "help": "各擂台每季淨加分上限。達上限後只可練習。"
+      "inactive": "ADR-0047"
     },
     {
       "key": "matchmaking.rivals.eloPct",
@@ -1463,7 +1463,8 @@
       "kind": "integer",
       "min": 0,
       "max": 50,
-      "default": 50
+      "default": 50,
+      "inactive": "ADR-0047"
     },
     {
       "key": "matchmaking.rivals.coinPct",

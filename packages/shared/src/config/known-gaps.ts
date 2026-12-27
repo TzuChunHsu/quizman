@@ -14,6 +14,10 @@ export interface KnownGap {
 }
 
 export const KNOWN_UNREAD_KEYS: KnownGap[] = [
+  { key: 'matchmaking.rivals.dailyRated', issue: 'ADR-0047', reason: '補位使用一般排位計分，已停用此設定。' },
+  { key: 'matchmaking.rivals.eloPct', issue: 'ADR-0047', reason: '補位使用一般排位計分，已停用此設定。' },
+  { key: 'matchmaking.rivals.seasonGain', issue: 'ADR-0047', reason: '補位使用一般排位計分，已停用此設定。' },
+
   { key: 'pvp.tiePolicy', issue: 'KI-CFG-02', reason: 'Ties are always draws in room-core/settlement (hard-coded).' },
   { key: 'room.visibilityDefault', issue: 'KI-CFG-03', reason: 'Rooms are always private (join by code/link).' },
   { key: 'pool.familyDedup', issue: 'KI-CFG-05', reason: 'Fact-family de-duplication is always on in plans.ts.' },

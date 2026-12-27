@@ -10,13 +10,13 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 544 keys in 31 groups; 529 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
 | `global.locales` | `["zh-TW"]` | array len 1…1 of zh-TW | ka_config#global | Ops/Owner | next request after activation | server: duel-topics.ts, plans.ts, ranked-live-health.ts | READ |
 | `global.regions` | `["TW"]` | array len 1…1 of TW | ka_config#global | Ops/Owner | next request after activation | server: duel-topics.ts, plans.ts, ranked-live-health.ts | READ |
-| `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: player.ts, ads.ts, club.ts, credits.ts +16 | READ |
+| `global.rewardTimezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#global | Ops/Owner | next request after activation | server: player.ts, ads.ts, club.ts, credits.ts +15 | READ |
 | `global.modeEnabled.CLASSIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
 | `global.modeEnabled.TOPIC` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
 | `global.modeEnabled.ROOM` | `true` | boolean | ka_config#global | Ops/Owner | next request after activation | server+app: guards.ts, config-provider.ts, remote-config.logic.ts | READ |
@@ -136,9 +136,9 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `matchmaking.rivals.maxGap` | `120` | integer 0…120 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: matches.ts, rival.ts | READ |
 | `matchmaking.rivals.formPct` | `6` | integer 0…6 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival.ts | READ |
 | `matchmaking.rivals.specialtyPct` | `12` | integer 0…15 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival.ts | READ |
-| `matchmaking.rivals.dailyRated` | `0` | integer 0…5 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival-settlement.ts | READ |
-| `matchmaking.rivals.seasonGain` | `100` | integer 0…100 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival-settlement.ts | READ |
-| `matchmaking.rivals.eloPct` | `50` | integer 0…50 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival-settlement.ts | READ |
+| `matchmaking.rivals.dailyRated` | `0` | integer 0…5 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | — | NOT READ (ADR-0047) |
+| `matchmaking.rivals.seasonGain` | `100` | integer 0…100 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | — | NOT READ (ADR-0047) |
+| `matchmaking.rivals.eloPct` | `50` | integer 0…50 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | — | NOT READ (ADR-0047) |
 | `matchmaking.rivals.coinPct` | `60` | integer 0…60 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival-settlement.ts | READ |
 | `matchmaking.rivals.xpPct` | `80` | integer 0…80 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival-settlement.ts | READ |
 | `matchmaking.rivals.curve` | `[[600,55,33,25,6500,3500,650,25],[700,60,37,27,6200,3330,620` | array len 2…40 of array len 8…8 tuple(integer 0…5000, integer 0…100, integer 0…100, integer 0…100, integer 900…20000, integer 500…12000, integer 100…1500, integer 0…100) | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival.ts | READ |
@@ -160,7 +160,7 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `ranked.difficultyWeights.HARD` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
 | `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
-| `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: elo.ts, ranked-score.ts, selection.ts, player.ts +4 | READ |
+| `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: elo.ts, ranked-score.ts, selection.ts, player.ts +3 | READ |
 | `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +54 | READ |
 | `rating.softResetFactor` | `0.4` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
@@ -184,7 +184,7 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `rating.performance.maxBonus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: ranked-score.ts, ads.ts, liveops.logic.ts | READ |
 | `rating.performance.maxMalus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.highTierPct` | `25` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, ranked-score.ts, public.ts, experience.ts +3 | READ |
+| `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, ranked-score.ts, public.ts, experience.ts +2 | READ |
 | `tiers.legendTopN` | `100` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server+app: elo.ts, season-rewards.ts, season-rewards.tsx | READ |
 | `tiers.legendMinGames` | `20` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server: elo.ts | READ |
 | `xp.classicLevel` | `10` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
@@ -254,8 +254,8 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, referral.ts, referral.tsx, liveops.tsx +1 | READ |
 | `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, classic-v2.ts, player.ts, public.ts +18 | READ |
-| `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts | READ |
-| `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: settlement.ts, stats.ts | READ |
+| `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: rival-settlement.ts, settlement.ts | READ |
+| `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: rival-settlement.ts, settlement.ts, stats.ts | READ |
 | `rewards.supplyPopup.maxPerDay` | `1` | integer 0…3 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
 | `rewards.supplyPopup.deferToAnnouncements` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
 | `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, category-bank.ts, category-survival.ts +15 | READ |
@@ -321,7 +321,7 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `shop.rotation.dailySlots` | `12` | integer 0…12 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
 | `shop.rotation.weeklySlots` | `12` | integer 0…12 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
 | `shop.rotation.featuredSlots` | `4` | integer 0…6 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
-| `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: player.ts, experience.ts, missions.ts, rival-looks.ts +5 | READ |
+| `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: player.ts, experience.ts, missions.ts, rival-looks.ts +4 | READ |
 | `shop.rotation.sections.weekly` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, missions.ts, rival-looks.ts, missions.tsx +1 | READ |
 | `shop.rotation.sections.featured` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, rival-looks.ts, experience.ts | READ |
 | `shop.rotation.sections.all` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: analytics.ts, announcements.ts, deletion-realtime-outbox.ts, experience.ts +14 | READ |

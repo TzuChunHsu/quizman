@@ -1,10 +1,10 @@
 # ADR 0047 — Opt-in adaptive ranked opponents
 
-Implementation for T05-01, T05-03, T05-04, T05-05 and T05-07. Rated play remains pending separate ranking and economy approval.
+Implementation for T05-01, T05-03, T05-04, T05-05 and T05-07.
 
 ## Matching and consent
 
-The queue defaults to human-only play. Players on either open track can opt into practice. The existing release resolver fills missing keys from the versioned defaults and respects explicit release settings. Typed duels still require a ready published topic pool and the scheduled queue window. With `matchmaking.rivals.enabled` and the corresponding track switch on, the mobile selection screen explains the terms before queue entry, including quick entry and rematches. The checkbox starts unchecked. Older clients and clients that omit consent continue to wait for a person. No ticket, user identifier, rating or answer is accepted in the URL. Only the opt-in bit travels in the queue query string.
+The queue defaults to human-only play. Players on either open track can opt into ranked fallback. The existing release resolver fills missing keys from the versioned defaults and respects explicit release settings. Typed duels still require a ready published topic pool and the scheduled queue window. With `matchmaking.rivals.enabled` and the corresponding track switch on, the mobile selection screen explains the terms before queue entry, including quick entry and rematches. The checkbox starts unchecked. Older clients and clients that omit consent continue to wait for a person. No ticket, user identifier, rating or answer is accepted in the URL. Only the opt-in bit travels in the queue query string.
 
 The queue uses its existing schedule, season, release, availability and RTT checks. Each tick pairs eligible humans first. A remaining opted-in ticket gets one random wait window from the current tier. Its existing handoff deadline and the API's lock recheck still apply. Only the human has a real reservation. The rival has a match-local identifier, an unprefixed nickname, and no login, profile, wallet, socket or leaderboard seat. Each mode retains the last 20 role IDs for the most recent 1,000 users.
 
@@ -22,11 +22,9 @@ The room keeps the selected profile, form, calculated skills and pending action 
 
 ## Settlement and rollout
 
-The API binds the human, opponent and rating to the existing private plan. The signed settlement uses the usual inbox, activity locks, caps and transaction. The only persisted player row belongs to the human. A rival game never increments placement count, qualification games, win streak, medals or human mission progress. A ranked human's updated rating can affect their existing leaderboard position and peak tier. AI-only games do not qualify anyone for a leaderboard or a new-season carryover.
+The API binds the human, opponent and rating to the existing private plan. The signed settlement uses the usual inbox, activity locks, caps and transaction. The only persisted player row belongs to the human. Both modes use the standard ratingChange function and the same rating history update. Wins, losses, draws, placement games and streaks count. The virtual opponent has no historical streak. Legacy dailyRated, seasonGain and eloPct fields remain locked for published snapshots. Coins and XP retain separate participation rules. No bot profile, medals or bot leaderboard row is created.
 
-The default dailyRated value is zero. If rated play is approved later, the limits are at most five rated games per Taipei day across tracks and a net gain of 100 per track and season. A loss or forfeit consumes a game. The ceiling is the lower of 1499 and one point below Diamond. At a cap, practice gives no rating, XP or coins. Rated play uses 50% of base K, no placement multiplier or performance bonus. Positive gains and the reduced coins and XP require submissions on at least half the human prompts. Season totals use two non-date counters per participating account and track per season. The daily cleanup retains these counters. There is no migration or new runtime dependency.
-
-The first deployment shipped with the switch off. Practice is opt-in and carries no rating or rewards. Before activating rated play, test both tracks on devices, check the worker rollback versions, get ranking and reward sign-off and validate a practice-only release with dailyRated set to zero. Disabling the switch in a new release stops new AI handoffs. Drain pinned matches before rolling back code that understands their signed settlements.
+The ranked client requests rivals=ranked only when the server advertises ranked fallback. Previous practice consent does not opt into rated matches. Drain existing practice queues and rooms before rollout.
 
 ## Timing
 
