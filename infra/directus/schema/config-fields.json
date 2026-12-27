@@ -1173,7 +1173,7 @@
       "groupLabel": "配對與 AI 對手",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
       "key": "matchmaking.rivals.waitSeconds",
