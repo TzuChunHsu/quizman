@@ -1,10 +1,7 @@
 import { randomInt, validateInput, type Rng } from '@ka/game-engine';
-import type { GameConfig, RivalRules } from '@ka/shared';
+import type { GameConfig, PlayerLooks, RivalRules } from '@ka/shared';
 import * as core from './room-core';
 
-const avatars = 'boba bookstore classic coffee commuter detective host neon night-market scientist scooter space'.split(
-  ' ',
-);
 const prefixes =
   '半糖 微糖 無糖 海邊 山城 午夜 清晨 晴天 雨天 星光 夏日 冬日 夕陽 月光 台北 嘉義 台南 風城 高雄 宜蘭'.split(' ');
 const suffixes =
@@ -42,15 +39,10 @@ export function drawRival(r: RivalRules, player: number, rng: Rng, recent: numbe
     form,
     skill: ability(r, rating),
     specialty: r.specialtyPct,
-    looks: {
-      avatar: 'avatar-corgi-' + avatars[id % avatars.length],
-      ...(id % 3 === 0 ? { frame: 'frame-city-night' } : {}),
-      ...(id % 5 === 0 ? { nameplate: 'nameplate-knowledge-light' } : {}),
-    },
-    nickname: 'AI・' + prefixes[Math.floor(id / suffixes.length)]! + suffixes[id % suffixes.length]!,
+    nickname: prefixes[Math.floor(id / suffixes.length)]! + suffixes[id % suffixes.length]!,
   };
 }
-export type Rival = ReturnType<typeof drawRival> & { userId: string };
+export type Rival = ReturnType<typeof drawRival> & { userId: string; looks?: PlayerLooks };
 type Move = { key: string; at: number; value: string | null };
 export type RivalState = Rival & { move?: Move };
 

@@ -288,12 +288,12 @@ export default function Ranked() {
               onPress={() => setAllowRival((v) => !v)}
               style={{ paddingVertical: 10 }}
             >
-              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受 AI 對手</Text>
+              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受電腦補位</Text>
             </Pressable>
             <Text style={styles.timeText}>
               {ai.daily && ai.season && ai.elo
-                ? `AI 勝敗按基礎積分的 ${ai.elo}% 計算，每日共 ${ai.daily} 場，每季各擂台最多淨增 ${ai.season} 分，最高 ${ai.ceiling} 分。達上限後僅供練習。`
-                : 'AI 對局僅供練習。'}
+                ? `補位賽勝敗按基礎積分的 ${ai.elo}% 計算，每日共 ${ai.daily} 場，每季各擂台最多淨增 ${ai.season} 分，最高 ${ai.ceiling} 分。達上限後僅供練習。`
+                : '補位賽只供練習，不計積分或獎勵。'}
               不累計真人連勝、勳章或賽季場次。
             </Text>
           </View>

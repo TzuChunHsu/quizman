@@ -30,7 +30,7 @@ export function VersusReview({
   rivalOutfit?: EquipmentArt;
   /** 極限攻防 counts rounds and 逛三園 answers, not points */
   unit: '分' | '局' | '個';
-  onOpenRival: () => void;
+  onOpenRival?: () => void;
 }) {
   const { width } = useWindowDimensions();
   const rows = reviewRows(mine, rival);
@@ -105,7 +105,7 @@ export function VersusReview({
     <View style={{ gap: 14 }}>
       <View style={s.board}>
         {reviewOrder(mine, rival).map((p) =>
-          p === mine ? (
+          p === mine || !onOpenRival ? (
             strip(p)
           ) : (
             <Pressable
