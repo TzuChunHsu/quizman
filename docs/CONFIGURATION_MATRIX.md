@@ -321,7 +321,7 @@ Summary: 544 keys in 31 groups; 529 statically read; 15 not read (known gaps). S
 | `shop.rotation.dailySlots` | `12` | integer 0…12 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
 | `shop.rotation.weeklySlots` | `12` | integer 0…12 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
 | `shop.rotation.featuredSlots` | `4` | integer 0…6 | ka_config#shop | Finance (2-person) | next request after activation | server: experience.ts | READ |
-| `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: player.ts, experience.ts, missions.ts, rival-looks.ts +4 | READ |
+| `shop.rotation.sections.daily` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: player.ts, experience.ts, missions.ts, rival-looks.ts +3 | READ |
 | `shop.rotation.sections.weekly` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, missions.ts, rival-looks.ts, missions.tsx +1 | READ |
 | `shop.rotation.sections.featured` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: experience.ts, rival-looks.ts, experience.ts | READ |
 | `shop.rotation.sections.all` | `true` | boolean | ka_config#shop | Finance (2-person) | next request after activation | server+app: analytics.ts, announcements.ts, deletion-realtime-outbox.ts, experience.ts +14 | READ |

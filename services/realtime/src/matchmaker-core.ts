@@ -18,7 +18,7 @@ export interface QueueTicket {
   lockId: string;
   sessionId: string;
   joinedAt: number;
-  allowRival?: boolean;
+  allowRival?: 'ranked';
   rivalAt?: number;
   prompted: boolean;
   /** Recent round trips the queue measured itself (newest last, at most RTT_SAMPLES); never a client-reported value. */

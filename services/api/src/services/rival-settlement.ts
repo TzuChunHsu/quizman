@@ -27,7 +27,13 @@ export async function persistRankedRating(
             WHERE season_id = ${seasonId} AND answer_mode = ${answerMode} AND user_id = ${userId}`;
 }
 
-export async function settleRival(tx: TxSql, cfg: GameConfig, req: SettlementReq, endedAt: number) {
+export async function settleRival(
+  tx: TxSql,
+  cfg: GameConfig,
+  req: SettlementReq,
+  endedAt: number,
+  rankedConsent: boolean,
+) {
   const rules = cfg.matchmaking.rivals;
   const bot = req.players.find((p) => p.userId === req.rival?.userId);
   const me = req.players.find((p) => p.userId !== req.rival?.userId);
@@ -49,18 +55,20 @@ export async function settleRival(tx: TxSql, cfg: GameConfig, req: SettlementReq
   if (!row) throw new ApiError('VALIDATION_FAILED', 'ranked seat missing');
   const before = row.rating;
   const outcome = req.status === 'COMPLETED' ? (me.abandoned ? 'LOSS' : outcomeFor(me.total, bot.total)) : null;
-  const rated = outcome !== null;
-  const change = outcome
-    ? ratingChange(
-        cfg.rating,
-        cfg.rating.performance,
-        cfg.tiers,
-        { ...me, rating: before, games: row.games, streak: row.current_win_streak },
-        { ...bot, rating: req.rival.rating, games: 0, streak: 0 },
-        outcome,
-        cfg.rewards.streakBreaker.minOpponentStreak,
-      )
-    : null;
+  // Only the server-owned plan can opt a match into ranked scoring. Pre-deploy practice plans stay unrated.
+  const rated = rankedConsent && outcome !== null;
+  const change =
+    rankedConsent && outcome
+      ? ratingChange(
+          cfg.rating,
+          cfg.rating.performance,
+          cfg.tiers,
+          { ...me, rating: before, games: row.games, streak: row.current_win_streak },
+          { ...bot, rating: req.rival.rating, games: 0, streak: 0 },
+          outcome,
+          cfg.rewards.streakBreaker.minOpponentStreak,
+        )
+      : null;
   const delta = change?.delta ?? 0;
   if (change && outcome)
     await persistRankedRating(tx, req.seasonId, req.answerMode, me.userId, outcome, before, change.after);
@@ -71,7 +79,7 @@ export async function settleRival(tx: TxSql, cfg: GameConfig, req: SettlementReq
     !me.abandoned &&
     me.validSubmissions >=
       Math.max(1, Math.ceil((req.rival.ownerShown ?? req.exposedQuestions?.[me.userId] ?? req.questionCount) / 2));
-  if (outcome && played) {
+  if (rated && outcome && played) {
     const key = outcome === 'WIN' ? 'rankedWin' : outcome === 'LOSS' ? 'rankedLoss' : 'rankedDraw';
     coins = await awardMatchCoins(tx, cfg, {
       userId: me.userId,

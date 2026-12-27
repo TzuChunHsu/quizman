@@ -24,7 +24,7 @@ The room keeps the selected profile, form, calculated skills and pending action 
 
 The API binds the human, opponent and rating to the existing private plan. The signed settlement uses the usual inbox, activity locks, caps and transaction. The only persisted player row belongs to the human. Both modes use the standard ratingChange function and the same rating history update. Wins, losses, draws, placement games and streaks count. The virtual opponent has no historical streak. Legacy dailyRated, seasonGain and eloPct fields remain locked for published snapshots. Coins and XP retain separate participation rules. No bot profile, medals or bot leaderboard row is created.
 
-The ranked client requests rivals=ranked only when the server advertises ranked fallback. Previous practice consent does not opt into rated matches. Drain existing practice queues and rooms before rollout.
+The ranked client requests rivals=ranked only when the server advertises ranked fallback. Previous practice consent does not opt into rated matches. Only a ranked queue opt-in creates a rated plan. The API checks consent on the persisted plan before updating points or granting rewards. Old practice plans remain unrated across deploys and retries.
 
 ## Timing
 

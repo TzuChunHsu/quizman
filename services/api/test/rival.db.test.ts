@@ -19,7 +19,14 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 const post = (path: string, body: unknown) => signedCall(h, 'POST', '/internal/' + path, body, SECRETS.serviceSigning);
-async function play(userId: string, loss = false, activeRelease = releaseId, duel = false, score = 9000) {
+async function play(
+  userId: string,
+  loss = false,
+  activeRelease = releaseId,
+  duel = false,
+  score = 9000,
+  consent = true,
+) {
   const answerMode = duel ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE';
   const t = await call(h, 'POST', '/v1/matchmaking/tickets', { token: await token(h, userId), body: { answerMode } });
   expect(t.status, JSON.stringify(t.body.error)).toBe(201);
@@ -43,7 +50,7 @@ async function play(userId: string, loss = false, activeRelease = releaseId, due
     matchId,
     userIds: [userId, rival.userId],
     ...(duel ? { mode: 'QUIZ_DUEL', topicPicks: { [userId]: null, [rival.userId]: null } } : {}),
-    rival,
+    rival: consent ? { ...rival, rankedConsent: true } : rival,
     releaseId: activeRelease,
   });
   expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
@@ -78,6 +85,11 @@ async function play(userId: string, loss = false, activeRelease = releaseId, due
   expect(receipt.body.data.receipt.rival).toBe(true);
   return first.body.data.result.players[0];
 }
+it('keeps pre-deployment practice plans unrated even after a retry', async () => {
+  const u = uid();
+  expect(await play(u, true, releaseId, false, 9000, false)).toMatchObject({ rated: false, delta: 0, coins: 0, xp: 0 });
+  expect(await h.admin`SELECT rating,games FROM game.ratings WHERE user_id=${u}`).toEqual([{ rating: 1000, games: 0 }]);
+});
 function expected(rating: number, games: number, streak: number, abandoned = false, total = 9000) {
   const cfg = DEFAULT_CONFIG;
   const player = { rating, games, streak, total, abandoned };

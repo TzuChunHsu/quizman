@@ -752,7 +752,9 @@ export function internalRoutes() {
         kind: z.enum(['RANKED', 'ROOM']),
         answerMode: z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']),
         userIds: z.array(uuid).min(1).max(12),
-        rival: z.strictObject({ userId: uuid, rating: z.int().nonnegative() }).optional(),
+        rival: z
+          .strictObject({ userId: uuid, rating: z.int().nonnegative(), rankedConsent: z.literal(true).optional() })
+          .optional(),
         questionCount: z.number().int().min(1).max(30).optional(),
         topicIds: z.array(uuid).max(10).optional(),
         difficulty: z.enum(['EASY', 'NORMAL', 'HARD', 'MIXED']).optional(),
@@ -804,7 +806,7 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, SettlementReqZ);
     const [plan] = await d.sql<
-      { release_id: string; rival: { userId: string; rating: number; owner: string } | null }[]
+      { release_id: string; rival: { userId: string; rating: number; owner: string; rankedConsent?: true } | null }[]
     >`SELECT release_id,plan->'rival' AS rival FROM game.match_plans WHERE match_id = ${req.matchId}`;
     if (
       plan &&
@@ -819,7 +821,7 @@ export function internalRoutes() {
       const [receipt] = await d.sql`SELECT 1 FROM ops.settlement_inbox WHERE match_id = ${req.matchId}`;
       if (!receipt) throw new ApiError('NOT_FOUND', 'unknown match');
     }
-    const res = await settleMatch(d.sql, req, plan?.release_id ?? null, d.now());
+    const res = await settleMatch(d.sql, req, plan?.release_id ?? null, d.now(), plan?.rival?.rankedConsent === true);
     return ok(c, res);
   });
 

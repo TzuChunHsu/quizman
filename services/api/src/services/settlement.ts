@@ -64,7 +64,13 @@ export async function ensureRating(
  * `matchReleaseId` is null when the match plan is gone (deleted 7 days after settlement): only a replay of the stored
  * settlement can be answered then, and anything else is rejected as an unknown match.
  */
-export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: string | null, now: number) {
+export async function settleMatch(
+  sql: Sql,
+  req: SettlementReq,
+  matchReleaseId: string | null,
+  now: number,
+  rankedConsent = false,
+) {
   const { summaryHash: _ignored, ...rest } = req;
   const payloadHash = await sha256(canonicalJson(rest));
   if (payloadHash !== req.summaryHash) throw new ApiError('VALIDATION_FAILED', 'summary hash mismatch');
@@ -139,7 +145,7 @@ export async function settleMatch(sql: Sql, req: SettlementReq, matchReleaseId: 
     const ranked = rankScores(req.players);
     const results: Record<string, unknown>[] = [];
 
-    if (req.rival) results.push(await settleRival(tx, cfg, req, endedAt));
+    if (req.rival) results.push(await settleRival(tx, cfg, req, endedAt, rankedConsent));
     else if (req.kind === 'RANKED') {
       if (req.players.length !== 2) throw new ApiError('VALIDATION_FAILED', 'ranked needs exactly 2 players');
       const [a, b] = [...req.players].sort((x, y) => (x.userId < y.userId ? -1 : 1)) as [

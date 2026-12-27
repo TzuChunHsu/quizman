@@ -668,7 +668,7 @@ export async function leaveQueue(sql: Sql, user: Omit<TicketUser, 'nickname'>, n
 
 /** What game.match_plans keeps (DBL-04): the choices, never the content the immutable variants already hold. */
 interface StoredMatchPlan {
-  rival?: { userId: string; rating: number; owner: string };
+  rival?: { userId: string; rating: number; owner: string; rankedConsent?: true };
   v: 2;
   matchId: string;
   kind: 'RANKED' | 'ROOM';
@@ -768,7 +768,7 @@ export async function createMatchPlan(
     kind: 'RANKED' | 'ROOM';
     answerMode: AnswerMode;
     userIds: string[];
-    rival?: { userId: string; rating: number };
+    rival?: { userId: string; rating: number; rankedConsent?: true };
     questionCount?: number;
     topicIds?: string[];
     difficulty?: Difficulty | 'MIXED';

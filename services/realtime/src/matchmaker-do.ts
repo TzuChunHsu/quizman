@@ -203,7 +203,7 @@ export class MatchmakerDO implements DurableObject {
         releaseId: req.headers.get('X-KA-Release')!,
         lockId: req.headers.get('X-KA-Lid')!,
         sessionId: req.headers.get('X-KA-Sid')!,
-        ...(req.headers.get('X-KA-Rivals') === '1' ? { allowRival: true } : {}),
+        ...(req.headers.get('X-KA-Rivals') === 'ranked' ? { allowRival: 'ranked' as const } : {}),
         joinedAt: Date.now(),
         ...lookField(headerLooks(req.headers.get('X-KA-Looks'))),
       };
@@ -339,12 +339,13 @@ export class MatchmakerDO implements DurableObject {
     if (rivalEnabled(rules, answerMode)) {
       const rng = cryptoRng();
       result.state.tickets = result.state.tickets.filter((t) => {
-        if (!t.allowRival || networkVerdict(cfg.matchmaking, t.rttMs) !== 'ok') return true;
+        if (t.allowRival !== 'ranked' || networkVerdict(cfg.matchmaking, t.rttMs) !== 'ok') return true;
         const tier = cfg.tiers.thresholds.filter((n) => t.rating >= n).length;
         const [low, high] = rules.waitSeconds[tier]!;
         t.rivalAt ??= t.joinedAt + 1000 * low + randomInt(rng, (high - low) * 1000 + 1);
         if (now < t.rivalAt) return true;
         const rival = {
+          rankedConsent: true as const,
           ...drawRival(rules, t.rating, rng, state.recentRivals?.[t.userId]),
           userId: crypto.randomUUID(),
         };
