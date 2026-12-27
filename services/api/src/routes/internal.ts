@@ -56,6 +56,7 @@ import {
 } from '../services/cs-candidates';
 
 import { activitySeries } from '../services/activity';
+import { rivalLooks } from '../services/rival-looks';
 import { loadActiveConfig } from '../services/config-provider';
 import {
   AnalyticsDayZ,
@@ -847,7 +848,11 @@ export function internalRoutes() {
       }),
     );
     await matchRankedLocks(d.sql, req, d.now);
-    return ok(c, { ok: true });
+    // Decoration is optional and must never invalidate an already committed handoff.
+    const looks = req.rival
+      ? await rivalLooks(d.sql, req.releaseId, req.answerMode, d.now(), d.rng).catch(() => undefined)
+      : undefined;
+    return ok(c, { ok: true, ...(looks ? { rivalLooks: looks } : {}) });
   });
 
   r.post('/activity-locks/validate', async (c) => {

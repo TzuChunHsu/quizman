@@ -1074,6 +1074,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const outcome = resultOutcome(done, allTied, myRank);
     const own = end.standings.find((x) => x.userId === me?.userId);
     const rival = end.standings.length === 2 ? end.standings.find((x) => x !== own) : undefined;
+    const opponent = rival ? outfits.get(rival.userId) : undefined;
+    const frame = receipt?.rival ? opponent?.frame : undefined;
     return (
       <Screen
         onClose={onClose}
@@ -1098,18 +1100,28 @@ function MatchScreen({ roomId }: { roomId: string }) {
             mine={own}
             rival={rival}
             mineOutfit={outfit.data}
-            rivalOutfit={outfits.get(rival.userId)}
+            rivalOutfit={
+              settings.hideOthersEffects && opponent ? { ...opponent, victory_animation: undefined } : opponent
+            }
             unit={duelText ? '局' : '分'}
-            onOpenRival={() => setProfileOf(rival.userId)}
+            onOpenRival={ranked && (!receipt || receipt.rival) ? undefined : () => setProfileOf(rival.userId)}
           />
         ) : (
           <Standings rows={end.standings} meId={me?.userId} outfitOf={outfitOf} onOpen={setProfileOf} />
         )}
         {/* what a ranked player looks for first */}
         {receipt?.rival && (
-          <Text style={styles.reason}>
-            AI 對手・模擬積分 {receipt.opponentRating}・{receipt.rated ? '限額計分' : '練習賽，不計積分及獎勵'}
-          </Text>
+          <View style={{ gap: 6 }}>
+            <Text style={styles.reason}>{receipt.rated ? '補位賽・限額計分' : '補位練習・不計積分及獎勵'}</Text>
+            {frame?.itemId && (
+              <Button
+                compact
+                kind="quiet"
+                label={`查看對手頭框「${frame.name}」`}
+                onPress={() => router.push({ pathname: '/shop', params: { item: frame.itemId, category: 'frame' } })}
+              />
+            )}
+          </View>
         )}
         {ranked && done && receipt?.rating && (!receipt.rival || receipt.rated) ? (
           <RatingChange rating={receipt.rating} />

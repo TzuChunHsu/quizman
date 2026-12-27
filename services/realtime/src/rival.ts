@@ -1,10 +1,7 @@
 import { randomInt, validateInput, type Rng } from '@ka/game-engine';
-import type { GameConfig, RivalRules } from '@ka/shared';
+import type { GameConfig, PlayerLooks, RivalRules } from '@ka/shared';
 import * as core from './room-core';
 
-const avatars = 'boba bookstore classic coffee commuter detective host neon night-market scientist scooter space'.split(
-  ' ',
-);
 const prefixes =
   '半糖 微糖 無糖 海邊 山城 午夜 清晨 晴天 雨天 星光 夏日 冬日 夕陽 月光 台北 嘉義 台南 風城 高雄 宜蘭'.split(' ');
 const suffixes =
@@ -42,15 +39,10 @@ export function drawRival(r: RivalRules, player: number, rng: Rng, recent: numbe
     form,
     skill: ability(r, rating),
     specialty: r.specialtyPct,
-    looks: {
-      avatar: 'avatar-corgi-' + avatars[id % avatars.length],
-      ...(id % 3 === 0 ? { frame: 'frame-city-night' } : {}),
-      ...(id % 5 === 0 ? { nameplate: 'nameplate-knowledge-light' } : {}),
-    },
-    nickname: 'AI・' + prefixes[Math.floor(id / suffixes.length)]! + suffixes[id % suffixes.length]!,
+    nickname: prefixes[Math.floor(id / suffixes.length)]! + suffixes[id % suffixes.length]!,
   };
 }
-export type Rival = ReturnType<typeof drawRival> & { userId: string };
+export type Rival = ReturnType<typeof drawRival> & { userId: string; looks?: PlayerLooks };
 type Move = { key: string; at: number; value: string | null };
 export type RivalState = Rival & { move?: Move };
 
@@ -61,6 +53,36 @@ function affinity(b: Rival, topic: string) {
 }
 const chance = (rng: Rng, p: number) => randomInt(rng, 10000) < Math.round(p * 100);
 const jitter = (rng: Rng) => 0.62 + (randomInt(rng, 1001) + randomInt(rng, 1001)) * 0.00038;
+// Weighted scan time in ms. These are initial gameplay estimates, not measured reading speeds.
+// Count displayed code points only. URLs, accessibility metadata and answer keys do not affect reading.
+function scanMs(text: string) {
+  let ms = 0;
+  for (const ch of text) {
+    if (/\s/u.test(ch)) continue;
+    if (/[a-zA-Z]/.test(ch)) ms += 23;
+    else if (/[0-9]/.test(ch)) ms += 38;
+    else if (/[，。、；：！？,.;:!?]/.test(ch)) ms += 85;
+    else ms += 64;
+  }
+  return ms;
+}
+
+function readingMs(q: core.PlanQuestion['public'], id: number, retry: boolean, rng: Rng) {
+  const prompt = String(q.promptText ?? '');
+  const options = (q.options ?? []) as { text: string }[];
+  const choices = options.reduce((sum, option) => sum + 90 + scanMs(option.text ?? '') * 0.7, 0);
+  const recheck = /不是|何者非|並非|不屬|不正確|不符合|不包括|錯誤|除了|例外|最不|沒有|\b(?:not|except)\b/iu.test(
+    prompt,
+  )
+    ? 530
+    : 0;
+  const recognition = 850 + randomInt(rng, 651);
+  const image = q.media ? recognition : 0;
+  // A stable reading pace per profile plus bounded variation per question. A retry only needs a quick rescan.
+  const speed = (0.9 + ((id * 17) % 21) / 100) * (0.9 + randomInt(rng, 201) / 1000);
+  return Math.round(230 + speed * (scanMs(prompt) + choices + recheck + image) * (retry ? 0.32 : 1));
+}
+
 function context(s: core.RoomState, id: string) {
   if (s.phase === 'WAITING' && s.topicPick && !s.topicPick.done && s.topicPick.picks[id] === null) return 'pick';
   if (s.phase === 'REVEAL') return 'reveal' + s.qIndex;
@@ -116,30 +138,25 @@ export function schedule(s: core.RoomState, b: RivalState, now: number, rng: Rng
     rng,
     Math.min(99, Math.max(q.key.answerMode === 'MULTIPLE_CHOICE' ? 100 / q.key.optionIds.length : 1, confidence)),
   );
-  const prompt = String(q.public.promptText ?? '');
-  const options = (q.public.options ?? []) as { text: string }[];
-  const read = Math.min(
-    3500,
-    (prompt.length + options.reduce((n, o) => n + (o.text?.length ?? 0), 0)) * 22 +
-      (q.public.media ? 650 : 0) +
-      (/不是|何者非|錯誤/.test(prompt) ? 420 : 0),
-  );
-  const factor = pace * jitter(rng) * (knows ? 0.85 : 1.1);
+  const retry = (d?.wrongOnCurrent ?? 0) > 0;
+  const read = readingMs(q.public, b.id, retry, rng);
+  const difficulty = q.difficulty === 'HARD' ? 1.18 : q.difficulty === 'EASY' ? 0.88 : 1;
+  const hesitation = chance(rng, knows ? 5 : 22) ? 360 + randomInt(rng, 1101) : 0;
+  const rush = d && d.clocks[b.userId]! < 6000 ? 0.75 : 1;
+  // Only deliberation speeds up with knowledge or clock pressure. Never squeeze reading to meet a deadline.
+  const factor = pace * jitter(rng) * (knows ? 0.85 : 1.1) * difficulty * rush;
+  const think = (baseline: number) => Math.round(Math.max(330, baseline * factor) + hesitation);
   if (q.key.answerMode === 'MULTIPLE_CHOICE') {
     const wrong = q.key.optionIds.filter((x) => x !== q.key.correctOptionId);
     const value = knows || !wrong.length ? q.key.correctOptionId : wrong[randomInt(rng, wrong.length)]!;
-    return { key, value, at: s.qOpenedAt + Math.max(1100, Math.round((skill.mc + read - 550) * factor)) };
+    return { key, value, at: s.qOpenedAt + Math.max(1100, read + think(Math.max(600, skill.mc - 1550))) };
   }
   const skip = !knows && chance(rng, skill.skip + (d?.wrongOnCurrent ?? 0) * 22);
-  const value = skip ? null : knows ? q.key.canonical : (q.key.negatives[d?.wrongOnCurrent ?? 0] ?? '不知道');
+  const value = skip ? null : knows ? q.key.canonical : (q.key.negatives[d?.wrongOnCurrent ?? 0] ?? null);
   const text = value && !validateInput(value, s.plan!.textLimits) ? value : null;
-  const ms = (skill.recall + read + Array.from(text ?? '').length * skill.typing) * factor;
-  return {
-    key,
-    value: text,
-    at:
-      (d?.turnStartedAt ?? s.qOpenedAt) + Math.max(900, Math.round(ms * (d && d.clocks[b.userId]! < 6000 ? 0.75 : 1))),
-  };
+  const typing = text ? Math.round(Array.from(text).length * skill.typing * (0.85 + randomInt(rng, 301) / 1000)) : 0;
+  const deliberation = think(skill.recall * (text ? 1 : 0.7));
+  return { key, value: text, at: (d?.turnStartedAt ?? s.qOpenedAt) + Math.max(900, read + deliberation + typing) };
 }
 export function rivalTick(cfg: GameConfig, s: core.RoomState, b: RivalState | undefined, now: number): core.Step {
   const step = core.tick(cfg, s, now);

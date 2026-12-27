@@ -390,4 +390,4 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 
 ## Adaptive ranked rivals
 
-T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-ranked-rivals.md). In review, disabled by default. Ranking and economy approval, device validation and human calibration remain open.
+T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-ranked-rivals.md). Both tracks support opt-in practice when open, with shop-only rival outfits. Ranking and economy approval, device validation and human calibration remain open.

@@ -7,6 +7,7 @@ import type { RealtimeEnv } from './api-client';
 function fixture(
   releaseId: string,
   options: {
+    mode?: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
     config?: typeof DEFAULT_CONFIG;
     rtt?: Record<string, number[]>;
     users?: string[];
@@ -45,7 +46,7 @@ function fixture(
       close: vi.fn(),
     };
   });
-  const queue = tickets.reduce(enqueue, emptyQueue('MULTIPLE_CHOICE'));
+  const queue = tickets.reduce(enqueue, emptyQueue(options.mode ?? 'MULTIPLE_CHOICE'));
   const storage = new Map<string, unknown>([['queue-v2', { queue, pending: [] }]]);
   const tx = {
     put: async (key: string, value: unknown) => {
@@ -471,30 +472,45 @@ describe('ranked network-quality limit (ADR 0025, KI-FAIR-01)', () => {
 });
 
 describe('adaptive rivals', () => {
-  function scenario(id: string, users: string[], enabled = true, optIn = true) {
+  function scenario(
+    id: string,
+    users: string[],
+    enabled = true,
+    optIn = true,
+    mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' = 'MULTIPLE_CHOICE',
+  ) {
     const config = structuredClone(DEFAULT_CONFIG);
     config.matchmaking.rivals!.enabled = enabled;
     config.matchmaking.maxRttMs = 0;
-    const f = fixture(id, { config, users });
+    config.flags.opponentCosmetics = true;
+    const f = fixture(id, { config, users, mode });
     const saved = f.storage.get('queue-v2') as { queue: { tickets: QueueTicket[] } };
     for (const t of saved.queue.tickets) t.allowRival = optIn;
     return f;
   }
-  it('waits, survives hibernation and reserves only one real seat', async () => {
-    const f = scenario('rival-enabled', ['a']);
-    await f.create().alarm();
-    expect(f.room).not.toHaveBeenCalled();
-    vi.mocked(Date.now).mockReturnValue(1016000);
-    await f.create().alarm();
-    expect(f.room).toHaveBeenCalledTimes(1);
-    const init = JSON.parse(String(f.room.mock.calls[0]![1]!.body));
-    expect(init.expected).toEqual(['a', init.rival.userId]);
-    expect(init.rival.nickname).toMatch(/^AI・/);
-    expect(Object.keys(init.expectedLocks)).toEqual(['a']);
-    expect(await f.api.mock.calls[0]![0].json()).toMatchObject({ rival: true, players: [{ userId: 'a' }] });
-  });
-  it('pairs humans before filling overdue seats', async () => {
-    const f = scenario('rival-humans', ['a', 'b']);
+  it.each(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const)(
+    'waits before filling one %s seat with the shop outfit',
+    async (mode) => {
+      const f = scenario('rival-enabled' + mode, ['a'], true, true, mode);
+      f.api.mockResolvedValueOnce(
+        Response.json({ data: { ok: true, rivalLooks: { frame: 'frame-a', bogus: 'foo' } } }),
+      );
+      await f.create().alarm();
+      expect(f.room).not.toHaveBeenCalled();
+      vi.mocked(Date.now).mockReturnValue(1016000);
+      await f.create().alarm();
+      expect(f.room).toHaveBeenCalledTimes(1);
+      const init = JSON.parse(String(f.room.mock.calls[0]![1]!.body));
+      expect(init.expected).toEqual(['a', init.rival.userId]);
+      expect(init.rival.nickname).not.toMatch(/^AI・/);
+      expect(init.settings.answerMode).toBe(mode);
+      expect(init.rival.looks).toEqual({ frame: 'frame-a' });
+      expect(Object.keys(init.expectedLocks)).toEqual(['a']);
+      expect(await f.api.mock.calls[0]![0].json()).toMatchObject({ rival: true, players: [{ userId: 'a' }] });
+    },
+  );
+  it.each(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const)('pairs humans before filling overdue %s seats', async (mode) => {
+    const f = scenario('rival-humans' + mode, ['a', 'b'], true, true, mode);
     vi.mocked(Date.now).mockReturnValue(1020000);
     await f.create().alarm();
     expect(f.room).toHaveBeenCalledTimes(1);

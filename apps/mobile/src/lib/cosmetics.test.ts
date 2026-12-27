@@ -144,6 +144,20 @@ describe('opponent outfits from room looks', () => {
     expect(lookItemIds([], 'me')).toEqual([]);
   });
 
+  it('resolves the opponent victory animation for a head-to-head review only', () => {
+    const rival = { userId: 'r', looks: { victory_animation: 'win-a' } };
+    const pair = [players[0]!, rival];
+    expect(lookItemIds(pair, 'me')).toEqual(['win-a']);
+    expect(lookItemIds([...pair, { userId: 'other' }], 'me')).toEqual([]);
+    expect(
+      outfitsFromLooks(
+        pair,
+        { items: { 'win-a': { type: 'victory_animation', name: '勝利', assetId: 'win-a' } } },
+        'me',
+      ).get('r')?.victory_animation?.itemId,
+    ).toBe('win-a');
+  });
+
   it('builds each opponent outfit from resolved items whose type matches the slot', () => {
     const res = {
       cdn,
