@@ -8,8 +8,6 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'matchmaking.rivals.curve':
     '每列依序為積分、簡單／普通／困難正確率（%）、選擇題反應、回想、每字輸入（毫秒）、不確定時跳過率（%）。積分由低到高排列。',
   'matchmaking.rivals.waitSeconds': '青銅到宗師各一組最短、最長等待秒數。',
-  'matchmaking.rivals.dailyRated': '每日計分上限，兩擂台共用，勝敗皆算。設為 0 僅練習。',
-  'matchmaking.rivals.seasonGain': '各擂台每季淨加分上限。達上限後只可練習。',
   'rewards.classicV2': '經典大眾題庫、寶箱與重玩獎勵。機率單位為萬分之一，普通、稀有、史詩依序排列。移除覆寫即停用。',
   'rewards.tenCoinsPerCorrect':
     '單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰，還有沒撐到第一個寶箱的生存挑戰。填 0 就不發。',

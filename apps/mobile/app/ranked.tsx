@@ -49,7 +49,7 @@ export default function Ranked() {
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
   const rivals = useDisplay((x) => x.display.rivals);
   const [allowRival, setAllowRival] = useState(false);
-  const ai = rivals?.[mode] ? rivals : undefined;
+  const ai = rivals?.ranked && rivals[mode] ? rivals : undefined;
   const caption = `排位競技　${labels[mode]}`;
   const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
   const [autoResolved, setAutoResolved] = useState(false);
@@ -114,7 +114,7 @@ export default function Ranked() {
       setSearching(true);
       setInfo(`積分 ${t.rating}，配對成功會自動進場`);
       const s = new MatchSocket(
-        ai && allowRival ? t.ws.url + '?rivals=1' : t.ws.url,
+        ai && allowRival ? t.ws.url + '?rivals=ranked' : t.ws.url,
         t.ws.ticket,
         (m: ServerEnvelope) => {
           const p = m.payload as Record<string, unknown>;
@@ -290,12 +290,7 @@ export default function Ranked() {
             >
               <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受電腦補位</Text>
             </Pressable>
-            <Text style={styles.timeText}>
-              {ai.daily && ai.season && ai.elo
-                ? `補位賽勝敗按基礎積分的 ${ai.elo}% 計算，每日共 ${ai.daily} 場，每季各擂台最多淨增 ${ai.season} 分，最高 ${ai.ceiling} 分。達上限後僅供練習。`
-                : '補位賽只供練習，不計積分或獎勵。'}
-              不累計真人連勝、勳章或賽季場次。
-            </Text>
+            <Text style={styles.timeText}>補位賽與真人對戰採用相同積分規則，勝敗都計入排位、場次及連勝。</Text>
           </View>
         )}
         <SeasonRewardClaim />

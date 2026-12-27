@@ -79,7 +79,10 @@ it('honours both switches for friend rooms while retaining legacy support', () =
 });
 
 it('shows the published rival terms only on enabled tracks', () => {
-  const rivals = { MULTIPLE_CHOICE: true, TEXT_ENTRY: false, daily: 5, season: 100, elo: 50, ceiling: 1499 };
+  const rivals = { MULTIPLE_CHOICE: true, TEXT_ENTRY: false, ranked: true };
+  expect(
+    mergeDisplayConfig({ rivals: { MULTIPLE_CHOICE: true, daily: 0, season: 100, elo: 50, ceiling: 1499 } }).rivals,
+  ).toBeUndefined();
   expect(mergeDisplayConfig({ rivals }).rivals).toEqual(rivals);
   expect(mergeDisplayConfig({ rivals: { MULTIPLE_CHOICE: true } }).rivals).toBeUndefined();
   expect(mergeDisplayConfig({}).rivals).toBeUndefined();

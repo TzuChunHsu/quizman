@@ -42,7 +42,7 @@ export function drawRival(r: RivalRules, player: number, rng: Rng, recent: numbe
     nickname: prefixes[Math.floor(id / suffixes.length)]! + suffixes[id % suffixes.length]!,
   };
 }
-export type Rival = ReturnType<typeof drawRival> & { userId: string; looks?: PlayerLooks };
+export type Rival = ReturnType<typeof drawRival> & { rankedConsent?: true; userId: string; looks?: PlayerLooks };
 type Move = { key: string; at: number; value: string | null };
 export type RivalState = Rival & { move?: Move };
 

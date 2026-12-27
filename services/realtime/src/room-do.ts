@@ -704,7 +704,15 @@ export class RoomDO implements DurableObject {
         kind: s.kind,
         answerMode: s.settings.answerMode,
         userIds: request.userIds,
-        ...(this.data!.rival ? { rival: { userId: this.data!.rival.userId, rating: this.data!.rival.rating } } : {}),
+        ...(this.data!.rival
+          ? {
+              rival: {
+                userId: this.data!.rival.userId,
+                rating: this.data!.rival.rating,
+                ...(this.data!.rival.rankedConsent === true ? { rankedConsent: true } : {}),
+              },
+            }
+          : {}),
         releaseId: s.releaseId,
         // 極限攻防 plans use config.quizDuel for their size and difficulty mix (the API decides the count)
         ...(core.isDuel(s) ? { mode: 'QUIZ_DUEL' } : {}),

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
-import { canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
-import { seededRng } from '@ka/game-engine';
+import { DEFAULT_CONFIG, canonicalJson, sha256, verifyToken, type WsTicketClaims } from '@ka/shared';
+import { ratingChange, seededRng } from '@ka/game-engine';
 import { rivalLooks } from '../src/services/rival-looks';
 import { rolloverSeason } from '../src/jobs/tasks';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
@@ -19,7 +19,14 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 const post = (path: string, body: unknown) => signedCall(h, 'POST', '/internal/' + path, body, SECRETS.serviceSigning);
-async function play(userId: string, loss = false, activeRelease = releaseId, duel = false) {
+async function play(
+  userId: string,
+  loss = false,
+  activeRelease = releaseId,
+  duel = false,
+  score = 9000,
+  consent = true,
+) {
   const answerMode = duel ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE';
   const t = await call(h, 'POST', '/v1/matchmaking/tickets', { token: await token(h, userId), body: { answerMode } });
   expect(t.status, JSON.stringify(t.body.error)).toBe(201);
@@ -43,7 +50,7 @@ async function play(userId: string, loss = false, activeRelease = releaseId, due
     matchId,
     userIds: [userId, rival.userId],
     ...(duel ? { mode: 'QUIZ_DUEL', topicPicks: { [userId]: null, [rival.userId]: null } } : {}),
-    rival,
+    rival: consent ? { ...rival, rankedConsent: true } : rival,
     releaseId: activeRelease,
   });
   expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
@@ -60,7 +67,7 @@ async function play(userId: string, loss = false, activeRelease = releaseId, due
     endedAt: new Date(h.clock.now()).toISOString(),
     exposedQuestions: { [userId]: 10, [rival.userId]: 10 },
     players: [
-      { userId, total: 9000, correct: 9, answered: 10, validSubmissions: 10, abandoned: loss },
+      { userId, total: score, correct: 9, answered: 10, validSubmissions: 10, abandoned: loss },
       { userId: rival.userId, total: 6000, correct: 6, answered: 10, validSubmissions: 10, abandoned: false },
     ],
   };
@@ -78,29 +85,43 @@ async function play(userId: string, loss = false, activeRelease = releaseId, due
   expect(receipt.body.data.receipt.rival).toBe(true);
   return first.body.data.result.players[0];
 }
-it('limits credited gains and never awards human qualifications', async () => {
+it('keeps pre-deployment practice plans unrated even after a retry', async () => {
   const u = uid();
-  expect(await play(u)).toMatchObject({ rated: true, delta: 8 });
-  expect(await play(u)).toMatchObject({ rated: true, delta: 4 });
-  expect(await play(u)).toMatchObject({ rated: false, delta: 0, coins: 0, xp: 0 });
+  expect(await play(u, true, releaseId, false, 9000, false)).toMatchObject({ rated: false, delta: 0, coins: 0, xp: 0 });
+  expect(await h.admin`SELECT rating,games FROM game.ratings WHERE user_id=${u}`).toEqual([{ rating: 1000, games: 0 }]);
+});
+function expected(rating: number, games: number, streak: number, abandoned = false, total = 9000) {
+  const cfg = DEFAULT_CONFIG;
+  const player = { rating, games, streak, total, abandoned };
+  const other = { rating, games: 0, streak: 0, total: 6000, abandoned: false };
+  const result = ratingChange(
+    cfg.rating,
+    cfg.rating.performance,
+    cfg.tiers,
+    player,
+    other,
+    abandoned || total < 6000 ? 'LOSS' : total === 6000 ? 'DRAW' : 'WIN',
+    cfg.rewards.streakBreaker.minOpponentStreak,
+  );
+  return { rated: true, delta: result.delta, ratingAfter: result.after, ratingParts: result.parts };
+}
+it('counts ranked wins beyond historical daily, seasonal and tier caps without double counting replays', async () => {
+  const u = uid();
+  let rating = 1000;
+  for (let i = 0; i < 6; i++) {
+    const result = expected(rating, i, i);
+    expect(await play(u)).toMatchObject(result);
+    rating = result.ratingAfter;
+  }
   expect(await h.admin`SELECT rating,games,wins,current_win_streak FROM game.ratings WHERE user_id=${u}`).toEqual([
-    { rating: 1012, games: 0, wins: 0, current_win_streak: 0 },
+    { rating, games: 6, wins: 6, current_win_streak: 6 },
   ]);
+  await h.admin`UPDATE game.ratings SET rating=1498 WHERE user_id=${u}`;
+  expect(await play(u)).toMatchObject(expected(1498, 6, 6));
   const hist = await call(h, 'GET', '/v1/me/history?type=MATCH&mode=RANKED', { token: await token(h, u) });
   expect(hist.body.data.matches[0].rival).toBe(true);
 });
-it('charges a forfeit against the same daily quota and stops at the rating ceiling', async () => {
-  const u = uid();
-  expect(await play(u, true)).toMatchObject({ rated: true, delta: -8, coins: 0, xp: 0 });
-  expect(await play(u)).toMatchObject({ rated: true, delta: 8 });
-  expect(await play(u)).toMatchObject({ rated: false, delta: 0 });
-  const v = uid();
-  await play(v);
-  await h.admin`UPDATE game.ratings SET rating=1498 WHERE user_id=${v}`;
-  expect(await play(v)).toMatchObject({ ratingAfter: 1499, delta: 1 });
-});
-
-describe('opt-in practice', () => {
+describe('standard ranked scoring', () => {
   const practice = 'rival-practice';
   beforeAll(async () => {
     await publishSynthetic(
@@ -119,23 +140,21 @@ describe('opt-in practice', () => {
       releaseId,
     );
   });
-  it('settles choice wins, forfeits and typed matches without rating or rewards', async () => {
-    const config = await call(h, 'GET', '/v1/config');
-    expect(config.body.data.config.rivals).toMatchObject({ MULTIPLE_CHOICE: true, TEXT_ENTRY: true, daily: 0 });
-    const u = uid();
-    expect(await play(u, false, practice, true)).toMatchObject({ rated: false, delta: 0, coins: 0, xp: 0 });
-    for (const abandon of [false, true]) {
-      expect(await play(u, abandon, practice)).toMatchObject({
-        rated: false,
-        delta: 0,
-        coins: 0,
-        xp: 0,
-        ratingBefore: 1000,
-        ratingAfter: 1000,
-      });
-    }
-  });
-
+  it.each([false, true])(
+    'uses human rating changes on both tracks including zero legacy daily limit (duel %s)',
+    async (duel) => {
+      for (const [abandon, total] of [
+        [false, 9000],
+        [false, 6000],
+        [false, 4000],
+        [true, 9000],
+      ] as const) {
+        const result = await play(uid(), abandon, practice, duel, total);
+        expect(result).toMatchObject(expected(1000, 0, 0, abandon, total));
+        if (abandon) expect(result).toMatchObject({ coins: 0, xp: 0 });
+      }
+    },
+  );
   it('offers only currently sold, visible shop art and fails closed on revocation or a stale release', async () => {
     const id = uid(),
       release = 'rival-practice';

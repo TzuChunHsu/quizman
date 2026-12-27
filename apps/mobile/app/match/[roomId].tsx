@@ -1109,7 +1109,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         {/* what a ranked player looks for first */}
         {receipt?.rival && (
           <View style={{ gap: 6 }}>
-            <Text style={styles.reason}>{receipt.rated ? '補位賽・限額計分' : '補位練習・不計積分及獎勵'}</Text>
+            <Text style={styles.reason}>{receipt.rated ? '補位賽・排位計分' : '本場未計分'}</Text>
             {frame?.itemId && (
               <Button
                 compact

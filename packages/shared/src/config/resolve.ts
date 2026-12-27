@@ -163,10 +163,7 @@ export function publicConfig(c: GameConfig, version: string) {
           rivals: {
             MULTIPLE_CHOICE: c.matchmaking.rivals.mcEnabled,
             TEXT_ENTRY: c.matchmaking.rivals.duelEnabled,
-            daily: c.matchmaking.rivals.dailyRated,
-            season: c.matchmaking.rivals.seasonGain,
-            elo: c.matchmaking.rivals.eloPct,
-            ceiling: Math.min(1499, c.tiers.thresholds[3] - 1),
+            ranked: true,
           },
         }
       : {}),

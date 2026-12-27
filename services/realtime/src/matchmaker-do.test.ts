@@ -485,9 +485,16 @@ describe('adaptive rivals', () => {
     config.flags.opponentCosmetics = true;
     const f = fixture(id, { config, users, mode });
     const saved = f.storage.get('queue-v2') as { queue: { tickets: QueueTicket[] } };
-    for (const t of saved.queue.tickets) t.allowRival = optIn;
+    for (const t of saved.queue.tickets) if (optIn) t.allowRival = 'ranked';
     return f;
   }
+  it('does not treat a stored practice opt-in as ranked consent', async () => {
+    const f = scenario('legacy-practice', ['a']);
+    const saved = f.storage.get('queue-v2') as { queue: { tickets: QueueTicket[] } };
+    Object.assign(saved.queue.tickets[0]!, { allowRival: true, rivalAt: 1 });
+    await f.create().alarm();
+    expect(f.room).not.toHaveBeenCalled();
+  });
   it.each(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const)(
     'waits before filling one %s seat with the shop outfit',
     async (mode) => {
@@ -502,6 +509,7 @@ describe('adaptive rivals', () => {
       expect(f.room).toHaveBeenCalledTimes(1);
       const init = JSON.parse(String(f.room.mock.calls[0]![1]!.body));
       expect(init.expected).toEqual(['a', init.rival.userId]);
+      expect(init.rival.rankedConsent).toBe(true);
       expect(init.rival.nickname).not.toMatch(/^AI・/);
       expect(init.settings.answerMode).toBe(mode);
       expect(init.rival.looks).toEqual({ frame: 'frame-a' });
