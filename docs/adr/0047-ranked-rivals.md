@@ -4,9 +4,15 @@ Implementation for T05-01, T05-03, T05-04, T05-05 and T05-07. Rated play remains
 
 ## Matching and consent
 
-The queue defaults to human-only play. Starting with the reading-time update, multiple-choice players can opt into practice. The existing release resolver fills missing keys from the versioned defaults and respects explicit release settings. Typed duels remain off by default. With `matchmaking.rivals.enabled` and the corresponding track switch on, the mobile selection screen explains the terms before queue entry, including quick entry and rematches. The checkbox starts unchecked. Older clients and clients that omit consent continue to wait for a person. No ticket, user identifier, rating or answer is accepted in the URL. Only the opt-in bit travels in the queue query string.
+The queue defaults to human-only play. Players on either open track can opt into practice. The existing release resolver fills missing keys from the versioned defaults and respects explicit release settings. Typed duels still require a ready published topic pool and the scheduled queue window. With `matchmaking.rivals.enabled` and the corresponding track switch on, the mobile selection screen explains the terms before queue entry, including quick entry and rematches. The checkbox starts unchecked. Older clients and clients that omit consent continue to wait for a person. No ticket, user identifier, rating or answer is accepted in the URL. Only the opt-in bit travels in the queue query string.
 
-The queue uses its existing schedule, season, release, availability and RTT checks. Each tick pairs eligible humans first. A remaining opted-in ticket gets one random wait window from the current tier. Its existing handoff deadline and the API's lock recheck still apply. Only the human has a real reservation. The rival has a match-local identifier, a visible AI prefix, and no login, profile, wallet, socket or leaderboard seat. Each mode retains the last 20 role IDs for the most recent 1,000 users.
+The queue uses its existing schedule, season, release, availability and RTT checks. Each tick pairs eligible humans first. A remaining opted-in ticket gets one random wait window from the current tier. Its existing handoff deadline and the API's lock recheck still apply. Only the human has a real reservation. The rival has a match-local identifier, an unprefixed nickname, and no login, profile, wallet, socket or leaderboard seat. Each mode retains the last 20 role IDs for the most recent 1,000 users.
+
+## Shop appearances
+
+The opt-in explicitly identifies the computer fallback before entry. The review and history indicate a fill-in match. No player profile is invented. Once a single human reservation commits, the API samples item IDs from the active shop, including only the current rotation when the shop uses it. Positive prices, sale dates, item visibility, revocations and the existing purchase and cosmetics switches apply. A failed lookup leaves the seat undecorated. Room initialization pins the outfit, and only the usual public looks endpoint resolves art. This issues no inventory, quote or entitlement.
+
+Both tracks can show avatars, frames, nameplates and victory animations. Choice matches can also show a tug pet and stickers. A voluntary frame preview links to the shop after settlement. Closing the shop or disabling opponent cosmetics stops new outfits. Older clients ignore new slots. Reverting to the previous Workers after draining typed practice matches restores choice-only defaults.
 
 ## Difficulty
 

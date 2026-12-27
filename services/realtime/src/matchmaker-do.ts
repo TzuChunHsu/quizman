@@ -1,5 +1,5 @@
 import { cryptoRng, networkVerdict, randomInt } from '@ka/game-engine';
-import { rivalEnabled } from '@ka/shared';
+import { cleanLooks, rivalEnabled } from '@ka/shared';
 import { drawRival, type Rival } from './rival';
 /** One ranked queue per answer mode. The API owns season, schedule and activity locks. */
 import {
@@ -451,7 +451,7 @@ export class MatchmakerDO implements DurableObject {
     }
     if (match.waitForRoomTimeout) return;
     try {
-      await apiCall(this.env, 'POST', '/internal/activity-locks/match', {
+      const reply = await apiCall<{ rivalLooks?: unknown }>(this.env, 'POST', '/internal/activity-locks/match', {
         ...(match.rival ? { rival: true } : {}),
         players: players.map(({ userId, lockId, sessionId }) => ({ userId, lockId, sessionId })),
         matchId,
@@ -459,6 +459,11 @@ export class MatchmakerDO implements DurableObject {
         seasonId,
         releaseId,
       });
+      if (match.rival) {
+        delete match.rival.looks;
+        const looks = cleanLooks(reply.rivalLooks);
+        if (looks) match.rival.looks = looks;
+      }
     } catch (error) {
       if (!(error instanceof ApiCallError) || !error.code || (error.status >= 500 && !queueClosed(error))) return;
       const stale = error.details?.staleUserIds;

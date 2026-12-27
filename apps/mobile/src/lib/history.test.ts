@@ -121,6 +121,6 @@ it('shows survival results without quiz denominators or ranked changes', () => {
 });
 
 it('labels AI history without counting it as a one-person room', () => {
-  expect(matchTitle(match({ rival: true, players: 1 }), labels)).toContain('AI 對手');
-  expect(matchTitle(match({}), labels)).not.toContain('AI 對手');
+  expect(matchTitle(match({ rival: true, players: 1 }), labels)).toContain('補位賽');
+  expect(matchTitle(match({}), labels)).not.toContain('補位賽');
 });

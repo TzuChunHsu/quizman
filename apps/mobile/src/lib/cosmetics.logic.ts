@@ -243,7 +243,15 @@ export function listPrefetchUrls(
 // ---------------------------------------------------------------- opponent cosmetic sync (flags.opponentCosmetics)
 
 /** Slots a room shows for other players; mirror of packages/shared LOOK_SLOTS. */
-export const LOOK_SLOTS = ['avatar', 'frame', 'nameplate', 'title', 'emote_pack', 'tug_pet'] as const;
+export const LOOK_SLOTS = [
+  'avatar',
+  'frame',
+  'nameplate',
+  'title',
+  'emote_pack',
+  'tug_pet',
+  'victory_animation',
+] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 /** Item ids per slot as the room's LOBBY view sends them (only while the server flag is on). */
 export type PlayerLooks = Partial<Record<LookSlot, string>>;
@@ -269,6 +277,8 @@ export function lookItemIds(players: readonly { userId: string; looks?: PlayerLo
   for (const p of players) {
     if (p.userId === meId || !p.looks) continue;
     for (const slot of LOOK_SLOTS) {
+      // Only a head-to-head review plays the winner's custom animation.
+      if (slot === 'victory_animation' && players.length > 2) continue;
       const id = p.looks[slot];
       if (typeof id === 'string' && LOOK_ITEM.test(id)) ids.add(id);
     }
@@ -291,6 +301,8 @@ export function outfitsFromLooks(
     if (p.userId === meId || !p.looks) continue;
     const outfit: EquipmentArt = {};
     for (const slot of LOOK_SLOTS) {
+      // Only a head-to-head review plays the winner's custom animation.
+      if (slot === 'victory_animation' && players.length > 2) continue;
       const id = p.looks[slot];
       const item = id ? res.items[id] : undefined;
       if (!id || !item || item.type !== slot) continue;

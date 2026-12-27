@@ -55,10 +55,10 @@ export const RivalRulesSchema = z.strictObject({
 });
 export type RivalRules = z.infer<typeof RivalRulesSchema>;
 export const DEFAULT_RIVALS: RivalRules = {
-  // Opt-in choice practice only. Rated games and typed duels require explicit release settings.
+  // Practice on either open track. Rated games require explicit release settings.
   enabled: true,
   mcEnabled: true,
-  duelEnabled: false,
+  duelEnabled: true,
   waitSeconds: [
     [8, 12],
     [10, 15],

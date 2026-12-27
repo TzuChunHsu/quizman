@@ -296,7 +296,7 @@ type RotationPicks = Awaited<ReturnType<typeof drawRotation>>;
 const picksCache = new SharedCache<RotationPicks>(60_000);
 
 /** Everybody gets the same shelves, so they are drawn once a minute and not once a visit. */
-function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, now: number): Promise<RotationPicks> {
+export function rotationPicks(sql: AnySql, cfg: GameConfig, releaseId: string, now: number): Promise<RotationPicks> {
   const key = `${releaseId}|${dayKey(now, cfg.global.rewardTimezone)}|${JSON.stringify(cfg.shop.rotation)}`;
   return picksCache.get(key, now, () => drawRotation(sql, cfg, releaseId, now));
 }
