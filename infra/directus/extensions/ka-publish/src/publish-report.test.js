@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { publishReport, reviewText } from './publish-report.js';
+import { publishReport, refusedContent, reviewText } from './publish-report.js';
 
 const ok = {
   releaseId: 'qm-1',
@@ -58,4 +58,14 @@ test('the review says what goes live, what it replaces and whether the authentic
   );
   assert.match(risky, /有改到的設定：功能開關/);
   assert.match(risky, /驗證器 App 的 6 位數字/);
+});
+
+test('content the game would refuse is named at review; a service that does not answer is not a refusal', () => {
+  const why = refusedContent({
+    ok: true,
+    data: { ok: false, errors: ['achievements: login_7 requires a new version'] },
+  });
+  assert.match(why, /✗ achievements: login_7/);
+  assert.equal(refusedContent({ ok: true, data: { ok: true, errors: [] } }), null);
+  assert.equal(refusedContent({ ok: false }), null);
 });

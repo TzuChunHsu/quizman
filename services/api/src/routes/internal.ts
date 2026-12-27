@@ -86,7 +86,7 @@ import type { Deps } from '../deps';
 import { poolHealth } from '../services/plans';
 import { ackProjection, requestResync, RESYNC_ENTITIES } from '../services/projection';
 import { dropParts, partQuestions, storeQuestionPart } from '../services/release-parts';
-import { activate, PreviewManifestZ, publish, validateManifest } from '../services/releases';
+import { achievementConflicts, activate, PreviewManifestZ, publish, validateManifest } from '../services/releases';
 import { cosmeticManifestProblems, cosmeticStoreReview } from '../services/cosmetic-release';
 import { releaseRoomEntry, reserveRoomEntry } from '../services/room-entry';
 import { settleMatch } from '../services/settlement';
@@ -249,7 +249,7 @@ export function internalRoutes() {
       store: d.cosmeticStore ?? null,
       requireFiles: requireCosmeticFiles(d.environment),
     });
-    const errors = [...report.errors, ...review.errors];
+    const errors = [...report.errors, ...(await achievementConflicts(d.sql, m.data)), ...review.errors];
     // the CMS refuses to send a release to review while any of these stand (ASSET-11)
     const cosmeticErrors = [...cosmeticManifestProblems(m.data, report.config, now).errors, ...review.errors];
     return ok(c, {

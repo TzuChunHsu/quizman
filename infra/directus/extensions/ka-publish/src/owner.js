@@ -1,7 +1,7 @@
 // Single-owner rules for content releases, rollbacks and Owner confirmations (docs/ops/SINGLE_OPERATOR_APPROVALS.md).
 // Pure functions: the hook (index.js) reads the rows, asks the API for the operating mode and staff role, and calls these.
 // The API decides the mode (OPERATING_MODE on the API Worker); the CMS never decides it on its own.
-import { HIGH_RISK, approvalProblem, canonicalJson, sha256 } from './manifest.js';
+import { HIGH_RISK, approvalProblem, canonicalHash, canonicalJson, sha256 } from './manifest.js';
 
 // V7 §3: a high-risk config change is level 3 (fresh TOTP, preview, confirmation), with no waiting period
 export const RELEASE_COOLDOWN_MINUTES = 0;
@@ -15,7 +15,7 @@ export function changedGroups(cfg, snapshot) {
 }
 
 /** The hash a review is about: the manifest without approvals, dated by the server-stamped date_created. */
-export const contentHash = (manifest) => sha256(canonicalJson({ ...manifest, approvedBy: [] }));
+export const contentHash = (manifest) => canonicalHash({ ...manifest, approvedBy: [] });
 
 /**
  * What the Owner sees before confirming a release: counts per section, changed config groups, and risk. `art` is the

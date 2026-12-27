@@ -17,9 +17,12 @@ Status: accepted (Owner 2026-12-25). Owner decision: "競技圖片題庫 … 幫
 5. A release with more than 2,000 questions is sent in parts of 500 (`POST /internal/releases/parts`). Each part is checked, stored in the private media bucket under `release-parts/<sha256>.json`, and named by the validate or publish call. The API reads one part at a time. The release hash still covers every question, publishing is still one transaction, the media route refuses the prefix, and a published release removes its parts.
 6. `/image-credits` on the API lists author, licence and source of every published CC BY picture. The app links to it from 設定 → 隱私.
 7. Alt text may not contain an alias either: the release check already refused that, for the whole release.
+8. Putting 25,000 questions together takes longer than a browser waits on the CMS's quarter CPU. So saving 送審中 or an approval answers at once and the work follows; `review_text` and `result_text` say how it went. The approval confirms the reviewed hash, and the publish still compares it with the content it sends. The bank is read with plain SQL, ordered by id.
+9. A review runs every check the publish runs, including the version of an edited achievement, and goes back to the draft with the reasons. Editing an achievement in the CMS takes the next version by itself.
 
 ## Consequences
 
+- Measured on a quarter CPU with 24,820 questions and real Directus: saving 0.1 s, review ready in 20 s, published in 21 s, 514 MB at most.
 - Measured with the real bank (24,420 questions, 7,650 pictures) under a 100 MB heap limit: review 2 s, first publish 11 s with 10 s of CPU.
 - The bank hash format changed, so the first release after this writes its membership once more instead of sharing it.
 - The Drive folder must stay readable by link until the import is finished, not after it.

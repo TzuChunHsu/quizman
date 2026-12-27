@@ -5,7 +5,7 @@ import { sendRelease } from './release-parts.js';
 import { directusSharp, shrinkPicture } from './picture-import.js';
 import { linkArt, packReport, readArtPack, readZip } from './art-pack.js';
 import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, launchWaits, relabelShop } from './launch.js';
-import { publishReport, reviewText } from './publish-report.js';
+import { publishReport, refusedContent, reviewText } from './publish-report.js';
 import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-products.js';
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
@@ -23,10 +23,10 @@ import {
   aiQuestionsLive,
   buildManifest,
   tooLongQuestions,
-  canonicalJson,
+  canonicalHash,
+  needsNewVersion,
   originProblem,
   reviewProblem,
-  sha256,
   signRequest,
 } from './manifest.js';
 import {
@@ -210,6 +210,14 @@ async function reportCsv(env, path, label) {
     throw new Error(`${label} CSV download failed`);
   }
 }
+
+/** What a release carries of a question (manifest.js buildManifest). */
+const QUESTION_COLUMNS = [
+  ...['id', 'version', 'fact_family_id', 'category', 'locale', 'region', 'explanation', 'source_text', 'source_url'],
+  ...['license', 'verified_at', 'reviewer', 'volatile', 'origin', 'valid_from', 'valid_to', 'topics', 'status'],
+  ...['classic_eligible', 'classic_review_status', 'audience', 'familiarity_score', 'knowledge_depth'],
+  ...['editorial_quality_score', 'niche_tags'],
+];
 
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger, database }) => {
   const { ItemsService } = services;
@@ -754,7 +762,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       .count({ n: '*' });
     return Number(n) > 0;
   };
-  const hasWork = async () => imports > 0 || (await rendering()) || (await waitingLaunch()) !== null;
+  const hasWork = async () => imports > 0 || releasing > 0 || (await rendering()) || (await waitingLaunch()) !== null;
   async function finishLaunch() {
     const row = await waitingLaunch();
     if (!row || (await rendering())) return;
@@ -1200,6 +1208,25 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     return (await svc(name)).readByQuery({ limit: -1, ...(filter ? { filter } : {}) });
   }
 
+  // The bank's tables, straight from the database. Read through Directus, every question also collects the ids of its
+  // prompts, variants and options: seven more queries, and most of the time and memory of a release. Ordered by id as
+  // Directus orders them, so the content hash stays the same.
+  const readBank = async () => {
+    const all = (table, columns) => database(table).select(columns).orderBy('id');
+    return {
+      questions: await all('ka_questions', QUESTION_COLUMNS).where({ status: 'approved' }),
+      prompts: await all('ka_prompts', ['id', 'question', 'type', 'text', 'media', 'instruction_key']),
+      variants: await all('ka_variants', [
+        ...['id', 'question', 'prompt', 'answer_mode', 'difficulty', 'ranked_eligible', 'canonical', 'aliases'],
+        ...['negatives', 'profile', 'category_label', 'length_hint'],
+      ]),
+      options: await all('ka_options', ['id', 'variant', 'option_key', 'text', 'correct']),
+      media: await all('ka_media', [
+        ...['id', 'thumb', 'object_key', 'sha256', 'mime', 'width', 'height', 'bytes', 'alt', 'rights_ref', 'status'],
+      ]).where({ status: 'approved' }),
+    };
+  };
+
   // ---------------------------------------------------------------- publish on approval
   // The config overrides (one ka_config row per group; the API rejects unknown groups/keys) and the manifest for a
   // release. createdAt comes from the server-stamped date_created so a re-sent release hashes identically.
@@ -1225,11 +1252,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
     const cms = {
       topics: await readAll('ka_topics'),
-      questions: await readAll('ka_questions'),
-      prompts: await readAll('ka_prompts'),
-      variants: await readAll('ka_variants'),
-      options: await readAll('ka_options'),
-      media: await readAll('ka_media'),
+      ...(await readBank()),
       shopItems,
       cosmeticAssets,
       skus: storeSkusOf(await readAll('ka_store_skus'), products),
@@ -1266,6 +1289,30 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     return rows[0]?.config_snapshot ?? null;
   }
 
+  // Putting 25,000 questions together takes minutes on a quarter CPU, longer than a browser waits for its answer. So
+  // saving 送審中 only marks the release; the work follows after the answer, and the release says how it went.
+  const REVIEW_CLEARED = { review_started_at: null, review_hash: null, confirm_phrase: null, solo_preview: null };
+  const backToDraft = (why) => ({
+    ...REVIEW_CLEARED,
+    status: 'draft',
+    review_text: `${releaseText.reviewFailed}\n${why}`,
+  });
+  let releasing = 0;
+  async function reviewRelease(id) {
+    releasing++;
+    try {
+      const running = { ...REVIEW_CLEARED, review_text: releaseText.reviewRunning };
+      await (await svc('ka_releases')).updateOne(id, running, { emitEvents: false });
+      await stampReview(id);
+    } catch (e) {
+      logger.error(`ka-publish release review: ${e?.stack ?? e}`);
+      const why = String(e?.message ?? e).slice(0, 300);
+      await (await svc('ka_releases')).updateOne(id, backToDraft(why), { emitEvents: false });
+    } finally {
+      releasing--;
+    }
+  }
+
   // Sending a release to review stamps what the review is about: the content hash, the preview the Owner confirms
   // and the 6-character confirmation phrase. Any later edit changes the hash and the confirmation no longer applies.
   async function stampReview(id) {
@@ -1274,10 +1321,20 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     if (rel.status !== 'in_review' || !rel.date_created) return;
     const { cfg, manifest, tooLong } = await releaseContent(rel, []);
     const hash = contentHash(manifest);
-    const art = artPreview(await validateRelease(manifest), manifest);
+    const validation = await validateRelease(manifest);
+    // ASSET-11: art that cannot go out sends the release back to the draft, with the reason
+    // so does anything else the publish would refuse: better here than after the Owner confirmed it
+    const problem = artSubmitProblem(validation, manifest) ?? refusedContent(validation);
+    if (problem) {
+      await releases.updateOne(id, backToDraft(problem), { emitEvents: false });
+      return;
+    }
+    const art = artPreview(validation, manifest);
     const preview = releasePreview(manifest, changedGroups(cfg, await lastPublishedConfig(id)), art, tooLong);
     // the version this release replaces: read from the game now, compared again when it publishes
     const now = rel.activate ? await signedFetch(env, 'GET', '/internal/releases') : null;
+    // taken back to the draft while this ran: that form has no review
+    if ((await releases.readOne(id, { fields: ['status'] })).status !== 'in_review') return;
     await releases.updateOne(
       id,
       {
@@ -1307,7 +1364,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
   }
   action('ka_releases.items.create', ({ key, payload }) => {
-    if (payload?.status === 'in_review') return run('release review', stampReview(key));
+    if (payload?.status === 'in_review') return run('release review', reviewRelease(key));
     if (!payload?.release_id || payload?.seq == null) return run('release numbering', numberDraft(key));
   });
 
@@ -1322,28 +1379,21 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       return { ok: false };
     }
   }
-  // Cosmetic art blocks the submission itself (ASSET-11): an on-sale item of a type the app does not draw, a missing
-  // variant or file, a revoked version on sale. A release with art is refused while the API cannot be asked.
-  async function artSubmitCheck(rel) {
-    if (!rel.release_id || rel.seq == null) throw refuse(releaseText.saveDraftFirst);
-    const { manifest } = await releaseContent(
-      { ...rel, date_created: rel.date_created ?? new Date().toISOString() },
-      [],
-    );
-    const problem = artSubmitProblem(await validateRelease(manifest), manifest);
-    if (problem) throw refuse(problem);
-  }
   filter('ka_releases.items.create', async (payload) => {
     if (payload?.status && !['draft', 'in_review'].includes(payload.status))
       throw refuse(releaseText.invalidInitialStatus);
-    if (payload?.status === 'in_review') await artSubmitCheck(payload);
+    if (payload?.status !== 'in_review') return payload;
+    if (!payload.release_id || payload.seq == null) throw refuse(releaseText.saveDraftFirst);
     return payload;
   });
   filter('ka_releases.items.update', async (payload, meta) => {
     if (['published', 'failed'].includes(payload?.status)) throw refuse(releaseText.managedStatus);
     if (payload?.status !== 'in_review') return payload;
     const releases = await svc('ka_releases');
-    for (const id of meta?.keys ?? []) await artSubmitCheck({ ...(await releases.readOne(id)), ...payload });
+    for (const id of meta?.keys ?? []) {
+      const rel = { ...(await releases.readOne(id, { fields: ['release_id', 'seq'] })), ...payload };
+      if (!rel.release_id || rel.seq == null) throw refuse(releaseText.saveDraftFirst);
+    }
     return payload;
   });
 
@@ -1357,83 +1407,97 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
 
   action('ka_releases.items.update', async ({ keys, payload }) => {
     if (payload?.status === 'in_review') {
-      for (const id of keys) await run('release review', stampReview(id));
+      for (const id of keys) await run('release review', reviewRelease(id));
       return;
     }
     if (payload?.status !== 'approved') return;
-    const releases = await svc('ka_releases');
     for (const id of keys) {
-      const rel = await releases.readOne(id);
-      // approvers come from server-stamped ka_release_approvals.user_created, never from a form field
-      const rows = await readAll('ka_release_approvals', { release: { _eq: id } });
-      const approvals = rows
-        .filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL')
-        .map((a) => a.user_created)
-        .filter(Boolean)
-        .sort();
-      rel.approvals = approvals;
-      if (!rel.user_created || !rel.date_created) {
-        await releases.updateOne(id, failedRelease(releaseText.missingCreatorOrDate), { emitEvents: false });
-        continue;
+      releasing++;
+      try {
+        const releases = await svc('ka_releases');
+        await releases.updateOne(id, { result_text: releaseText.publishing }, { emitEvents: false });
+        await publishRelease(id);
+      } catch (e) {
+        logger.error(`ka-publish publish: ${e?.stack ?? e}`);
+        const why = `${releaseText.publishStopped}${String(e?.message ?? e).slice(0, 300)}`;
+        await (await svc('ka_releases')).updateOne(id, failedRelease(why), { emitEvents: false });
+      } finally {
+        releasing--;
       }
-      const { cfg, manifest } = await releaseContent(rel, approvals);
-      const ownerConfirmed = rows.some((a) => a.kind === 'OWNER_CONFIRM');
-      const { mode } = ownerConfirmed
-        ? await modeOf(await staffIdOfUser(rel.user_created))
-        : { mode: 'MULTI_APPROVER' };
-      // art that changes for owners needs the high-risk path (ASSET-11): two approvals, or an Owner confirmation that
-      // was made with the authenticator code. Owner counts can grow after review, so it is checked again here.
-      const validation = usesArt(manifest) ? await validateRelease(manifest) : null;
-      const art = validation ? artPreview(validation, manifest) : undefined;
-      const artProblem =
-        artSubmitProblem(validation, manifest) ??
-        (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk ? releaseText.artRiskChanged : null);
-      if (artProblem) {
-        await releases.updateOne(id, failedRelease(artProblem), { emitEvents: false });
-        continue;
-      }
-      const problem = publishProblem({
-        release: rel,
-        approvals: rows,
-        cfgGroups: art?.highRisk ? [...Object.keys(cfg), 'cosmetics'] : Object.keys(cfg),
-        minApprovals: Number(env.KA_PUBLISH_REQUIRED_APPROVALS ?? 1),
-        mode,
-        currentHash: contentHash(manifest),
-      });
-      if (problem) {
-        await releases.updateOne(id, failedRelease(problem), { emitEvents: false });
-        continue;
-      }
-      manifest.approvedBy = releaseSigners(rel, rows, mode, contentHash(manifest));
-      const manifestHash = sha256(canonicalJson(manifest));
-      const r = await sendRelease(
-        manifest,
-        (body) =>
-          signedFetch(env, 'POST', '/internal/releases/publish', {
-            ...body,
-            manifestHash,
-            actor: String(rel.user_updated ?? rel.user_created ?? 'cms'),
-            ...(rel.activate ? { activate: { expectedActive: rel.expected_active ?? null } } : {}),
-          }),
-        { storePart: (questions) => signedFetch(env, 'POST', '/internal/releases/parts', { questions }) },
-      );
-      await releases.updateOne(
-        id,
-        {
-          status: r.ok ? 'published' : 'failed',
-          manifest_hash: manifestHash,
-          publish_result: r.ok ? r.data : r.error,
-          result_text: publishReport(r.ok ? r.data : (r.error ?? {}), {
-            topicNames: await topicNames(),
-            activated: !!rel.activate,
-          }),
-          ...(r.ok ? { config_snapshot: cfg } : {}),
-        },
-        { emitEvents: false },
-      );
-      logger.info(`ka-publish ${rel.release_id}: ${r.ok ? 'published' : 'failed'} (${r.status})`);
     }
   });
+
+  async function publishRelease(id) {
+    const releases = await svc('ka_releases');
+    const rel = await releases.readOne(id);
+    // approvers come from server-stamped ka_release_approvals.user_created, never from a form field
+    const rows = await readAll('ka_release_approvals', { release: { _eq: id } });
+    const approvals = rows
+      .filter((a) => (a.kind ?? 'APPROVAL') === 'APPROVAL')
+      .map((a) => a.user_created)
+      .filter(Boolean)
+      .sort();
+    rel.approvals = approvals;
+    if (!rel.user_created || !rel.date_created) {
+      await releases.updateOne(id, failedRelease(releaseText.missingCreatorOrDate), { emitEvents: false });
+      return;
+    }
+    const { cfg, manifest } = await releaseContent(rel, approvals);
+    const ownerConfirmed = rows.some((a) => a.kind === 'OWNER_CONFIRM');
+    const { mode } = ownerConfirmed ? await modeOf(await staffIdOfUser(rel.user_created)) : { mode: 'MULTI_APPROVER' };
+    // art that changes for owners needs the high-risk path (ASSET-11): two approvals, or an Owner confirmation that
+    // was made with the authenticator code. Owner counts can grow after review, so it is checked again here.
+    const validation = usesArt(manifest) ? await validateRelease(manifest) : null;
+    const art = validation ? artPreview(validation, manifest) : undefined;
+    const artProblem =
+      artSubmitProblem(validation, manifest) ??
+      (art?.highRisk && ownerConfirmed && !rel.solo_preview?.highRisk ? releaseText.artRiskChanged : null);
+    if (artProblem) {
+      await releases.updateOne(id, failedRelease(artProblem), { emitEvents: false });
+      return;
+    }
+    const currentHash = contentHash(manifest);
+    const problem = publishProblem({
+      release: rel,
+      approvals: rows,
+      cfgGroups: art?.highRisk ? [...Object.keys(cfg), 'cosmetics'] : Object.keys(cfg),
+      minApprovals: Number(env.KA_PUBLISH_REQUIRED_APPROVALS ?? 1),
+      mode,
+      currentHash,
+    });
+    if (problem) {
+      await releases.updateOne(id, failedRelease(problem), { emitEvents: false });
+      return;
+    }
+    manifest.approvedBy = releaseSigners(rel, rows, mode, currentHash);
+    const manifestHash = canonicalHash(manifest);
+    const r = await sendRelease(
+      manifest,
+      (body) =>
+        signedFetch(env, 'POST', '/internal/releases/publish', {
+          ...body,
+          manifestHash,
+          actor: String(rel.user_updated ?? rel.user_created ?? 'cms'),
+          ...(rel.activate ? { activate: { expectedActive: rel.expected_active ?? null } } : {}),
+        }),
+      { storePart: (questions) => signedFetch(env, 'POST', '/internal/releases/parts', { questions }) },
+    );
+    await releases.updateOne(
+      id,
+      {
+        status: r.ok ? 'published' : 'failed',
+        manifest_hash: manifestHash,
+        publish_result: r.ok ? r.data : r.error,
+        result_text: publishReport(r.ok ? r.data : (r.error ?? {}), {
+          topicNames: await topicNames(),
+          activated: !!rel.activate,
+        }),
+        ...(r.ok ? { config_snapshot: cfg } : {}),
+      },
+      { emitEvents: false },
+    );
+    logger.info(`ka-publish ${rel.release_id}: ${r.ok ? 'published' : 'failed'} (${r.status})`);
+  }
 
   // ---------------------------------------------------------------- confirmations made by the Owner alone
   // The form carries a 6-character phrase and, for high-risk steps, an authenticator code. The code is checked here
@@ -1483,13 +1547,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const reauthAt = otpVerified ? new Date().toISOString() : null;
     if (rel.solo_preview?.highRisk && !otpVerified)
       throw refuse(releaseConfirmProblem({ ...base, currentHash: rel.review_hash, otpVerified }));
-    const { manifest } = await releaseContent(rel, []);
-    const currentHash = contentHash(manifest);
-    const problem = releaseConfirmProblem({ ...base, currentHash, otpVerified });
+    // The Owner confirms the content that was reviewed. The publish puts it together again and stops when anything
+    // changed since (publishProblem), so the answer here does not have to wait for 25,000 questions.
+    const problem = releaseConfirmProblem({ ...base, currentHash: rel.review_hash, otpVerified });
     if (problem) throw refuse(problem);
     pending.set(`approval:${user}:${rel.id}`, {
       kind: 'OWNER_CONFIRM',
-      confirmed_hash: currentHash,
+      confirmed_hash: rel.review_hash,
       reauth_at: reauthAt,
     });
     return payload;
@@ -2147,6 +2211,16 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       if ('retired_at' in patch) await shop.updateOne(row.id, { retired_at: patch.retired_at }, { emitEvents: false });
     }
   }
+  // A released achievement only changes under a new version (services/api releases.ts), so an edit takes the next one.
+  action('ka_achievements.items.update', async ({ keys, payload }) => {
+    if (!needsNewVersion(payload)) return;
+    const achievements = await svc('ka_achievements');
+    for (const id of keys) {
+      const row = await achievements.readOne(id, { fields: ['version'] });
+      await achievements.updateOne(id, { version: (row.version ?? 1) + 1 }, { emitEvents: false });
+    }
+  });
+
   action('ka_shop_items.items.create', ({ key, payload }) =>
     payload?.status === 'retired' ? run('shop item', stampRetired([key])) : undefined,
   );
