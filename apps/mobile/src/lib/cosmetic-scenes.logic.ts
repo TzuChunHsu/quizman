@@ -22,7 +22,7 @@ export function sceneUri(
   slot: EquippedSlot | undefined,
   cdn: string | undefined | null,
 ): string | null {
-  return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? null;
+  return pickArt(type, 'equipped', slot?.art, cdn)?.uri ?? pickArt(type, 'list', slot?.art, cdn)?.uri ?? null;
 }
 
 export interface SpriteSpec {

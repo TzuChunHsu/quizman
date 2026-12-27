@@ -162,12 +162,15 @@ export function nineSliceOf(art?: CosmeticArt): NineSlice {
  * puts the scene two thirds of the way along, or at `at`.
  */
 const PLATE = { left: 0, right: 1200, top: 0, bottom: 240, focus: 870 } as const;
-export function plateWindow(width: number, height: number, at = 0.66) {
+export function plateWindow(width: number, height: number, at = 0.66, trimY = 0) {
   const ratio = width / Math.max(1, height);
-  const w = Math.min(PLATE.right - PLATE.left, (PLATE.bottom - PLATE.top) * ratio);
+  const inset = (PLATE.bottom - PLATE.top) * Math.max(0, Math.min(0.4, trimY));
+  const top = PLATE.top + inset;
+  const bottom = PLATE.bottom - inset;
+  const w = Math.min(PLATE.right - PLATE.left, (bottom - top) * ratio);
   const h = w / ratio;
   const x = Math.max(PLATE.left, Math.min(PLATE.right - w, PLATE.focus - w * at));
-  const y = PLATE.top + (PLATE.bottom - PLATE.top - h) / 2;
+  const y = top + (bottom - top - h) / 2;
   const scale = width / w;
   return { left: -x * scale, top: -y * scale, width: 1200 * scale, height: 240 * scale };
 }
@@ -251,6 +254,7 @@ export const LOOK_SLOTS = [
   'emote_pack',
   'tug_pet',
   'victory_animation',
+  'answer_effect',
 ] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 /** Item ids per slot as the room's LOBBY view sends them (only while the server flag is on). */
@@ -274,11 +278,12 @@ const LOOK_ITEM = /^[a-z0-9_-]{1,64}$/;
 /** Item ids worn by the other players, sorted and unique, so the query key stays stable while nobody changes. */
 export function lookItemIds(players: readonly { userId: string; looks?: PlayerLooks }[], meId?: string): string[] {
   const ids = new Set<string>();
-  for (const p of players) {
-    if (p.userId === meId || !p.looks) continue;
-    for (const slot of LOOK_SLOTS) {
-      // Only a head-to-head review plays the winner's custom animation.
-      if (slot === 'victory_animation' && players.length > 2) continue;
+  // Walk the slots first, keeping every player's identity ahead of optional extras. Twelve seats can have
+  // 66 distinct IDs even without animations; the server accepts 64 in one request.
+  for (const slot of LOOK_SLOTS) {
+    if ((slot === 'victory_animation' || slot === 'answer_effect') && players.length > 2) continue;
+    for (const p of players) {
+      if (p.userId === meId || !p.looks || ids.size >= 64) continue;
       const id = p.looks[slot];
       if (typeof id === 'string' && LOOK_ITEM.test(id)) ids.add(id);
     }
@@ -301,8 +306,8 @@ export function outfitsFromLooks(
     if (p.userId === meId || !p.looks) continue;
     const outfit: EquipmentArt = {};
     for (const slot of LOOK_SLOTS) {
-      // Only a head-to-head review plays the winner's custom animation.
-      if (slot === 'victory_animation' && players.length > 2) continue;
+      // Only head-to-head play shows other players' animated effects; keep larger-room look requests bounded.
+      if ((slot === 'victory_animation' || slot === 'answer_effect') && players.length > 2) continue;
       const id = p.looks[slot];
       const item = id ? res.items[id] : undefined;
       if (!id || !item || item.type !== slot) continue;

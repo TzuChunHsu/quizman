@@ -199,7 +199,7 @@ export function ItemArt({
       assetId={item.assetId}
       art={art ?? item.art}
       cdn={cdn}
-      fit={/avatar|background|banner|emote/.test(item.type) ? 'cover' : 'contain'}
+      fit={/avatar|background|banner|emote|nameplate/.test(item.type) ? 'cover' : 'contain'}
       missing={item.type === 'frame' ? undefined : <Text style={s.missing}>{item.name}</Text>}
     />
   ) : (
@@ -227,7 +227,12 @@ export function ItemArt({
         {picture}
       </View>
     );
-  if (/nameplate|background|banner|emote/.test(item.type))
+  if (item.type === 'battle_background' || item.type === 'profile_background') {
+    const h = Math.round(size * 1.1);
+    // These are portrait backgrounds, not landscape illustrations. The list shows the entire portrait scene.
+    return <View style={[s.wide, { width: Math.round((h * 9) / 16), height: h, marginBottom: 0 }]}>{picture}</View>;
+  }
+  if (/nameplate|banner|emote/.test(item.type))
     return (
       <View style={[s.wide, { height: Math.round(size * (/profile_background|emote/.test(item.type) ? 0.95 : 0.74)) }]}>
         {picture}

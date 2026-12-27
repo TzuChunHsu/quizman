@@ -114,3 +114,21 @@ export function rotationShelfItems<T extends SectionItem>(
     if ((!type || item.type === type) && !result.has(item.itemId)) result.set(item.itemId, item);
   return [...result.values()];
 }
+
+/** Tell buyers where the item is worn, not just what the file looks like. */
+const USE_HINT: Record<string, string> = {
+  avatar: '出場、對戰計分板、好友房與玩家名片。',
+  frame: '跟著你的頭像，在對戰與玩家名片亮相。',
+  nameplate: '對戰雙方名牌、對決出場與戰績回顧。',
+  tug_pet: '選擇題對戰拔河時，替你衝鋒的夥伴。',
+  emote_pack: '對戰時傳送你的專屬表情，讓對手看見。',
+  profile_background: '換上玩家頁的專屬風景。',
+  battle_background: '經典、主題及競技作答時的專屬舞台背景。',
+  vs_banner: '雙人對決進場時的專屬橫幅。',
+  answer_effect: '每次答對都有專屬特效；雙人對戰可展示給對手。',
+  victory_animation: '勝利結算時播放你的專屬慶祝動畫。',
+  bundle: '一次收集整組造型，個別裝備搭出自己的風格。',
+};
+export function cosmeticUseHint(type: string) {
+  return USE_HINT[type] ?? '';
+}

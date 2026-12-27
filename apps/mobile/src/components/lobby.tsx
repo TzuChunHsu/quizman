@@ -9,8 +9,7 @@ import { DISPLAY_FONT } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
 
 const BAND = require('../../assets/block/home-band.webp') as number;
-// the corgi in two pictures that lie exactly on each other, paws up and paws down, and the flash behind the buzzer
-const CORGI_READY = require('../../assets/block/home-corgi-ready.webp') as number;
+// One forward-facing corgi and the flash behind its buzzer.
 const CORGI_HIT = require('../../assets/block/home-corgi-buzzer.webp') as number;
 const FLASH = require('../../assets/block/home-buzzer-burst.webp') as number;
 /** The corgi hits the buzzer when the lobby opens, and again every few seconds. */
@@ -61,11 +60,8 @@ function Rings({ live }: { live: boolean }) {
   );
 }
 
-/** Paws up, then down on the buzzer with a flash behind it. Without motion the paws rest on the buzzer. */
+/** Keep the forward-facing pose; a small rebound and the flash sell the strike. */
 function BuzzerCorgi({ hit }: { hit: Animated.Value }) {
-  // 0 waiting · 0 to 1 the paws are down and the flash opens · 1 to 2 the paws come up again
-  const down = hit.interpolate({ inputRange: [0, 0.02, 1.4, 1.42], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' });
-  const up = hit.interpolate({ inputRange: [0, 0.02, 1.4, 1.42], outputRange: [1, 0, 0, 1], extrapolate: 'clamp' });
   return (
     <>
       <Animated.View
@@ -87,22 +83,30 @@ function BuzzerCorgi({ hit }: { hit: Animated.Value }) {
       >
         <Image source={FLASH} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} accessible={false} />
       </Animated.View>
-      {(
-        [
-          [CORGI_READY, up],
-          [CORGI_HIT, down],
-        ] as const
-      ).map(([source, opacity]) => (
-        <Animated.View key={source} style={[StyleSheet.absoluteFill, { opacity }]}>
-          <Image
-            source={source}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            transition={0}
-            accessible={false}
-          />
-        </Animated.View>
-      ))}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            transform: [
+              {
+                scale: hit.interpolate({
+                  inputRange: [0, 0.18, 0.6, 1, 2],
+                  outputRange: [1, 0.97, 1.015, 1, 1],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Image
+          source={CORGI_HIT}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          transition={0}
+          accessible={false}
+        />
+      </Animated.View>
     </>
   );
 }

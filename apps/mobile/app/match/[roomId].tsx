@@ -100,6 +100,7 @@ import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
 import { SceneBackdrop } from '../../src/components/cosmetic-scenes';
+import { CorrectBurst } from '../../src/components/correct-burst';
 import { MatchIntro, QueueStage, ResultBanner } from '../../src/components/battle-stage';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
@@ -246,6 +247,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
   const [duelTicker, setDuelTicker] = useState<string[]>([]);
+  const [duelEffect, setDuelEffect] = useState<{ key: string; userId: string } | null>(null);
   const [duelEnd, setDuelEnd] = useState<DuelOutcome | null>(null);
   // ranked 極限攻防 topic pick: the pick while the room waits, then the topic of every leg
   const [duelTopics, setDuelTopics] = useState<DuelTopicPick | null>(null);
@@ -355,11 +357,23 @@ function MatchScreen({ roomId }: { roomId: string }) {
       const u = parseDuelUpdate(raw);
       if (!u) return;
       if (!fresh && u.view.rev < duelRev) return; // an older update after a newer one: keep the newer view
+      const newRev = u.view.rev > duelRev;
       duelRev = u.view.rev;
       setDuel(u.view);
       setDuelQuestions((q) => (fresh ? u.questions : { ...q, ...u.questions }));
       const l = live.current;
       const meId = l.me?.userId;
+      if (fresh) setDuelEffect(null);
+      else if (newRev) {
+        const correct = u.events.find((e) => e.type === 'CORRECT');
+        if (correct?.type === 'CORRECT') {
+          setDuelEffect(
+            correct.userId === meId || !l.settings.hideOthersEffects
+              ? { key: `${u.view.leg}:${u.view.rev}`, userId: correct.userId }
+              : null,
+          );
+        } else if (u.view.phase !== 'HANDOFF' && u.view.phase !== 'TURN') setDuelEffect(null);
+      }
       for (const e of u.events) {
         const c = duelCue(e, meId);
         if (c && !(c === 'buzz_in' && l.settings.hideOthersEffects)) cue(c);
@@ -1059,6 +1073,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
           nameOf={nickname}
           outfitOf={outfitOf}
           ticker={duelTicker}
+          sceneBackground={!!battleBg}
+          answerEffect={
+            duelEffect && (duelEffect.userId === me?.userId || !settings.hideOthersEffects) ? duelEffect : null
+          }
           notice={null}
           legs={duelLegs}
           onAnswer={(rev, answerText) => sock.current?.send('DUEL_ANSWER', { rev, answerText })}
@@ -1192,6 +1210,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           hud={
             <View style={{ zIndex: 20 }}>
               <StageBand
+                sceneBackground={!!battleBg}
                 onClose={onClose}
                 closeLabel="離開比賽"
                 progress={
@@ -1206,30 +1225,41 @@ function MatchScreen({ roomId }: { roomId: string }) {
                   />
                 }
               >
-                <ScoreStrip
-                  players={board}
-                  outfit={outfit.data}
-                  outfits={outfits}
-                  meId={me?.userId}
-                  answered={
-                    settings.hideOthersEffects
-                      ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : [])
-                      : lockedIds
-                  }
-                  revealed={!!reveal}
-                  points={myReveal?.points}
-                  burst={turn}
-                  gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
-                  question={question.questionIndex}
-                  tenths={climaxTenths}
-                  arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
-                  impact={
-                    rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
-                      ? null
-                      : rankedLock
-                  }
-                  sticker={visibleSticker}
-                />
+                <View style={{ position: 'relative' }}>
+                  <ScoreStrip
+                    players={board}
+                    outfit={outfit.data}
+                    outfits={outfits}
+                    meId={me?.userId}
+                    answered={
+                      settings.hideOthersEffects
+                        ? new Set(lockedIds.has(me?.userId ?? '') ? [me!.userId] : [])
+                        : lockedIds
+                    }
+                    revealed={!!reveal}
+                    points={myReveal?.points}
+                    burst={turn}
+                    gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
+                    question={question.questionIndex}
+                    tenths={climaxTenths}
+                    arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
+                    impact={
+                      rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
+                        ? null
+                        : rankedLock
+                    }
+                    sticker={visibleSticker}
+                  />
+                  {theirReveal?.correct && turn?.question === question.questionIndex && !settings.hideOthersEffects ? (
+                    <CorrectBurst
+                      key={`rival-${question.questionIndex}`}
+                      size={86}
+                      placement="right"
+                      opponent
+                      outfit={outfitOf(theirReveal.userId)}
+                    />
+                  ) : null}
+                </View>
               </StageBand>
               {/* the bar keeps its place after the reveal, so the page never jumps */}
               {reveal ? <View style={styles.spentClock} /> : timer}
@@ -1255,6 +1285,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 : null
             }
             graded={myReveal ? myReveal.correct : null}
+            answerBurst={!!reveal && turn?.question === question.questionIndex}
             myOptionId={myOption}
             onAnswerOption={(id) => {
               setMyOption(id);

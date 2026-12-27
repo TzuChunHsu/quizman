@@ -52,7 +52,8 @@ export function CosmeticImage({
   ];
   const remote = candidates.find((x) => x && !failed.includes(x.uri));
   if (local === null && !remote) return missing ?? null;
-  if (type === 'nameplate' && remote?.variant === 'full') return <PlateArt uri={remote.uri} />;
+  if (type === 'nameplate' && remote?.variant === 'full')
+    return <PlateArt uri={remote.uri} trimY={use === 'list' ? 0.2 : 0} />;
   return (
     <Image
       onError={() => {
@@ -64,22 +65,15 @@ export function CosmeticImage({
       recyclingKey={remote?.uri ?? `${assetId}`}
       cachePolicy="memory-disk"
       contentFit={fit ?? 'contain'}
-      // a nameplate is dark under the name and painted at its far end, so that end is the one to keep
-      // and a background keeps its middle quiet for the text on it: a card shows the ground, where the picture is
-      contentPosition={
-        type === 'nameplate'
-          ? 'right'
-          : type === 'profile_background' || type === 'battle_background'
-            ? 'bottom'
-            : 'center'
-      }
+      // Background cards share the same centred crop as their full-screen scene.
+      contentPosition={type === 'nameplate' ? 'right' : 'center'}
       transition={0}
     />
   );
 }
 
 /** A nameplate's scene filling whatever box it stands in, edge to edge (plateWindow). */
-export function PlateArt({ uri, at }: { uri: string; at?: number }) {
+export function PlateArt({ uri, at, trimY = 0 }: { uri: string; at?: number; trimY?: number }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   return (
     <View
@@ -93,7 +87,7 @@ export function PlateArt({ uri, at }: { uri: string; at?: number }) {
       {box && box.width > 0 && box.height > 0 ? (
         <Image
           source={{ uri, cacheKey: uri }}
-          style={[{ position: 'absolute' }, plateWindow(box.width, box.height, at)]}
+          style={[{ position: 'absolute' }, plateWindow(box.width, box.height, at, trimY)]}
           recyclingKey={uri}
           cachePolicy="memory-disk"
           contentFit="fill"

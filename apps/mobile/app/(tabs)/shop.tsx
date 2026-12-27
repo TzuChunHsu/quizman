@@ -34,6 +34,7 @@ import {
   acquisitionText,
   artworkForPreview,
   catalogSections,
+  cosmeticUseHint,
   currencyShelf,
   lowBalanceRoute,
   priceState,
@@ -517,6 +518,7 @@ export default function ShopScreen() {
                 loading={previewArt.isLoading}
               />
             )}
+            {cosmeticUseHint(preview.type) ? <Body small>{cosmeticUseHint(preview.type)}</Body> : null}
             {previewArt.isError ? (
               <Banner
                 kind="info"

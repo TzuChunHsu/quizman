@@ -14,6 +14,7 @@ import {
   MAX_EQUIPPED_PREFETCH,
   nameplateSlices,
   pickArt,
+  plateWindow,
   type CosmeticArt,
 } from './cosmetics.logic';
 
@@ -158,6 +159,34 @@ describe('opponent outfits from room looks', () => {
     ).toBe('win-a');
   });
 
+  it('resolves a rival answer effect only in head-to-head play', () => {
+    const rival = { userId: 'r', looks: { answer_effect: 'spark-r' } };
+    const pair = [players[0]!, rival];
+    const response = { items: { 'spark-r': { type: 'answer_effect', name: '競技火花', assetId: 'spark-r' } } };
+    expect(lookItemIds(pair, 'me')).toEqual(['spark-r']);
+    expect(outfitsFromLooks(pair, response, 'me').get('r')?.answer_effect?.itemId).toBe('spark-r');
+    expect(lookItemIds([...pair, { userId: 'other' }], 'me')).toEqual([]);
+  });
+
+  it('stays inside the look endpoint cap in a full friend room while retaining every identity', () => {
+    const full = Array.from({ length: 12 }, (_, i) => ({
+      userId: `p${i}`,
+      looks: {
+        avatar: `avatar-${i}`,
+        frame: `frame-${i}`,
+        nameplate: `plate-${i}`,
+        title: `title-${i}`,
+        emote_pack: `emote-${i}`,
+        tug_pet: `pet-${i}`,
+        answer_effect: `effect-${i}`,
+      },
+    }));
+    const ids = lookItemIds(full, 'p0');
+    expect(ids.length).toBe(64);
+    for (let i = 1; i < 12; i++) expect(ids).toContain(`avatar-${i}`);
+    expect(ids.some((id) => id.startsWith('effect-'))).toBe(false);
+  });
+
   it('builds each opponent outfit from resolved items whose type matches the slot', () => {
     const res = {
       cdn,
@@ -189,5 +218,15 @@ describe('render parameters', () => {
     expect(custom.leftWidth).toBe(120);
     expect(custom.colour).toBe('#112233');
     expect(nameplateSlices(art({ slice_left: sha('1') }), cdn, 24)).toBeNull();
+  });
+});
+
+describe('nameplate shop safe image area', () => {
+  it('fills the thumbnail using only the central 60 percent of the legacy art height', () => {
+    const window = plateWindow(160, 76, 0.66, 0.2);
+    expect(-window.top / window.height).toBeGreaterThanOrEqual(0.2 - 1e-6);
+    expect((76 - window.top) / window.height).toBeLessThanOrEqual(0.8 + 1e-6);
+    expect(window.left).toBeLessThanOrEqual(0);
+    expect(window.left + window.width).toBeGreaterThanOrEqual(160);
   });
 });

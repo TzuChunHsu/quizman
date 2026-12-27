@@ -20,17 +20,24 @@ export function StageBand({
   progress,
   trailing,
   children,
+  sceneBackground = false,
 }: {
   onClose: () => void;
   closeLabel: string;
   progress?: ReactNode;
   trailing?: ReactNode;
   children?: ReactNode;
+  /** A custom portrait scene already fills the screen behind this band. */
+  sceneBackground?: boolean;
 }) {
   const top = useSafeAreaInsets().top;
   return (
     <View style={{ paddingTop: top + 4, zIndex: 20 }}>
-      <Image source={SOLO} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
+      {sceneBackground ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 22, 82, 0.22)' }]} />
+      ) : (
+        <Image source={SOLO} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
+      )}
       <View style={s.row}>
         <CloseButton onPress={onClose} label={closeLabel} style={s.close} />
         <View style={{ flex: 1 }}>{progress}</View>

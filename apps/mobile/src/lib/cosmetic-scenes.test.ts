@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packStickers, sceneUri, spriteOf, stickerTray } from './cosmetic-scenes.logic';
+import { packStickers, sceneUri, spriteOf, stickerTray, previewUri } from './cosmetic-scenes.logic';
 
 const cdn = 'https://quizman-cdn.codegi.org';
 const sha = (c: string) => c.repeat(64);
@@ -10,6 +10,13 @@ describe('cosmetic scenes', () => {
     expect(sceneUri('profile_background', slot, cdn)).toBe(`${cdn}/${sha('a')}.webp`);
     expect(sceneUri('profile_background', slot, 'https://evil.example')).toBeNull();
     expect(sceneUri('battle_background', undefined, cdn)).toBeNull();
+  });
+  it('uses the equipped background image in preview even if only the list variant is currently loaded', () => {
+    const slot = { assetId: 'bg', name: 'x', art: { av: 'v', f: { thumb: sha('b'), full: sha('a') } } };
+    expect(previewUri('battle_background', slot.art, cdn)).toBe(sceneUri('battle_background', slot, cdn));
+    expect(sceneUri('battle_background', { ...slot, art: { av: 'v', f: { thumb: sha('b') } } }, cdn)).toBe(
+      `${cdn}/${sha('b')}.webp`,
+    );
   });
   it('needs both sheet and still for a sprite and reads the grid', () => {
     expect(

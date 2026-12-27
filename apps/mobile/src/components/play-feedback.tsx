@@ -137,25 +137,37 @@ export function PlaySprite({
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height: size, overflow: 'hidden' }}
     >
-      <Image
-        source={still ? asset.still : asset.sheet}
-        contentFit="fill"
-        transition={0}
-        cachePolicy="memory-disk"
-        onLoad={() => setLoaded(sheet)}
-        onError={() => setBroken(sheet)}
-        style={
-          still
-            ? { width: size, height: size }
-            : {
-                width: size * asset.columns,
-                height: size * asset.rows,
-                position: 'absolute',
-                left: -(frame % asset.columns) * size,
-                top: -Math.floor(frame / asset.columns) * size,
-              }
-        }
-      />
+      {still ? (
+        // Separate image instances: a native recycled sheet can otherwise flash scaled to one cell when the
+        // source and dimensions change together at the end of the animation.
+        <Image
+          key="still"
+          recyclingKey={`${sheet ?? kind}:still`}
+          source={asset.still}
+          contentFit="contain"
+          transition={0}
+          cachePolicy="memory-disk"
+          style={{ width: size, height: size }}
+        />
+      ) : (
+        <Image
+          key="sheet"
+          recyclingKey={`${sheet ?? kind}:sheet`}
+          source={asset.sheet}
+          contentFit="fill"
+          transition={0}
+          cachePolicy="memory-disk"
+          onLoad={() => setLoaded(sheet)}
+          onError={() => setBroken(sheet)}
+          style={{
+            width: size * asset.columns,
+            height: size * asset.rows,
+            position: 'absolute',
+            left: -(frame % asset.columns) * size,
+            top: -Math.floor(frame / asset.columns) * size,
+          }}
+        />
+      )}
     </View>
   );
 }

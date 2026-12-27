@@ -40,6 +40,7 @@ export function QuestionBoard({
   prompt,
   streak,
   graded,
+  showBurst = true,
   live,
   onSkip,
 }: {
@@ -52,6 +53,7 @@ export function QuestionBoard({
   /** shown from the fever threshold on */
   streak?: number;
   graded?: boolean | null;
+  showBurst?: boolean;
   live: boolean;
   /** typed questions: give this one up */
   onSkip?: () => void;
@@ -70,7 +72,7 @@ export function QuestionBoard({
           <StagePrompt fit={prompt} width={width - 2 * PROMPT_SIDE} balance={!q.media} />
         </View>
       ) : null}
-      {graded === true ? <CorrectBurst key={q.questionId} size={Math.min(260, height, width)} /> : null}
+      {showBurst && graded === true ? <CorrectBurst key={q.questionId} size={Math.min(260, height, width)} /> : null}
       <View style={s.corner} pointerEvents="box-none">
         {/* the verdict takes the number's corner, so it never lies on the words or the picture */}
         <Pop event={judged ? `${q.questionId}:${graded}` : undefined}>
@@ -130,6 +132,7 @@ export function BattleQuestion({
   position,
   streak,
   graded,
+  answerBurst,
   disabled,
   correctOptionId,
   myOptionId,
@@ -144,6 +147,7 @@ export function BattleQuestion({
   position: string;
   streak?: number;
   graded?: boolean | null;
+  answerBurst?: boolean;
   disabled: boolean;
   /** set from the reveal on */
   correctOptionId?: string | null;
@@ -173,6 +177,7 @@ export function BattleQuestion({
         prompt={fit.prompt}
         streak={streak}
         graded={graded}
+        showBurst={answerBurst === undefined}
         live={!revealed}
       />
       <View style={{ gap: OPTION_GAP }} accessibilityLabel="答案選項">
@@ -225,6 +230,9 @@ export function BattleQuestion({
                   </View>
                 )}
               </Pressable>
+              {answerBurst === true && right && mine && graded === true ? (
+                <CorrectBurst size={Math.min(92, Math.round(fit.optionHeight * 1.5))} placement="left" />
+              ) : null}
               {people.length ? <Voters people={people} /> : null}
             </Animated.View>
           );
