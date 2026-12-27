@@ -160,6 +160,9 @@ export default function Profile() {
                   outfit.data
                     ? {
                         cdn: outfit.data.cdn,
+                        profile_background: fields.some((f) => f === 'avatar' || f === 'frame' || f === 'nameplate')
+                          ? outfit.data.profile_background
+                          : undefined,
                         avatar: fields.includes('avatar') ? outfit.data.avatar : undefined,
                         frame: fields.includes('frame') ? outfit.data.frame : undefined,
                       }

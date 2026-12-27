@@ -5,11 +5,11 @@
  */
 import { Image } from 'expo-image';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, ScrollView, View } from 'react-native';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
-import { isArtType, type CosmeticArt, type EquipmentArt } from '../lib/cosmetics.logic';
+import { isArtType, type CosmeticArt } from '../lib/cosmetics.logic';
 import type { SetItem, Shop } from '../lib/shop-catalog-query';
-import { acquisitionText, type PriceState } from '../lib/shop-sections.logic';
+import { acquisitionText, tryShopLook, type PriceState } from '../lib/shop-sections.logic';
 import { tapFeedback } from '../lib/tap';
 import { useSession } from '../state/session';
 import { useDisplay } from '../state/display';
@@ -49,15 +49,6 @@ const PLATE: Readonly<Record<string, number>> = {
 };
 export const rarityPlate = (rarity: string) => PLATE[rarity.toLowerCase()] ?? PLATE.common!;
 
-/** What a set puts on a player, in the shape the game keeps an outfit in; the first of a kind is the one worn. */
-function setOutfit(contents: readonly SetItem[], cdn?: string): EquipmentArt {
-  const outfit: Record<string, unknown> = { cdn };
-  for (const i of contents)
-    if (i.assetId && !outfit[i.type])
-      outfit[i.type] = { itemId: i.itemId, assetId: i.assetId, name: i.name, art: i.art };
-  return outfit as EquipmentArt;
-}
-
 /**
  * A theme (nothing in it is worn on a plate): its battle scene with the VS banner across it, as in a match, and the
  * win picture standing out over the top edge.
@@ -92,7 +83,7 @@ function SetArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: s
   const nickname = useSession((x) => x.me?.nickname) ?? '玩家';
   if (contents.length && !contents.some((i) => WORN_ON_PLATE.includes(i.type)))
     return <ThemeArt contents={contents} cdn={cdn} size={size} />;
-  const outfit = setOutfit(contents, cdn);
+  const outfit = tryShopLook(undefined, contents, {}, undefined, undefined, cdn);
   const worn = new Set(WORN_ON_PLATE.map((t) => contents.find((i) => i.type === t)?.itemId));
   const beside = contents.filter((i) => !worn.has(i.itemId) && i.type !== 'title').slice(0, 2);
   const plate = Math.round(size * 0.46);
@@ -145,37 +136,38 @@ function SetArt({ contents, cdn, size }: { contents: readonly SetItem[]; cdn?: s
 }
 
 /** What the buyer gets, piece by piece, before paying for a set. */
-export function SetContents({ contents, cdn }: { contents: readonly SetItem[]; cdn?: string }) {
-  // the key to buy stays on the page of a small phone
-  const low = useWindowDimensions().height < 700;
+export function SetContents({
+  contents,
+  cdn,
+  selected,
+  onSelect,
+}: {
+  contents: readonly SetItem[];
+  cdn?: string;
+  selected?: string;
+  onSelect: (part: SetItem) => void;
+}) {
   return (
-    <View style={{ gap: 8 }}>
-      {/* on the player first, the way everybody will see it, then what it is made of */}
-      <View style={{ alignItems: 'center' }}>
-        <SetArt contents={contents} cdn={cdn} size={low ? 104 : 150} />
-      </View>
-      <View style={s.set}>
-        {contents.map((i) => (
-          <View
-            key={i.itemId}
-            style={s.setItem}
-            accessible
-            accessibilityLabel={`${ITEM_TYPE[i.type] ?? '造型'}，${i.name}`}
-          >
-            <View style={s.setArt}>
-              <ItemArt item={i} cdn={cdn} size={68} />
-            </View>
-            <Text style={s.setName} numberOfLines={2}>
-              {i.name}
-            </Text>
-            <Text style={s.setKind}>
-              {ITEM_TYPE[i.type] ?? '造型'}
-              {i.owned ? '（已擁有）' : ''}
-            </Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={s.set}>
+      {contents.map((i) => (
+        <Pressable
+          key={i.itemId}
+          style={[s.setItem, selected === i.itemId && s.selectedPart]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selected === i.itemId }}
+          accessibilityLabel={`試穿${ITEM_TYPE[i.type] ?? '造型'}，${i.name}${i.owned ? '，已擁有' : ''}`}
+          onPress={() => onSelect(i)}
+        >
+          <View style={s.setArt}>
+            <ItemArt item={i} cdn={cdn} size={58} />
           </View>
-        ))}
-      </View>
-    </View>
+          <Text style={s.setName} numberOfLines={2}>
+            {i.name}
+          </Text>
+          <Text style={s.setKind}>{i.owned ? '已擁有' : (ITEM_TYPE[i.type] ?? '造型')}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -318,7 +310,8 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#0B1B5E',
   },
-  set: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 6 },
+  set: { gap: 6, paddingBottom: 8 },
+  selectedPart: { borderColor: '#FFDB72', backgroundColor: '#20335B' },
   setPlate: {
     justifyContent: 'center',
     borderRadius: 6,
@@ -350,7 +343,14 @@ const s = StyleSheet.create({
     transform: [{ rotate: '-7deg' }],
   },
   themeWin: { position: 'absolute', top: 0, alignSelf: 'center' },
-  setItem: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
+  setItem: {
+    width: 108,
+    padding: 4,
+    borderRadius: 12,
+    borderColor: 'transparent',
+    borderWidth: 2,
+    alignItems: 'center',
+  },
   setArt: { width: '100%', height: 70, alignItems: 'center', justifyContent: 'center' },
   setName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   setKind: { color: '#C9D8FF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19, textAlign: 'center' },

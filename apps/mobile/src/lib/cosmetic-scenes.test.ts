@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { packStickers, sceneUri, spriteOf, stickerTray, previewUri } from './cosmetic-scenes.logic';
+import {
+  shareBackdrop,
+  waitingForPreview,
+  packStickers,
+  sceneUri,
+  spriteOf,
+  stickerTray,
+  previewUri,
+} from './cosmetic-scenes.logic';
 
 const cdn = 'https://quizman-cdn.codegi.org';
 const sha = (c: string) => c.repeat(64);
@@ -79,4 +87,28 @@ describe('cosmetic scenes', () => {
     expect(tray.surprised?.label).toBe('貼圖boba');
     expect(stickerTray(undefined, cdn)).toEqual({});
   });
+});
+
+it('waits for the selected effect and never substitutes a stock effect while detail is loading', () => {
+  for (const slot of ['victory_animation', 'answer_effect']) {
+    const part = { assetId: 'p', name: 'p', art: { av: 'v1', f: { static: sha('a') } } };
+    expect(waitingForPreview(slot, { cdn, [slot]: part })).toBe(true);
+    expect(
+      waitingForPreview(slot, {
+        cdn,
+        [slot]: { ...part, art: { av: 'v1', f: { static: sha('a'), sprite: sha('b') } } },
+      }),
+    ).toBe(false);
+    expect(waitingForPreview(slot, {})).toBe(false);
+  }
+  expect(waitingForPreview('emote_pack', { cdn, emote_pack: { assetId: 'pack', name: 'pack' } })).toBe(true);
+});
+it('shares the source screen theme without crossing over or accepting other origins', () => {
+  const bg = (c: string) => ({ name: 'bg', assetId: c, art: { av: c, f: { full: sha(c) } } });
+  const outfit = { cdn, profile_background: bg('a'), battle_background: bg('b') };
+  expect(shareBackdrop(true, outfit)).toBe(cdn + '/' + sha('a') + '.webp');
+  expect(shareBackdrop(false, outfit)).toBe(cdn + '/' + sha('b') + '.webp');
+  expect(shareBackdrop(false, { ...outfit, battle_background: undefined })).toBeNull();
+  expect(shareBackdrop(true, { ...outfit, cdn: 'https://unknown.invalid' })).toBeNull();
+  expect(waitingForPreview('profile_background', { ...outfit, cdn: undefined })).toBe(true);
 });

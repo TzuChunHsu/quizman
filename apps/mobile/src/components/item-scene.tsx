@@ -13,6 +13,7 @@ import { serverClock } from '../lib/api';
 import { OutfitPreview } from '../lib/cosmetics';
 import {
   previewUri,
+  waitingForPreview,
   sceneUri,
   spriteOf,
   STICKER_SLOTS,
@@ -138,7 +139,13 @@ export function ItemScene({
   // an effect of its own never starts as the standard one: it waits for its pictures
   const unavailable = !!effect && !!outfit[effect] && !custom;
   let scene: ReactNode;
-  if (slot === 'vs_banner') {
+  if (!effect && waitingForPreview(slot, outfit)) {
+    scene = (
+      <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={s.note}>{loading ? '造型載入中' : '完整素材暫時無法顯示'}</Text>
+      </View>
+    );
+  } else if (slot === 'vs_banner') {
     const uri = previewUri('vs_banner', outfit.vs_banner?.art, outfit.cdn);
     scene = (
       <View
@@ -306,12 +313,14 @@ const SCENES: Record<string, SceneName[]> = {
 /** The whole screen the item is used on. */
 export function ItemShowcase({
   visible,
+  loading,
   slot,
   itemName,
   outfit,
   onClose,
 }: {
   visible: boolean;
+  loading?: boolean;
   slot: string;
   itemName: string;
   outfit: EquipmentArt;
@@ -326,6 +335,7 @@ export function ItemShowcase({
   if (!visible) return null;
   const name = me?.nickname ?? '玩家';
   const matchBg = scene === 'match' ? sceneUri('battle_background', outfit.battle_background, outfit.cdn) : null;
+  const waiting = waitingForPreview(slot, outfit);
   const playable = slot === 'answer_effect' || slot === 'tug_pet' || scene === 'versus' || scene === 'result';
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -335,7 +345,11 @@ export function ItemShowcase({
             <SceneBackdrop uri={matchBg ?? STAGE_DEFAULT} scrim={matchBg ? 0.5 : 0} scrimColor={ink.deep} />
           ) : null}
           <View style={{ flex: 1 }}>
-            {scene === 'match' ? (
+            {waiting ? (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={s.note}>{loading ? '造型載入中' : '完整素材暫時無法顯示，請返回重試。'}</Text>
+              </View>
+            ) : scene === 'match' ? (
               <MatchScene key={run} slot={slot} name={name} outfit={outfit} onClose={onClose} />
             ) : scene === 'versus' ? (
               <MatchIntro
@@ -347,7 +361,7 @@ export function ItemShowcase({
             ) : (
               <PageScene key={run} scene={scene} name={name} level={me?.xp.level ?? 1} outfit={outfit} />
             )}
-            {scene === 'match' ? null : (
+            {scene === 'match' && !waiting ? null : (
               <CloseButton onPress={onClose} label="關閉預覽" style={[s.close, { top: insets.top + 6 }]} />
             )}
           </View>
@@ -362,7 +376,7 @@ export function ItemShowcase({
                 value={scene}
                 onChange={setChosen}
               />
-            ) : playable ? (
+            ) : playable && !waiting ? (
               <Button label="再看一次" compact onPress={() => setRun((n) => n + 1)} />
             ) : null}
           </View>

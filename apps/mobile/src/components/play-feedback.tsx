@@ -1,5 +1,5 @@
 import { stageChrome } from '../lib/stage-chrome';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Image } from 'expo-image';
@@ -71,14 +71,7 @@ const sprites = {
  * A built-in effect, or the player's equipped answer effect / victory animation when `custom` is given
  * (operations-ready §5). Reduced motion shows the still picture instead of stepping the sheet.
  */
-export function PlaySprite({
-  kind,
-  size,
-  skip = false,
-  custom,
-  holdStill = false,
-  onDone,
-}: {
+interface SpriteProps {
   kind: keyof typeof sprites;
   size: number;
   skip?: boolean;
@@ -87,24 +80,30 @@ export function PlaySprite({
   holdStill?: boolean;
   /** the last frame has been shown (at once with reduced motion) */
   onDone?: () => void;
-}) {
-  const reduce = useGameplayReduceMotion();
-  const asset = useMemo(
-    () =>
-      custom
-        ? {
-            sheet: { uri: custom.sheet, cacheKey: custom.sheet },
-            still: { uri: custom.still, cacheKey: custom.still },
-            columns: custom.columns,
-            rows: custom.rows,
-            frames: custom.frames,
-            fps: custom.fps,
-          }
-        : sprites[kind],
-    // the same sheet is the same effect, whatever object describes it
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [custom?.sheet, kind],
+}
+
+export function PlaySprite(props: SpriteProps) {
+  const { custom, kind } = props;
+  // Replacing an effect, even after the previous one finished, always starts a fresh timeline.
+  return (
+    <SpritePlayback
+      key={
+        custom ? [custom.sheet, custom.still, custom.frames, custom.columns, custom.rows, custom.fps].join(':') : kind
+      }
+      {...props}
+    />
   );
+}
+
+function SpritePlayback({ kind, size, skip = false, custom, holdStill = false, onDone }: SpriteProps) {
+  const reduce = useGameplayReduceMotion();
+  const asset = custom
+    ? {
+        ...custom,
+        sheet: { uri: custom.sheet, cacheKey: custom.sheet },
+        still: { uri: custom.still, cacheKey: custom.still },
+      }
+    : sprites[kind];
   const [frame, setFrame] = useState(0);
   // a downloaded sheet starts at its first frame once it is here, never on an empty box or the standard effect
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -120,7 +119,7 @@ export function PlaySprite({
       if (n === asset.frames) clearInterval(interval);
     }, 1000 / asset.fps);
     return () => clearInterval(interval);
-  }, [asset, ready, reduce, skip]);
+  }, [asset.frames, asset.fps, ready, reduce, skip]);
   const still = reduce || skip || (sheet !== null && broken === sheet) || frame >= asset.frames;
   const finished = useRef(onDone);
   useEffect(() => {

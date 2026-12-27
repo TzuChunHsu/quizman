@@ -310,6 +310,7 @@ export default function WardrobeScreen() {
       <TransientNotice notice={msg} floating />
       <ItemShowcase
         visible={showcase}
+        loading={detail.isLoading}
         slot={current}
         itemName={itemName}
         outfit={outfit}

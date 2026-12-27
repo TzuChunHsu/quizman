@@ -4,6 +4,7 @@ import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } fro
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { cardCopy, type CardResult } from '../lib/stage.logic';
+import { shareBackdrop } from '../lib/cosmetic-scenes.logic';
 import { CosmeticAvatar } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { useCosmeticEquipment } from '../lib/cosmetics';
@@ -13,6 +14,8 @@ import { CutShape, LeanTag } from './block';
 import { ARENA } from '../lib/battle-art';
 import { CORGI_POSE } from '../lib/brand-art';
 import { stageChrome as ink } from '../lib/stage-chrome';
+
+const emptyLayers = { mascot: false, logo: false, arena: false, avatar: false, frame: false, theme: false };
 
 export function ShareScore({ result, extra, title }: { result: CardResult; extra?: string; title?: string }) {
   const base = cardCopy(result);
@@ -34,18 +37,23 @@ export function StageShare({
   outfit?: EquipmentArt;
 }) {
   const card = useRef<ComponentRef<typeof View>>(null);
-  const [ready, setReady] = useState(false);
-  const [logoReady, setLogoReady] = useState(false);
-  const [backgroundReady, loaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [prepareCard, setPrepareCard] = useState(false);
+  const [portrait, setPortrait] = useState<EquipmentArt | null>(null);
+  const [layers, setLayers] = useState(emptyLayers);
   const sharing = useRef(false);
   const mounted = useRef(true);
   const preparation = useRef<((ready: boolean) => void) | null>(null);
-  const drawingReady = (ready || (profile && !!outfit)) && logoReady && backgroundReady;
+  const background = shareBackdrop(profile, portrait ?? undefined);
+  const baseReady = layers.mascot && layers.logo && layers.arena;
+  const localReady = useRef(false);
+  const drawingReady = baseReady && layers.avatar && layers.frame && (!background || layers.theme);
   useEffect(() => {
-    if (drawingReady && card.current) preparation.current?.(true);
-  }, [drawingReady]);
+    localReady.current = baseReady;
+    if (!drawingReady || !card.current) return;
+    const id = requestAnimationFrame(() => preparation.current?.(true));
+    return () => cancelAnimationFrame(id);
+  }, [baseReady, drawingReady]);
+  const settled = (key: keyof typeof layers) => setLayers((old) => (old[key] ? old : { ...old, [key]: true }));
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -59,7 +67,7 @@ export function StageShare({
       source={CORGI_POSE.classicReady}
       resizeMode="contain"
       style={s.mascot}
-      onLoad={() => setReady(true)}
+      onLoad={() => settled('mascot')}
       fadeDuration={0}
     />
   );
@@ -74,17 +82,18 @@ export function StageShare({
     try {
       const imageShare = Platform.OS !== 'web' && (await Sharing.isAvailableAsync());
       if (!mounted.current) return;
-      let canCapture = drawingReady;
-      if (imageShare && !canCapture) {
+      let canCapture = false;
+      if (imageShare) {
         canCapture = await new Promise<boolean>((resolve) => {
           const resolveOnce = (available: boolean) => {
             clearTimeout(timeout);
             preparation.current = null;
             resolve(available);
           };
-          const timeout = setTimeout(() => resolveOnce(false), 2200);
+          // A slow CDN must not block a complete local card or force a text-only share.
+          const timeout = setTimeout(() => resolveOnce(localReady.current), 3000);
           preparation.current = resolveOnce;
-          setPrepareCard(true);
+          setPortrait(outfit ?? {});
         });
       }
       if (!mounted.current) return;
@@ -110,12 +119,17 @@ export function StageShare({
       // Keep that temporary file until the native module's next cache cleanup.
       if (uri && Platform.OS !== 'android') releaseCapture(uri);
       sharing.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) {
+        setBusy(false);
+        setPortrait(null);
+        localReady.current = false;
+        setLayers(emptyLayers);
+      }
     }
   };
   return (
     <View style={profile ? undefined : s.shareSlot}>
-      {prepareCard && (
+      {portrait && (
         <View
           pointerEvents="none"
           accessibilityElementsHidden
@@ -126,26 +140,40 @@ export function StageShare({
             <Image
               source={ARENA}
               resizeMode="cover"
-              onLoad={() => loaded(true)}
+              onLoad={() => settled('arena')}
               style={StyleSheet.absoluteFill}
               fadeDuration={0}
             />
+            {background && (
+              <>
+                <Image
+                  source={{ uri: background }}
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  fadeDuration={0}
+                  onLoadEnd={() => settled('theme')}
+                />
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(7,16,42,0.42)' }]} />
+              </>
+            )}
             <View style={s.top}>
               <Image
                 source={require('../../assets/stage/wordmark-light.webp')}
                 style={s.brand}
-                onLoad={() => setLogoReady(true)}
+                onLoad={() => settled('logo')}
                 fadeDuration={0}
                 accessibilityLabel="考考你"
               />
               <LeanTag tone="gold" size={14} text={profile ? '玩家名片' : '對局回顧'} />
             </View>
             <View style={s.hero}>
-              {profile || outfit?.avatar || outfit?.frame ? (
-                <CosmeticAvatar outfit={outfit} size={122} fallback={mascot} />
-              ) : (
-                mascot
-              )}
+              <CosmeticAvatar
+                outfit={portrait}
+                size={122}
+                fallback={mascot}
+                onAvatarSettled={() => settled('avatar')}
+                onFrameSettled={() => settled('frame')}
+              />
             </View>
             <View style={s.paper}>
               <CutShape size={{ w: 280, h: 224 }} tone="panel" gold cut={22} lip={7} />
