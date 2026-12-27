@@ -5399,7 +5399,7 @@
         "type": "integer",
         "meta": {
           "required": true,
-          "note": "版本（條件改了就 +1）",
+          "note": "版本（內容改了系統會自動 +1；條件改了要換新的編號）",
           "translations": [
             {
               "language": "zh-TW",

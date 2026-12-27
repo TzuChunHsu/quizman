@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { Sql, TxSql } from '@ka/db';
+import type { AnySql, Sql, TxSql } from '@ka/db';
 import { minPoolPerTier, validateAnswerKey, type AnswerMode, type Difficulty } from '@ka/game-engine';
 import {
   AchievementDefZ,
@@ -1172,6 +1172,29 @@ export async function activate(
   clearConfigCache();
 }
 
+/**
+ * Achievements that change what an earlier release said without a new version. Compared with all prior releases,
+ * including retired custom IDs; a rollback reuses an immutable release. Asked at review too, so the Owner hears it
+ * before confirming.
+ */
+export async function achievementConflicts(sql: AnySql, m: Pick<Manifest, 'achievements'>): Promise<string[]> {
+  if (!m.achievements?.length) return [];
+  const conflicts = await sql<{ id: string }[]>`
+    WITH previous AS (
+      SELECT DISTINCT ON (d->>'id') d->>'id' AS id, d
+      FROM content.release_catalogs c CROSS JOIN LATERAL jsonb_array_elements(c.payload) d
+      WHERE c.kind='ACHIEVEMENTS'
+      ORDER BY d->>'id', (d->>'version')::int DESC
+    )
+    SELECT p.id FROM previous p JOIN jsonb_array_elements(${sql.json(m.achievements as never)}::jsonb) n ON n->>'id'=p.id
+    WHERE p.d->'condition' IS DISTINCT FROM n->'condition'
+      OR (p.d->>'version')::int > (n->>'version')::int
+      OR (p.d->>'version'=n->>'version' AND (p.d-'sort') IS DISTINCT FROM (n-'sort'))`;
+  return conflicts.map(
+    (row) => 'achievements: ' + row.id + ' requires a new version for edits or a new ID for condition changes',
+  );
+}
+
 export async function publish(
   sql: Sql,
   raw: unknown,
@@ -1225,24 +1248,7 @@ export async function publish(
       hash,
       onQuestion: async (q) => void bankLines?.push(await bankLine(q)),
     });
-    // Compare against all prior releases, including retired custom IDs. Rollback reuses an immutable release.
-    if (m.achievements?.length) {
-      const conflicts = await tx<{ id: string }[]>`
-        WITH previous AS (
-          SELECT DISTINCT ON (d->>'id') d->>'id' AS id, d
-          FROM content.release_catalogs c CROSS JOIN LATERAL jsonb_array_elements(c.payload) d
-          WHERE c.kind='ACHIEVEMENTS'
-          ORDER BY d->>'id', (d->>'version')::int DESC
-        )
-        SELECT p.id FROM previous p JOIN jsonb_array_elements(${tx.json(m.achievements as never)}::jsonb) n ON n->>'id'=p.id
-        WHERE p.d->'condition' IS DISTINCT FROM n->'condition'
-          OR (p.d->>'version')::int > (n->>'version')::int
-          OR (p.d->>'version'=n->>'version' AND (p.d-'sort') IS DISTINCT FROM (n-'sort'))`;
-      for (const row of conflicts)
-        report.errors.push(
-          'achievements: ' + row.id + ' requires a new version for edits or a new ID for condition changes',
-        );
-    }
+    report.errors.push(...(await achievementConflicts(tx, m)));
     const review = await cosmeticStoreReview(tx, m, {
       config: report.config,
       now,

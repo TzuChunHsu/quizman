@@ -16,6 +16,22 @@ export function canonicalJson(v) {
 }
 export const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
+/** sha256(canonicalJson(v)) of a large object, one list entry at a time: the whole text of a release is over 50 MB. */
+export function canonicalHash(v) {
+  const h = createHash('sha256');
+  const keys = Object.keys(v)
+    .filter((k) => v[k] !== undefined)
+    .sort();
+  keys.forEach((k, i) => {
+    h.update(`${i ? ',' : '{'}${JSON.stringify(k)}:`, 'utf8');
+    if (!Array.isArray(v[k])) return h.update(canonicalJson(v[k]), 'utf8');
+    h.update('[');
+    v[k].forEach((x, n) => h.update(`${n ? ',' : ''}${canonicalJson(x)}`, 'utf8'));
+    return h.update(']');
+  });
+  return h.update(keys.length ? '}' : '{}').digest('hex');
+}
+
 /** Deterministic RFC-4122-shaped UUID (v4 layout) from a name — stable across publishes for identical content. */
 export function derivedUuid(...parts) {
   const h = sha256(parts.join('|'));
@@ -226,6 +242,11 @@ export function achievementEntries(rows = []) {
     );
 }
 
+const VERSION_FREE = new Set(['version', 'sort', 'status']);
+/** Whether saving these ka_achievements fields changes what players see, and no version was given with them. */
+export const needsNewVersion = (payload = {}) =>
+  payload.version == null && Object.keys(payload).some((k) => !VERSION_FREE.has(k));
+
 /** Approved ka_missions rows as the release mission pool (operations-ready §3); undefined = no missions. */
 export function missionEntries(rows = []) {
   const approved = rows.filter((m) => m.status === 'approved');
@@ -401,18 +422,24 @@ export function buildManifest(cms, release) {
     q.editorial_quality_score >= 85 &&
     q.editorial_quality_score <= 100 &&
     !(q.niche_tags ?? []).length;
+  // each topic's variants in one pass over the bank, not one pass per topic
+  const questionById = new Map(approvedQ.map((q) => [q.id, q]));
+  const variantsOfTopic = new Map();
+  for (const v of cms.variants) {
+    const q = variantIdMap.has(v.id) ? questionById.get(v.question) : undefined;
+    if (!q) continue;
+    const topicIds = new Set((q.topics ?? []).filter((t) => t !== policy?.topicId));
+    if (policy?.topicId && general(q)) topicIds.add(policy.topicId);
+    for (const t of topicIds) {
+      if (!variantsOfTopic.has(t)) variantsOfTopic.set(t, []);
+      variantsOfTopic.get(t).push(variantIdMap.get(v.id));
+    }
+  }
   const topics = cms.topics
     .filter((t) => t.status === 'approved')
     .map((t) => {
-      const qIds = new Set(
-        approvedQ
-          .filter((q) => (policy?.topicId === t.id ? general(q) : (q.topics ?? []).includes(t.id)))
-          .map((q) => q.id),
-      );
       const cover = mediaRef(t.cover);
-      const variantIds = cms.variants
-        .filter((v) => qIds.has(v.question) && variantIdMap.has(v.id))
-        .map((v) => variantIdMap.get(v.id));
+      const variantIds = variantsOfTopic.get(t.id) ?? [];
       return clean({
         topicId: t.id,
         slug: t.slug,
@@ -441,7 +468,7 @@ export function buildManifest(cms, release) {
   const config = {};
   for (const [group, overrides] of Object.entries(cms.cfg ?? {}))
     if (overrides && Object.keys(overrides).length) config[group] = overrides;
-  return clean({
+  const rest = clean({
     releaseId: release.release_id,
     seq: release.seq,
     schemaVersion: 1,
@@ -459,7 +486,6 @@ export function buildManifest(cms, release) {
       alt: m.alt ?? '',
       rightsRef: m.rights_ref,
     })),
-    questions,
     topics,
     shopItems: shop.items,
     // only when some item uses versioned art, so a release without it hashes as before
@@ -485,6 +511,8 @@ export function buildManifest(cms, release) {
     achievements: achievementEntries(withoutRemoved(cms.achievements)),
     missions: missionEntries(withoutRemoved(cms.missions)),
   });
+  // the questions are clean already; copying them again would hold a large bank in memory twice
+  return { ...rest, questions };
 }
 
 // Must include every registry group with highRisk: true (checked by `pnpm config:coverage`). 'shop' is stricter by choice.

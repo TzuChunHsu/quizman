@@ -5,11 +5,14 @@ import {
   aiQuestionsLive,
   approvalProblem,
   buildManifest,
+  canonicalHash,
   canonicalJson,
   cosmeticVersionId,
   derivedUuid,
+  needsNewVersion,
   originProblem,
   releasableQuestions,
+  sha256,
   signRequest,
   tooLongQuestions,
 } from './manifest.js';
@@ -489,4 +492,15 @@ test('a question over the length standard stays out of the release and is counte
     q.variants.map((v) => v.answerMode),
     ['TEXT_ENTRY'],
   );
+});
+
+test('the hash of a release is the same taken entry by entry', () => {
+  for (const v of [{}, { b: [], a: 1, u: undefined }, { q: [{ z: 1, a: '題目' }, [1, null]], c: { y: [2] }, n: null }])
+    assert.equal(canonicalHash(v), sha256(canonicalJson(v)));
+});
+
+test('an edited achievement takes a new version; its order and status do not need one', () => {
+  assert.equal(needsNewVersion({ reward_items: ['title-a'] }), true);
+  assert.equal(needsNewVersion({ sort: 3, status: 'approved' }), false);
+  assert.equal(needsNewVersion({ title: 'x', version: 5 }), false);
 });

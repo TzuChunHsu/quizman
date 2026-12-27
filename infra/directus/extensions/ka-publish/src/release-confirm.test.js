@@ -58,11 +58,11 @@ async function confirm(t, body, { good = true } = {}) {
   return { steps, refused };
 }
 
-test('the authenticator code is checked before the slow read of the content', async (t) => {
+test('a confirmation answers at once: it checks the code and does not read the bank', async (t) => {
   const r = await confirm(t, { confirm_phrase: 'ABC123', otp: '123456' });
-  assert.deepEqual(r.steps, ['code', 'content']);
-  // the content is still compared with what was reviewed
-  assert.match(r.refused, /送審後內容有變更/);
+  assert.deepEqual(r.steps, ['code']);
+  // what is confirmed is the reviewed content; the publish compares it with the content it sends (owner.js)
+  assert.equal(r.refused, null);
 });
 
 test('a wrong phrase does not use up the code; a wrong or missing code does not start the read', async (t) => {

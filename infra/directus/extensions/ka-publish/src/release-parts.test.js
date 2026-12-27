@@ -30,3 +30,14 @@ test('a refused part stops the release and its reason is reported', async () => 
   });
   assert.equal(r, refused);
 });
+
+test('a publish after its check names the parts already stored', async () => {
+  const manifest = { questions: questions(INLINE_QUESTIONS + 1) };
+  let sent = 0;
+  const storePart = async () => ({ ok: true, data: { part: `h${++sent}` } });
+  const checked = await sendRelease(manifest, async (b) => b, { storePart });
+  const n = sent;
+  const published = await sendRelease({ ...manifest, approvedBy: ['x'] }, async (b) => b, { storePart });
+  assert.equal(sent, n);
+  assert.deepEqual(published.parts, checked.parts);
+});

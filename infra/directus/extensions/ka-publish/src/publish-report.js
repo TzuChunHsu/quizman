@@ -104,3 +104,11 @@ export function reviewText(preview, { groupNames = {}, current = null } = {}) {
     .filter(Boolean)
     .join('\n');
 }
+
+/** Why the game would refuse to publish this content, or null: the errors of the review's dry run. */
+export function refusedContent(validation) {
+  const errors = validation?.ok ? (validation.data?.errors ?? []) : [];
+  if (!errors.length) return null;
+  const more = errors.length > 20 ? [`⋯⋯還有 ${errors.length - 20} 個問題`] : [];
+  return ['這些內容現在不能發布，請修正後再送審：', ...errors.slice(0, 20).map((e) => `✗ ${e}`), ...more].join('\n');
+}

@@ -3,7 +3,7 @@
  * manifest that only names the parts. The result in the database must be the one a single request gives.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { canonicalJson, sha256 } from '@ka/shared';
+import { ACHIEVEMENTS, canonicalJson, sha256 } from '@ka/shared';
 import type { MediaStore } from '../src/deps';
 import { syntheticPublishBody } from '../src/dev/synthetic';
 import { signedMediaUrl } from '../src/services/content';
@@ -119,5 +119,23 @@ describe('a release in parts', () => {
     const res = await h.app.request(url.pathname + url.search);
     expect(res.status).toBe(404);
     expect(await sha256(canonicalJson(b.manifest))).toBe(b.manifestHash);
+  });
+
+  it('names at review an achievement edited without a new version', async () => {
+    const award = ACHIEVEMENTS[0]!;
+    const [active] = await h.admin<{ id: string }[]>`SELECT release_id AS id FROM content.active_release`;
+    await h.admin`INSERT INTO content.release_catalogs (release_id, kind, payload)
+      VALUES (${active!.id}, 'ACHIEVEMENTS', ${h.admin.json([award] as never)})`;
+    const b = await syntheticPublishBody({ releaseId: 'parts-6', seq: 6, seed: 'parts' }, { expectedActive: null });
+    const about = async (row: object) => {
+      const r = await cms('validate', { manifest: { ...b.manifest, achievements: [row] } });
+      return r.body.data.errors.filter((e: string) => e.includes('requires a new version'));
+    };
+    expect(await about(award)).toEqual([]);
+    expect(await about({ ...award, reward: { coins: 777 } })).toHaveLength(1);
+    expect(await about({ ...award, version: 4, reward: { coins: 777 } })).toEqual([]);
+    expect(
+      await about({ ...award, version: 4, condition: { ...award.condition, target: award.condition.target + 1 } }),
+    ).toHaveLength(1);
   });
 });

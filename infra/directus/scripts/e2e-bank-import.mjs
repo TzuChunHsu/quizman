@@ -586,6 +586,11 @@ try {
   const locked = await call('PATCH', '/items/ka_store_products/quizman.e2e', { gems: 200 });
   assert.ok(locked.status >= 400);
   await ok('PATCH', '/items/ka_store_products/quizman.e2e', { bonus_gems: 200, label: '首儲大禮包' });
+  // an edited achievement takes the next version by itself; its order alone does not
+  await ok('PATCH', '/items/ka_achievements/e2e_goal', { reward_coins: 60 });
+  await ok('PATCH', '/items/ka_achievements/e2e_goal', { sort: 9 });
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(sql(`select version from ka_achievements`), '4');
   console.log('ok: whole-bank import and launch');
 
   // 內容發布: save, send to review, confirm once. Nobody types the active version or comes back to approve.
