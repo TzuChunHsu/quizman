@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG, validateConfig } from '@ka/shared';
+import { DEFAULT_CONFIG, publicConfig, validateConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { readableReleaseConfig } from '../src/services/config-provider.js';
 import { primeReleaseConfig, releaseConfig } from '../src/services/content.js';
@@ -32,6 +32,15 @@ describe('reading a release published by an earlier version', () => {
     expect(c.rating.performance).toEqual(DEFAULT_CONFIG.rating.performance);
     expect(c.flags.aiQuestionsRanked).toBe(DEFAULT_CONFIG.flags.aiQuestionsRanked);
     expect(c.experience.wardrobe.slots).not.toContain('home_theme');
+  });
+
+  it('offers only opt-in choice practice when absent and honors an explicit release shutdown', () => {
+    const release = olderRelease();
+    delete release.matchmaking.rivals;
+    const view = () => publicConfig(validateConfig(readableReleaseConfig(release)), 'test');
+    expect(view().rivals).toMatchObject({ MULTIPLE_CHOICE: true, TEXT_ENTRY: false, daily: 0 });
+    release.matchmaking.rivals = { enabled: false };
+    expect(view().rivals).toBeUndefined();
   });
 
   it('still refuses a wrong value', () => {

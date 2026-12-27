@@ -1156,7 +1156,7 @@
       "groupLabel": "配對與 AI 對手",
       "highRisk": true,
       "kind": "boolean",
-      "default": false,
+      "default": true,
       "help": "僅限同意補位的玩家。先找真人，等候期滿後才可遇到 AI。關閉不影響進行中的對局。"
     },
     {
@@ -1173,7 +1173,7 @@
       "groupLabel": "配對與 AI 對手",
       "highRisk": true,
       "kind": "boolean",
-      "default": true
+      "default": false
     },
     {
       "key": "matchmaking.rivals.waitSeconds",
@@ -1441,7 +1441,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5,
-      "default": 5,
+      "default": 0,
       "help": "每日計分上限，兩擂台共用，勝敗皆算。設為 0 僅練習。"
     },
     {

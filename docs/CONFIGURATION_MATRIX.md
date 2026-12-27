@@ -129,14 +129,14 @@ Summary: 544 keys in 31 groups; 532 statically read; 12 not read (known gaps). S
 | `matchmaking.promptAfterMs` | `60000` | integer 15000…120000 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: matchmaker-core.ts | READ |
 | `matchmaking.acceptWindowMs` | `10000` | integer 5000…30000 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: matchmaker-do.ts, room-core.ts | READ |
 | `matchmaking.maxRttMs` | `0` |  | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: elo.ts, matchmaker-core.ts, matchmaker-do.ts | READ |
-| `matchmaking.rivals.enabled` | `false` | boolean | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server+app: field-help.ts, rivals.ts, category-bank.ts, classic.ts +22 | READ |
+| `matchmaking.rivals.enabled` | `true` | boolean | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server+app: field-help.ts, rivals.ts, category-bank.ts, classic.ts +22 | READ |
 | `matchmaking.rivals.mcEnabled` | `true` | boolean | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rivals.ts | READ |
-| `matchmaking.rivals.duelEnabled` | `true` | boolean | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rivals.ts | READ |
+| `matchmaking.rivals.duelEnabled` | `false` | boolean | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rivals.ts | READ |
 | `matchmaking.rivals.waitSeconds` | `[[8,12],[10,15],[12,18],[15,22],[20,30],[25,35],[30,40]]` | array len 7…7 of array len 2…2 tuple(integer 5…90, integer 5…90) | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, matchmaker-do.ts | READ |
 | `matchmaking.rivals.maxGap` | `120` | integer 0…120 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: matches.ts, rival.ts | READ |
 | `matchmaking.rivals.formPct` | `6` | integer 0…6 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival.ts | READ |
 | `matchmaking.rivals.specialtyPct` | `12` | integer 0…15 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival.ts | READ |
-| `matchmaking.rivals.dailyRated` | `5` | integer 0…5 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival-settlement.ts | READ |
+| `matchmaking.rivals.dailyRated` | `0` | integer 0…5 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival-settlement.ts | READ |
 | `matchmaking.rivals.seasonGain` | `100` | integer 0…100 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival-settlement.ts | READ |
 | `matchmaking.rivals.eloPct` | `50` | integer 0…50 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival-settlement.ts | READ |
 | `matchmaking.rivals.coinPct` | `60` | integer 0…60 | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: rival-settlement.ts | READ |
