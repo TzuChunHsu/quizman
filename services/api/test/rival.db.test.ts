@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(async () => h?.close());
 const post = (path: string, body: unknown) => signedCall(h, 'POST', '/internal/' + path, body, SECRETS.serviceSigning);
-async function play(userId: string, loss = false) {
+async function play(userId: string, loss = false, activeRelease = releaseId) {
   const answerMode = 'MULTIPLE_CHOICE';
   const t = await call(h, 'POST', '/v1/matchmaking/tickets', { token: await token(h, userId), body: { answerMode } });
   expect(t.status, JSON.stringify(t.body.error)).toBe(201);
@@ -29,7 +29,7 @@ async function play(userId: string, loss = false) {
     matchId,
     answerMode,
     seasonId,
-    releaseId,
+    releaseId: activeRelease,
     rival: true,
     players: [{ userId, lockId: claims!.lid, sessionId: claims!.sid }],
   });
@@ -41,7 +41,7 @@ async function play(userId: string, loss = false) {
     matchId,
     userIds: [userId, rival.userId],
     rival,
-    releaseId,
+    releaseId: activeRelease,
   });
   expect(plan.status, JSON.stringify(plan.body.error)).toBe(201);
   const req = {
@@ -94,4 +94,30 @@ it('charges a forfeit against the same daily quota and stops at the rating ceili
   await play(v);
   await h.admin`UPDATE game.ratings SET rating=1498 WHERE user_id=${v}`;
   expect(await play(v)).toMatchObject({ ratingAfter: 1499, delta: 1 });
+});
+
+it('publishes a practice-only release and settles both wins and forfeits without rating or rewards', async () => {
+  const practice = 'rival-practice';
+  await publishSynthetic(
+    h,
+    {
+      releaseId: practice,
+      seq: 2,
+      config: TEST_CONFIG_LAYER,
+    },
+    releaseId,
+  );
+  const config = await call(h, 'GET', '/v1/config');
+  expect(config.body.data.config.rivals).toMatchObject({ MULTIPLE_CHOICE: true, TEXT_ENTRY: false, daily: 0 });
+  const u = uid();
+  for (const abandon of [false, true]) {
+    expect(await play(u, abandon, practice)).toMatchObject({
+      rated: false,
+      delta: 0,
+      coins: 0,
+      xp: 0,
+      ratingBefore: 1000,
+      ratingAfter: 1000,
+    });
+  }
 });

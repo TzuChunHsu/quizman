@@ -405,3 +405,34 @@ it('uses the duel clock and rejects a stale rival action', async () => {
   expect(after.duel!.clocks[bot.userId]).toBeLessThan(s.duel!.clocks[bot.userId]!);
   expect(rivalTick(cfg, after, { ...bot, move }, move.at).state.duel).toEqual(after.duel);
 });
+
+it('charges typing time per character, rescans on retries and never types a placeholder for a missing guess', async () => {
+  const { drawRival, schedule } = await import('./rival');
+  const { s, now } = firstTurn(rankedDuel());
+  const userId = s.duel!.active;
+  const bot = { ...drawRival(cfg.matchmaking.rivals!, 1500, seededRng('type')), userId };
+  const q = s.plan!.questions[s.duel!.current[userId]!]!;
+  q.public.promptText = '看完這一段提示後，輸入正確的地名。';
+  q.key.negatives = [];
+  let answered = 0,
+    skipped = 0;
+  for (let i = 0; i < 50; i++) {
+    const decide = () => schedule(s, bot, now, seededRng(i))!;
+    s.duel!.wrongOnCurrent = 0;
+    q.key.canonical = '台北';
+    const first = decide();
+    if (!first.value) {
+      skipped++;
+      continue;
+    }
+    expect(first.value).toBe('台北');
+    answered++;
+    q.key.canonical = '台北市政府';
+    expect(decide().at).toBeGreaterThan(first.at + 400);
+    q.key.canonical = '台北';
+    s.duel!.wrongOnCurrent = 1;
+    expect(decide().at).toBeLessThan(first.at);
+  }
+  expect(answered).toBeGreaterThan(0);
+  expect(skipped).toBeGreaterThan(0);
+});
