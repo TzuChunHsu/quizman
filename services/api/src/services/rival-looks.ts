@@ -16,7 +16,6 @@ export async function rivalLooks(sql: AnySql, releaseId: string, mode: AnswerMod
     'frame',
     'nameplate',
     'victory_animation',
-    'answer_effect',
     ...(mode === 'MULTIPLE_CHOICE' ? (['tug_pet', 'emote_pack'] as const) : []),
   ] as const;
   const at = new Date(now);

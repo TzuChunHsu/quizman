@@ -159,7 +159,7 @@ describe('opt-in practice', () => {
     (release_id,item_id,item_type,name,description,rarity,currency,price,asset_id,sort,bundle_items,shop_section)
     VALUES (${release},'pet-off-shelf','tug_pet','寵物','','rare','coins',100,'pet-off-shelf',4,${[]},'ROTATION')`;
     expect(await pick(now - 1)).toBeUndefined();
-    expect(await pick()).toEqual({ frame: 'frame-test', answer_effect: 'answer_effect-test' });
+    expect(await pick()).toEqual({ frame: 'frame-test' });
     const userId = uid(),
       answerMode = 'MULTIPLE_CHOICE';
     const ticket = await call(h, 'POST', '/v1/matchmaking/tickets', {
@@ -176,11 +176,11 @@ describe('opt-in practice', () => {
       rival: true,
       players: [{ userId, lockId: claims!.lid, sessionId: claims!.sid }],
     });
-    expect(result.body.data.rivalLooks).toEqual({ frame: 'frame-test', answer_effect: 'answer_effect-test' });
+    expect(result.body.data.rivalLooks).toEqual({ frame: 'frame-test' });
     expect(await pick(now, releaseId)).toBeUndefined();
     expect(await pick(now + 5000)).toBeUndefined();
     await h.api`INSERT INTO content.cosmetic_revocations(asset_version_id,action,reason,actor) VALUES (${id},'REVOKE','fixture','owner')`;
-    expect(await pick()).toEqual({ answer_effect: 'answer_effect-test' });
+    expect(await pick()).toBeUndefined();
     await h.api`INSERT INTO content.cosmetic_revocations(asset_version_id,action,reason,actor) VALUES (${effect},'REVOKE','fixture','owner')`;
     expect(await pick()).toBeUndefined();
   });

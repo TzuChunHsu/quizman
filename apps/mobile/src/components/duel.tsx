@@ -227,14 +227,8 @@ export function DuelStage(p: DuelStageProps) {
               };
             }}
           />
-          {p.answerEffect && (view.phase === 'HANDOFF' || view.phase === 'TURN') ? (
-            <CorrectBurst
-              key={p.answerEffect.key}
-              size={90}
-              placement={p.answerEffect.userId === meId ? 'left' : 'right'}
-              opponent={p.answerEffect.userId !== meId}
-              outfit={p.outfitOf?.(p.answerEffect.userId)}
-            />
+          {p.answerEffect && p.answerEffect.userId === meId && (view.phase === 'HANDOFF' || view.phase === 'TURN') ? (
+            <CorrectBurst key={p.answerEffect.key} size={90} placement="left" />
           ) : null}
         </View>
         <View style={styles.rail} />

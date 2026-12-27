@@ -159,12 +159,12 @@ describe('opponent outfits from room looks', () => {
     ).toBe('win-a');
   });
 
-  it('resolves a rival answer effect only in head-to-head play', () => {
-    const rival = { userId: 'r', looks: { answer_effect: 'spark-r' } };
+  it('ignores stale rival answer effects even in head-to-head play', () => {
+    const rival = { userId: 'r', looks: { answer_effect: 'spark-r', frame: undefined } };
     const pair = [players[0]!, rival];
     const response = { items: { 'spark-r': { type: 'answer_effect', name: '競技火花', assetId: 'spark-r' } } };
-    expect(lookItemIds(pair, 'me')).toEqual(['spark-r']);
-    expect(outfitsFromLooks(pair, response, 'me').get('r')?.answer_effect?.itemId).toBe('spark-r');
+    expect(lookItemIds(pair, 'me')).toEqual([]);
+    expect(outfitsFromLooks(pair, response, 'me').get('r')?.answer_effect?.itemId).toBeUndefined();
     expect(lookItemIds([...pair, { userId: 'other' }], 'me')).toEqual([]);
   });
 

@@ -127,7 +127,7 @@ const USE_HINT: Record<string, string> = {
   profile_background: '玩家頁和分享出去的玩家名片都會換上這張背景。',
   battle_background: '經典、主題及競技作答時的舞台，也會出現在對局分享卡。',
   vs_banner: '雙人對決進場時的專屬橫幅。',
-  answer_effect: '每次答對都有專屬特效；雙人對戰可展示給對手。',
+  answer_effect: '答對時播放專屬特效，只有自己看得到。',
   victory_animation: '勝利結算時播放你的專屬慶祝動畫。',
   bundle: '點選單品試穿。套用整組時，同類造型只穿上最後選的一件，其餘留在衣櫃。',
 };

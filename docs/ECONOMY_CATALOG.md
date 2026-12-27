@@ -20,14 +20,18 @@ until the Owner sets `shop.rotation.dailyDiscountSlots` and `dailyDiscountPct`.
 | nameplate          | 300 柯基幣 (經典編輯 free)   | 1,500 柯基幣 | 260 汪鑽 | 680 汪鑽, or achievement |
 | title              | 200 柯基幣 (我來考考你 free) | 800 柯基幣   | —        | —                        |
 | emote pack         | 400 柯基幣                   | 1,800 柯基幣 | 260 汪鑽 | —                        |
-| profile background | 500 柯基幣                   | 2,000 柯基幣 | 300 汪鑽 | 680 汪鑽                 |
-| battle background  | 600 柯基幣                   | 2,200 柯基幣 | 320 汪鑽 | 680 汪鑽                 |
+| profile background | 400 柯基幣                   | 1,500 柯基幣 | 220 汪鑽 | 480 汪鑽                 |
+| battle background  | 450 柯基幣                   | 1,600 柯基幣 | 240 汪鑽 | 500 汪鑽                 |
 | VS banner          | 400 柯基幣                   | 1,800 柯基幣 | 280 汪鑽 | 680 汪鑽                 |
-| answer effect      | 600 柯基幣                   | 2,400 柯基幣 | 350 汪鑽 | 680 汪鑽                 |
+| answer effect      | 400 柯基幣                   | 1,600 柯基幣 | 240 汪鑽 | 480 汪鑽                 |
 | victory animation  | 700 柯基幣                   | 2,500 柯基幣 | 380 汪鑽 | 680 汪鑽                 |
 | tug-of-war animal  | 600 柯基幣                   | 1,800 柯基幣 | 320 汪鑽 | 680 汪鑽                 |
 
 Home themes were retired on 2026-12-21 (Owner; migration 0063): not sold, not stored, not in the app.
+
+The December 27 personal cosmetic reduction applies through the existing CMS launch action and subsequent release publication.
+It targets original version-one prices, including the nine imported common profile scenes and six matching theme sets.
+Changed prices, retired rows and changed set compositions are preserved. A price change increments the quote version.
 
 ## Shelves
 
@@ -52,8 +56,8 @@ Priced at about 75% of their parts, in 汪鑽. Parts priced in 柯基幣 count a
 | 都會柯基精選套組 `bundle-urban-corgi-premium`       | 1 epic + 3 rare (200 汪鑽 + 4,200 柯基幣 ≈ 620 汪鑽) | 620 汪鑽 | **470 汪鑽** |
 
 Six themes (`THEME_SETS`, 2026-12-25) follow the same discount. A set whose parts all cost 柯基幣 is sold for 柯基幣
-(`bundlePrice`): 放學後校園 1,700, 復古電視台 1,700, 巷口早餐店 1,300 and 海島夏天 8,200 柯基幣. 雪夜溫泉 costs 960 and 金龍殿堂
-2,550 汪鑽. A player who has some of the parts pays only for the others.
+(`bundlePrice`): 放學後校園 1,500, 復古電視台 1,500, 巷口早餐店 1,200 and 海島夏天 6,800 柯基幣. 雪夜溫泉 costs 840 and 金龍殿堂
+2,120 汪鑽. A player who has some of the parts pays only for the others.
 
 汪掌桂冠 (`frame-geo-neon-corgi`) is the 首儲大禮包 frame and is never sold alone (its row has an end date in the
 past, so the shelf never lists it).

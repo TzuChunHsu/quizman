@@ -110,6 +110,6 @@ describe('public cosmetics on tickets (opponent cosmetic sync)', () => {
     expect(cleanLooks('frame-a')).toBeUndefined();
     expect(cleanLooks({ frame: 3 })).toBeUndefined();
     expect(cleanLooks({ title: 'title-quiz-buddy' })).toEqual({ title: 'title-quiz-buddy' });
-    expect(cleanLooks({ answer_effect: 'answer-spark', other: 'bad' })).toEqual({ answer_effect: 'answer-spark' });
+    expect(cleanLooks({ answer_effect: 'answer-spark', other: 'bad' })).toBeUndefined();
   });
 });

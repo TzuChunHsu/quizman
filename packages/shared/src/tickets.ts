@@ -29,7 +29,6 @@ export const LOOK_SLOTS = [
   'emote_pack',
   'tug_pet',
   'victory_animation',
-  'answer_effect',
 ] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 export type PlayerLooks = Partial<Record<LookSlot, string>>;

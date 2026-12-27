@@ -254,7 +254,6 @@ export const LOOK_SLOTS = [
   'emote_pack',
   'tug_pet',
   'victory_animation',
-  'answer_effect',
 ] as const;
 export type LookSlot = (typeof LOOK_SLOTS)[number];
 /** Item ids per slot as the room's LOBBY view sends them (only while the server flag is on). */
@@ -281,7 +280,7 @@ export function lookItemIds(players: readonly { userId: string; looks?: PlayerLo
   // Walk the slots first, keeping every player's identity ahead of optional extras. Twelve seats can have
   // 66 distinct IDs even without animations; the server accepts 64 in one request.
   for (const slot of LOOK_SLOTS) {
-    if ((slot === 'victory_animation' || slot === 'answer_effect') && players.length > 2) continue;
+    if (slot === 'victory_animation' && players.length > 2) continue;
     for (const p of players) {
       if (p.userId === meId || !p.looks || ids.size >= 64) continue;
       const id = p.looks[slot];
@@ -306,8 +305,8 @@ export function outfitsFromLooks(
     if (p.userId === meId || !p.looks) continue;
     const outfit: EquipmentArt = {};
     for (const slot of LOOK_SLOTS) {
-      // Only head-to-head play shows other players' animated effects; keep larger-room look requests bounded.
-      if ((slot === 'victory_animation' || slot === 'answer_effect') && players.length > 2) continue;
+      // Only a head-to-head review plays a winner's custom animation.
+      if (slot === 'victory_animation' && players.length > 2) continue;
       const id = p.looks[slot];
       const item = id ? res.items[id] : undefined;
       if (!id || !item || item.type !== slot) continue;

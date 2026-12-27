@@ -64,6 +64,58 @@ const REPRICE = [
   ['nameplate', 'epic', 220, 260],
 ];
 
+// One release transition for personal cosmetics. Match the original version and price only.
+// The nine early imported profile scenes have no seed rows, but have explicit IDs in FILE_NAMED.
+const PERSONAL_BASE = {
+  answer_effect: { common: 600, rare: 2400, epic: 350, legendary: 680 },
+  profile_background: { common: 500, rare: 2000, epic: 300, legendary: 680 },
+  battle_background: { common: 600, rare: 2200, epic: 320, legendary: 680 },
+};
+const THEME_BASE = new Map([
+  ['bundle-after-school', 1700],
+  ['bundle-retro-tv', 1700],
+  ['bundle-breakfast-shop', 1300],
+  ['bundle-south-beach', 8200],
+  ['bundle-snow-cable', 960],
+  ['bundle-dragon-hall', 2550],
+]);
+
+function personalPrice(row, catalog) {
+  if (
+    (row.price_version ?? 1) !== 1 ||
+    row.unlock_only ||
+    row.is_default ||
+    !['draft', 'approved'].includes(row.status)
+  )
+    return;
+  const target = catalog.get(row.id);
+  if (
+    row.type === 'profile_background' &&
+    !target &&
+    FILE_NAMED.has(row.id) &&
+    row.id.startsWith('profile-bg-') &&
+    row.rarity === 'common' &&
+    row.currency === 'coins' &&
+    row.price === 500
+  )
+    return 400;
+  if (
+    !target ||
+    target.type !== row.type ||
+    target.rarity !== row.rarity ||
+    target.currency !== row.currency ||
+    !(target.price > 0 && target.price < row.price)
+  )
+    return;
+  if (row.type === 'bundle') {
+    if (
+      THEME_BASE.get(row.id) === row.price &&
+      JSON.stringify(row.bundle_items) === JSON.stringify(target.bundle_items)
+    )
+      return target.price;
+  } else if (PERSONAL_BASE[row.type]?.[row.rarity] === row.price) return target.price;
+}
+
 /** The themes of the imported avatars, as their placeholder names carry them. */
 const THEME = {
   Arts: '藝文',
@@ -118,7 +170,7 @@ const FILE_NAMED = new Map(
  */
 export function relabelShop(rows, seeds) {
   const wave = new Map(seeds.filter((s) => /-legendary-\d+$/.test(s.id)).map((s) => [s.id, s]));
-  const bundles = new Map(seeds.filter((s) => s.type === 'bundle').map((s) => [s.id, s]));
+  const catalog = new Map(seeds.map((s) => [s.id, s]));
   const out = [];
   for (const r of rows) {
     if (r.status === 'retired') continue;
@@ -141,9 +193,11 @@ export function relabelShop(rows, seeds) {
       ([t, q, old]) => r.type === t && r.rarity === q && r.currency === 'gems' && r.price === old,
     );
     if (next) patch.price = next[3];
-    // a bundle nobody approved yet follows the price of its parts
-    if (r.status === 'draft' && bundles.has(r.id) && r.price !== bundles.get(r.id).price)
-      patch.price = bundles.get(r.id).price;
+    const personal = seeds.length ? personalPrice(r, catalog) : undefined;
+    if (personal !== undefined) patch.price = personal;
+    const bundle = catalog.get(r.id);
+    if (r.status === 'draft' && bundle?.type === 'bundle' && !THEME_BASE.has(r.id) && r.price !== bundle.price)
+      patch.price = bundle.price;
     if (patch.price !== undefined) patch.price_version = (r.price_version ?? 1) + 1;
     if (Object.keys(patch).length) out.push({ id: r.id, patch });
   }

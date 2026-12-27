@@ -87,8 +87,7 @@ Background thumbnails and small try-on scenes use a portrait crop centred like t
 visible through the header. The full-size preview uses the same art and darkening as live questions. Nameplate shelf
 windows use the safe inner scene to avoid legacy edge bands; the corrected CMS masters remain the preferred full plates.
 Correct-answer cosmetics briefly appear on the revealed answer key or the duel score band, not over an unanswered
-question. Head-to-head opponent effects use the existing public look lookup (respecting hide-others-effects and reduced
-motion); larger rooms do not fetch the extra animation. Effects never change scoring, timing, or rewards.
+question. Only the answering player sees their effect. Public looks and rival loadouts omit answer effects in every mode. Effects never change scoring, timing, or rewards.
 
 ## Battle
 
