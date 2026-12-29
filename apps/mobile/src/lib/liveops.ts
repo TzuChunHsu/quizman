@@ -1,5 +1,5 @@
 import { refreshGrant } from './reward-refresh';
-import { playRewarded, rewardUnit } from './rewarded';
+import { lpApp, playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +51,7 @@ interface Started {
   status: 'ISSUED' | 'VERIFIED';
   provider: string;
   allowedUnits?: string[];
+  lpAlias?: string;
 }
 type AdOptions = { useTicket?: boolean; recoverOnly?: boolean; context?: Record<string, string | number> };
 type AdStatus = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
@@ -119,7 +120,12 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
     if (opts.recoverOnly) throw new Error('這次廣告驗證已過期，可重新選擇觀看。');
     const s = await api<Started>('/v1/ads/sessions', {
       method: 'POST',
-      body: { placement, useTicket: opts.useTicket || undefined, context: opts.context },
+      body: {
+        placement,
+        ...(lpApp && !opts.useTicket ? { lpApp } : {}),
+        useTicket: opts.useTicket || undefined,
+        context: opts.context,
+      },
       idempotencyKey: newKey(),
     });
     if (s.status === 'VERIFIED') return s.sessionId;
@@ -127,12 +133,14 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
       await api(`/v1/ads/sessions/${s.sessionId}/mock-complete`, { method: 'POST' });
       return s.sessionId;
     }
-    if (s.provider !== 'admob') throw new Error('廣告獎勵尚未開放');
+    if (s.provider !== (lpApp ? 'levelplay' : 'admob') || (lpApp && !s.lpAlias)) throw new Error('廣告獎勵尚未開放');
     const unit = rewardUnit(placement);
     if (!unit || !s.allowedUnits?.includes(unit.split('/')[1]!)) throw new Error('廣告獎勵尚未開放');
     await AsyncStorage.setItem(key, s.sessionId);
     try {
-      await playRewarded(placement, s.sessionId);
+      if (useSession.getState().me?.userId !== userId)
+        throw Object.assign(new Error('帳號已切換'), { name: 'RewardedAdIncomplete' });
+      await playRewarded(placement, s.sessionId, s.lpAlias);
     } catch (error) {
       // Even a native interruption can race a valid callback. Retain the session if its outcome is ambiguous.
       if (error instanceof Error && error.name === 'RewardedAdIncomplete')

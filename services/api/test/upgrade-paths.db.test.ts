@@ -178,6 +178,8 @@ describe('migration upgrade paths', () => {
     clearConfigCache();
     const g = await attach('upgrade_floor', { start: Date.now() });
     harnesses.push(g);
+    const { levelPlayReady } = await import('../src/services/levelplay');
+    expect(await levelPlayReady(g.api)).toBe(false);
     await publishSynthetic(g, { releaseId: 'r-up-floor', seq: 1 });
     await rolloverSeason(g.api, g.clock.now());
     const [user, rival] = [randomUUID(), randomUUID()];

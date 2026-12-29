@@ -246,3 +246,14 @@ OSV-Scanner reports the advisory (8.7) for `plist` 3.1.1, reached through `expo-
 5.0.1, the version the scanner lists as fixed. 5.x is an ES module: `require()` of it needs Node 22.12 or later, which
 CI uses. A parse and stringify round trip through `simple-plist` and loading `xcode` were checked. Remove the override
 when `simple-plist` moves to a fixed version.
+
+## 2026-12-28 · LevelPlay (LIVEOPS-05 / LIVEOPS-06)
+
+`unity-levelplay-mediation@9.5.0` is the Unity React Native bridge (Unity Terms of Service per bundled LICENSE).
+It peers on React and React Native. It pins mediation SDK 9.8.0 on Android and 9.8.0.0 on iOS.
+The Expo plugin adds Unity Ads via unityads-adapter 5.17.0 / IronSourceUnityAdsAdapter 5.14.0.0 and
+Android Play services ads identifier 18.0.1 and app set 16.0.2. Review native licenses, manifests,
+consent and adapter versions with each release. The bridge autolinks even when requests are disabled.
+`npm audit --omit=dev` in apps/mobile reported one high finding in the existing node-forge graph.
+Updating the lock from 1.4.5 to 1.6.0 cleared it (zero findings). This scan covers npm packages only.
+Native builds, SDK privacy review and registered-device tests remain release gates. See ADR 0048.

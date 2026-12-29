@@ -10,12 +10,18 @@
         "QUIZMAN_STORE_BUILD": "1",
         "IOS_BUNDLE_ID": "org.codegi.quizman",
         "EXPO_PUBLIC_QUIZMAN_TRIAL": "1",
-        "QUIZMAN_ADMOB_MODE": "off"
+        "QUIZMAN_ADMOB_MODE": "off",
+        "QUIZMAN_LEVELPLAY_MODE": "off"
       }
     },
     "development": {
       "developmentClient": true,
       "distribution": "internal"
+    },
+    "levelplay-test": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": { "QUIZMAN_ADMOB_MODE": "off", "QUIZMAN_LEVELPLAY_MODE": "registered-test" }
     },
     "closed-test": {
       "distribution": "internal",

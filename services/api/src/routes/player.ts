@@ -1,3 +1,4 @@
+import { adAlias, levelPlayReady } from '../services/levelplay';
 /**
  * Authenticated player routes (/v1/*). The client sends intents only — never score, balance, rating, role or actor.
  * Mutations that change value are idempotent (Idempotency-Key header) and commit together with their stored response.
@@ -1809,6 +1810,10 @@ export function playerRoutes() {
 
   // ---- 2026Q4 live ops: rewarded ads, QuizMan 俱樂部月卡, 每週補給, 每日場次獎勵 (docs/ECONOMY_REWORK_2026Q4.md)
   const AdStartZ = z.strictObject({
+    lpApp: z
+      .string()
+      .regex(/^[a-zA-Z0-9]{5,64}$/)
+      .optional(),
     placement: z.enum(AD_PLACEMENTS),
     useTicket: z.boolean().optional(),
     context: z.record(z.string(), z.union([z.string().max(64), z.number()])).optional(),
@@ -1827,7 +1832,14 @@ export function playerRoutes() {
     const u = userCtx(c);
     const today = await readLiveOpsDay(d.sql, u.userId, rewardDay(now, config.global.rewardTimezone), now);
     return ok(c, {
-      ads: ads.adStatus(today, config, u.isGuest, now),
+      ads: ads.adStatus(
+        today,
+        config.shop.ads.provider === 'levelplay' && (!d.levelplay?.length || !(await levelPlayReady(d.sql)))
+          ? { ...config, shop: { ...config.shop, ads: { ...config.shop.ads, provider: 'none' } } }
+          : config,
+        u.isGuest,
+        now,
+      ),
       clubPass: club.clubStatus(today, config, now),
       weeklySupply: club.supplyStatus(today, config),
       dailyPlays: club.dailyPlaysStatus(today, config, u.userId),
@@ -1842,11 +1854,16 @@ export function playerRoutes() {
     const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
     if (!req.useTicket && config.shop.ads.provider === 'admob' && !d.admobUnits?.[req.placement]?.length)
       throw new ApiError('FEATURE_UNAVAILABLE', 'no ad unit');
+    const needsLP = !req.useTicket && config.shop.ads.provider === 'levelplay';
+    const app = needsLP ? d.levelplay?.find((a) => a.appKey === req.lpApp) : undefined;
+    if (needsLP && (!app || !(await levelPlayReady(d.sql))))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'LevelPlay not ready');
     await rateLimit(d.sql, c.get('user').userId, 'ads.start', 20, 60000, now);
     return idem(c, `ads.start:${req.placement}`, req, async (tx) => ({
       status: 201,
       body: {
         ...(await ads.startAdSession(tx, config, userCtx(c), req, now)),
+        ...(app ? { lpAlias: adAlias(app, userCtx(c).userId), allowedUnits: [app.unit] } : {}),
         ...(!req.useTicket && config.shop.ads.provider === 'admob'
           ? { allowedUnits: d.admobUnits?.[req.placement] }
           : {}),

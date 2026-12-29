@@ -5,7 +5,7 @@
  * app-open or mid-question ad anywhere, and the database CHECK on economy.ad_sessions.placement holds that line.
  *
  * Flow: the app asks for a session (placement + optional context) → the ad is shown → the session becomes VERIFIED
- * (AdMob server-side verification callback, the mock provider outside production, or at once for a club-pass ad-free
+ * (AdMob or LevelPlay server-side verification callback, the mock provider outside production, or at once for a club-pass ad-free
  * ticket) → the app claims it and the server pays the reward under a unique ledger source. The client never sends an
  * amount: every reward comes from the pinned config. Daily limits and the free-coins cooldown are checked when the
  * session starts and again, atomically, when it is claimed.
@@ -32,7 +32,7 @@ interface SessionRow {
   user_id: string;
   placement: AdPlacement;
   method: AdMethod;
-  provider: 'mock' | 'admob' | 'ticket';
+  provider: 'mock' | 'admob' | 'levelplay' | 'ticket';
   status: Status;
   context: Record<string, unknown>;
   day_key: string;
@@ -141,7 +141,7 @@ export async function startAdSession(
   tx: TxSql,
   cfg: GameConfig,
   user: { userId: string; isGuest: boolean },
-  req: { placement: AdPlacement; useTicket?: boolean; context?: Record<string, unknown> },
+  req: { lpApp?: string; placement: AdPlacement; useTicket?: boolean; context?: Record<string, unknown> },
   now: number,
 ) {
   if (!cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'rewarded ads are off');
@@ -176,13 +176,14 @@ export async function startAdSession(
   } else {
     if (cfg.shop.ads.provider === 'none') throw new ApiError('FEATURE_UNAVAILABLE', 'no ad provider is set up yet');
     provider = cfg.shop.ads.provider;
+    if (provider === 'levelplay') context.lpApp = req.lpApp;
   }
   const sessionId = newId();
   const verified = method === 'TICKET';
   await tx`
-    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, status, context, day_key, expires_at, verified_at)
+    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, status, context, day_key, created_at, expires_at, verified_at)
     VALUES (${sessionId}, ${user.userId}, ${p}, ${method}, ${provider}, ${verified ? 'VERIFIED' : 'ISSUED'},
-            ${tx.json(context as never)}, ${day}, ${new Date(now + cfg.shop.ads.sessionTtlMs)}, ${verified ? new Date(now) : null})`;
+            ${tx.json(context as never)}, ${day}, ${new Date(now)}, ${new Date(now + cfg.shop.ads.sessionTtlMs)}, ${verified ? new Date(now) : null})`;
   return {
     sessionId,
     placement: p,
@@ -204,14 +205,14 @@ async function lockSession(tx: TxSql, sessionId: string, userId: string): Promis
   return s;
 }
 
-/** Mark a session watched. Called by the provider callback (AdMob SSV) or by the mock provider outside production. */
+/** Mark a session watched. Called by the provider callback (AdMob or LevelPlay SSV) or by the mock provider outside production. */
 export async function markVerified(
   tx: TxSql,
   sessionId: string,
   userId: string,
   providerTxId: string,
   now: number,
-  provider: 'mock' | 'admob',
+  provider: 'mock' | 'admob' | 'levelplay',
 ): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
   const s = await lockSession(tx, sessionId, userId);
   if (s.provider !== provider || !providerTxId) throw new ApiError('FORBIDDEN', 'wrong verification provider');
@@ -242,7 +243,7 @@ export async function consumeSession(
   if (s.placement !== placement) throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
   if (s.status === 'CLAIMED') return null;
   if (s.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'ad session expired');
-  if (!cfg.flags.rewardedAds || (s.provider !== 'ticket' && cfg.shop.ads.provider !== s.provider))
+  if (!cfg.flags.rewardedAds || (s.provider === 'mock' && cfg.shop.ads.provider !== 'mock'))
     throw new ApiError('MODE_DISABLED', 'reward provider disabled');
   if (s.status !== 'VERIFIED') {
     throw new ApiError('INVALID_STATE', 'the ad has not been confirmed yet');

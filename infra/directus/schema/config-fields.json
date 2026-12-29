@@ -3171,7 +3171,8 @@
       "choices": [
         "none",
         "mock",
-        "admob"
+        "admob",
+        "levelplay"
       ],
       "default": "none"
     },

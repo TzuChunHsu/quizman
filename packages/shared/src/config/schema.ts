@@ -490,7 +490,7 @@ export const AD_PLACEMENTS = [
 ] as const;
 export type AdPlacement = (typeof AD_PLACEMENTS)[number];
 export const AdsSchema = z.strictObject({
-  provider: z.enum(['none', 'mock', 'admob']),
+  provider: z.enum(['none', 'mock', 'admob', 'levelplay']),
   sessionTtlMs: ms(60, 3600),
   placements: z.strictObject({
     reviveClassic: z.strictObject({ perDay: int(0, 5) }),

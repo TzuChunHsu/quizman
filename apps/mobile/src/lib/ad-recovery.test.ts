@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   store: new Map<string, string>(),
   user: 'player-a',
+  lp: false,
   api: vi.fn(),
   play: vi.fn(),
 }));
@@ -19,8 +20,11 @@ vi.mock('./api', () => ({
   newKey: () => 'test-request',
 }));
 vi.mock('./rewarded', () => ({
+  get lpApp() {
+    return state.lp ? 'iosApp01' : undefined;
+  },
   playRewarded: state.play,
-  rewardUnit: () => 'ca-app-pub-1234567890123456/1234567890',
+  rewardUnit: () => (state.lp ? 'lp/iosReward01' : 'ca-app-pub-1234567890123456/1234567890'),
 }));
 vi.mock('../state/session', () => ({ useSession: { getState: () => ({ me: { userId: state.user } }) } }));
 
@@ -31,12 +35,26 @@ const session = '11111111-1111-4111-8111-111111111111';
 
 describe('reward recovery', () => {
   beforeEach(() => {
+    state.lp = false;
     state.user = 'player-a';
     state.store.clear();
     state.play.mockReset();
     state.api.mockReset();
   });
 
+  it('binds the LevelPlay SDK to the server unit and only trusts server verification', async () => {
+    state.lp = true;
+    const base = { sessionId: session, status: 'ISSUED', provider: 'levelplay', lpAlias: 'a'.repeat(32) };
+    state.api.mockResolvedValueOnce({ ...base, allowedUnits: ['wrongUnit'] });
+    await expect(startVerifiedAd('shopFreeCoins')).rejects.toThrow('尚未開放');
+    expect(state.play).not.toHaveBeenCalled();
+    state.api
+      .mockResolvedValueOnce({ ...base, allowedUnits: ['iosReward01'] })
+      .mockResolvedValueOnce({ status: 'VERIFIED' });
+    await expect(startVerifiedAd('shopFreeCoins')).resolves.toBe(session);
+    expect(state.play).toHaveBeenCalledWith('shopFreeCoins', session, base.lpAlias);
+    expect(state.api.mock.calls.at(-1)?.[0]).toBe('/v1/ads/sessions/' + session);
+  });
   it('saves the session before playback and waits for a server-reported verification', async () => {
     state.api
       .mockResolvedValueOnce({ sessionId: session, status: 'ISSUED', provider: 'admob', allowedUnits: ['1234567890'] })

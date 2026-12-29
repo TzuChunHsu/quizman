@@ -28,7 +28,7 @@ export interface PlacementStatus {
 
 export interface LiveOps {
   ads: {
-    provider: 'none' | 'mock' | 'admob';
+    provider: 'none' | 'mock' | 'admob' | 'levelplay';
     adFreeTickets: { perDay: number; usedToday: number } | null;
     placements: PlacementStatus[];
   };
@@ -90,7 +90,8 @@ export function unitFor(publisher: unknown, raw: string | undefined, placement: 
   }
 }
 export function canPlayAd(provider: LiveOps['ads']['provider'], isDevBuild: boolean, unit?: string | null): boolean {
-  return provider === 'admob' ? !!unit : provider === 'mock' && isDevBuild;
+  if (provider === 'levelplay') return !!unit?.startsWith('lp/');
+  return provider === 'admob' ? !!unit?.startsWith('ca-app-pub-') : provider === 'mock' && isDevBuild;
 }
 
 /** The reward line on an ad button, e.g. 「+2 靈感」. */
