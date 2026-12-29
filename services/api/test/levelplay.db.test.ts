@@ -92,6 +92,8 @@ it('checks signed account and placement, deduplicates callbacks and allows late 
   expect((await claim(other)).status).not.toBe(200);
   const results = await Promise.all([claim(t), claim(t)]);
   expect(results.map((r) => r.body.data?.replayed).sort()).toEqual([false, true]);
+  expect(results[0]!.body.data.reward).toEqual(results[1]!.body.data.reward);
+  expect(results[0]!.body.data.reward.coins).toBeGreaterThan(0);
   h.clock.advance(1000);
   const report = await signedCall(h, 'GET', '/internal/analytics/liveops', undefined, SECRETS.publishSigning);
   expect(report.body.data.rows).toContainEqual({

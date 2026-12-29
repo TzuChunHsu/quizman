@@ -178,6 +178,17 @@ export async function startAdSession(
     provider = cfg.shop.ads.provider;
     if (provider === 'levelplay') context.lpApp = req.lpApp;
   }
+  // Check the result before showing an ad, then check it again inside the claim transaction.
+  if (p === 'resultCoinsDouble')
+    await doubleBonus(tx, user.userId, context as ResultContext, cfg.shop.ads.placements.resultCoinsDouble.maxBonus);
+  if (p === 'reviveClassic') {
+    const [offer] = await tx`
+      SELECT 1 FROM game.solo_runs WHERE run_id = ${String(context.runId)} AND user_id = ${user.userId}
+        AND mode = 'CLASSIC' AND state = 'REVIVE_OFFER' AND revive_deadline_at > ${new Date(now)}
+        AND coalesce(engine_state->>'revivesUsed','0') = '0'
+        AND coalesce(engine_state->>'adRevivesUsed','0') = '0'`;
+    if (!offer) throw new ApiError('EXPIRED', 'no active ad revive offer');
+  }
   const sessionId = newId();
   const verified = method === 'TICKET';
   await tx`
@@ -244,16 +255,13 @@ export async function verifyLockedSession(
  * Returns null when it was already claimed (the stored reward is the answer then). Shared by claimAdSession and the
  * classic ad revive, which pays a life instead of currency.
  */
-export async function consumeSession(
+async function consumeLockedSession(
   tx: TxSql,
   cfg: GameConfig,
-  userId: string,
-  sessionId: string,
-  placement: AdPlacement,
+  s: SessionRow,
   now: number,
 ): Promise<SessionRow | null> {
-  const s = await lockSession(tx, sessionId, userId);
-  if (s.placement !== placement) throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
+  const { user_id: userId, session_id: sessionId, placement } = s;
   if (s.status === 'CLAIMED') return null;
   if (s.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'ad session expired');
   if (!cfg.flags.rewardedAds || (s.provider === 'mock' && cfg.shop.ads.provider !== 'mock'))
@@ -286,24 +294,31 @@ async function finishClaim(tx: TxSql, sessionId: string, reward: Record<string, 
            WHERE session_id = ${sessionId}`;
 }
 
-/** Coins this player earned from one finished run or match (the base for 結算柯基幣 ×2). */
-async function resultCoins(tx: TxSql, userId: string, kind: 'run' | 'match', id: string): Promise<number> {
+type ResultContext = { kind: 'run' | 'match'; id: string };
+async function doubleBonus(tx: TxSql, userId: string, { kind, id }: ResultContext, cap: number) {
   const types = kind === 'run' ? ['CHECKPOINT', 'TOPIC_REPEAT', 'CLASSIC_LEVEL'] : ['MATCH_REWARD'];
-  const [r] = await tx<{ total: string | null }[]>`
-    SELECT sum(CASE WHEN source_type='CHECKPOINT' THEN least(delta,coalesce((SELECT raw FROM economy.chest_awards WHERE run_id::text=source_id AND checkpoint_index::text=component_id),delta)) ELSE delta END)::text AS total FROM economy.ledger
+  const [r] = await tx<{ total: string | null; doubled: boolean }[]>`
+    SELECT EXISTS(SELECT 1 FROM economy.ledger
+      WHERE source_type = 'AD_DOUBLE' AND source_id = ${kind + ':' + id} AND user_id = ${userId}) AS doubled,
+      sum(CASE WHEN source_type='CHECKPOINT' THEN least(delta,coalesce(
+        (SELECT raw FROM economy.chest_awards WHERE run_id=${id}::uuid AND checkpoint_index::text=component_id),delta))
+        ELSE delta END)::text AS total
+    FROM economy.ledger
     WHERE user_id = ${userId} AND currency = 'coins' AND delta > 0 AND source_type = ANY(${types}) AND source_id = ${id}`;
-  return Number(r?.total ?? 0);
+  if (r?.doubled) throw new ApiError('INVALID_STATE', 'this result was already doubled');
+  const bonus = Math.min(Number(r?.total ?? 0), cap);
+  if (bonus <= 0) throw new ApiError('INVALID_STATE', 'this result earned no coins to double');
+  return bonus;
 }
 
 /** Claim a currency or 靈感 reward. Idempotent: claiming again returns the stored reward. */
 export async function claimAdSession(tx: TxSql, cfg: GameConfig, userId: string, sessionId: string, now: number) {
-  const [peek] = await tx<{ placement: AdPlacement; status: Status; reward: Record<string, unknown> | null }[]>`
-    SELECT placement, status, reward FROM economy.ad_sessions WHERE session_id = ${sessionId} AND user_id = ${userId}`;
-  if (!peek) throw new ApiError('NOT_FOUND', 'ad session not found');
-  if (peek.placement === 'reviveClassic')
+  // Read the stored reward under the same lock as the claim. A concurrent retry sees the committed receipt.
+  const locked = await lockSession(tx, sessionId, userId);
+  if (locked.placement === 'reviveClassic')
     throw new ApiError('VALIDATION_FAILED', 'an ad revive is used through the revive endpoint');
-  const s = await consumeSession(tx, cfg, userId, sessionId, peek.placement, now);
-  if (!s) return { sessionId, placement: peek.placement, reward: peek.reward ?? {}, replayed: true };
+  const s = await consumeLockedSession(tx, cfg, locked, now);
+  if (!s) return { sessionId, placement: locked.placement, reward: locked.reward ?? {}, replayed: true };
   const src = { sourceType: 'AD_REWARD', sourceId: sessionId, transactionGroup: newId() };
   const a = cfg.shop.ads.placements;
   let reward: Record<string, unknown>;
@@ -321,12 +336,8 @@ export async function claimAdSession(tx: TxSql, cfg: GameConfig, userId: string,
       break;
     }
     case 'resultCoinsDouble': {
-      const ctx = s.context as { kind: 'run' | 'match'; id: string };
-      const [done] = await tx`
-        SELECT 1 FROM economy.ledger WHERE source_type = 'AD_DOUBLE' AND source_id = ${`${ctx.kind}:${ctx.id}`} AND user_id = ${userId}`;
-      if (done) throw new ApiError('INVALID_STATE', 'this result was already doubled');
-      const bonus = Math.min(await resultCoins(tx, userId, ctx.kind, ctx.id), a.resultCoinsDouble.maxBonus);
-      if (bonus <= 0) throw new ApiError('INVALID_STATE', 'this result earned no coins to double');
+      const ctx = s.context as ResultContext;
+      const bonus = await doubleBonus(tx, userId, ctx, a.resultCoinsDouble.maxBonus);
       await ensureWallets(tx, userId);
       await credit(tx, userId, 'coins', bonus, {
         sourceType: 'AD_DOUBLE',
@@ -362,7 +373,9 @@ export async function consumeReviveSession(
   runId: string,
   now: number,
 ): Promise<void> {
-  const s = await consumeSession(tx, cfg, userId, sessionId, 'reviveClassic', now);
+  const locked = await lockSession(tx, sessionId, userId);
+  if (locked.placement !== 'reviveClassic') throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
+  const s = await consumeLockedSession(tx, cfg, locked, now);
   if (!s) throw new ApiError('INVALID_STATE', 'this ad was already used');
   if ((s.context as { runId?: string }).runId !== runId)
     throw new ApiError('VALIDATION_FAILED', 'session is for another run');

@@ -145,6 +145,7 @@ function RunScreen({ runId }: { runId: string }) {
   const [timeUp, setTimeUp] = useState(false);
   // the answer that cost the last life is seen for a moment before the revive offer covers it
   const [reviveReady, setReviveReady] = useState(false);
+  const [doubled, setDoubled] = useState(false);
   const offered = run?.state === 'REVIVE_OFFER';
   useEffect(() => {
     setReviveReady(false);
@@ -958,10 +959,13 @@ function RunScreen({ runId }: { runId: string }) {
                   {preview.balance === null ? '' : `，還有 ${preview.balance} 個`}
                 </Text>
                 <TransientNotice notice={msg} />
-                {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
+                {!doubled &&
+                (run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) &&
+                liveops.data?.ads ? (
                   <AdRewardButton
                     liveops={liveops.data}
                     which="resultCoinsDouble"
+                    onDone={() => setDoubled(true)}
                     context={{ kind: 'run', id: run.runId }}
                     onMessage={setMsg}
                   />
@@ -1040,12 +1044,17 @@ function ReviveSheet({
 }) {
   const styles = useStyles();
   const r = run.revive!;
+  const beat = useRemainingBeat(r.deadlineAt ?? 0, 300_000, !!r.deadlineAt);
+  const expired = !!r.deadlineAt && beat.expired;
   return (
     <CutPanel gold cut={18} lip={6} style={styles.revive}>
       <CorgiArt pose="classicExhausted" size={150} style={{ alignSelf: 'center' }} />
       <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
       <Text style={styles.reviveBody}>已經拿到的{names.coins}都還在，復活後從下一題接著闖。</Text>
-      {r.price ? (
+      {r.deadlineAt && (
+        <Text style={styles.note}>{expired ? '復活時間已結束' : `剩 ${beat.seconds} 秒，請在時間內完成復活`}</Text>
+      )}
+      {!expired && r.price ? (
         <View style={{ gap: 4 }}>
           <Button
             label={`復活 +${r.restoresLives} 條命`}
@@ -1064,7 +1073,7 @@ function ReviveSheet({
         </View>
       ) : null}
       {/* no advert to watch right now: the option is not shown at all */}
-      {r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
+      {!expired && r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
         <View style={{ gap: 4 }}>
           <Button
             label={

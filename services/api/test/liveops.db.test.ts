@@ -159,8 +159,12 @@ describe('rewarded ads with the mock provider', () => {
       await credit(tx, id, 'coins', 200, { sourceType: 'CHECKPOINT', sourceId: runId, transactionGroup: newId() });
     });
     const s = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
-    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 100 });
     const again = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
+    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 100 });
+    expect((await watch(tok, 'resultCoinsDouble', { kind: 'run', id: runId })).body.error?.code).toBe('INVALID_STATE');
+    expect((await watch(tok, 'resultCoinsDouble', { kind: 'run', id: newId() })).body.error?.code).toBe(
+      'INVALID_STATE',
+    );
     expect((await claim(tok, again)).body.error?.code).toBe('INVALID_STATE');
   });
 });
@@ -213,6 +217,7 @@ describe('classic revive', () => {
     expect(run.revive.ad).toEqual({ restoresLives: 1, keepsStreak: false });
     expect(run.revive.price).toBe(30);
     expect(run.revive.restoresLives).toBe(2);
+    expect((await watch(tok, 'reviveClassic', { runId: newId() })).body.error?.code).toBe('EXPIRED');
     const sessionId = await watchAndVerify(tok, 'reviveClassic', { runId: run.runId });
     const rv = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
       token: tok,
