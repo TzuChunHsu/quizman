@@ -46,8 +46,7 @@ in code for this page:
 - Caps are server-side per Taipei day (`shop.ads.placements.*.perDay`, plus a cooldown for free coins).
 - Server-side verification: `services/api/test/admob-ssv.test.ts` and `ssv.test.ts` cover the ECDSA signature, key
   rotation, unit and placement binding, timestamps and one grant per session.
-- 俱樂部月卡 players get `shop.clubPass.adFreeTicketsPerDay` tickets that complete a placement without an ad
-  (`services/api/src/services/ads.ts`).
+- Club daily rewards use the pass endpoint. Members follow the same ad verification rules as everyone else.
 - No real completed ad and no Google dashboard verification has been observed. Live ads stay off.
 
 ## Owner device checklist
@@ -62,4 +61,4 @@ in code for this page:
    no longer listed (after the next scheduled run).
 6. With registered test devices, watch each of the five rewarded placements once with test ads and check the reward
    arrives once.
-7. With a 俱樂部月卡 sandbox purchase, use one ad-free ticket.
+7. With a 俱樂部月卡 sandbox purchase, claim the daily gems and coins twice and verify a single credit for each.

@@ -76,6 +76,14 @@ describe('reward recovery', () => {
     await expect(startVerifiedAd('shopDailyGems')).rejects.toThrow('retry');
   });
 
+  it('does not claim a preverified response on a new view', async () => {
+    state.api.mockResolvedValueOnce({ sessionId: session, provider: 'ticket', status: 'VERIFIED' });
+    await expect(startVerifiedAd('shopDailyGems')).rejects.toThrow('廣告狀態異常');
+    expect(state.play).not.toHaveBeenCalled();
+    expect(state.api).toHaveBeenCalledTimes(1);
+    expect(state.api.mock.calls[0]?.[1].body).not.toHaveProperty('useTicket');
+  });
+
   it('bounds delayed verification reads and recovers without a second opt-in or ad', async () => {
     state.lp = true;
     vi.useFakeTimers();

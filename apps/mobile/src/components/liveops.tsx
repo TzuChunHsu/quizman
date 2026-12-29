@@ -76,7 +76,6 @@ export function AdRewardButton({
     if (!begin(true)) return;
     try {
       const receipt = await watchAndClaim(which, {
-        useTicket: !pending.data && b.kind === 'ticket',
         recoverOnly: !!pending.data,
         context,
       });
@@ -364,12 +363,7 @@ export function ClubCard({
         <Image source={CLUB_BADGE} style={s.crest} accessible={false} />
         <Text style={s.chestText}>俱樂部月卡</Text>
       </View>
-      <Text style={s.clubText}>
-        剩 {c.daysLeft} 天
-        {liveops.ads?.adFreeTickets
-          ? `\n免廣告券今天剩 ${Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張`
-          : ''}
-      </Text>
+      <Text style={s.clubText}>剩 {c.daysLeft} 天</Text>
       <Pop event={claimVersion || undefined}>
         {!clubReady(c) ? (
           <Text style={s.clubText}>{c.dailyClaimed ? '今日福利已領取' : '今日沒有可領取的福利'}</Text>

@@ -11,7 +11,6 @@ export type AdReason = 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOL
 export interface PlacementStatus {
   placement: AdPlacement;
   available: boolean;
-  ticketAvailable: boolean;
   reason: AdReason;
   usedToday: number;
   perDay: number;
@@ -29,7 +28,6 @@ export interface PlacementStatus {
 export interface LiveOps {
   ads: {
     provider: 'none' | 'mock' | 'admob' | 'levelplay';
-    adFreeTickets: { perDay: number; usedToday: number } | null;
     placements: PlacementStatus[];
   };
   clubPass:
@@ -43,7 +41,6 @@ export interface LiveOps {
         dailyCoins?: number;
         dailyClaimed: boolean;
         sparksCapBonus: number;
-        adFreeTickets: { perDay: number; usedToday: number };
         badge: boolean;
       };
   weeklySupply: null | {
@@ -106,7 +103,6 @@ export function rewardText(p: PlacementStatus, names: Names): string {
 }
 
 export type AdButton =
-  | { kind: 'ticket'; label: string; caption: string }
   | { kind: 'ad'; label: string; caption: string }
   | { kind: 'off'; label: string; caption: string }
   /** no adverts in this build or on this server: there is nothing to show, not even a dead key */
@@ -118,7 +114,7 @@ function minutesUntil(iso: string | null, now: number): number {
 }
 
 /**
- * What one placement's button shows. A club-pass ticket comes first when there is one (no video). Otherwise the
+ * What one placement's button shows. The
  * button is live only when the build can play the provider's ad; every other state says plainly why not.
  */
 export function adButton(
@@ -130,7 +126,6 @@ export function adButton(
   if (!p) return none;
   const reward = rewardText(p, names);
   const left = `今天還有 ${Math.max(0, p.perDay - p.usedToday)} 次`;
-  if (p.ticketAvailable) return { kind: 'ticket', label: `用免廣告券 ${reward}`, caption: left };
   switch (p.reason) {
     case 'DAILY_LIMIT':
       return { kind: 'off', label: reward, caption: '今天的次數用完了，明天再來' };

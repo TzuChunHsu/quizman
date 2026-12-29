@@ -5,34 +5,31 @@
  * app-open or mid-question ad anywhere, and the database CHECK on economy.ad_sessions.placement holds that line.
  *
  * Flow: the app asks for a session (placement + optional context) → the ad is shown → the session becomes VERIFIED
- * (AdMob or LevelPlay server-side verification callback, the mock provider outside production, or at once for a club-pass ad-free
- * ticket) → the app claims it and the server pays the reward under a unique ledger source. The client never sends an
- * amount: every reward comes from the pinned config. Daily limits and the free-coins cooldown are checked when the
+ * (AdMob or LevelPlay server-side verification callback, or the mock provider outside production).
+ * The claim pays once under a unique ledger source. The client never sends an amount.
+ * The server calculates the reward from the pinned config. Daily limits and the free-coins cooldown are checked when the
  * session starts and again, atomically, when it is claimed.
  *
  * AdMob requires explicitly assigned units for each platform and placement. With `shop.ads.provider = 'none'`
- * every placement reports unavailable and the app shows no ad button; club-pass tickets still work.
+ * every placement reports unavailable and the app shows no ad button.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import { ApiError, dayKey, type AdPlacement, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { readCounter, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
-import { activePass } from './club';
 import type { LiveOpsDay } from './liveops-day';
 
 import { credit, ensureWallets } from './wallet';
 import { recordMissionEvent } from './missions';
 
-export type AdMethod = 'AD' | 'TICKET';
 type Status = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
 
 interface SessionRow {
   session_id: string;
   user_id: string;
   placement: AdPlacement;
-  method: AdMethod;
-  provider: 'mock' | 'admob' | 'levelplay' | 'ticket';
+  provider: 'mock' | 'admob' | 'levelplay';
   status: Status;
   context: Record<string, unknown>;
   day_key: string;
@@ -44,7 +41,6 @@ interface SessionRow {
 /** 汪鑽 (the paid currency) from an ad needs a linked account; guests still get 靈感 and 柯基幣 like everyone else. */
 const REGISTERED_ONLY: readonly AdPlacement[] = ['shopDailyGems'];
 const counterFor = (p: AdPlacement) => `ad:${p}`;
-const TICKET_COUNTER = 'ad:ticket';
 
 function perDay(cfg: GameConfig, p: AdPlacement): number {
   return cfg.shop.ads.placements[p].perDay;
@@ -77,8 +73,6 @@ export interface PlacementStatus {
   placement: AdPlacement;
   /** an ad can be watched now (provider wired, flag on, under the daily limit, not cooling down) */
   available: boolean;
-  /** a club-pass ad-free ticket can be used instead of the ad */
-  ticketAvailable: boolean;
   reason: 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOLDOWN' | 'GUEST';
   usedToday: number;
   perDay: number;
@@ -88,9 +82,6 @@ export interface PlacementStatus {
 
 /** Status of every placement for the player, for the app's buttons. */
 export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, now: number) {
-  const pass = cfg.flags.clubPass ? today.pass : null;
-  const ticketsPerDay = pass ? cfg.shop.clubPass.adFreeTicketsPerDay : 0;
-  const ticketsUsed = pass ? (today.counters.get(TICKET_COUNTER) ?? 0) : 0;
   const placements: PlacementStatus[] = [];
   for (const p of Object.keys(cfg.shop.ads.placements) as AdPlacement[]) {
     const used = today.counters.get(counterFor(p)) ?? 0;
@@ -111,7 +102,6 @@ export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, n
     placements.push({
       placement: p,
       available: open && cfg.shop.ads.provider !== 'none',
-      ticketAvailable: open && ticketsUsed < ticketsPerDay,
       reason: open && cfg.shop.ads.provider === 'none' ? 'NO_PROVIDER' : reason,
       usedToday: used,
       perDay: limit,
@@ -121,7 +111,6 @@ export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, n
   }
   return {
     provider: cfg.shop.ads.provider,
-    adFreeTickets: pass ? { perDay: ticketsPerDay, usedToday: ticketsUsed } : null,
     placements,
   };
 }
@@ -136,12 +125,12 @@ const ContextShape: Record<AdPlacement, (c: Record<string, unknown>) => Record<s
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Start a session. Checks flag, provider, guest rule, daily limit and cooldown; a ticket is checked too. */
+/** Start a session. Checks flag, provider, guest rule, daily limit and cooldown. */
 export async function startAdSession(
   tx: TxSql,
   cfg: GameConfig,
   user: { userId: string; isGuest: boolean },
-  req: { lpApp?: string; placement: AdPlacement; useTicket?: boolean; context?: Record<string, unknown> },
+  req: { lpApp?: string; placement: AdPlacement; context?: Record<string, unknown> },
   now: number,
 ) {
   if (!cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'rewarded ads are off');
@@ -164,20 +153,9 @@ export async function startAdSession(
         nextAvailableAt: new Date(last + wait).toISOString(),
       });
   }
-  let method: AdMethod = 'AD';
-  let provider: SessionRow['provider'];
-  if (req.useTicket) {
-    const pass = cfg.flags.clubPass ? await activePass(tx, user.userId, now) : null;
-    if (!pass) throw new ApiError('FORBIDDEN', 'ad-free tickets come with QuizMan 俱樂部月卡');
-    if ((await readCounter(tx, user.userId, day, TICKET_COUNTER)) >= cfg.shop.clubPass.adFreeTicketsPerDay)
-      throw new ApiError('DAILY_LIMIT', 'no ad-free tickets left today');
-    method = 'TICKET';
-    provider = 'ticket';
-  } else {
-    if (cfg.shop.ads.provider === 'none') throw new ApiError('FEATURE_UNAVAILABLE', 'no ad provider is set up yet');
-    provider = cfg.shop.ads.provider;
-    if (provider === 'levelplay') context.lpApp = req.lpApp;
-  }
+  const provider = cfg.shop.ads.provider;
+  if (provider === 'none') throw new ApiError('FEATURE_UNAVAILABLE', 'no ad provider is set up yet');
+  if (provider === 'levelplay') context.lpApp = req.lpApp;
   // Check the result before showing an ad, then check it again inside the claim transaction.
   if (p === 'resultCoinsDouble')
     await doubleBonus(tx, user.userId, context as ResultContext, cfg.shop.ads.placements.resultCoinsDouble.maxBonus);
@@ -190,28 +168,26 @@ export async function startAdSession(
     if (!offer) throw new ApiError('EXPIRED', 'no active ad revive offer');
   }
   const sessionId = newId();
-  const verified = method === 'TICKET';
   await tx`
-    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, status, context, day_key, created_at, expires_at, verified_at)
-    VALUES (${sessionId}, ${user.userId}, ${p}, ${method}, ${provider}, ${verified ? 'VERIFIED' : 'ISSUED'},
-            ${tx.json(context as never)}, ${day}, ${new Date(now)}, ${new Date(now + cfg.shop.ads.sessionTtlMs)}, ${verified ? new Date(now) : null})`;
+    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, context, day_key, created_at, expires_at)
+    VALUES (${sessionId}, ${user.userId}, ${p}, 'AD', ${provider},
+            ${tx.json(context as never)}, ${day}, ${new Date(now)}, ${new Date(now + cfg.shop.ads.sessionTtlMs)})`;
   return {
     sessionId,
     placement: p,
-    method,
     provider,
-    status: verified ? ('VERIFIED' as const) : ('ISSUED' as const),
+    status: 'ISSUED' as const,
     expiresAt: new Date(now + cfg.shop.ads.sessionTtlMs).toISOString(),
     reward: rewardPreview(cfg, p),
-    // AdMob server-side verification sends this back as custom_data (see webhooks); unused for tickets and mock
+    // AdMob server-side verification sends this back as custom_data (see webhooks); unused for mock
     customData: sessionId,
   };
 }
 
 async function lockSession(tx: TxSql, sessionId: string, userId: string): Promise<SessionRow> {
   const [s] = await tx<SessionRow[]>`
-    SELECT session_id, user_id, placement, method, provider, status, context, day_key, reward, expires_at, claimed_at
-    FROM economy.ad_sessions WHERE session_id = ${sessionId} FOR UPDATE`;
+    SELECT session_id, user_id, placement, provider, status, context, day_key, reward, expires_at, claimed_at
+    FROM economy.ad_sessions WHERE session_id = ${sessionId} AND method = 'AD' FOR UPDATE`;
   if (!s || s.user_id !== userId) throw new ApiError('NOT_FOUND', 'ad session not found');
   return s;
 }
@@ -251,7 +227,7 @@ export async function verifyLockedSession(
 }
 
 /**
- * Take a verified session for its reward: counts the daily limit (and the ticket) atomically and marks it CLAIMED.
+ * Take a verified session for its reward: counts the daily limit atomically and marks it CLAIMED.
  * Returns null when it was already claimed (the stored reward is the answer then). Shared by claimAdSession and the
  * classic ad revive, which pays a life instead of currency.
  */
@@ -269,22 +245,15 @@ async function consumeLockedSession(
   if (s.status !== 'VERIFIED') {
     throw new ApiError('INVALID_STATE', 'the ad has not been confirmed yet');
   }
-  if (s.method === 'TICKET' && (!cfg.flags.clubPass || !(await activePass(tx, userId, now))))
-    throw new ApiError('FORBIDDEN', 'club pass no longer active');
   // the session's own day (retries after midnight count where it started)
   if ((await takeWithinCap(tx, userId, s.day_key, counterFor(placement), 1, perDay(cfg, placement))) !== 1)
     throw new ApiError('DAILY_LIMIT', 'daily limit reached for this reward');
-  if (
-    s.method === 'TICKET' &&
-    (await takeWithinCap(tx, userId, s.day_key, TICKET_COUNTER, 1, cfg.shop.clubPass.adFreeTicketsPerDay)) !== 1
-  )
-    throw new ApiError('DAILY_LIMIT', 'no ad-free tickets left today');
   if (placement === 'shopFreeCoins') {
     const last = await lastClaimAt(tx, userId, placement);
     if (last !== null && last + cfg.shop.ads.placements.shopFreeCoins.cooldownMs > now)
       throw new ApiError('COOLDOWN', 'free coins are cooling down');
   }
-  // operations-ready missions: a confirmed rewarded ad (or a club ad-free ticket used in its place) counts once
+  // operations-ready missions: a confirmed rewarded ad counts once
   await recordMissionEvent(tx, cfg, userId, `ad:${sessionId}`, { mode: null, increments: { rewardedAds: 1 } }, now);
   return s;
 }

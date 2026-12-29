@@ -15,7 +15,6 @@ const names = { coins: '柯基幣', gems: '汪鑽', credits: '靈感' };
 const base: PlacementStatus = {
   placement: 'sparksRecharge',
   available: true,
-  ticketAvailable: false,
   reason: 'OK',
   usedToday: 1,
   perDay: 5,
@@ -47,8 +46,10 @@ describe('rewarded ads on the client', () => {
     );
   });
 
-  it('prefers a club ticket and explains every closed state', () => {
-    expect(adButton({ ...base, ticketAvailable: true }, names, { canPlay: false, now }).kind).toBe('ticket');
+  it('ignores obsolete availability data and explains closed states', () => {
+    const old = { ...base, ticketAvailable: true };
+    expect(adButton(old, names, { canPlay: false, now }).kind).toBe('none');
+    expect(adButton(old, names, { canPlay: true, now }).kind).toBe('ad');
     expect(adButton({ ...base, reason: 'DAILY_LIMIT' }, names, { canPlay: true, now }).caption).toContain('用完');
     expect(
       adButton({ ...base, reason: 'COOLDOWN', nextAvailableAt: '2026-12-12T12:30:00Z' }, names, { canPlay: true, now })
@@ -93,7 +94,6 @@ it('shows unclaimed club benefits independent of missions and store availability
     endsAt: '2027-01-01T00:00:00Z',
     daysLeft: 10,
     sparksCapBonus: 5,
-    adFreeTickets: { perDay: 3, usedToday: 0 },
     badge: true,
   };
   expect(clubReady(pass)).toBe(true);

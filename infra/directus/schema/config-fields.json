@@ -3175,7 +3175,7 @@
         "levelplay"
       ],
       "default": "none",
-      "help": "選 levelplay 使用 LevelPlay，admob 僅供直接串接 Google 的版本。切換前請先完成資料庫 0070、伺服器金鑰與對應 App 版本的實機驗證。none 停止新廣告，已觀看的廣告仍可在期限內領取，月卡免廣告券仍可用。mock 僅供開發測試。"
+      "help": "選 levelplay 使用 LevelPlay，admob 僅供直接串接 Google 的版本。切換前請先完成資料庫 0070、伺服器金鑰與對應 App 版本的實機驗證。none 停止新廣告，已觀看的廣告仍可在期限內領取。mock 僅供開發測試。"
     },
     {
       "key": "shop.ads.sessionTtlMs",
@@ -3326,16 +3326,6 @@
       "min": 0,
       "max": 20,
       "default": 5
-    },
-    {
-      "key": "shop.clubPass.adFreeTicketsPerDay",
-      "group": "shop",
-      "groupLabel": "商城報價",
-      "highRisk": true,
-      "kind": "integer",
-      "min": 0,
-      "max": 10,
-      "default": 3
     },
     {
       "key": "shop.products",
@@ -3880,7 +3870,7 @@
       "highRisk": true,
       "kind": "boolean",
       "default": true,
-      "help": "獎勵廣告總開關。關閉會暫停新廣告、月卡免廣告券和待領獎勵。若只想停止新廣告，請將 shop.ads.provider 設為 none。"
+      "help": "獎勵廣告總開關。關閉會暫停新廣告和待領獎勵。若只想停止新廣告，請將 shop.ads.provider 設為 none。"
     },
     {
       "key": "flags.clubPass",

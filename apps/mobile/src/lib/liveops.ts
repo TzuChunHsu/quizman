@@ -49,12 +49,12 @@ export function useRefreshRewards(kind: 'liveops' | 'club' = 'liveops') {
 
 interface Started {
   sessionId: string;
-  status: 'ISSUED' | 'VERIFIED';
+  status: 'ISSUED';
   provider: string;
   allowedUnits?: string[];
   lpAlias?: string;
 }
-type AdOptions = { useTicket?: boolean; recoverOnly?: boolean; context?: Record<string, string | number> };
+type AdOptions = { recoverOnly?: boolean; context?: Record<string, string | number> };
 type AdStatus = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
 
 function pendingAdKey(userId: string, placement: AdPlacement, context?: AdOptions['context']) {
@@ -112,17 +112,15 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
   adAction.add(key);
   let reserved = false;
   try {
-    if (!opts.useTicket) {
-      const existing = await AsyncStorage.getItem(key);
-      if (existing) {
-        const status = await readAdStatus(existing);
-        if (status === 'VERIFIED' || status === 'CLAIMED') return existing;
-        if (status === 'ISSUED') throw waiting();
-        await clearPending(key, existing);
-      }
+    const existing = await AsyncStorage.getItem(key);
+    if (existing) {
+      const status = await readAdStatus(existing);
+      if (status === 'VERIFIED' || status === 'CLAIMED') return existing;
+      if (status === 'ISSUED') throw waiting();
+      await clearPending(key, existing);
     }
     if (opts.recoverOnly) throw new Error('這次廣告驗證已過期，可重新選擇觀看。');
-    if (lpApp && !opts.useTicket) {
+    if (lpApp) {
       if (levelPlayBusy) throw new Error('廣告獎勵處理中。');
       reserved = true;
       levelPlayBusy = true;
@@ -133,13 +131,12 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
       method: 'POST',
       body: {
         placement,
-        ...(lpApp && !opts.useTicket ? { lpApp } : {}),
-        useTicket: opts.useTicket || undefined,
+        ...(lpApp ? { lpApp } : {}),
         context: opts.context,
       },
       idempotencyKey: newKey(),
     });
-    if (s.status === 'VERIFIED') return s.sessionId;
+    if (s.status !== 'ISSUED') throw new Error('廣告狀態異常，請稍後再試。');
     if (s.provider === 'mock' && __DEV__) {
       await api(`/v1/ads/sessions/${s.sessionId}/mock-complete`, { method: 'POST' });
       return s.sessionId;
@@ -176,7 +173,7 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
   }
 }
 
-/** Watch, use a ticket or resume a prior session, then claim. A revive is consumed by the run endpoint. */
+/** Watch or resume a prior session, then claim. A revive is consumed by the run endpoint. */
 export async function watchAndClaim(placement: Exclude<AdPlacement, 'reviveClassic'>, opts: AdOptions = {}) {
   const userId = useSession.getState().me?.userId;
   const id = await startVerifiedAd(placement, opts);

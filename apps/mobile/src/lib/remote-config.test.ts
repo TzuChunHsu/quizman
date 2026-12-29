@@ -128,7 +128,6 @@ describe('entry cost per mode (credits.entryCost)', () => {
       dailyGems: 10,
       dailyCoins: 0,
       sparksCapBonus: 4,
-      adFreeTicketsPerDay: 2,
     });
     expect(mergeDisplayConfig({ clubPass: null }).clubPass).toBeNull();
     expect(mergeDisplayConfig({ clubPass: { dailyGems: -1 } }).clubPass?.dailyGems).toBe(30);

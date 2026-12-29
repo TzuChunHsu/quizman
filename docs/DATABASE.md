@@ -45,7 +45,7 @@ Then run `supabase/checks/security_validation.sql` in the SQL editor (every row 
 - **economy**: `wallets` (balance, debt, revision), `ledger` (append-only), `play_credit_state`, `play_credit_lots`,
   `play_credit_ledger` (append-only), `entry_quotes`, `entry_spends`, `credit_exchange_quotes`, `credit_exchanges`,
   `daily_counters`, `chest_awards`, `pending_entitlements`, `price_quotes`, `shop_orders`, `inventory`,
-  `equipment`, `store_event_inbox`, `store_transactions`, `refund_adjustments`, `early_refunds` (refunds that
+  `equipment`, `store_transactions`, `refund_adjustments`, `early_refunds` (refunds that
   arrived before their purchase, migration 0011); native purchase intents `iap_purchase_intents` (insert-only),
   verdicts `iap_transactions` (status moves forward only) and evidence `iap_transaction_events` (append-only, digests
   only, no receipts) (migration 0057, [ADR 0031](adr/0031-provider-neutral-iap-transactions.md)); Sandbox tester
@@ -102,7 +102,10 @@ steps and the launch requirement are in [DISASTER_RECOVERY.md](DISASTER_RECOVERY
 
 Four new tables in `economy`, all with RLS forced and no change to existing tables:
 
-- `ad_sessions`: one row per rewarded-ad view or ad-free ticket; placement fixed by CHECK; `provider_tx_id` unique.
+- 0071 restricts ad sessions to verified ad workflows. Apply after the API and CMS rollout.
+- 0072 retires only the empty RevenueCat inbox. A non-empty inbox or a role subject to row filtering stops the migration.
+  Preserve historical receipts for review. Never empty the table to force an upgrade. Neither migration removes native IAP records.
+- `ad_sessions`: one row per rewarded-ad view; placement fixed by CHECK; `provider_tx_id` unique.
 - `club_passes`: one row per club-pass store transaction (`source_id` unique); status ACTIVE / REFUNDED.
 - `store_grants`: extras a bundle product granted (靈感, item, pass), once per store transaction.
 - `supply_progress`: 每週補給 position per player.

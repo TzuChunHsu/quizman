@@ -478,8 +478,7 @@ export const TextSchema = z
 
 /**
  * Rewarded ads (2026Q4). Rewarded only: there is no banner, interstitial, app-open or mid-question placement, and none
- * can be configured. `provider: 'none'` = no SDK wired, every placement reports unavailable (club-pass ad-free tickets
- * still work). `'mock'` completes ads server-side for development and is refused in production.
+ * can be configured. `provider: 'none'` = no SDK wired, every placement reports unavailable. `'mock'` completes ads server-side for development and is refused in production.
  */
 export const AD_PLACEMENTS = [
   'reviveClassic',
@@ -529,7 +528,6 @@ export const ShopSchema = z.strictObject({
     /** 柯基幣 paid with each day's 汪鑽; the default lets older releases keep loading */
     dailyCoins: int(0, 1000).default(0),
     sparksCapBonus: int(0, 20),
-    adFreeTicketsPerDay: int(0, 10),
   }),
   /**
    * Store products that grant more than 汪鑽. The 汪鑽 part of every store product comes from the SKU mapping
@@ -1444,7 +1442,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       },
     },
     iap: { enabled: true },
-    clubPass: { dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5, adFreeTicketsPerDay: 3 },
+    clubPass: { dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5 },
     products: DEFAULT_STORE_PRODUCTS.map(({ gems: _, ...p }) => ({ ...p, itemIds: [...p.itemIds] })),
     recommendedProductIds: ['quizman.gems.600'],
     rotation: {

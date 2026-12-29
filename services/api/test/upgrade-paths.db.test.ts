@@ -103,7 +103,24 @@ describe('migration upgrade paths', () => {
     expect(failed(await verifyDatabase(fresh))).toEqual([]);
   });
 
-  for (const start of ['0026', '0030', '0031', '0033', '0034', '0040', '0055']) {
+  it('stops on existing ticket history or legacy receipts instead of deleting evidence', async () => {
+    const db = await createAt('ka_test_upgrade_club', '0070');
+    open.push(db);
+    await db`INSERT INTO economy.ad_sessions(session_id,user_id,placement,method,provider,day_key,expires_at)
+      VALUES(gen_random_uuid(),gen_random_uuid(),'shopFreeCoins','TICKET','ticket','fixture',now())`;
+    await expect(migrate(db)).rejects.toMatchObject({ code: '23514' });
+    expect(await db`SELECT session_id FROM economy.ad_sessions`).toHaveLength(1);
+    expect(await db`SELECT name FROM public.schema_migrations WHERE name LIKE '0071%'`).toHaveLength(0);
+    const inbox = await createAt('ka_test_upgrade_inbox', '0071');
+    open.push(inbox);
+    await inbox`INSERT INTO economy.store_event_inbox(provider,event_id,environment,event_type,payload_redacted)
+      VALUES ('fixture','test','SANDBOX','test','{}')`;
+    await expect(migrate(inbox)).rejects.toThrow('Legacy receipt inbox is not empty');
+    expect(await inbox`SELECT event_id FROM economy.store_event_inbox`).toHaveLength(1);
+    expect(await inbox`SELECT name FROM public.schema_migrations WHERE name LIKE '0072%'`).toHaveLength(0);
+  });
+
+  for (const start of ['0026', '0030', '0031', '0033', '0034', '0040', '0055', '0070']) {
     it(`from ${start}: data kept, schema equal to fresh, checks pass, API works`, async () => {
       const name = `upgrade_${start}`;
       const db = `ka_test_${name}`;

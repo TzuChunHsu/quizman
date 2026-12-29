@@ -94,7 +94,7 @@ export const RevisionReqZ = z.strictObject({ expectedRevision: z.number().int().
  */
 export const ReviveReqZ = z.strictObject({
   expectedRevision: z.number().int().min(0),
-  /** GEMS (default, the original contract) or AD: a VERIFIED rewarded-ad / ad-free-ticket session for this run */
+  /** GEMS (default, the original contract) or AD: a VERIFIED rewarded-ad session for this run */
   method: z.enum(['GEMS', 'AD']).default('GEMS'),
   adSessionId: uuid.optional(),
 });

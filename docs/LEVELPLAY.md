@@ -34,6 +34,15 @@ Requests default to off. Start in a separate test environment. Keep production s
    the app key and placement reviveClassic, without a dynamic ID. Expect HTTP 200 and `<event>:OK`.
    This signed probe grants nothing. Check callback latency against Unity's 400 ms budget and verify retries.
 
+### Club membership and database rollout
+
+Club membership never substitutes for an ad. The daily claim remains 30 gems and 100 coins by default.
+Deploy the API and CMS together, then verify the active release and the editor after its startup sync.
+The published snapshot may still contain the retired property. Leave it immutable. Before applying 0071,
+verify that no sessions have a non-AD method or ticket provider. Migration 0071 tightens the shared table
+without removing any rows. If validation fails, stop and reconcile the existing records.
+Keep the ticket-free API deployed after this change.
+
 ## Internal build and acceptance
 
 - Set `LEVELPLAY_IOS_APP_KEY`, `LEVELPLAY_IOS_UNIT`, `LEVELPLAY_ANDROID_APP_KEY` and `LEVELPLAY_ANDROID_UNIT`
@@ -43,7 +52,7 @@ Requests default to off. Start in a separate test environment. Keep production s
 - From apps/mobile, run `eas build --profile levelplay-test --platform all`. Use a new native build.
   On the test CMS publish `shop.ads.provider=levelplay` and `flags.rewardedAds=true`.
 - Check both platforms and all five placements. Verify the privacy prompt before initialization, refusal,
-  withdrawal, no fill, close before reward, offline recovery, daily cap, cooldown and club ticket bypass.
+  withdrawal, no fill, close before reward, offline recovery, daily cap, cooldown and the same verification requirements for club members.
   Inspect signed callbacks and a single credit per eligible session. A local SDK event alone must pay nothing.
   Switching accounts after SDK initialization requires an app restart. After an ambiguous close, the pending
   session may block another attempt until the callback arrives or the configured session expires.
@@ -66,7 +75,7 @@ consent, connect the approved account in LevelPlay, rebuild and repeat device ac
   Verify the active release separately. The CMS draft alone has no effect on players.
 - A LevelPlay client passes public `lpApp` and `lpUnit` values to `GET /v1/liveops`. Confirm the expected provider
   on both registered builds. Missing migration 0070, an absent key, a different unit or an older client hides new
-  LevelPlay views. Do not send any S2S private key from a client. Recheck monthly-pass tickets and pending claims
+  LevelPlay views. Do not send any S2S private key from a client. Recheck daily pass rewards and pending ad claims
   after a provider change, including the classic revive screen.
 - A successful view with an immediate callback normally needs four API requests before UI refresh (start, callback,
   status, claim or revive). Delayed verification uses up to four logical status reads instead of seven, at about
@@ -95,7 +104,7 @@ live game as a routine job. It takes an exclusive lock and requires additional d
 |        10,000 |                       30,000 |   2,700,000 |           1.12 GB |              2.44 GB |
 
 Decimal units. The two examples illustrate different physical layouts, not a guaranteed range. They exclude
-wallet ledgers, idempotency keys, failed attempts, tickets, gameplay, backups and the rest of the database.
+wallet ledgers, idempotency keys, failed attempts, gameplay, backups and the rest of the database.
 Older capacity estimates with two HTTP requests or 300 bytes per ad undercount this flow. For the whole app,
 replace estimates with observed daily growth and egress before increasing traffic. Verify current limits at
 [Supabase billing](https://supabase.com/docs/guides/platform/billing-on-supabase).

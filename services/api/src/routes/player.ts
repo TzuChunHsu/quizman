@@ -1815,7 +1815,6 @@ export function playerRoutes() {
       .regex(/^[a-zA-Z0-9]{5,64}$/)
       .optional(),
     placement: z.enum(AD_PLACEMENTS),
-    useTicket: z.boolean().optional(),
     context: z.record(z.string(), z.union([z.string().max(64), z.number()])).optional(),
   });
   const sessionIdParam = (c: C) => {
@@ -1830,7 +1829,7 @@ export function playerRoutes() {
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
     const u = userCtx(c);
-    // Hide new views for a missing or mismatched platform. Pending claims and club tickets remain independent.
+    // Hide new views for a missing or mismatched platform. Pending claims remain available.
     const { lpApp, lpUnit } = c.req.query();
     const needsLP = config.shop.ads.provider === 'levelplay';
     const matched = needsLP && d.levelplay?.some((a) => a.appKey === lpApp && a.unit === lpUnit);
@@ -1856,9 +1855,9 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
-    if (!req.useTicket && config.shop.ads.provider === 'admob' && !d.admobUnits?.[req.placement]?.length)
+    if (config.shop.ads.provider === 'admob' && !d.admobUnits?.[req.placement]?.length)
       throw new ApiError('FEATURE_UNAVAILABLE', 'no ad unit');
-    const needsLP = !req.useTicket && config.shop.ads.provider === 'levelplay';
+    const needsLP = config.shop.ads.provider === 'levelplay';
     const app = needsLP ? d.levelplay?.find((a) => a.appKey === req.lpApp) : undefined;
     if (needsLP && (!app || !(await levelPlayReady(d.sql))))
       throw new ApiError('FEATURE_UNAVAILABLE', 'LevelPlay not ready');
@@ -1868,9 +1867,7 @@ export function playerRoutes() {
       body: {
         ...(await ads.startAdSession(tx, config, userCtx(c), req, now)),
         ...(app ? { lpAlias: adAlias(app, userCtx(c).userId), allowedUnits: [app.unit] } : {}),
-        ...(!req.useTicket && config.shop.ads.provider === 'admob'
-          ? { allowedUnits: d.admobUnits?.[req.placement] }
-          : {}),
+        ...(config.shop.ads.provider === 'admob' ? { allowedUnits: d.admobUnits?.[req.placement] } : {}),
       },
     }));
   });
@@ -1880,7 +1877,7 @@ export function playerRoutes() {
     const id = sessionIdParam(c);
 
     const [row] =
-      await d.sql`SELECT CASE WHEN status<>'CLAIMED' AND expires_at<=${new Date(d.now())} THEN 'EXPIRED' ELSE status END AS status FROM economy.ad_sessions WHERE session_id=${id} AND user_id=${c.get('user').userId}`;
+      await d.sql`SELECT CASE WHEN status<>'CLAIMED' AND expires_at<=${new Date(d.now())} THEN 'EXPIRED' ELSE status END AS status FROM economy.ad_sessions WHERE method='AD' AND session_id=${id} AND user_id=${c.get('user').userId}`;
     if (!row) throw new ApiError('NOT_FOUND', 'session not found');
     return ok(c, { status: row.status });
   });

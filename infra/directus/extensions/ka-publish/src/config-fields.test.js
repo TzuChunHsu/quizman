@@ -130,7 +130,11 @@ test('the owner can switch to LevelPlay or pause new views without replacing pla
   const rows = new Map(fieldRows(file).map((r) => [r.key, r]));
   assert.equal(rows.get(key).high_risk, true);
   assert.match(rows.get(key).range_text, /levelplay/);
-  assert.match(rows.get('flags.rewardedAds').help_text, /免廣告券/);
+  assert.match(rows.get('flags.rewardedAds').help_text, /待領獎勵/);
+  assert.equal(rows.has('shop.clubPass.adFreeTicketsPerDay'), false);
+  assert.equal(rows.get('shop.clubPass.dailyGems').default_text, '30');
+  assert.equal(rows.get('shop.clubPass.dailyCoins').default_text, '100');
+  assert.equal(rows.get('shop.clubPass.sparksCapBonus').default_text, '5');
   const placements = { shopFreeCoins: { perDay: 2 } };
   const existing = new Map([['shop', { ads: { placements, provider: 'admob' } }]]);
   const update = (value_choice) =>

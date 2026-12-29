@@ -488,8 +488,8 @@ function RunScreen({ runId }: { runId: string }) {
     }
   };
 
-  /** Paid (汪鑽) or ad / club-ticket revive. The server decides price, lives and streak; one key per attempt. */
-  const revive = async (method: 'GEMS' | 'AD' = 'GEMS', useTicket = false) => {
+  /** Paid (汪鑽) or ad revive. The server decides price, lives and streak; one key per attempt. */
+  const revive = async (method: 'GEMS' | 'AD' = 'GEMS') => {
     if (!run?.revive) return;
     if (method === 'GEMS' && !run.revive.price) return;
     const userId = useSession.getState().me?.userId;
@@ -498,7 +498,6 @@ function RunScreen({ runId }: { runId: string }) {
       const adSessionId =
         method === 'AD'
           ? await startVerifiedAd('reviveClassic', {
-              useTicket: useTicket && !pendingRevive.data,
               recoverOnly: !!pendingRevive.data,
               context: { runId: run.runId },
             })
@@ -864,7 +863,7 @@ function RunScreen({ runId }: { runId: string }) {
               adOption={(() => {
                 if (!run.revive?.ad) return null;
                 if (pendingRevive.data)
-                  return { kind: 'recover' as const, caption: '確認上次觀看的廣告，不會扣除免廣告券' };
+                  return { kind: 'recover' as const, caption: '確認上次觀看的廣告，無需再次播放' };
                 const b = adButton(
                   placement(liveops.data, 'reviveClassic'),
                   { ...names, credits: names.play_credit },
@@ -876,7 +875,7 @@ function RunScreen({ runId }: { runId: string }) {
                 return b;
               })()}
               onGems={() => void revive('GEMS')}
-              onAd={(ticket) => void revive('AD', ticket)}
+              onAd={() => void revive('AD')}
               onFinish={() => void finish()}
             />
           )}
@@ -1022,7 +1021,7 @@ function RunScreen({ runId }: { runId: string }) {
 
 /**
  * The revive sheet (2026Q4): paid revive keeps the streak (30 汪鑽 for +2 lives, then 60 汪鑽 for full lives); the
- * ad / club-ticket revive gives +1 life at the first death and resets the streak. Any revive keeps the run off the
+ * ad revive gives +1 life at the first death and resets the streak. Any revive keeps the run off the
  * PURE classic board. Every option says what it costs and what it gives; nothing is pre-selected.
  */
 function ReviveSheet({
@@ -1039,7 +1038,7 @@ function ReviveSheet({
   busy: boolean;
   adOption: ReturnType<typeof adButton> | { kind: 'recover'; caption: string } | null;
   onGems: () => void;
-  onAd: (ticket: boolean) => void;
+  onAd: () => void;
   onFinish: () => void;
 }) {
   const styles = useStyles();
@@ -1076,16 +1075,10 @@ function ReviveSheet({
       {!expired && r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
         <View style={{ gap: 4 }}>
           <Button
-            label={
-              adOption.kind === 'recover'
-                ? '確認上次復活獎勵'
-                : adOption.kind === 'ticket'
-                  ? `用免廣告券 +${r.ad.restoresLives} 條命`
-                  : `看廣告 +${r.ad.restoresLives} 條命`
-            }
+            label={adOption.kind === 'recover' ? '確認上次復活獎勵' : `看廣告 +${r.ad.restoresLives} 條命`}
             kind="secondary"
             busy={busy}
-            onPress={() => onAd(adOption.kind === 'ticket')}
+            onPress={onAd}
           />
           <Text style={styles.note}>連對會重新計算・{adOption.caption}</Text>
         </View>

@@ -85,7 +85,7 @@ export default function ShopScreen() {
         now: Date.now(),
       },
     );
-    return kind === 'ad' || kind === 'ticket';
+    return kind === 'ad';
   });
   const me = useSession((s) => s.me);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success' | 'info'; text: string } | null>(null);

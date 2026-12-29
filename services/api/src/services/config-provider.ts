@@ -39,7 +39,11 @@ export const configKey = (a: Pick<ActiveConfig, 'releaseId' | 'configHash' | 'ov
 export function readableReleaseConfig(raw: unknown): unknown {
   const c = structuredClone(raw) as {
     flags?: Record<string, unknown>;
-    shop?: { iap?: Record<string, unknown>; rotation?: { eligibleTypes?: string[] } };
+    shop?: {
+      clubPass?: Record<string, unknown>;
+      iap?: Record<string, unknown>;
+      rotation?: { eligibleTypes?: string[] };
+    };
     experience?: { wardrobe?: { slots?: string[] } };
   };
   if (c.flags) {
@@ -47,6 +51,8 @@ export function readableReleaseConfig(raw: unknown): unknown {
     delete c.flags.dynamicLoadingThemes;
   }
   if (c.shop?.iap) delete c.shop.iap.provider;
+  // Published snapshots are immutable. Ignore only the retired benefit when loading a pinned release.
+  if (c.shop?.clubPass) delete c.shop.clubPass.adFreeTicketsPerDay;
   const rotation = c.shop?.rotation;
   if (rotation?.eligibleTypes) rotation.eligibleTypes = rotation.eligibleTypes.filter((t) => t !== 'home_theme');
   const wardrobe = c.experience?.wardrobe;

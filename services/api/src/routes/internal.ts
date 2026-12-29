@@ -457,7 +457,7 @@ export function internalRoutes() {
     const rows = await d.sql`
       SELECT 'ad:'||placement||':'||provider AS id, count(*)::int AS started,
        count(verified_at)::int AS verified, count(claimed_at)::int AS granted, 0 AS refunded
-      FROM economy.ad_sessions WHERE created_at>=${from} AND created_at<${now}
+      FROM economy.ad_sessions WHERE method='AD' AND created_at>=${from} AND created_at<${now}
       GROUP BY placement,provider
       UNION ALL
       SELECT 'sku:'||platform||':'||product_id, count(*)::int, NULL, count(*) FILTER(WHERE status='GRANTED')::int,

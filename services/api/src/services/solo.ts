@@ -298,7 +298,7 @@ export function runDto(cfg: GameConfig, run: RunRow) {
             restoresLives: classic ? reviveLives(cfg.classic, classic) : cfg.classic.revive.restoredLives,
             keepsStreak: cfg.classic.revive.keepStreak,
             remaining: Math.max(0, cfg.classic.revive.maxUses - (classic?.revivesUsed ?? run.revives_used)),
-            /** rewarded-ad (or club ad-free ticket) revive: first death only, +lives, streak resets; the daily quota is
+            /** rewarded-ad revive: first death only, +lives, streak resets; the daily quota is
              *  checked by GET /v1/ads/status and again when it is used */
             ad:
               classic && cfg.flags.rewardedAds && canAdRevive(cfg.classic, classic)
@@ -1180,7 +1180,7 @@ export type ReviveMethod = 'GEMS' | 'AD';
  * Revive a classic run that is offering one.
  * - GEMS: 1st 30 汪鑽 (+2 lives), 2nd 60 (full lives), streak kept. Debit and run change in ONE transaction; the
  *   ledger source (REVIVE, runId, use index) is unique, so a retried request can never charge twice.
- * - AD: a VERIFIED rewarded-ad session (or club ad-free ticket) for this run; first death only, once per day, +1 life,
+ * - AD: a VERIFIED rewarded-ad session for this run; first death only, once per day, +1 life,
  *   streak resets. The session is consumed in the same transaction, so one ad can never revive twice.
  * Any revive makes the run personal-only (isPureRun).
  */
