@@ -1,5 +1,5 @@
 import { refreshGrant } from './reward-refresh';
-import { lpApp, playRewarded, rewardUnit } from './rewarded';
+import { authorizeLevelPlay, lpApp, lpUnit, playRewarded, rewardUnit } from './rewarded';
 /** 2026Q4 live-ops calls: rewarded ads, 俱樂部月卡 daily gems, 每週補給 and the daily-plays rewards. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +14,8 @@ export function useLiveOps() {
   const me = useSession((s) => s.me);
   return useQuery({
     queryKey: ['liveops', me?.userId],
-    queryFn: () => api<LiveOps>('/v1/liveops'),
+    queryFn: () =>
+      api<LiveOps>(lpApp && lpUnit ? '/v1/liveops?' + new URLSearchParams({ lpApp, lpUnit }) : '/v1/liveops'),
     enabled: !!me,
     staleTime: 30_000,
   });
@@ -74,13 +75,13 @@ export async function clearPendingRevive(userId: string, runId: string, session:
   await clearPending(pendingAdKey(userId, 'reviveClassic', { runId }), session).catch(() => undefined);
 }
 
-export function usePendingAd(placement: AdPlacement, context?: AdOptions['context']) {
+export function usePendingAd(placement: AdPlacement, context?: AdOptions['context'], enabled = true) {
   const userId = useSession((s) => s.me?.userId);
   const key = userId ? pendingAdKey(userId, placement, context) : undefined;
   return useQuery({
     queryKey: ['pending-ad', key],
     queryFn: () => AsyncStorage.getItem(key!),
-    enabled: !!key,
+    enabled: enabled && !!key,
   });
 }
 
@@ -96,6 +97,8 @@ async function readAdStatus(id: string): Promise<AdStatus> {
 
 const waiting = () => new Error('廣告獎勵還在驗證。稍後按「確認上次獎勵」即可繼續。');
 const adAction = new Set<string>();
+// Dynamic IDs belong to the SDK process. Concurrent placements must never overwrite one another.
+let levelPlayBusy = false;
 
 /**
  * Only the server can verify an ad. Keep one session per account and context before opening the ad so a late
@@ -107,6 +110,7 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
   const key = pendingAdKey(userId, placement, opts.context);
   if (adAction.has(key)) throw new Error('廣告獎勵處理中。');
   adAction.add(key);
+  let reserved = false;
   try {
     if (!opts.useTicket) {
       const existing = await AsyncStorage.getItem(key);
@@ -118,6 +122,13 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
       }
     }
     if (opts.recoverOnly) throw new Error('這次廣告驗證已過期，可重新選擇觀看。');
+    if (lpApp && !opts.useTicket) {
+      if (levelPlayBusy) throw new Error('廣告獎勵處理中。');
+      reserved = true;
+      levelPlayBusy = true;
+      await authorizeLevelPlay(userId);
+    }
+    if (useSession.getState().me?.userId !== userId) throw new Error('帳號已切換');
     const s = await api<Started>('/v1/ads/sessions', {
       method: 'POST',
       body: {
@@ -140,14 +151,15 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
     try {
       if (useSession.getState().me?.userId !== userId)
         throw Object.assign(new Error('帳號已切換'), { name: 'RewardedAdIncomplete' });
-      await playRewarded(placement, s.sessionId, s.lpAlias);
+      await playRewarded(placement, s.sessionId, s.lpAlias, userId);
     } catch (error) {
       // Even a native interruption can race a valid callback. Retain the session if its outcome is ambiguous.
       if (error instanceof Error && error.name === 'RewardedAdIncomplete')
         await clearPending(key, s.sessionId).catch(() => undefined);
       throw error;
     }
-    for (const delay of [0, 500, 1000, 2000, 3000, 5000, 8000]) {
+    // Check immediately for the common case. Bound late callbacks with backoff and manual recovery.
+    for (const delay of [0, 1000, 3000, 7000]) {
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       if (useSession.getState().me?.userId !== userId) throw new Error('帳號已切換，請回原帳號領獎。');
       const status = await readAdStatus(s.sessionId);
@@ -159,6 +171,7 @@ export async function startVerifiedAd(placement: AdPlacement, opts: AdOptions = 
     }
     throw waiting();
   } finally {
+    if (reserved) levelPlayBusy = false;
     adAction.delete(key);
   }
 }

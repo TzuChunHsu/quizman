@@ -12,6 +12,7 @@ const units =
 const network = Constants.expoConfig?.extra?.levelplay?.[Platform.OS] as Network | undefined;
 export const lpApp = network?.appKey;
 export const rewardUnit = (p: AdPlacement) => (network ? 'lp/' + network.unit : unitFor(pub, units, p));
+export const lpUnit = network?.unit;
 export const hasAdConfig = !!network || (!!pub && !!units);
 let active = false;
 const testDeviceIdentifiers = Constants.expoConfig?.extra?.admobTestDeviceIds as string[] | undefined;
@@ -23,8 +24,8 @@ export async function prepareAdPrivacy() {
 }
 // A session-only opt-in keeps the initial LevelPlay launch independent of Google UMP availability.
 // No personalised ads or cross-app tracking consent is inferred from this choice.
-let allowedAlias: string | undefined;
-async function chooseLevelPlay(alias?: string) {
+let allowedUser: string | undefined;
+async function chooseLevelPlay(userId: string) {
   return new Promise<boolean>((resolve) => {
     Alert.alert(
       '獎勵廣告隱私選項',
@@ -34,14 +35,14 @@ async function chooseLevelPlay(alias?: string) {
           text: '暫不觀看',
           style: 'cancel',
           onPress: () => {
-            allowedAlias = undefined;
+            allowedUser = undefined;
             resolve(false);
           },
         },
         {
           text: '允許播放',
           onPress: () => {
-            allowedAlias = alias;
+            allowedUser = userId;
             resolve(true);
           },
         },
@@ -50,10 +51,17 @@ async function chooseLevelPlay(alias?: string) {
     );
   });
 }
+// Ask locally before creating a session on the server. The local ID never goes to the SDK.
+export async function authorizeLevelPlay(userId: string) {
+  if (!network || active) throw new Error('目前無法播放廣告');
+  if (allowedUser !== userId && !(await chooseLevelPlay(userId)))
+    throw Object.assign(new Error('未播放廣告。'), { name: 'RewardedAdIncomplete' });
+}
+
 export async function privacyOptions() {
   if (network) {
-    if (!allowedAlias) return false;
-    await chooseLevelPlay(allowedAlias);
+    if (!allowedUser) return false;
+    await chooseLevelPlay(allowedUser);
     return true;
   }
   const { AdsConsent, AdsConsentPrivacyOptionsRequirementStatus } = await import('react-native-google-mobile-ads');
@@ -64,13 +72,13 @@ export async function privacyOptions() {
 }
 
 /** Called only for a player-initiated reward. Never treat a client event as verification. */
-export async function playRewarded(placement: AdPlacement, session: string, alias?: string) {
+export async function playRewarded(placement: AdPlacement, session: string, alias?: string, userId?: string) {
   const unit = rewardUnit(placement);
   if (!unit || active) throw new Error('目前無法播放廣告');
   active = true;
   try {
     if (network) {
-      if (!alias || (allowedAlias !== alias && !(await chooseLevelPlay(alias))))
+      if (!alias || !userId || allowedUser !== userId)
         throw Object.assign(new Error('未播放廣告。'), { name: 'RewardedAdIncomplete' });
       return await showLevelPlay(network, placement, session, alias);
     }

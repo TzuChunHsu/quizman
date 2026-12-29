@@ -1830,11 +1830,15 @@ export function playerRoutes() {
     const now = d.now();
     const { config } = await loadActiveConfig(d.sql, now);
     const u = userCtx(c);
-    const today = await readLiveOpsDay(d.sql, u.userId, rewardDay(now, config.global.rewardTimezone), now);
+    // Hide new views for a missing or mismatched platform. Pending claims and club tickets remain independent.
+    const { lpApp, lpUnit } = c.req.query();
+    const needsLP = config.shop.ads.provider === 'levelplay';
+    const matched = needsLP && d.levelplay?.some((a) => a.appKey === lpApp && a.unit === lpUnit);
+    const today = await readLiveOpsDay(d.sql, u.userId, rewardDay(now, config.global.rewardTimezone), now, matched);
     return ok(c, {
       ads: ads.adStatus(
         today,
-        config.shop.ads.provider === 'levelplay' && (!d.levelplay?.length || !(await levelPlayReady(d.sql)))
+        needsLP && !today.levelPlayReady
           ? { ...config, shop: { ...config.shop, ads: { ...config.shop.ads, provider: 'none' } } }
           : config,
         u.isGuest,

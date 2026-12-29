@@ -58,3 +58,44 @@ requests set provider to `none` and retain keys for pending sessions. To suspend
 `flags.rewardedAds`. Never roll back the migration. Direct AdMob requires a compatible separate binary.
 For future AdMob bidding add the native mediation adapter and production app IDs, review UMP and network
 consent, connect the approved account in LevelPlay, rebuild and repeat device acceptance before activation.
+
+## Release checks and load assumptions (2026-12-29)
+
+- In Directus, inspect the typed fields for `shop.ads.provider`, `flags.rewardedAds` and `shop.ads.sessionTtlMs`.
+  The first must offer `levelplay`. Save with a reason, review the high-risk change and publish via normal approvals.
+  Verify the active release separately. The CMS draft alone has no effect on players.
+- A LevelPlay client passes public `lpApp` and `lpUnit` values to `GET /v1/liveops`. Confirm the expected provider
+  on both registered builds. Missing migration 0070, an absent key, a different unit or an older client hides new
+  LevelPlay views. Do not send any S2S private key from a client. Recheck monthly-pass tickets and pending claims
+  after a provider change, including the classic revive screen.
+- A successful view with an immediate callback normally needs four API requests before UI refresh (start, callback,
+  status, claim or revive). Delayed verification uses up to four logical status reads instead of seven, at about
+  0, 1, 4 and 11 seconds. Transport retries, provider redelivery, manual recovery and UI refreshes add traffic.
+  At 10,000 daily players averaging three views, plan for 120,000–210,000 requests/day for these paths alone.
+  The warm-isolate wire test caps the normal live-ops read at two SQL statements, including schema readiness.
+- Inspect `ana_liveops` after the CMS wakes and syncs. Its 30-day rows use `ad:<placement>:levelplay`.
+  Compare started, verified and granted counts and check the sync time. These are session counts, not revenue.
+  The CMS can sleep between visits. A stale snapshot alone does not indicate that API callbacks are down.
+- Before rollout, check Supabase database size, actual organization egress, Worker CPU and requests, R2 usage,
+  backup freshness and a restore rehearsal. Confirm the API prune job is succeeding. Retention protects ad
+  evidence for at least 90 days, with holds for disputes. Do not shorten that period to make a capacity test pass.
+
+### Ad session sizing
+
+On isolated PostgreSQL 16.16 with the actual ad table and all four indexes, insert 10,000 then 90,000 rows.
+Use distinct random session and user UUIDs, shopFreeCoins, an eight-character app key in context, a 32-character
+event ID with the provider prefix, and a 40-coin JSON reward. In each batch update ISSUED to VERIFIED to CLAIMED,
+then run ordinary VACUUM ANALYZE. For 100,000 rows, pg_total_relation_size measured 90,316,800 bytes. A final
+offline compaction in the disposable test database measured 41,443,328 bytes. Never run this compaction on the
+live game as a routine job. It takes an exclusive lock and requires additional disk space.
+
+| Daily players | Sessions/day at 3 per player | 90-day rows | Compacted example | Batch-update example |
+| ------------: | ---------------------------: | ----------: | ----------------: | -------------------: |
+|         1,000 |                        3,000 |     270,000 |            112 MB |               244 MB |
+|        10,000 |                       30,000 |   2,700,000 |           1.12 GB |              2.44 GB |
+
+Decimal units. The two examples illustrate different physical layouts, not a guaranteed range. They exclude
+wallet ledgers, idempotency keys, failed attempts, tickets, gameplay, backups and the rest of the database.
+Older capacity estimates with two HTTP requests or 300 bytes per ad undercount this flow. For the whole app,
+replace estimates with observed daily growth and egress before increasing traffic. Verify current limits at
+[Supabase billing](https://supabase.com/docs/guides/platform/billing-on-supabase).

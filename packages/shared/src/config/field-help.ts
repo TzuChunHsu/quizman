@@ -14,6 +14,12 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'missions.chestNeeds': '做完幾個任務就能開寶箱，每日和每週一樣。剩下的任務還是有自己的獎勵。',
   'missions.dailyChestLuck':
     '每日寶箱的手氣：times 是柯基幣變幾倍，pct 是機率（百分比）。遊戲裡會把機率寫給玩家看。清空就沒有加倍。',
+  'shop.ads.provider':
+    '選 levelplay 使用 LevelPlay，admob 僅供直接串接 Google 的版本。切換前請先完成資料庫 0070、伺服器金鑰與對應 App 版本的實機驗證。none 停止新廣告，已觀看的廣告仍可在期限內領取，月卡免廣告券仍可用。mock 僅供開發測試。',
+  'flags.rewardedAds':
+    '獎勵廣告總開關。關閉會暫停新廣告、月卡免廣告券和待領獎勵。若只想停止新廣告，請將 shop.ads.provider 設為 none。',
+  'shop.ads.sessionTtlMs':
+    '自建立廣告工作階段開始計時，單位為毫秒。請預留廣告播放、伺服器回傳和玩家補領的時間，預設為 15 分鐘。',
   'flags.purchases':
     '商城總開關。關閉後，造型館與儲值都不能再有新的購買。已經付款的交易仍會照常入帳、退款仍會處理，已買的俱樂部月卡天數與背包物品都不受影響。',
   'shop.iap.enabled':

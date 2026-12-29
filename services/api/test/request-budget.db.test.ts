@@ -4,6 +4,7 @@
  * together with the reason. bench/request-cost.ts prints the same for every endpoint, with bytes and CPU.
  */
 import { connect } from '@ka/db';
+import { DEFAULT_CONFIG } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWireProxy, type WireProxy } from '../bench/wire-proxy';
 import { createApp } from '../src/app';
@@ -19,7 +20,10 @@ beforeAll(async () => {
   await publishSynthetic(h, {
     releaseId: 'r-budget-1',
     seq: 1,
-    config: { flags: { friends: true, referrals: true, missions: true } },
+    config: {
+      flags: { friends: true, referrals: true, missions: true },
+      shop: { ads: { ...DEFAULT_CONFIG.shop.ads, provider: 'levelplay' } },
+    },
   });
   await rolloverSeason(h.api, h.clock.now());
   const target = new URL(ADMIN_URL);
@@ -30,6 +34,7 @@ beforeAll(async () => {
   url.username = 'quizman_api';
   url.password = 'quizman_api_test';
   h.deps.sql = connect({ url: url.toString(), max: 4 });
+  h.deps.levelplay = [{ appKey: 'iosApp01', unit: 'iosUnit01', privateKey: 'test-budget-fixture' }];
   h.app = createApp(h.deps);
   for (const u of players) {
     expect((await call(h, 'GET', '/v1/me', { token: await token(h, u) })).status).toBe(200);
@@ -52,6 +57,15 @@ async function statements(method: string, path: string, user: string | null, bod
 }
 
 describe('statements of a request in a warm isolate', () => {
+  it('includes the LevelPlay migration check in the existing two-statement budget', async () => {
+    const path = '/v1/liveops?lpApp=iosApp01&lpUnit=iosUnit01';
+    const t = await token(h, players[0]!);
+    await statements('GET', path, players[0]!);
+    proxy.reset();
+    const r = await call(h, 'GET', path, { token: t });
+    expect(r.body.data.ads.provider).toBe('levelplay');
+    expect(proxy.snapshot().statements).toBeLessThanOrEqual(2);
+  });
   it.each([
     ['GET', '/v1/config', 1],
     ['GET', '/v1/me', 2],

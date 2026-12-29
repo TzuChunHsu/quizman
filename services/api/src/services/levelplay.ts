@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { AnySql, TxSql } from '@ka/db';
 import { ApiError, type AdPlacement } from '@ka/shared';
 import { z } from 'zod';
-import { markVerified } from './ads';
+import { verifyLockedSession } from './ads';
 
 // Different signed reward counts distinguish placements. They never determine wallet amounts.
 const codes: Record<AdPlacement, string> = {
@@ -37,13 +37,12 @@ export function readLevelPlay(raw?: string): LevelPlayApp[] {
   }
   return [];
 }
-// Cache only positive capability checks, per database connection. An older schema can upgrade in place.
-const readyDatabases = new WeakSet<AnySql>();
+// The Worker uses a new SQL client per request. Embed this in the daily status read to avoid an extra round trip.
+export function levelPlaySchemaCheck(sql: AnySql) {
+  return sql`EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('economy.ad_sessions') AND conname='ad_sessions_reward_provider_check')`;
+}
 export async function levelPlayReady(sql: AnySql) {
-  if (readyDatabases.has(sql)) return true;
-  const [row] =
-    await sql`SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('economy.ad_sessions') AND conname='ad_sessions_reward_provider_check') AS ready`;
-  if (row?.ready) readyDatabases.add(sql);
+  const [row] = await sql`SELECT ${levelPlaySchemaCheck(sql)} AS ready`;
   return row?.ready === true;
 }
 export function adAlias(app: LevelPlayApp, user: string) {
@@ -96,9 +95,15 @@ export async function recordLevelPlay(
 ) {
   const { session, event, app, alias, reward, placement, time } = receipt;
   const [row] = await tx<
-    { user_id: string; placement: AdPlacement; created_at: Date; provider_tx_id: string | null; app_key: string }[]
+    (Parameters<typeof verifyLockedSession>[1] & {
+      user_id: string;
+      placement: AdPlacement;
+      created_at: Date;
+      provider_tx_id: string | null;
+      app_key: string;
+    })[]
   >`
- SELECT user_id, placement, created_at, provider_tx_id, context->>'lpApp' AS app_key
+ SELECT session_id, status, expires_at, user_id, placement, created_at, provider_tx_id, context->>'lpApp' AS app_key
  FROM economy.ad_sessions WHERE session_id=${session} AND provider='levelplay' AND method='AD' FOR UPDATE`;
   const tid = 'lp:' + app.appKey + ':' + event;
   if (
@@ -113,7 +118,7 @@ export async function recordLevelPlay(
   )
     throw new ApiError('FORBIDDEN', 'unmatched LevelPlay event');
   try {
-    return await markVerified(tx, session, row.user_id, tid, now, 'levelplay');
+    return await verifyLockedSession(tx, row, tid, now);
   } catch (e) {
     if ((e as { code?: string })?.code === '23505') throw new ApiError('FORBIDDEN', 'already used LevelPlay event');
     throw e;

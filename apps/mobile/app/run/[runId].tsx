@@ -36,7 +36,7 @@ import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { eventText } from '../../src/lib/remote-config.logic';
-import { clearPendingRevive, startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
+import { clearPendingRevive, startVerifiedAd, useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
 import { rematchActions, type Preview } from '../../src/lib/rematch.logic';
 import { createRun, entryQuote } from '../../src/lib/solo';
@@ -168,6 +168,7 @@ function RunScreen({ runId }: { runId: string }) {
   const reviveKey = useRef(newKey());
   const names = disp.resources.displayNames;
   const liveops = useLiveOps();
+  const pendingRevive = usePendingAd('reviveClassic', { runId }, offered);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -495,8 +496,13 @@ function RunScreen({ runId }: { runId: string }) {
     try {
       const adSessionId =
         method === 'AD'
-          ? await startVerifiedAd('reviveClassic', { useTicket, context: { runId: run.runId } })
+          ? await startVerifiedAd('reviveClassic', {
+              useTicket: useTicket && !pendingRevive.data,
+              recoverOnly: !!pendingRevive.data,
+              context: { runId: run.runId },
+            })
           : undefined;
+      if (userId !== useSession.getState().me?.userId) throw new Error('帳號已切換');
       const r = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}/revive`, {
         method: 'POST',
         body: { expectedRevision: run.revision, method, adSessionId },
@@ -509,6 +515,7 @@ function RunScreen({ runId }: { runId: string }) {
     } catch (e) {
       setErr(errorText(e));
       reviveKey.current = newKey();
+      if (method === 'AD') void pendingRevive.refetch();
     } finally {
       setBusy(false);
     }
@@ -855,6 +862,8 @@ function RunScreen({ runId }: { runId: string }) {
               busy={busy}
               adOption={(() => {
                 if (!run.revive?.ad) return null;
+                if (pendingRevive.data)
+                  return { kind: 'recover' as const, caption: '確認上次觀看的廣告，不會扣除免廣告券' };
                 const b = adButton(
                   placement(liveops.data, 'reviveClassic'),
                   { ...names, credits: names.play_credit },
@@ -1024,7 +1033,7 @@ function ReviveSheet({
   run: RunDto;
   names: Record<'play_credit' | 'coins' | 'gems', string>;
   busy: boolean;
-  adOption: ReturnType<typeof adButton> | null;
+  adOption: ReturnType<typeof adButton> | { kind: 'recover'; caption: string } | null;
   onGems: () => void;
   onAd: (ticket: boolean) => void;
   onFinish: () => void;
@@ -1059,9 +1068,11 @@ function ReviveSheet({
         <View style={{ gap: 4 }}>
           <Button
             label={
-              adOption.kind === 'ticket'
-                ? `用免廣告券 +${r.ad.restoresLives} 條命`
-                : `看廣告 +${r.ad.restoresLives} 條命`
+              adOption.kind === 'recover'
+                ? '確認上次復活獎勵'
+                : adOption.kind === 'ticket'
+                  ? `用免廣告券 +${r.ad.restoresLives} 條命`
+                  : `看廣告 +${r.ad.restoresLives} 條命`
             }
             kind="secondary"
             busy={busy}

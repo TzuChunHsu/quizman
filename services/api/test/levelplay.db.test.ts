@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { DEFAULT_CONFIG } from '@ka/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
-import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
+import { signedCall, SECRETS, call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 import { readLevelPlay } from '../src/services/levelplay';
 const app = { appKey: 'iosApp01', unit: 'iosReward01', privateKey: 'fixture-only-levelplay-key' };
 let h: Harness;
@@ -38,7 +38,12 @@ it('hides ads until configured and allows only matching native applications', as
   expect((await start(t)).status).not.toBe(201);
   h.deps.levelplay = readLevelPlay(JSON.stringify([app]));
   expect((await start(t, 'otherApp')).status).not.toBe(201);
-  expect((await call(h, 'GET', '/v1/liveops', { token: t })).body.data.ads.provider).toBe('levelplay');
+  const status = async (suffix: string) =>
+    (await call(h, 'GET', '/v1/liveops' + suffix, { token: t })).body.data.ads.provider;
+  expect(await status('')).toBe('none');
+  expect(await status('?lpApp=otherApp&lpUnit=' + app.unit)).toBe('none');
+  expect(await status('?lpApp=' + app.appKey + '&lpUnit=wrongUnit')).toBe('none');
+  expect(await status('?lpApp=' + app.appKey + '&lpUnit=' + app.unit)).toBe('levelplay');
 });
 it('checks signed account and placement, deduplicates callbacks and allows late claims after cutover', async () => {
   h.deps.levelplay = [app];
@@ -87,4 +92,15 @@ it('checks signed account and placement, deduplicates callbacks and allows late 
   expect((await claim(other)).status).not.toBe(200);
   const results = await Promise.all([claim(t), claim(t)]);
   expect(results.map((r) => r.body.data?.replayed).sort()).toEqual([false, true]);
+  h.clock.advance(1000);
+  const report = await signedCall(h, 'GET', '/internal/analytics/liveops', undefined, SECRETS.publishSigning);
+  expect(report.body.data.rows).toContainEqual({
+    id: 'ad:shopFreeCoins:levelplay',
+    started: 3,
+    verified: 1,
+    granted: 1,
+    refunded: 0,
+  });
+  for (const secret of [lpAlias, sessionId, app.privateKey, 'event123'])
+    expect(JSON.stringify(report.body.data)).not.toContain(secret);
 });

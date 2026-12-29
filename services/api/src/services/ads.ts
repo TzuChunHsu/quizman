@@ -216,8 +216,21 @@ export async function markVerified(
 ): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
   const s = await lockSession(tx, sessionId, userId);
   if (s.provider !== provider || !providerTxId) throw new ApiError('FORBIDDEN', 'wrong verification provider');
+  return verifyLockedSession(tx, s, providerTxId, now);
+}
+
+// Only after the provider and event have been validated against this row under FOR UPDATE.
+// Reuse the lock to avoid a second read of the same row on the callback's critical path.
+export async function verifyLockedSession(
+  tx: TxSql,
+  s: Pick<SessionRow, 'session_id' | 'status' | 'expires_at'>,
+  providerTxId: string,
+  now: number,
+): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
+  const sessionId = s.session_id;
   if (s.status === 'VERIFIED' || s.status === 'CLAIMED') return 'ALREADY';
-  if (s.status === 'EXPIRED' || s.expires_at.getTime() < now) {
+  if (s.status === 'EXPIRED') return 'EXPIRED';
+  if (s.expires_at.getTime() <= now) {
     await tx`UPDATE economy.ad_sessions SET status = 'EXPIRED' WHERE session_id = ${sessionId} AND status = 'ISSUED'`;
     return 'EXPIRED';
   }
@@ -502,8 +515,11 @@ export async function verifyAdPlacement(
   if (!id || !UUID.test(id) || !tid || tid.length > 256 || !unit || !Number.isSafeInteger(timestamp))
     throw new ApiError('VALIDATION_FAILED', 'invalid ad event');
   const [row] = await tx<
-    { user_id: string; placement: AdPlacement; created_at: Date; provider_tx_id: string | null }[]
-  >`SELECT user_id, placement, created_at, provider_tx_id
+    (Pick<SessionRow, 'session_id' | 'status' | 'expires_at' | 'placement'> & {
+      created_at: Date;
+      provider_tx_id: string | null;
+    })[]
+  >`SELECT session_id, status, expires_at, placement, created_at, provider_tx_id
     FROM economy.ad_sessions WHERE session_id=${id} AND provider='admob' FOR UPDATE`;
   if (!row || !units[row.placement]?.includes(unit)) throw new ApiError('FORBIDDEN', 'invalid ad placement');
   const skew = 120_000;
@@ -512,7 +528,7 @@ export async function verifyAdPlacement(
   if (row.provider_tx_id && row.provider_tx_id !== tid)
     throw new ApiError('FORBIDDEN', 'ad session already has a different transaction');
   try {
-    return await markVerified(tx, id, row.user_id, tid, now, 'admob');
+    return await verifyLockedSession(tx, row, tid, now);
   } catch (error) {
     if (typeof error === 'object' && error && 'code' in error && error.code === '23505')
       throw new ApiError('FORBIDDEN', 'ad transaction already used');

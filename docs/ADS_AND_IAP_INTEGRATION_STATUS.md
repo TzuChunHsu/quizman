@@ -1,5 +1,9 @@
 # Ads and in-app purchase readiness
 
+> For the current rewarded-ad release, follow the [LevelPlay rollout and capacity checks](LEVELPLAY.md).
+> The direct AdMob and UMP instructions below only apply to a separate direct AdMob build. Reassess SDK
+> data collection, consent and store disclosures for every enabled network before launch.
+
 | Area                       | Status                                  | Evidence and next gate                                                                                                                                                                                                                                          |
 | -------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AdMob account and 10 units | Owner confirmed                         | Android and iOS registrations exist. Payment verification, storefront linkage and app readiness are pending.                                                                                                                                                    |
@@ -15,7 +19,7 @@
 「需審核」, 「廣告放送量受限」 and no app-ads.txt data are normal for an app without a store page: AdMob reviews an app and reads
 app-ads.txt only after it is linked to a published listing and has asked for ads.
 
-## Turning ads on for launch (Owner)
+## Direct AdMob only (Owner)
 
 Everything in the code is ready: five placements, both app IDs, ten units, signed callback, consent form, retry after a
 restart. What is left needs the Owner's accounts, in this order.

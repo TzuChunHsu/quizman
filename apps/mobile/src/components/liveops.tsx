@@ -92,7 +92,8 @@ export function AdRewardButton({
       await refresh();
     } catch (e) {
       onMessage?.({ kind: 'error', text: errorText(e) });
-      await refresh();
+      // Local refusal or an unfilled view cannot change the wallet, credits, or daily counters.
+      if (!(e instanceof Error && e.name === 'RewardedAdIncomplete')) await refresh();
     } finally {
       finish();
       void pending.refetch();
@@ -365,7 +366,7 @@ export function ClubCard({
       </View>
       <Text style={s.clubText}>
         剩 {c.daysLeft} 天
-        {liveops.ads && liveops.ads.provider !== 'none'
+        {liveops.ads?.adFreeTickets
           ? `\n免廣告券今天剩 ${Math.max(0, c.adFreeTickets.perDay - c.adFreeTickets.usedToday)} 張`
           : ''}
       </Text>

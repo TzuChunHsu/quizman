@@ -1,5 +1,9 @@
 # 上架準備（Owner 2026-12-12 §15）
 
+> For the current rewarded-ad release, follow the [LevelPlay rollout and capacity checks](LEVELPLAY.md).
+> The direct AdMob and UMP instructions below only apply to a separate direct AdMob build. Reassess SDK
+> data collection, consent and store disclosures for every enabled network before launch.
+
 最後更新：2026-12-12，整合分支 `integration/quizman-final-2026q4`（PR #13）。
 
 **沒有提交任何審核，也沒有建立任何商店項目。** 下表分成「程式已備妥」與「OWNER ACTION REQUIRED」。後者需要 Owner 本人的開發者帳號、法律文件或付款資料，我不能代做，也沒有替 Owner 填寫或捏造任何內容。逐步做法在 `OWNER_FINAL_CHECKLIST.md`。
