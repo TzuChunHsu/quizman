@@ -257,3 +257,8 @@ consent and adapter versions with each release. The bridge autolinks even when r
 `npm audit --omit=dev` in apps/mobile reported one high finding in the existing node-forge graph.
 Updating the lock from 1.4.5 to 1.6.0 cleared it (zero findings). This scan covers npm packages only.
 Native builds, SDK privacy review and registered-device tests remain release gates. See ADR 0048.
+
+The 9.5.0 iOS bridge imports React Native's removed RCTImageView.h in an unrelated native ad view.
+The mobile postinstall script removes that single unused import, including for ad-disabled builds.
+It stops on a different bridge version or a reference to the class. Reassess and remove the fix when
+upgrading the bridge. No changes are made to rendering or reward callbacks.

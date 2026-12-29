@@ -24,6 +24,14 @@ describe('Expo store build', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+  it('compiles the mediation adapters in native CI without enabling requests', () => {
+    vi.stubEnv('QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS', '1');
+    const config = run();
+    expect(config.plugins).toContain('./plugins/with-levelplay');
+    expect(config.extra.levelplay).toBeNull();
+    expect(config.extra.adPublisher.ios).toBeNull();
+    expect(config.extra.adPublisher.android).toBeNull();
+  });
   it('keeps LevelPlay off by default, requires both platforms and rejects dual mediation', () => {
     expect(run().extra.levelplay).toBeNull();
     vi.stubEnv('QUIZMAN_LEVELPLAY_MODE', 'live');

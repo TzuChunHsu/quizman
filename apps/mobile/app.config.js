@@ -159,7 +159,8 @@ module.exports = ({ config }) => {
           delayAppMeasurementInit: true,
         },
       ],
-      ...(levelplay ? ['./plugins/with-levelplay'] : []),
+      // Compile the real adapters in native CI without supplying keys or enabling ad requests.
+      ...(levelplay || process.env.QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS === '1' ? ['./plugins/with-levelplay'] : []),
       'expo-iap',
     ],
     extra: {
