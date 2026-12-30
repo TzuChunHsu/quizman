@@ -36,7 +36,7 @@ import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
 import { cue, resultMusic } from '../../src/lib/feedback';
 import { eventText } from '../../src/lib/remote-config.logic';
-import { clearPendingRevive, startVerifiedAd, useLiveOps } from '../../src/lib/liveops';
+import { clearPendingRevive, startVerifiedAd, useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
 import { rematchActions, type Preview } from '../../src/lib/rematch.logic';
 import { createRun, entryQuote } from '../../src/lib/solo';
@@ -145,6 +145,7 @@ function RunScreen({ runId }: { runId: string }) {
   const [timeUp, setTimeUp] = useState(false);
   // the answer that cost the last life is seen for a moment before the revive offer covers it
   const [reviveReady, setReviveReady] = useState(false);
+  const [doubled, setDoubled] = useState(false);
   const offered = run?.state === 'REVIVE_OFFER';
   useEffect(() => {
     setReviveReady(false);
@@ -168,6 +169,7 @@ function RunScreen({ runId }: { runId: string }) {
   const reviveKey = useRef(newKey());
   const names = disp.resources.displayNames;
   const liveops = useLiveOps();
+  const pendingRevive = usePendingAd('reviveClassic', { runId }, offered);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -486,8 +488,8 @@ function RunScreen({ runId }: { runId: string }) {
     }
   };
 
-  /** Paid (汪鑽) or ad / club-ticket revive. The server decides price, lives and streak; one key per attempt. */
-  const revive = async (method: 'GEMS' | 'AD' = 'GEMS', useTicket = false) => {
+  /** Paid (汪鑽) or ad revive. The server decides price, lives and streak; one key per attempt. */
+  const revive = async (method: 'GEMS' | 'AD' = 'GEMS') => {
     if (!run?.revive) return;
     if (method === 'GEMS' && !run.revive.price) return;
     const userId = useSession.getState().me?.userId;
@@ -495,8 +497,12 @@ function RunScreen({ runId }: { runId: string }) {
     try {
       const adSessionId =
         method === 'AD'
-          ? await startVerifiedAd('reviveClassic', { useTicket, context: { runId: run.runId } })
+          ? await startVerifiedAd('reviveClassic', {
+              recoverOnly: !!pendingRevive.data,
+              context: { runId: run.runId },
+            })
           : undefined;
+      if (userId !== useSession.getState().me?.userId) throw new Error('帳號已切換');
       const r = await api<{ run: RunDto }>(`/v1/solo/runs/${runId}/revive`, {
         method: 'POST',
         body: { expectedRevision: run.revision, method, adSessionId },
@@ -509,6 +515,7 @@ function RunScreen({ runId }: { runId: string }) {
     } catch (e) {
       setErr(errorText(e));
       reviveKey.current = newKey();
+      if (method === 'AD') void pendingRevive.refetch();
     } finally {
       setBusy(false);
     }
@@ -855,6 +862,8 @@ function RunScreen({ runId }: { runId: string }) {
               busy={busy}
               adOption={(() => {
                 if (!run.revive?.ad) return null;
+                if (pendingRevive.data)
+                  return { kind: 'recover' as const, caption: '確認上次觀看的廣告，無需再次播放' };
                 const b = adButton(
                   placement(liveops.data, 'reviveClassic'),
                   { ...names, credits: names.play_credit },
@@ -866,7 +875,7 @@ function RunScreen({ runId }: { runId: string }) {
                 return b;
               })()}
               onGems={() => void revive('GEMS')}
-              onAd={(ticket) => void revive('AD', ticket)}
+              onAd={() => void revive('AD')}
               onFinish={() => void finish()}
             />
           )}
@@ -949,10 +958,13 @@ function RunScreen({ runId }: { runId: string }) {
                   {preview.balance === null ? '' : `，還有 ${preview.balance} 個`}
                 </Text>
                 <TransientNotice notice={msg} />
-                {(run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) && liveops.data?.ads ? (
+                {!doubled &&
+                (run.mode === 'CLASSIC' ? totalClassic > 0 : !!settlement?.repeatCoins) &&
+                liveops.data?.ads ? (
                   <AdRewardButton
                     liveops={liveops.data}
                     which="resultCoinsDouble"
+                    onDone={() => setDoubled(true)}
                     context={{ kind: 'run', id: run.runId }}
                     onMessage={setMsg}
                   />
@@ -1009,7 +1021,7 @@ function RunScreen({ runId }: { runId: string }) {
 
 /**
  * The revive sheet (2026Q4): paid revive keeps the streak (30 汪鑽 for +2 lives, then 60 汪鑽 for full lives); the
- * ad / club-ticket revive gives +1 life at the first death and resets the streak. Any revive keeps the run off the
+ * ad revive gives +1 life at the first death and resets the streak. Any revive keeps the run off the
  * PURE classic board. Every option says what it costs and what it gives; nothing is pre-selected.
  */
 function ReviveSheet({
@@ -1024,19 +1036,24 @@ function ReviveSheet({
   run: RunDto;
   names: Record<'play_credit' | 'coins' | 'gems', string>;
   busy: boolean;
-  adOption: ReturnType<typeof adButton> | null;
+  adOption: ReturnType<typeof adButton> | { kind: 'recover'; caption: string } | null;
   onGems: () => void;
-  onAd: (ticket: boolean) => void;
+  onAd: () => void;
   onFinish: () => void;
 }) {
   const styles = useStyles();
   const r = run.revive!;
+  const beat = useRemainingBeat(r.deadlineAt ?? 0, 300_000, !!r.deadlineAt);
+  const expired = !!r.deadlineAt && beat.expired;
   return (
     <CutPanel gold cut={18} lip={6} style={styles.revive}>
       <CorgiArt pose="classicExhausted" size={150} style={{ alignSelf: 'center' }} />
       <Text style={styles.reviveTitle}>命用完了，要再拚一次嗎？</Text>
       <Text style={styles.reviveBody}>已經拿到的{names.coins}都還在，復活後從下一題接著闖。</Text>
-      {r.price ? (
+      {r.deadlineAt && (
+        <Text style={styles.note}>{expired ? '復活時間已結束' : `剩 ${beat.seconds} 秒，請在時間內完成復活`}</Text>
+      )}
+      {!expired && r.price ? (
         <View style={{ gap: 4 }}>
           <Button
             label={`復活 +${r.restoresLives} 條命`}
@@ -1055,17 +1072,13 @@ function ReviveSheet({
         </View>
       ) : null}
       {/* no advert to watch right now: the option is not shown at all */}
-      {r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
+      {!expired && r.ad && adOption && adOption.kind !== 'off' && adOption.kind !== 'none' ? (
         <View style={{ gap: 4 }}>
           <Button
-            label={
-              adOption.kind === 'ticket'
-                ? `用免廣告券 +${r.ad.restoresLives} 條命`
-                : `看廣告 +${r.ad.restoresLives} 條命`
-            }
+            label={adOption.kind === 'recover' ? '確認上次復活獎勵' : `看廣告 +${r.ad.restoresLives} 條命`}
             kind="secondary"
             busy={busy}
-            onPress={() => onAd(adOption.kind === 'ticket')}
+            onPress={onAd}
           />
           <Text style={styles.note}>連對會重新計算・{adOption.caption}</Text>
         </View>

@@ -196,7 +196,6 @@ export function publicConfig(c: GameConfig, version: string) {
           dailyGems: c.shop.clubPass.dailyGems,
           dailyCoins: c.shop.clubPass.dailyCoins,
           sparksCapBonus: c.shop.clubPass.sparksCapBonus,
-          adFreeTicketsPerDay: c.shop.clubPass.adFreeTicketsPerDay,
         }
       : null,
     /** store page (首儲大禮包, 月卡, 汪鑽 packs): which products carry extras, and which pack is marked recommended */

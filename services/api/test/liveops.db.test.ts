@@ -1,7 +1,7 @@
 /**
  * 2026Q4 live ops against real PostgreSQL (docs/ECONOMY_REWORK_2026Q4.md):
  * rewarded ads (no provider, mock provider, daily caps, cooldown, guests), ad revive and paid revive (never twice,
- * never PURE), QuizMan 俱樂部月卡 (store grant, daily gems once, ad-free tickets, refund), 破冰首儲包 (purchase limit),
+ * never PURE), QuizMan 俱樂部月卡 (store grant, daily gems once, refund), 破冰首儲包 (purchase limit),
  * 每週補給 and 每日場次獎勵.
  */
 import { DEFAULT_CONFIG } from '@ka/shared';
@@ -64,10 +64,10 @@ async function wallet(tok: string) {
   return (await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet;
 }
 
-async function watch(tok: string, placement: string, context?: Record<string, unknown>, useTicket = false) {
+async function watch(tok: string, placement: string, context?: Record<string, unknown>) {
   const s = await call(h, 'POST', '/v1/ads/sessions', {
     token: tok,
-    body: { placement, ...(context ? { context } : {}), ...(useTicket ? { useTicket } : {}) },
+    body: { placement, ...(context ? { context } : {}) },
     idem: idemKey('ad'),
   });
   return s;
@@ -159,8 +159,12 @@ describe('rewarded ads with the mock provider', () => {
       await credit(tx, id, 'coins', 200, { sourceType: 'CHECKPOINT', sourceId: runId, transactionGroup: newId() });
     });
     const s = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
-    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 100 });
     const again = await watchAndVerify(tok, 'resultCoinsDouble', { kind: 'run', id: runId });
+    expect((await claim(tok, s)).body.data.reward).toEqual({ coins: 100 });
+    expect((await watch(tok, 'resultCoinsDouble', { kind: 'run', id: runId })).body.error?.code).toBe('INVALID_STATE');
+    expect((await watch(tok, 'resultCoinsDouble', { kind: 'run', id: newId() })).body.error?.code).toBe(
+      'INVALID_STATE',
+    );
     expect((await claim(tok, again)).body.error?.code).toBe('INVALID_STATE');
   });
 });
@@ -213,6 +217,7 @@ describe('classic revive', () => {
     expect(run.revive.ad).toEqual({ restoresLives: 1, keepsStreak: false });
     expect(run.revive.price).toBe(30);
     expect(run.revive.restoresLives).toBe(2);
+    expect((await watch(tok, 'reviveClassic', { runId: newId() })).body.error?.code).toBe('EXPIRED');
     const sessionId = await watchAndVerify(tok, 'reviveClassic', { runId: run.runId });
     const rv = await call(h, 'POST', `/v1/solo/runs/${run.runId}/revive`, {
       token: tok,
@@ -279,7 +284,7 @@ describe('classic revive', () => {
 });
 
 describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
-  it('club pass: store grant, daily gems once, ad-free ticket without a provider, refund ends it', async () => {
+  it('club pass: store grant, daily gems once, no ad bypass, refund ends it', async () => {
     await publishWith('none');
     const { id, tok } = await player();
     expect((await buy(id, 'quizman.club.30d', 'club-1')).status).toBe('PROCESSED');
@@ -290,17 +295,24 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
     await call(h, 'POST', '/v1/club/daily', { token: tok, body: {}, idem: idemKey('d2') });
     // 100 from the SKU, 200 extra and 30 for today, which pays once
     expect(await wallet(tok)).toMatchObject({ gems: 330, coins: 100 });
-    // ticket path works with provider 'none'
-    const t = await watch(tok, 'shopFreeCoins', undefined, true);
-    expect(t.status, JSON.stringify(t.body.error)).toBe(201);
-    expect(t.body.data).toMatchObject({ method: 'TICKET', status: 'VERIFIED' });
-    expect((await claim(tok, t.body.data.sessionId)).body.data.reward).toEqual({ coins: 60 });
-    lo = await call(h, 'GET', '/v1/liveops', { token: tok });
-    expect(lo.body.data.clubPass.adFreeTickets.usedToday).toBe(1);
+    expect(lo.body.data.clubPass).not.toHaveProperty('adFreeTickets');
+    expect(lo.body.data.ads).not.toHaveProperty('adFreeTickets');
+    for (const placement of lo.body.data.ads.placements) {
+      expect(placement.available).toBe(false);
+      expect(placement).not.toHaveProperty('ticketAvailable');
+      const forged = await call(h, 'POST', '/v1/ads/sessions', {
+        token: tok,
+        body: { placement: placement.placement, useTicket: true },
+        idem: idemKey('removed'),
+      });
+      expect(forged.body.error?.code).toBe('VALIDATION_FAILED');
+    }
+    expect(await h.admin`SELECT session_id FROM economy.ad_sessions WHERE user_id=${id}`).toHaveLength(0);
+    expect(await wallet(tok)).toMatchObject({ gems: 330, coins: 100 });
     // 靈感 natural cap is 15 while the pass is active
     const me = await call(h, 'GET', '/v1/me', { token: tok });
     expect(me.body.data.credits.freeCap ?? me.body.data.credits.cap ?? 15).toBe(15);
-    // refund: the pass ends and all its 汪鑽 and 柯基幣 go back (the 40 are from the ad ticket)
+    // refund: the pass ends and all its 汪鑽 and 柯基幣 go back
     const rf = await rc({
       id: 'ev-club-refund',
       type: 'REFUND' as const,
@@ -309,7 +321,7 @@ describe('QuizMan 俱樂部月卡 and 破冰首儲包', () => {
       txId: 'club-1',
     });
     expect(rf.status).toBe('PROCESSED');
-    expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 60 });
+    expect(await wallet(tok)).toMatchObject({ gems: 0, coins: 0 });
     lo = await call(h, 'GET', '/v1/liveops', { token: tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
     expect(

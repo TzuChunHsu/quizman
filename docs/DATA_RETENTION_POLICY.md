@@ -11,7 +11,7 @@
 - `economy.wallets`、`economy.play_credit_lots`
 - **例外（Owner 2026-12-23，ADR 0044，migration 0069）**：`economy.ledger`、`economy.play_credit_ledger` 會到期。儲值、月卡、退款相關的列永久保存，其他汪鑽的列保留 120 天，其他柯基幣與靈感的列保留 14 天；到期後只由 `cleanup.purge_ledgers` 刪除，玩家在保留標記下則不刪
 - `ops.audit_log`、`ops.action_approvals`、`ops.admin_action_requests`、`ops.owner_confirmations`、`ops.grant_clawbacks`、`economy.clawback_items`
-- `economy.store_transactions`、`economy.store_event_inbox`（商店 Webhook 重送的去重依據）、`economy.refund_adjustments`、`economy.early_refunds`、`economy.shop_orders`、`economy.entry_spends`、`economy.credit_exchanges`，以及**已使用**的報價
+- `economy.store_transactions`、`economy.store_event_inbox`（舊版 RevenueCat，0072 僅移除空表）、`economy.refund_adjustments`、`economy.early_refunds`、`economy.shop_orders`、`economy.entry_spends`、`economy.credit_exchanges`，以及**已使用**的報價
 - 玩家戰績與排行榜依據：`game.solo_runs`（每局結果、分數、星數、結算明細；已結束經典局只刪進行中的引擎欄位，見 DBL-03）、`game.matches`、`game.match_players`、`game.rating_history`、`game.personal_bests`、`game.ratings`、`game.topic_progress`、`game.topic_rewards`、`game.level_claims`、`game.player_stats`、`game.player_awards`（成就）
 - 結算只做一次的依據：`game.solo_runs.settled_at`、`ops.settlement_inbox`
 - 長期統計：`analytics.topic_player_daily`、`analytics.topic_player_tiers`、`analytics.topic_players`（主題每人每日彙總與計數，0032）、`analytics.topic_daily`、`analytics.question_daily`（每題每日彙總，沒有玩家欄位）、`analytics.question_daily_corrections`
@@ -117,7 +117,7 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 **冪等紀錄涵蓋的情境**：
 
 - 客戶端重試：冪等鍵 7 天，遠長於客戶端重試的時間。
-- 商店 Webhook 重送與退款：`store_event_inbox`、`store_transactions`、`refund_adjustments` 永久保存。
+- 商店 Webhook 重送與退款：`iap_store_notifications`、`iap_transaction_events`、`store_transactions`、`refund_adjustments` 永久保存。
 - 對戰結算重播：`settlement_inbox` 永久保存。
 - 單人結算重播：`settled_at` 永久保存。
 - 一次性發放：`daily_counters` 的 `once` 列永久保存；錢包變動以唯一的 source id 寫入帳本。
@@ -240,7 +240,7 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
   2. 還原後，把備份時間之後的刪除帳號請求與保留標記寫回，執行刪除帳號工作。
   3. 讓保存期限清理照常執行：它們依時間判斷，會自動刪掉還原後已超過期限的明細，不會重新引入已刪除的資料太久。
   4. CMS 投影用 resync 重建（DBL-06）。
-- **不會重複發放獎勵**：還原只會讓資料回到較早的狀態，不會讓同一筆結算或發放出現兩次；之後的重送由 `settled_at`、`settlement_inbox`、`store_event_inbox`、`once` 計數與帳本唯一 source id 擋住。備份時間之後發生、但還原後遺失的交易，需要依商店與付款紀錄補回。
+- **不會重複發放獎勵**：還原只會讓資料回到較早的狀態，不會讓同一筆結算或發放出現兩次；之後的重送由 `settled_at`、`settlement_inbox`、`iap_store_notifications`、`once` 計數與帳本唯一 source id 擋住。備份時間之後發生、但還原後遺失的交易，需要依商店與付款紀錄補回。
 - **限制**：如果目前的資料庫完全無法讀取，備份時間之後的刪除帳號請求會遺失，需要 Owner 從客服紀錄補回。這是已知的缺口，列在 `TASKS.md`。
 
 ## 隱私權政策的保存期限文字（草稿，供隱私權頁面使用）

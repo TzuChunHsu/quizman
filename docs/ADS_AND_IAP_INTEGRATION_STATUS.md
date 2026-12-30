@@ -1,5 +1,9 @@
 # Ads and in-app purchase readiness
 
+> For the current rewarded-ad release, follow the [LevelPlay rollout and capacity checks](LEVELPLAY.md).
+> The direct AdMob and UMP instructions below only apply to a separate direct AdMob build. Reassess SDK
+> data collection, consent and store disclosures for every enabled network before launch.
+
 | Area                       | Status                                  | Evidence and next gate                                                                                                                                                                                                                                          |
 | -------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AdMob account and 10 units | Owner confirmed                         | Android and iOS registrations exist. Payment verification, storefront linkage and app readiness are pending.                                                                                                                                                    |
@@ -15,7 +19,7 @@
 「需審核」, 「廣告放送量受限」 and no app-ads.txt data are normal for an app without a store page: AdMob reviews an app and reads
 app-ads.txt only after it is linked to a published listing and has asked for ads.
 
-## Turning ads on for launch (Owner)
+## Direct AdMob only (Owner)
 
 Everything in the code is ready: five placements, both app IDs, ten units, signed callback, consent form, retry after a
 restart. What is left needs the Owner's accounts, in this order.
@@ -41,7 +45,7 @@ The versioned mapping of public app IDs and both sets of rewarded unit IDs is in
 
 - Register the physical devices in AdMob and set `ADMOB_TEST_DEVICE_IDS` in EAS preview to their comma-separated SDK test device hashes. The closed-test profile selects `registered-test` mode. Without configured identifiers, its registered units remain disabled. Check the test-ad indicator on both platforms. Google's demo units can show an ad format without hitting this publisher's reward pipeline. A dashboard setup probe and a demo ad do not provide proof of an actual completed-ad SSV callback.
 - Run migration and restore checks in an isolated database first. With that environment's matching unit allowlist, set its test release to `shop.ads.provider = admob`. The mobile app holds rewards until a signed callback verifies the session. Check cancel/no-fill, modal close, app restart before callback, repeat claim, expiry, wrong unit, owned-session checks and account switching. Use test ads and do not generate live impressions.
-- To enable live ads later, use an approved store build with `QUIZMAN_ADMOB_MODE=live` and a verified release with the configured provider. Keep the approved amounts, cooldowns, daily caps, linked-account restrictions and club tickets.
+- To enable live ads later, use an approved store build with `QUIZMAN_ADMOB_MODE=live` and a verified release with the configured provider. Keep the approved amounts, cooldowns, daily caps and linked-account restrictions. Membership never bypasses ad verification.
 - For IAP follow section 4 of STORE_PURCHASE_SETUP.md. Confirm the server delivery receipt and wallet/entitlement balances through one purchase, its replay and its refund.
 
 Official references: [AdMob dashboard SSV setup](https://support.google.com/admob/answer/9603226), [SSV signature format](https://developers.google.com/admob/android/ssv), [Android test ads](https://developers.google.com/admob/android/test-ads), [iOS test ads](https://developers.google.com/admob/ios/test-ads), [iOS UMP](https://developers.google.com/admob/ios/privacy), and [app-ads.txt verification](https://support.google.com/admob/answer/14538460).

@@ -5,34 +5,31 @@
  * app-open or mid-question ad anywhere, and the database CHECK on economy.ad_sessions.placement holds that line.
  *
  * Flow: the app asks for a session (placement + optional context) → the ad is shown → the session becomes VERIFIED
- * (AdMob server-side verification callback, the mock provider outside production, or at once for a club-pass ad-free
- * ticket) → the app claims it and the server pays the reward under a unique ledger source. The client never sends an
- * amount: every reward comes from the pinned config. Daily limits and the free-coins cooldown are checked when the
+ * (AdMob or LevelPlay server-side verification callback, or the mock provider outside production).
+ * The claim pays once under a unique ledger source. The client never sends an amount.
+ * The server calculates the reward from the pinned config. Daily limits and the free-coins cooldown are checked when the
  * session starts and again, atomically, when it is claimed.
  *
  * AdMob requires explicitly assigned units for each platform and placement. With `shop.ads.provider = 'none'`
- * every placement reports unavailable and the app shows no ad button; club-pass tickets still work.
+ * every placement reports unavailable and the app shows no ad button.
  */
 import type { AnySql, TxSql } from '@ka/db';
 import { ApiError, dayKey, type AdPlacement, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { readCounter, takeWithinCap } from './counters';
 import { grantCredits, policyFrom } from './credits';
-import { activePass } from './club';
 import type { LiveOpsDay } from './liveops-day';
 
 import { credit, ensureWallets } from './wallet';
 import { recordMissionEvent } from './missions';
 
-export type AdMethod = 'AD' | 'TICKET';
 type Status = 'ISSUED' | 'VERIFIED' | 'CLAIMED' | 'EXPIRED';
 
 interface SessionRow {
   session_id: string;
   user_id: string;
   placement: AdPlacement;
-  method: AdMethod;
-  provider: 'mock' | 'admob' | 'ticket';
+  provider: 'mock' | 'admob' | 'levelplay';
   status: Status;
   context: Record<string, unknown>;
   day_key: string;
@@ -44,7 +41,6 @@ interface SessionRow {
 /** 汪鑽 (the paid currency) from an ad needs a linked account; guests still get 靈感 and 柯基幣 like everyone else. */
 const REGISTERED_ONLY: readonly AdPlacement[] = ['shopDailyGems'];
 const counterFor = (p: AdPlacement) => `ad:${p}`;
-const TICKET_COUNTER = 'ad:ticket';
 
 function perDay(cfg: GameConfig, p: AdPlacement): number {
   return cfg.shop.ads.placements[p].perDay;
@@ -77,8 +73,6 @@ export interface PlacementStatus {
   placement: AdPlacement;
   /** an ad can be watched now (provider wired, flag on, under the daily limit, not cooling down) */
   available: boolean;
-  /** a club-pass ad-free ticket can be used instead of the ad */
-  ticketAvailable: boolean;
   reason: 'OK' | 'FLAG_OFF' | 'NO_PROVIDER' | 'DAILY_LIMIT' | 'COOLDOWN' | 'GUEST';
   usedToday: number;
   perDay: number;
@@ -88,9 +82,6 @@ export interface PlacementStatus {
 
 /** Status of every placement for the player, for the app's buttons. */
 export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, now: number) {
-  const pass = cfg.flags.clubPass ? today.pass : null;
-  const ticketsPerDay = pass ? cfg.shop.clubPass.adFreeTicketsPerDay : 0;
-  const ticketsUsed = pass ? (today.counters.get(TICKET_COUNTER) ?? 0) : 0;
   const placements: PlacementStatus[] = [];
   for (const p of Object.keys(cfg.shop.ads.placements) as AdPlacement[]) {
     const used = today.counters.get(counterFor(p)) ?? 0;
@@ -111,7 +102,6 @@ export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, n
     placements.push({
       placement: p,
       available: open && cfg.shop.ads.provider !== 'none',
-      ticketAvailable: open && ticketsUsed < ticketsPerDay,
       reason: open && cfg.shop.ads.provider === 'none' ? 'NO_PROVIDER' : reason,
       usedToday: used,
       perDay: limit,
@@ -121,7 +111,6 @@ export function adStatus(today: LiveOpsDay, cfg: GameConfig, isGuest: boolean, n
   }
   return {
     provider: cfg.shop.ads.provider,
-    adFreeTickets: pass ? { perDay: ticketsPerDay, usedToday: ticketsUsed } : null,
     placements,
   };
 }
@@ -136,12 +125,12 @@ const ContextShape: Record<AdPlacement, (c: Record<string, unknown>) => Record<s
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Start a session. Checks flag, provider, guest rule, daily limit and cooldown; a ticket is checked too. */
+/** Start a session. Checks flag, provider, guest rule, daily limit and cooldown. */
 export async function startAdSession(
   tx: TxSql,
   cfg: GameConfig,
   user: { userId: string; isGuest: boolean },
-  req: { placement: AdPlacement; useTicket?: boolean; context?: Record<string, unknown> },
+  req: { lpApp?: string; placement: AdPlacement; context?: Record<string, unknown> },
   now: number,
 ) {
   if (!cfg.flags.rewardedAds) throw new ApiError('MODE_DISABLED', 'rewarded ads are off');
@@ -164,59 +153,71 @@ export async function startAdSession(
         nextAvailableAt: new Date(last + wait).toISOString(),
       });
   }
-  let method: AdMethod = 'AD';
-  let provider: SessionRow['provider'];
-  if (req.useTicket) {
-    const pass = cfg.flags.clubPass ? await activePass(tx, user.userId, now) : null;
-    if (!pass) throw new ApiError('FORBIDDEN', 'ad-free tickets come with QuizMan 俱樂部月卡');
-    if ((await readCounter(tx, user.userId, day, TICKET_COUNTER)) >= cfg.shop.clubPass.adFreeTicketsPerDay)
-      throw new ApiError('DAILY_LIMIT', 'no ad-free tickets left today');
-    method = 'TICKET';
-    provider = 'ticket';
-  } else {
-    if (cfg.shop.ads.provider === 'none') throw new ApiError('FEATURE_UNAVAILABLE', 'no ad provider is set up yet');
-    provider = cfg.shop.ads.provider;
+  const provider = cfg.shop.ads.provider;
+  if (provider === 'none') throw new ApiError('FEATURE_UNAVAILABLE', 'no ad provider is set up yet');
+  if (provider === 'levelplay') context.lpApp = req.lpApp;
+  // Check the result before showing an ad, then check it again inside the claim transaction.
+  if (p === 'resultCoinsDouble')
+    await doubleBonus(tx, user.userId, context as ResultContext, cfg.shop.ads.placements.resultCoinsDouble.maxBonus);
+  if (p === 'reviveClassic') {
+    const [offer] = await tx`
+      SELECT 1 FROM game.solo_runs WHERE run_id = ${String(context.runId)} AND user_id = ${user.userId}
+        AND mode = 'CLASSIC' AND state = 'REVIVE_OFFER' AND revive_deadline_at > ${new Date(now)}
+        AND coalesce(engine_state->>'revivesUsed','0') = '0'
+        AND coalesce(engine_state->>'adRevivesUsed','0') = '0'`;
+    if (!offer) throw new ApiError('EXPIRED', 'no active ad revive offer');
   }
   const sessionId = newId();
-  const verified = method === 'TICKET';
   await tx`
-    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, status, context, day_key, expires_at, verified_at)
-    VALUES (${sessionId}, ${user.userId}, ${p}, ${method}, ${provider}, ${verified ? 'VERIFIED' : 'ISSUED'},
-            ${tx.json(context as never)}, ${day}, ${new Date(now + cfg.shop.ads.sessionTtlMs)}, ${verified ? new Date(now) : null})`;
+    INSERT INTO economy.ad_sessions (session_id, user_id, placement, method, provider, context, day_key, created_at, expires_at)
+    VALUES (${sessionId}, ${user.userId}, ${p}, 'AD', ${provider},
+            ${tx.json(context as never)}, ${day}, ${new Date(now)}, ${new Date(now + cfg.shop.ads.sessionTtlMs)})`;
   return {
     sessionId,
     placement: p,
-    method,
     provider,
-    status: verified ? ('VERIFIED' as const) : ('ISSUED' as const),
+    status: 'ISSUED' as const,
     expiresAt: new Date(now + cfg.shop.ads.sessionTtlMs).toISOString(),
     reward: rewardPreview(cfg, p),
-    // AdMob server-side verification sends this back as custom_data (see webhooks); unused for tickets and mock
+    // AdMob server-side verification sends this back as custom_data (see webhooks); unused for mock
     customData: sessionId,
   };
 }
 
 async function lockSession(tx: TxSql, sessionId: string, userId: string): Promise<SessionRow> {
   const [s] = await tx<SessionRow[]>`
-    SELECT session_id, user_id, placement, method, provider, status, context, day_key, reward, expires_at, claimed_at
-    FROM economy.ad_sessions WHERE session_id = ${sessionId} FOR UPDATE`;
+    SELECT session_id, user_id, placement, provider, status, context, day_key, reward, expires_at, claimed_at
+    FROM economy.ad_sessions WHERE session_id = ${sessionId} AND method = 'AD' FOR UPDATE`;
   if (!s || s.user_id !== userId) throw new ApiError('NOT_FOUND', 'ad session not found');
   return s;
 }
 
-/** Mark a session watched. Called by the provider callback (AdMob SSV) or by the mock provider outside production. */
+/** Mark a session watched. Called by the provider callback (AdMob or LevelPlay SSV) or by the mock provider outside production. */
 export async function markVerified(
   tx: TxSql,
   sessionId: string,
   userId: string,
   providerTxId: string,
   now: number,
-  provider: 'mock' | 'admob',
+  provider: 'mock' | 'admob' | 'levelplay',
 ): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
   const s = await lockSession(tx, sessionId, userId);
   if (s.provider !== provider || !providerTxId) throw new ApiError('FORBIDDEN', 'wrong verification provider');
+  return verifyLockedSession(tx, s, providerTxId, now);
+}
+
+// Only after the provider and event have been validated against this row under FOR UPDATE.
+// Reuse the lock to avoid a second read of the same row on the callback's critical path.
+export async function verifyLockedSession(
+  tx: TxSql,
+  s: Pick<SessionRow, 'session_id' | 'status' | 'expires_at'>,
+  providerTxId: string,
+  now: number,
+): Promise<'VERIFIED' | 'ALREADY' | 'EXPIRED'> {
+  const sessionId = s.session_id;
   if (s.status === 'VERIFIED' || s.status === 'CLAIMED') return 'ALREADY';
-  if (s.status === 'EXPIRED' || s.expires_at.getTime() < now) {
+  if (s.status === 'EXPIRED') return 'EXPIRED';
+  if (s.expires_at.getTime() <= now) {
     await tx`UPDATE economy.ad_sessions SET status = 'EXPIRED' WHERE session_id = ${sessionId} AND status = 'ISSUED'`;
     return 'EXPIRED';
   }
@@ -226,43 +227,33 @@ export async function markVerified(
 }
 
 /**
- * Take a verified session for its reward: counts the daily limit (and the ticket) atomically and marks it CLAIMED.
+ * Take a verified session for its reward: counts the daily limit atomically and marks it CLAIMED.
  * Returns null when it was already claimed (the stored reward is the answer then). Shared by claimAdSession and the
  * classic ad revive, which pays a life instead of currency.
  */
-export async function consumeSession(
+async function consumeLockedSession(
   tx: TxSql,
   cfg: GameConfig,
-  userId: string,
-  sessionId: string,
-  placement: AdPlacement,
+  s: SessionRow,
   now: number,
 ): Promise<SessionRow | null> {
-  const s = await lockSession(tx, sessionId, userId);
-  if (s.placement !== placement) throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
+  const { user_id: userId, session_id: sessionId, placement } = s;
   if (s.status === 'CLAIMED') return null;
   if (s.expires_at.getTime() <= now) throw new ApiError('EXPIRED', 'ad session expired');
-  if (!cfg.flags.rewardedAds || (s.provider !== 'ticket' && cfg.shop.ads.provider !== s.provider))
+  if (!cfg.flags.rewardedAds || (s.provider === 'mock' && cfg.shop.ads.provider !== 'mock'))
     throw new ApiError('MODE_DISABLED', 'reward provider disabled');
   if (s.status !== 'VERIFIED') {
     throw new ApiError('INVALID_STATE', 'the ad has not been confirmed yet');
   }
-  if (s.method === 'TICKET' && (!cfg.flags.clubPass || !(await activePass(tx, userId, now))))
-    throw new ApiError('FORBIDDEN', 'club pass no longer active');
   // the session's own day (retries after midnight count where it started)
   if ((await takeWithinCap(tx, userId, s.day_key, counterFor(placement), 1, perDay(cfg, placement))) !== 1)
     throw new ApiError('DAILY_LIMIT', 'daily limit reached for this reward');
-  if (
-    s.method === 'TICKET' &&
-    (await takeWithinCap(tx, userId, s.day_key, TICKET_COUNTER, 1, cfg.shop.clubPass.adFreeTicketsPerDay)) !== 1
-  )
-    throw new ApiError('DAILY_LIMIT', 'no ad-free tickets left today');
   if (placement === 'shopFreeCoins') {
     const last = await lastClaimAt(tx, userId, placement);
     if (last !== null && last + cfg.shop.ads.placements.shopFreeCoins.cooldownMs > now)
       throw new ApiError('COOLDOWN', 'free coins are cooling down');
   }
-  // operations-ready missions: a confirmed rewarded ad (or a club ad-free ticket used in its place) counts once
+  // operations-ready missions: a confirmed rewarded ad counts once
   await recordMissionEvent(tx, cfg, userId, `ad:${sessionId}`, { mode: null, increments: { rewardedAds: 1 } }, now);
   return s;
 }
@@ -272,24 +263,31 @@ async function finishClaim(tx: TxSql, sessionId: string, reward: Record<string, 
            WHERE session_id = ${sessionId}`;
 }
 
-/** Coins this player earned from one finished run or match (the base for 結算柯基幣 ×2). */
-async function resultCoins(tx: TxSql, userId: string, kind: 'run' | 'match', id: string): Promise<number> {
+type ResultContext = { kind: 'run' | 'match'; id: string };
+async function doubleBonus(tx: TxSql, userId: string, { kind, id }: ResultContext, cap: number) {
   const types = kind === 'run' ? ['CHECKPOINT', 'TOPIC_REPEAT', 'CLASSIC_LEVEL'] : ['MATCH_REWARD'];
-  const [r] = await tx<{ total: string | null }[]>`
-    SELECT sum(CASE WHEN source_type='CHECKPOINT' THEN least(delta,coalesce((SELECT raw FROM economy.chest_awards WHERE run_id::text=source_id AND checkpoint_index::text=component_id),delta)) ELSE delta END)::text AS total FROM economy.ledger
+  const [r] = await tx<{ total: string | null; doubled: boolean }[]>`
+    SELECT EXISTS(SELECT 1 FROM economy.ledger
+      WHERE source_type = 'AD_DOUBLE' AND source_id = ${kind + ':' + id} AND user_id = ${userId}) AS doubled,
+      sum(CASE WHEN source_type='CHECKPOINT' THEN least(delta,coalesce(
+        (SELECT raw FROM economy.chest_awards WHERE run_id=${id}::uuid AND checkpoint_index::text=component_id),delta))
+        ELSE delta END)::text AS total
+    FROM economy.ledger
     WHERE user_id = ${userId} AND currency = 'coins' AND delta > 0 AND source_type = ANY(${types}) AND source_id = ${id}`;
-  return Number(r?.total ?? 0);
+  if (r?.doubled) throw new ApiError('INVALID_STATE', 'this result was already doubled');
+  const bonus = Math.min(Number(r?.total ?? 0), cap);
+  if (bonus <= 0) throw new ApiError('INVALID_STATE', 'this result earned no coins to double');
+  return bonus;
 }
 
 /** Claim a currency or 靈感 reward. Idempotent: claiming again returns the stored reward. */
 export async function claimAdSession(tx: TxSql, cfg: GameConfig, userId: string, sessionId: string, now: number) {
-  const [peek] = await tx<{ placement: AdPlacement; status: Status; reward: Record<string, unknown> | null }[]>`
-    SELECT placement, status, reward FROM economy.ad_sessions WHERE session_id = ${sessionId} AND user_id = ${userId}`;
-  if (!peek) throw new ApiError('NOT_FOUND', 'ad session not found');
-  if (peek.placement === 'reviveClassic')
+  // Read the stored reward under the same lock as the claim. A concurrent retry sees the committed receipt.
+  const locked = await lockSession(tx, sessionId, userId);
+  if (locked.placement === 'reviveClassic')
     throw new ApiError('VALIDATION_FAILED', 'an ad revive is used through the revive endpoint');
-  const s = await consumeSession(tx, cfg, userId, sessionId, peek.placement, now);
-  if (!s) return { sessionId, placement: peek.placement, reward: peek.reward ?? {}, replayed: true };
+  const s = await consumeLockedSession(tx, cfg, locked, now);
+  if (!s) return { sessionId, placement: locked.placement, reward: locked.reward ?? {}, replayed: true };
   const src = { sourceType: 'AD_REWARD', sourceId: sessionId, transactionGroup: newId() };
   const a = cfg.shop.ads.placements;
   let reward: Record<string, unknown>;
@@ -307,12 +305,8 @@ export async function claimAdSession(tx: TxSql, cfg: GameConfig, userId: string,
       break;
     }
     case 'resultCoinsDouble': {
-      const ctx = s.context as { kind: 'run' | 'match'; id: string };
-      const [done] = await tx`
-        SELECT 1 FROM economy.ledger WHERE source_type = 'AD_DOUBLE' AND source_id = ${`${ctx.kind}:${ctx.id}`} AND user_id = ${userId}`;
-      if (done) throw new ApiError('INVALID_STATE', 'this result was already doubled');
-      const bonus = Math.min(await resultCoins(tx, userId, ctx.kind, ctx.id), a.resultCoinsDouble.maxBonus);
-      if (bonus <= 0) throw new ApiError('INVALID_STATE', 'this result earned no coins to double');
+      const ctx = s.context as ResultContext;
+      const bonus = await doubleBonus(tx, userId, ctx, a.resultCoinsDouble.maxBonus);
       await ensureWallets(tx, userId);
       await credit(tx, userId, 'coins', bonus, {
         sourceType: 'AD_DOUBLE',
@@ -348,7 +342,9 @@ export async function consumeReviveSession(
   runId: string,
   now: number,
 ): Promise<void> {
-  const s = await consumeSession(tx, cfg, userId, sessionId, 'reviveClassic', now);
+  const locked = await lockSession(tx, sessionId, userId);
+  if (locked.placement !== 'reviveClassic') throw new ApiError('VALIDATION_FAILED', 'session is for another reward');
+  const s = await consumeLockedSession(tx, cfg, locked, now);
   if (!s) throw new ApiError('INVALID_STATE', 'this ad was already used');
   if ((s.context as { runId?: string }).runId !== runId)
     throw new ApiError('VALIDATION_FAILED', 'session is for another run');
@@ -501,8 +497,11 @@ export async function verifyAdPlacement(
   if (!id || !UUID.test(id) || !tid || tid.length > 256 || !unit || !Number.isSafeInteger(timestamp))
     throw new ApiError('VALIDATION_FAILED', 'invalid ad event');
   const [row] = await tx<
-    { user_id: string; placement: AdPlacement; created_at: Date; provider_tx_id: string | null }[]
-  >`SELECT user_id, placement, created_at, provider_tx_id
+    (Pick<SessionRow, 'session_id' | 'status' | 'expires_at' | 'placement'> & {
+      created_at: Date;
+      provider_tx_id: string | null;
+    })[]
+  >`SELECT session_id, status, expires_at, placement, created_at, provider_tx_id
     FROM economy.ad_sessions WHERE session_id=${id} AND provider='admob' FOR UPDATE`;
   if (!row || !units[row.placement]?.includes(unit)) throw new ApiError('FORBIDDEN', 'invalid ad placement');
   const skew = 120_000;
@@ -511,7 +510,7 @@ export async function verifyAdPlacement(
   if (row.provider_tx_id && row.provider_tx_id !== tid)
     throw new ApiError('FORBIDDEN', 'ad session already has a different transaction');
   try {
-    return await markVerified(tx, id, row.user_id, tid, now, 'admob');
+    return await verifyLockedSession(tx, row, tid, now);
   } catch (error) {
     if (typeof error === 'object' && error && 'code' in error && error.code === '23505')
       throw new ApiError('FORBIDDEN', 'ad transaction already used');

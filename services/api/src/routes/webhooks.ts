@@ -1,4 +1,5 @@
-/** Store and ad callbacks. Each one is authenticated by the sender's own signature (Apple, Google). */
+import { authenticateLevelPlay, recordLevelPlay } from '../services/levelplay';
+/** Store and ad callbacks. Each one is authenticated by the sender's own signature (Apple, Google, LevelPlay). */
 import { Hono } from 'hono';
 import { ApiError } from '@ka/shared';
 import { z } from 'zod';
@@ -82,6 +83,16 @@ export function webhookRoutes() {
       return ok(c, { outcome: 'IGNORED', duplicate: false });
     }
   });
+  r.get('/levelplay-ssv', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const d = c.get('deps');
+    const receipt = authenticateLevelPlay(new URL(c.req.url).searchParams, d.levelplay ?? []);
+    if (receipt.probe) return c.text(receipt.event + ':OK');
+    // Accept receipts for existing sessions during a cutover. Claim still checks the global kill switch.
+    const status = await d.sql.begin((tx) => recordLevelPlay(tx, receipt, d.now()));
+    d.log('info', 'levelplay ssv', { status });
+    return c.text(receipt.event + ':OK');
+  });
   /** Google-signed rewarded callback. A signed setup probe has no session and cannot touch the database. */
   r.get('/admob-ssv', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -99,8 +110,7 @@ export function webhookRoutes() {
     }
 
     const { config } = await loadActiveConfig(d.sql, now, { fresh: true });
-    if (!config.flags.rewardedAds || config.shop.ads.provider !== 'admob')
-      throw new ApiError('FEATURE_UNAVAILABLE', 'AdMob is not enabled');
+    if (!config.flags.rewardedAds) throw new ApiError('FEATURE_UNAVAILABLE', 'AdMob is not enabled');
     const status = await d.sql.begin((tx) => verifyAdPlacement(tx, params, units, now));
     d.log('info', 'admob ssv', { status });
     return ok(c, { status });

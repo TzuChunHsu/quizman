@@ -1,3 +1,4 @@
+import { readLevelPlay } from './services/levelplay';
 import { createCategoryBankSource, createDbCategoryBankSource } from './services/category-banks';
 import type { PrivateBankBucket } from './services/cs-candidates';
 /**
@@ -37,6 +38,7 @@ export interface EnvBindings {
   PUBLIC_API_URL?: string;
   REALTIME_PUBLIC_URL?: string;
   INVITE_BASE_URL?: string;
+  LEVELPLAY_APPS?: string;
   ADMOB_REWARDED_UNITS?: string;
   STORE_ENVIRONMENT?: string;
   /** Apple native purchases (ADR 0031, 0032). Bundle id and App Apple ID are vars; the APPLE_IAP_* values are secrets. */
@@ -285,6 +287,7 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
       const cfg = appleSignInConfig(env);
       return cfg ? createAppleSignInClient(cfg) : null;
     })(),
+    levelplay: readLevelPlay(env.LEVELPLAY_APPS),
     admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL

@@ -154,7 +154,6 @@ export default function StoreScreen() {
               <ClubPassCard
                 row={sorted.club}
                 perks={club}
-                tickets={!!liveops.data?.ads && liveops.data.ads.provider !== 'none'}
                 price={price(sorted.club)}
                 disabled={!available(sorted.club)}
                 busy={busy === sorted.club.product_id}

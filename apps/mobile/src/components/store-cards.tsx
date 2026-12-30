@@ -191,15 +191,12 @@ export function PackCard({
 export function ClubPassCard({
   row,
   perks,
-  tickets,
   price,
   disabled,
   busy,
   onBuy,
 }: BuyProps & {
-  perks: { dailyGems: number; dailyCoins: number; sparksCapBonus: number; adFreeTicketsPerDay: number };
-  /** ads run in this build, so a ticket to skip them is worth something */
-  tickets: boolean;
+  perks: { dailyGems: number; dailyCoins: number; sparksCapBonus: number };
 }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const x = row.extras!;
@@ -241,8 +238,7 @@ export function ClubPassCard({
           {total.coins ? `、${n(total.coins)} ${names.coins}` : ''}
         </Text>
         <Text style={s.perks}>
-          {names.play_credit}上限多 {perks.sparksCapBonus} 點
-          {tickets ? `、每天 ${perks.adFreeTicketsPerDay} 張免廣告券` : ''}、俱樂部徽章
+          {names.play_credit}上限多 {perks.sparksCapBonus} 點、俱樂部徽章
         </Text>
         <Button
           label={price || '買下'}

@@ -96,7 +96,7 @@ emote_pack?}` item ids); clients that do not know the field ignore it.
 | Method | Path                                 | Notes                                                                                                                        |
 | ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/v1/liveops`                        | ad placements (status, remaining, cooldown), club pass, weekly supply, daily plays; `available: false` before migration 0033 |
-| POST   | `/v1/ads/sessions`                   | `{placement, useTicket?, context?}`, Idempotency-Key; returns a session (VERIFIED at once when an ad-free ticket is used)    |
+| POST   | `/v1/ads/sessions`                   | `{placement, lpApp?, context?}`, Idempotency-Key. New sessions start as ISSUED and require verification.                     |
 | POST   | `/v1/ads/sessions/:id/mock-complete` | development only (`provider: mock`); 403 in staging and production                                                           |
 | POST   | `/v1/ads/sessions/:id/claim`         | Idempotency-Key; pays the configured reward for a VERIFIED session once                                                      |
 | POST   | `/v1/club/daily`                     | Idempotency-Key; 12 汪鑽 once per Taipei day while the pass is active                                                        |

@@ -24,6 +24,30 @@ describe('Expo store build', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+  it('compiles the mediation adapters in native CI without enabling requests', () => {
+    vi.stubEnv('QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS', '1');
+    const config = run();
+    expect(config.plugins).toContain('./plugins/with-levelplay');
+    expect(config.extra.levelplay).toBeNull();
+    expect(config.extra.adPublisher.ios).toBeNull();
+    expect(config.extra.adPublisher.android).toBeNull();
+  });
+  it('keeps LevelPlay off by default, requires both platforms and rejects dual mediation', () => {
+    expect(run().extra.levelplay).toBeNull();
+    vi.stubEnv('QUIZMAN_LEVELPLAY_MODE', 'live');
+    expect(run).toThrow('LEVELPLAY_IOS_APP_KEY');
+    for (const platform of ['IOS', 'ANDROID']) {
+      vi.stubEnv('LEVELPLAY_' + platform + '_APP_KEY', platform + 'AppKey');
+      vi.stubEnv('LEVELPLAY_' + platform + '_UNIT', platform + 'Unit');
+    }
+    expect(run().plugins).toContain('./plugins/with-levelplay');
+    expect(run().extra.adPublisher.ios).toBeNull();
+    vi.stubEnv('QUIZMAN_ADMOB_MODE', 'live');
+    expect(run).toThrow('Only one rewarded');
+    vi.stubEnv('QUIZMAN_ADMOB_MODE', 'off');
+    vi.stubEnv('QUIZMAN_LEVELPLAY_MODE', 'registered-test');
+    expect(run).toThrow('does not match');
+  });
   it('accepts registered live units and rejects a sample app, foreign publisher or duplicate placement', () => {
     vi.stubEnv('QUIZMAN_ADMOB_MODE', 'live');
     const { ios, android } = require('../../admob-public.json');

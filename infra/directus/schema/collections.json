@@ -13063,7 +13063,7 @@
   {
     "collection": "ana_liveops",
     "meta": {
-      "note": "近 30 天獎勵廣告、免廣告券與各商品入帳／退款，另列目前有效月卡人數（唯讀）",
+      "note": "近 30 天獎勵廣告與各商品入帳／退款，另列目前有效月卡人數（唯讀）",
       "icon": "monitoring",
       "singleton": false,
       "group": null

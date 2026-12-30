@@ -58,3 +58,16 @@ it('requires the bound ad unit, verifies once and projects only aggregate fields
   expect(JSON.stringify(r.body)).not.toContain(user);
   expect(JSON.stringify(r.body)).not.toContain(session);
 });
+
+it('refuses retired methods and providers independently in the database', async () => {
+  for (const [method, provider] of [
+    ['TICKET', 'admob'],
+    ['AD', 'ticket'],
+    ['TICKET', 'ticket'],
+  ] as const) {
+    await expect(h.admin`INSERT INTO economy.ad_sessions(session_id,user_id,placement,method,provider,day_key,expires_at)
+      VALUES(gen_random_uuid(),gen_random_uuid(),'shopDailyGems',${method},${provider},'fixture',now()+interval '15 minutes')`).rejects.toMatchObject(
+      { code: '23514' },
+    );
+  }
+});

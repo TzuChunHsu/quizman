@@ -68,10 +68,28 @@ module.exports = ({ config }) => {
     config.android.package,
   );
   const host = setting('INVITE_HOST', publicHost, null);
+  const mode = process.env.QUIZMAN_LEVELPLAY_MODE ?? 'off';
+  if (!['off', 'registered-test', 'live'].includes(mode)) throw new Error('Invalid LevelPlay mode');
+  const network = (platform) => {
+    const id = (value) => /^[A-Za-z0-9]{5,64}$/.test(value);
+    return {
+      appKey: requireField('LEVELPLAY_' + platform + '_APP_KEY', id),
+      unit: requireField('LEVELPLAY_' + platform + '_UNIT', id),
+    };
+  };
   const adMode = process.env.QUIZMAN_ADMOB_MODE ?? 'off';
   if (!['off', 'registered-test', 'live'].includes(adMode)) throw new Error('Invalid QUIZMAN_ADMOB_MODE');
   if (adMode === 'live' && !store) throw new Error('Live AdMob requests require a store build');
   if (adMode === 'registered-test' && store) throw new Error('Test AdMob configuration is only for internal builds');
+  let levelplay = null;
+  if (mode !== 'off') {
+    if (adMode !== 'off') throw new Error('Only one rewarded ad provider per build');
+    if ((mode === 'live') !== store) throw new Error('LevelPlay mode does not match build');
+    if (!store && process.env.LEVELPLAY_TEST_DEVICES_CONFIRMED !== '1')
+      throw new Error('Register LevelPlay test devices first');
+    levelplay = { ios: network('IOS'), android: network('ANDROID') };
+    if (levelplay.ios.appKey === levelplay.android.appKey) throw new Error('Separate LevelPlay apps required');
+  }
   const testDeviceIds = (process.env.ADMOB_TEST_DEVICE_IDS ?? '')
     .split(',')
     .map((id) => id.trim().toUpperCase())
@@ -141,11 +159,14 @@ module.exports = ({ config }) => {
           delayAppMeasurementInit: true,
         },
       ],
+      // Compile the real adapters in native CI without supplying keys or enabling ad requests.
+      ...(levelplay || process.env.QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS === '1' ? ['./plugins/with-levelplay'] : []),
       'expo-iap',
     ],
     extra: {
       ...config.extra,
       admobMode: adMode,
+      levelplay,
       // friend code links (https://<host>/f/CODE, ADR 0033); null in builds without an invitation domain
       inviteHost: host ?? null,
       admobTestDeviceIds: adMode === 'registered-test' ? testDeviceIds : [],

@@ -1,3 +1,4 @@
+import type { LevelPlayApp } from './services/levelplay';
 import type { CategoryBankSource } from './services/category-banks';
 import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
@@ -87,6 +88,7 @@ export interface Deps {
   realtimePublicUrl: string;
   inviteBaseUrl: string;
   /** IAP environment accepted by this deployment */
+  levelplay?: LevelPlayApp[];
   admobUnits?: Record<string, string[]>;
   storeEnvironment: 'SANDBOX' | 'PRODUCTION';
   /** signs short-lived media URLs; null disables image prompts (MEDIA_UNAVAILABLE) */

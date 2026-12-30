@@ -72,7 +72,7 @@ export interface RunDto {
     remaining: number;
     /** paid revive keeps the streak (2026Q4) */
     keepsStreak?: boolean;
-    /** rewarded-ad / club-ticket revive: first death only, streak resets; null when not offered */
+    /** rewarded-ad revive: first death only, streak resets; null when not offered */
     ad?: { restoresLives: number; keepsStreak: boolean } | null;
     /** any revive makes the run personal-only (never on the PURE classic board) */
     countsForPublicBoard?: boolean;

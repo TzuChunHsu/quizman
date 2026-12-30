@@ -43,6 +43,15 @@ describe('reading a release published by an earlier version', () => {
     expect(view().rivals).toBeUndefined();
   });
 
+  it('reads the published club benefits without allowing the retired field in new releases', () => {
+    const live = structuredClone(DEFAULT_CONFIG) as Loose;
+    live.shop.clubPass.adFreeTicketsPerDay = 3;
+    expect(() => validateConfig(live)).toThrow();
+    const cfg = validateConfig(readableReleaseConfig(live));
+    expect(publicConfig(cfg, 'test').clubPass).toEqual({ dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5 });
+    expect(live.shop.clubPass.adFreeTicketsPerDay).toBe(3);
+  });
+
   it('still refuses a wrong value', () => {
     const c = olderRelease();
     c.rewards.rankedLoss = 'many';

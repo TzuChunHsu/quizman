@@ -15,6 +15,9 @@ on:
 permissions:
   contents: read
 
+env:
+  QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS: '1'
+
 concurrency:
   group: mobile-native-${{ github.ref }}
   cancel-in-progress: true

@@ -3,9 +3,11 @@
  * used to take twelve reads, six of them one counter each.
  */
 import type { AnySql } from '@ka/db';
+import { levelPlaySchemaCheck } from './levelplay';
 
 export interface LiveOpsDay {
   day: string;
+  levelPlayReady?: boolean;
   counters: ReadonlyMap<string, number>;
   pass: { passId: string; endsAt: number; claimedToday: boolean } | null;
   supply: { claimedDays: number; lastDay: string | null } | null;
@@ -15,10 +17,17 @@ export interface LiveOpsDay {
   playsPaid: ReadonlySet<string>;
 }
 
-export async function readLiveOpsDay(sql: AnySql, userId: string, day: string, now: number): Promise<LiveOpsDay> {
+export async function readLiveOpsDay(
+  sql: AnySql,
+  userId: string,
+  day: string,
+  now: number,
+  checkLevelPlay = false,
+): Promise<LiveOpsDay> {
   const at = new Date(now);
   const [r] = await sql<
     {
+      levelplay_ready: boolean;
       counters: Record<string, number> | null;
       pass_id: string | null;
       pass_ends: Date | null;
@@ -34,6 +43,7 @@ export async function readLiveOpsDay(sql: AnySql, userId: string, day: string, n
       WHERE user_id = ${userId} AND status = 'ACTIVE' AND starts_at <= ${at} AND ends_at > ${at}
       ORDER BY ends_at DESC LIMIT 1)
     SELECT
+      ${checkLevelPlay ? levelPlaySchemaCheck(sql) : sql`false`} AS levelplay_ready,
       (SELECT json_object_agg(counter, value) FROM economy.daily_counters
        WHERE user_id = ${userId} AND day_key = ${day}) AS counters,
       (SELECT pass_id FROM pass) AS pass_id, (SELECT ends_at FROM pass) AS pass_ends,
@@ -49,6 +59,7 @@ export async function readLiveOpsDay(sql: AnySql, userId: string, day: string, n
     FROM (SELECT 1) one LEFT JOIN economy.supply_progress s ON s.user_id = ${userId}`;
   return {
     day,
+    levelPlayReady: r?.levelplay_ready === true,
     counters: new Map(Object.entries(r?.counters ?? {}).map(([k, v]) => [k, Number(v)])),
     pass:
       r?.pass_id && r.pass_ends

@@ -82,8 +82,8 @@ Full rules: [ECONOMY_REWORK_2026Q4.md](ECONOMY_REWORK_2026Q4.md) and [MONETIZATI
   (+1 life, streak reset). Any revive makes the run non-PURE.
 - **Rewarded ads** (`economy.ad_sessions`, migration 0033): five placements with daily caps; the reward is paid when a
   provider-verified session is claimed, under ledger source `AD_REWARD` / `<sessionId>` (the result ×2 placement uses `AD_DOUBLE`, once per result). Provider defaults to `none`.
-- **Club pass** (`economy.club_passes`): 30 days, non-renewing; 100 gems on purchase, 12 gems per Taipei day
-  (`PASS_DAILY`), natural credit cap +5 (policy variant `credit-v2+club5`), 3 ad-free tickets per day.
+- **Club pass** (`economy.club_passes`): 30 days, non-renewing; 100 SKU gems and 200 bonus gems on purchase, 30 gems and 100 coins per Taipei day
+  (`PASS_DAILY`), natural credit cap +5 (policy variant `credit-v2+club5`), and the club badge.
 - **Starter pack**: 150 gems + 10 credits + frame, limit 1; extras recorded in `economy.store_grants` so a refund
   reverses exactly what was granted (`PASS_REFUND`).
 - **Weekly supply** (`WEEKLY_SUPPLY`), **daily plays** 1/3/5 (`DAILY_PLAYS`), **level-up credits** (`LEVEL_UP`),

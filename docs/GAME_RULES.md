@@ -27,7 +27,7 @@ T00-10).**
 - Caps: level 60, 300 questions, 4 hours per run, 10 min idle → run ends.
 - Checkpoint chest every 3 levels: 60 coins + 30 no-damage + 30 if a 5-streak was reached + 30 if fast (answered
   within 40 % of the limit). Chests count against the daily chest cap (see ECONOMY).
-- Revive: up to 2 paid revives per run, 30 gems (+2 lives) then 60 gems (full lives), streak kept; must be used within 120 s of death. Since 2026Q4 a rewarded ad (or club ad-free ticket) can revive once, only at the first death and once per day: +1 life, streak reset. Revive, finish and timeout race safely (row lock + revision).
+- Revive: up to 2 paid revives per run, 30 gems (+2 lives) then 60 gems (full lives), streak kept; must be used within 120 s of death. Since 2026Q4 a rewarded ad can revive once, only at the first death and once per day: +1 life, streak reset. Revive, finish and timeout race safely (row lock + revision).
 - "Pure" = a run with no revive of any kind (paid or ad). Since 2026Q4 the public classic leaderboard lists PURE runs only; revived runs still count for personal history and stats.
 
 ## Topic (10-question sets)

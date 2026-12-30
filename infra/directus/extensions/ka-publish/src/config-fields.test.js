@@ -124,3 +124,25 @@ test('a raw override save may not change a key the game does not read, but may k
   assert.deepEqual(inactiveChanges(byKey, group, {}, setOverride({}, other.key, other.default)), []);
   assert.ok(rest.length > 0);
 });
+
+test('the owner can switch to LevelPlay or pause new views without replacing placement limits', () => {
+  const key = 'shop.ads.provider';
+  const rows = new Map(fieldRows(file).map((r) => [r.key, r]));
+  assert.equal(rows.get(key).high_risk, true);
+  assert.match(rows.get(key).range_text, /levelplay/);
+  assert.match(rows.get('flags.rewardedAds').help_text, /待領獎勵/);
+  assert.equal(rows.has('shop.clubPass.adFreeTicketsPerDay'), false);
+  assert.equal(rows.get('shop.clubPass.dailyGems').default_text, '30');
+  assert.equal(rows.get('shop.clubPass.dailyCoins').default_text, '100');
+  assert.equal(rows.get('shop.clubPass.sparksCapBonus').default_text, '5');
+  const placements = { shopFreeCoins: { perDay: 2 } };
+  const existing = new Map([['shop', { ads: { placements, provider: 'admob' } }]]);
+  const update = (value_choice) =>
+    planFieldSave([key], { value_choice, change_reason: 'Release check' }, byKey, existing);
+  for (const provider of ['levelplay', 'none']) {
+    const plan = update(provider);
+    assert.deepEqual(plan.groups.get('shop').ads, { placements, provider });
+    existing.set('shop', plan.groups.get('shop'));
+  }
+  assert.ok(update('unsupported').problem);
+});
