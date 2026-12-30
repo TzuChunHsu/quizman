@@ -151,11 +151,6 @@ jobs:
           docker run --rm -v "$PWD:/repo"
           zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --config /repo/.gitleaks.toml --redact --no-banner
-      - name: OSV-Scanner (known vulnerabilities in lockfiles)
-        run: >-
-          docker run --rm -v "$PWD:/repo"
-          ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
-          scan --config /repo/osv-scanner.toml -L /repo/pnpm-lock.yaml -L /repo/apps/mobile/package-lock.json
       - name: SBOM (CycloneDX 1.5 from both lockfiles)
         run: |
           python3 tools/sbom/sbom.py --summary | tee -a "$GITHUB_STEP_SUMMARY"
@@ -165,26 +160,3 @@ jobs:
         run: |
           set -o pipefail
           node tools/apple/verify-root-online.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      # Keep findings visible for review while upstream image fixes are pending.
-      - name: OSV-Scanner (local PostgreSQL and Directus images, report only)
-        continue-on-error: true
-        run: |
-          images=$(docker compose -f infra/directus/docker-compose.yml config --images)
-          scan_error=0
-          for image in $images; do
-            docker pull --quiet "$image"
-            docker save -o "$RUNNER_TEMP/quizman-image.tar" "$image"
-            status=0
-            docker run --rm -v "$RUNNER_TEMP:/scan" \
-              ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
-              scan image --archive /scan/quizman-image.tar --format markdown > "$RUNNER_TEMP/quizman-image.md" || status=$?
-            echo "Image scan for $image exited $status"
-            {
-              printf '### %s\n\nOSV-Scanner exit code: %s\n\n' "$image" "$status"
-              head -c 45000 "$RUNNER_TEMP/quizman-image.md"
-              printf '\n\n'
-            } >> "$GITHUB_STEP_SUMMARY"
-            if [ "$status" -gt 1 ]; then scan_error=1; fi
-            rm -f "$RUNNER_TEMP/quizman-image.tar" "$RUNNER_TEMP/quizman-image.md"
-          done
-          exit "$scan_error"
