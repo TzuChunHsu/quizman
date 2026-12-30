@@ -1,3 +1,4 @@
+import { RANKED_MC_RULES, RANKED_TEXT_RULES } from '@ka/game-engine';
 import { DEFAULT_CONFIG, publicConfig, validateConfig } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import { readableReleaseConfig } from '../src/services/config-provider.js';
@@ -50,6 +51,19 @@ describe('reading a release published by an earlier version', () => {
     const cfg = validateConfig(readableReleaseConfig(live));
     expect(publicConfig(cfg, 'test').clubPass).toEqual({ dailyGems: 30, dailyCoins: 100, sparksCapBonus: 5 });
     expect(live.shop.clubPass.adFreeTicketsPerDay).toBe(3);
+  });
+
+  it('does not inject launch points or version into a pinned legacy release', () => {
+    const original = structuredClone(DEFAULT_CONFIG);
+    original.pvp.mc = RANKED_MC_RULES as typeof original.pvp.mc;
+    original.pvp.text = RANKED_TEXT_RULES as typeof original.pvp.text;
+    delete original.room.finalBonusDefault;
+    delete original.ranked.scoringVersion;
+    const parsed = validateConfig(readableReleaseConfig(original));
+    expect(parsed.pvp.mc).toEqual(RANKED_MC_RULES);
+    expect(parsed.pvp.text).toEqual(RANKED_TEXT_RULES);
+    expect(parsed.ranked.scoringVersion).toBeUndefined();
+    expect(parsed.room.finalBonusDefault).toBeUndefined();
   });
 
   it('still refuses a wrong value', () => {

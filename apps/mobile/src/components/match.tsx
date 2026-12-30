@@ -27,7 +27,7 @@ import { useCosmeticEquipment } from '../lib/cosmetics';
 import { stickerTray, type StickerSlot } from '../lib/cosmetic-scenes.logic';
 import { useSession } from '../state/session';
 import { Icon } from './icons';
-import { multiplierLabel } from '../lib/campus.logic';
+import { roundBonusLabel } from '../lib/campus.logic';
 import { matchProgressSegments } from '../lib/gameplay-feedback.logic';
 import { cue } from '../lib/feedback';
 import { arenaFit, fitName, type ArenaFit } from '../lib/stage-fit.logic';
@@ -215,19 +215,30 @@ export function MatchEmotes({
   );
 }
 
-export function MatchProgress({ count, index, climax }: { count: number; index: number; climax: readonly number[] }) {
+export function MatchProgress({
+  count,
+  index,
+  climax,
+  finalBonus = 0,
+}: {
+  count: number;
+  index: number;
+  climax: readonly number[];
+  finalBonus?: number;
+}) {
   const styles = useStyles();
+  const segments = matchProgressSegments(count, index, finalBonus > 0 ? [10] : climax);
   return (
     <View
       testID="match-progress"
       style={styles.roundTrack}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${multiplierLabel(matchProgressSegments(count, index, climax).find((x) => x.current)?.tenths) ?? ''}`}
+      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${roundBonusLabel(segments.find((x) => x.current)?.tenths, index === count - 1 ? finalBonus : 0) ?? ''}`}
       accessibilityValue={{ min: 0, max: count, now: index + 1 }}
     >
-      {matchProgressSegments(count, index, climax).map(({ tenths, reached, current }, slot) => {
-        const label = multiplierLabel(tenths);
+      {segments.map(({ tenths, reached, current }, slot) => {
+        const label = roundBonusLabel(tenths, slot === segments.length - 1 ? finalBonus : 0);
         return (
           <Pop
             key={slot}

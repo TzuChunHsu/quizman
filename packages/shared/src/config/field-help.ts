@@ -4,6 +4,11 @@
  * the schema (`pnpm config:coverage` fails otherwise), so help never describes a key that is gone.
  */
 export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
+  'pvp.mc.finalBonusPoints': '最後一題答對才額外加固定分數，不與搶快或連對相乘；首發 300 分。',
+  'pvp.text.finalBonusPoints': '打字快答最後一題的固定加分，極限攻防不使用。',
+  'room.finalBonusDefault': '好友房尾題加分預設開關，房主可與連對獨立設定。',
+  'ranked.scoringVersion': 'launch-v1 使用對戰計分欄位的設定，fairness-v1 保留已發布舊規則。僅能在賽季切換時變更版本。',
+
   'matchmaking.rivals.enabled': '僅限同意補位的玩家。先找真人，等候期滿後才可遇到 AI。關閉不影響進行中的對局。',
   'matchmaking.rivals.curve':
     '每列依序為積分、簡單／普通／困難正確率（%）、選擇題反應、回想、每字輸入（毫秒）、不確定時跳過率（%）。積分由低到高排列。',

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { multiplierLabel } from '../lib/campus.logic';
+import { roundBonusLabel } from '../lib/campus.logic';
 import { gapLabel, roundSummary, type RoundMoment } from '../lib/battle-focus.logic';
 import { DISPLAY_FONT } from '../theme';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
@@ -15,6 +15,9 @@ export function RoundBand({
   count,
   tenths,
   next,
+  finalBonus = 0,
+  nextFinalBonus = 0,
+  closeRound = false,
   notice,
   streak,
   rank,
@@ -31,6 +34,9 @@ export function RoundBand({
   count: number;
   tenths: number;
   next: number;
+  finalBonus?: number;
+  nextFinalBonus?: number;
+  closeRound?: boolean;
   notice?: string;
   streak: number;
   rank: number;
@@ -46,10 +52,10 @@ export function RoundBand({
   const { width } = useWindowDimensions();
   const reduce = useGameplayReduceMotion();
   const sweep = useRef(new Animated.Value(0)).current;
-  const hot = tenths > 10;
+  const hot = tenths > 10 || finalBonus > 0;
   const last = index === count - 1;
   const red = tenths >= 20;
-  const preview = !!round && next > 10;
+  const preview = !!round && (next > 10 || nextFinalBonus > 0);
   const tier = thresholds?.find((n) => n > streak);
   useEffect(() => {
     if (!hot || reduce || round) return;
@@ -59,9 +65,9 @@ export function RoundBand({
     return () => a.stop();
   }, [index, hot, reduce, sweep, round]);
   const label = preview
-    ? '下題 ' + multiplierLabel(next)
+    ? '下題 ' + roundBonusLabel(next, nextFinalBonus)
     : hot
-      ? (last ? '最終題 ' : '加倍題 ') + multiplierLabel(tenths)
+      ? (last ? '最終題 ' : '加分題 ') + roundBonusLabel(tenths, finalBonus)
       : computer
         ? '電腦補位 · 計分'
         : players > 2
@@ -82,7 +88,7 @@ export function RoundBand({
           : showCount && !round
             ? answered + '/' + players + ' 已答'
             : players + ' 人')
-      : gapLabel(gap));
+      : (closeRound && !round ? '勝負未定 · ' : '') + gapLabel(gap));
   const chain = streak >= 2 && !notice && !round && players === 2;
   const detail = chain && tier ? '再 ' + (tier - streak) + ' 題加成' : chain ? '連對 ' + streak + ' 題' : '';
   const gold = preview || hot;
@@ -110,7 +116,11 @@ export function RoundBand({
       ) : null}
       <Pop event={gold ? index + ':' + preview : undefined} style={s.tag}>
         {gold ? (
-          <Image source={(preview ? next >= 20 : last) ? crown : lightning} style={s.art} accessible={false} />
+          <Image
+            source={(preview ? nextFinalBonus > 0 || next >= 20 : last) ? crown : lightning}
+            style={s.art}
+            accessible={false}
+          />
         ) : null}
         <Text numberOfLines={1} adjustsFontSizeToFit style={[s.text, gold && s.bright]}>
           {label}
@@ -186,7 +196,7 @@ export function MatchHighlights({ records, count }: { records: ReadonlyMap<numbe
       ) : null}
       {totals ? (
         <Text style={s.note}>
-          搶快 +{totals.speed}　連對 +{totals.combo}　倍率加成 +{totals.extra}
+          搶快 +{totals.speed}　連對 +{totals.combo}　尾題／額外加分 +{totals.extra}
         </Text>
       ) : null}
     </View>

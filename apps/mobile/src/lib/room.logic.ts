@@ -75,6 +75,7 @@ export function roomSettingsRequest(s: {
     'timeLimitMs',
     'maxPlayers',
     'comboClimax',
+    'finalBonusEnabled',
     'speedEnabled',
     'pressureTrial',
   ];

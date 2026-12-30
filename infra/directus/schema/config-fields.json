@@ -728,8 +728,9 @@
       "highRisk": true,
       "kind": "json",
       "default": [
-        3000,
-        7000
+        2500,
+        10000,
+        13000
       ]
     },
     {
@@ -739,8 +740,9 @@
       "highRisk": true,
       "kind": "json",
       "default": [
-        200,
+        150,
         100,
+        50,
         0
       ]
     },
@@ -762,8 +764,8 @@
       "highRisk": true,
       "kind": "json",
       "default": [
-        200,
-        500
+        50,
+        100
       ]
     },
     {
@@ -772,10 +774,7 @@
       "groupLabel": "對戰計分",
       "highRisk": true,
       "kind": "json",
-      "default": [
-        15,
-        20
-      ]
+      "default": []
     },
     {
       "key": "pvp.mc.climaxAppliesTo",
@@ -787,7 +786,18 @@
         "BASE_AND_SPEED",
         "BASE_ONLY"
       ],
-      "default": "BASE_AND_SPEED"
+      "default": "BASE_ONLY"
+    },
+    {
+      "key": "pvp.mc.finalBonusPoints",
+      "group": "pvp",
+      "groupLabel": "對戰計分",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 10000,
+      "default": 300,
+      "help": "最後一題答對才額外加固定分數，不與搶快或連對相乘；首發 300 分。"
     },
     {
       "key": "pvp.mc.speedEnabled",
@@ -886,9 +896,7 @@
       "groupLabel": "對戰計分",
       "highRisk": true,
       "kind": "json",
-      "default": [
-        15
-      ]
+      "default": []
     },
     {
       "key": "pvp.text.climaxAppliesTo",
@@ -901,6 +909,17 @@
         "BASE_ONLY"
       ],
       "default": "BASE_ONLY"
+    },
+    {
+      "key": "pvp.text.finalBonusPoints",
+      "group": "pvp",
+      "groupLabel": "對戰計分",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 10000,
+      "default": 300,
+      "help": "打字快答最後一題的固定加分，極限攻防不使用。"
     },
     {
       "key": "pvp.text.speedEnabled",
@@ -1103,6 +1122,15 @@
       "highRisk": false,
       "kind": "boolean",
       "default": true
+    },
+    {
+      "key": "room.finalBonusDefault",
+      "group": "room",
+      "groupLabel": "好友房",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": true,
+      "help": "好友房尾題加分預設開關，房主可與連對獨立設定。"
     },
     {
       "key": "room.textSpeedEnabledDefault",
@@ -1571,12 +1599,13 @@
       "group": "ranked",
       "groupLabel": "排位（時段／抽題權重）",
       "highRisk": true,
-      "kind": "json",
-      "fixed": true,
+      "kind": "enum",
       "choices": [
-        "fairness-v1"
+        "fairness-v1",
+        "launch-v1"
       ],
-      "default": null
+      "default": "launch-v1",
+      "help": "launch-v1 使用對戰計分欄位的設定，fairness-v1 保留已發布舊規則。僅能在賽季切換時變更版本。"
     },
     {
       "key": "ranked.schedule.MULTIPLE_CHOICE.alwaysOpen",

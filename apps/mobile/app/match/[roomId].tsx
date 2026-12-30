@@ -76,7 +76,7 @@ import {
 } from '../../src/lib/duel.logic';
 import type { Voter } from '../../src/components/battle-question';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
-import { climaxTenthsAt, type MatchRulesView } from '../../src/lib/campus.logic';
+import { climaxTenthsAt, finalBonusAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
@@ -159,6 +159,7 @@ interface Lobby {
     timeLimitMs?: number;
     maxPlayers?: number;
     comboClimax?: boolean;
+    finalBonusEnabled?: boolean;
     speedEnabled?: boolean;
     pressureTrial?: boolean;
     survival?: {
@@ -197,6 +198,7 @@ function matchRules(count: number, raw: Partial<MatchRulesView>): MatchRulesView
     speedBonuses: raw.speedBonuses,
     speedThresholdsMs: raw.speedThresholdsMs,
     climax: raw.climax ?? [],
+    finalBonusPoints: raw.finalBonusPoints,
     comboBonuses: raw.comboBonuses,
     comboThresholds: raw.comboThresholds,
     climaxAppliesTo: raw.climaxAppliesTo,
@@ -577,7 +579,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
             confirmed.current = -1;
             setPendingAnswer(null);
             const r = rulesRef.current;
-            const climax = r && climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10;
+            const climax =
+              r &&
+              (climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10 ||
+                finalBonusAt(r, next.questionIndex) > 0);
             if (previous.index !== next.questionIndex) cue(climax ? 'final_question' : 'question');
             previous.index = next.questionIndex;
             previous.locked = new Set();
@@ -853,7 +858,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
   // the battle score runs from the VS screen to the last reveal, and speeds up on multiplied questions
   const fighting = !end && !csEnd && !duelEnd && (!!question || !!duel || lobby?.phase === 'COUNTDOWN');
   const finalStretch =
-    !!rules && !!question && climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex) > 10;
+    !!rules &&
+    !!question &&
+    (climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex) > 10 ||
+      finalBonusAt(rules, question.questionIndex) > 0);
   useEffect(() => {
     battleMusic(fighting && !cs ? (finalStretch ? 'final' : 'fight') : null);
   }, [cs, fighting, finalStretch]);
@@ -1317,6 +1325,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     const index = question.questionIndex;
+    const finalBonus = finalBonusAt(rules, index);
+    const emphasis = finalBonus > 0 ? 15 : climaxTenths; // visual only; never scoring
     const other = board.find((p) => p.userId !== me?.userId);
     const total = board.find((p) => p.userId === me?.userId)?.total ?? 0;
     const myRankNow = 1 + board.filter((p) => p.total > total).length;
@@ -1326,6 +1336,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
         count={questionCount}
         tenths={climaxTenths}
         next={climaxTenthsAt(rules?.climax ?? [], questionCount, index + 1)}
+        finalBonus={finalBonus}
+        nextFinalBonus={finalBonusAt(rules, index + 1)}
+        closeRound={
+          board.length === 2 &&
+          index === questionCount - 1 &&
+          Math.abs(total - (other?.total ?? 0)) < (rules?.baseScore ?? 0) + finalBonus
+        }
         computer={lobby?.computerOpponent}
         streak={streak}
         thresholds={rules?.comboThresholds}
@@ -1374,7 +1391,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 onClose={onClose}
                 closeLabel="離開比賽"
                 progress={
-                  <MatchProgress count={questionCount} index={question.questionIndex} climax={rules?.climax ?? []} />
+                  <MatchProgress
+                    count={questionCount}
+                    index={question.questionIndex}
+                    climax={rules?.climax ?? []}
+                    finalBonus={rules?.finalBonusPoints}
+                  />
                 }
                 trailing={
                   <MatchEmotes
@@ -1401,7 +1423,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                     burst={turn}
                     gains={{ mine: myReveal?.points ?? 0, theirs: theirReveal?.points ?? 0 }}
                     question={question.questionIndex}
-                    tenths={climaxTenths}
+                    tenths={emphasis}
                     arena={arenaHeight(viewportHeight - insets.top - insets.bottom)}
                     impact={
                       rankedLock && 'side' in rankedLock && rankedLock.side === 'rival' && settings.hideOthersEffects
@@ -1436,7 +1458,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             question={question}
             locked={locked || !!pendingAnswer || status !== 'open' || syncingView}
             missed={myReveal?.missed}
-            multiplier={climaxTenths}
+            multiplier={emphasis}
             reveal={
               reveal
                 ? ({
@@ -1571,13 +1593,17 @@ function MatchScreen({ roomId }: { roomId: string }) {
         ...(quizMode && set.speedEnabled !== undefined
           ? [{ label: '搶快加分', value: set.speedEnabled ? '有' : '沒有' }]
           : []),
+        ...(quizMode && set.comboClimax !== undefined && set.answerMode === 'MULTIPLE_CHOICE'
+          ? [{ label: '連對加分', value: set.comboClimax ? '開啟' : '關閉' }]
+          : []),
         ...(quizMode && set.comboClimax !== undefined
           ? [
               {
-                label: '尾題倍率',
-                value: set.comboClimax
-                  ? finale(publicScoring?.[set.answerMode ?? 'MULTIPLE_CHOICE'], set.questionCount) || '依房規'
-                  : '關閉',
+                label: '尾題加分',
+                value:
+                  (set.finalBonusEnabled ?? set.comboClimax)
+                    ? finale(publicScoring?.[set.answerMode ?? 'MULTIPLE_CHOICE'], set.questionCount) || '依房規'
+                    : '關閉',
                 wide: true,
               },
             ]

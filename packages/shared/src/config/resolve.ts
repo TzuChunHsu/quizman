@@ -154,6 +154,7 @@ export function publicConfig(c: GameConfig, version: string) {
     pvp: { mc: c.pvp.mc, text: c.pvp.text },
     room: {
       comboClimaxDefault: c.room.comboClimaxDefault,
+      finalBonusDefault: c.room.finalBonusDefault ?? c.room.comboClimaxDefault,
       maxPlayers: c.room.maxPlayers,
       allowedQuestionCounts: c.room.allowedQuestionCounts,
       allowedTimesMs: c.room.allowedTimesMs,

@@ -26,8 +26,8 @@ import {
   PROFILES,
   RANKED_CATEGORY_WEIGHTS,
   RANKED_DIFFICULTY_WEIGHTS,
-  RANKED_MC_RULES,
-  RANKED_TEXT_RULES,
+  LAUNCH_MC_RULES,
+  LAUNCH_TEXT_RULES,
   validatePvpRules,
 } from '@ka/game-engine';
 
@@ -156,6 +156,7 @@ const PvpRulesSchema = z
     comboBonuses: z.array(int(0, 10_000)).max(4),
     climaxTenths: z.array(int(10, 20)).max(3),
     climaxAppliesTo: z.enum(['BASE_AND_SPEED', 'BASE_ONLY']),
+    finalBonusPoints: int(0, 10_000).optional(),
     speedEnabled: z.boolean(),
   })
   .superRefine((r, ctx) => {
@@ -196,6 +197,7 @@ export const RoomSchema = z
     countdownMs: ms(1, 10),
     revealMs: ms(1, 10),
     comboClimaxDefault: z.boolean(),
+    finalBonusDefault: z.boolean().optional(),
     textSpeedEnabledDefault: z.boolean(),
     pressure: z.strictObject({ enabled: z.boolean(), minElapsedMs: ms(5, 30), remainingMs: ms(3, 20) }),
     inviteTtlMs: ms(60, 86_400),
@@ -228,7 +230,7 @@ export const RankedSchema = z
   .strictObject({
     timezone: z.literal('Asia/Taipei'),
     // Absence preserves the exact policy and hash of older published releases.
-    scoringVersion: z.literal('fairness-v1').optional(),
+    scoringVersion: z.enum(['fairness-v1', 'launch-v1']).optional(),
     schedule: z.strictObject({
       MULTIPLE_CHOICE: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
       TEXT_ENTRY: z.strictObject({ alwaysOpen: z.boolean(), windows: z.array(TimeWindow).max(6) }),
@@ -1124,40 +1126,52 @@ export const QuizDuelSchema = z
       ctx.addIssue({ code: 'custom', message: 'difficulty weights must add up to 100', path: ['difficultyWeights'] });
   });
 
-export const GameConfigSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  global: GlobalSchema,
-  classic: ClassicSchema,
-  topic: TopicSchema,
-  pvp: PvpSchema,
-  room: RoomSchema,
-  matchmaking: MatchmakingSchema,
-  ranked: RankedSchema,
-  rating: RatingSchema,
-  tiers: TierSchema,
-  xp: XpSchema,
-  rewards: RewardsSchema,
-  credits: CreditsSchema,
-  pool: PoolSchema,
-  text: TextSchema,
-  shop: ShopSchema,
-  emotes: EmotesSchema,
-  user: UserSchema,
-  leaderboard: LeaderboardSchema,
-  flags: FlagsSchema,
-  resources: ResourcesSchema,
-  ui: UiSchema,
-  presentation: PresentationSchema,
-  copy: CopySchema,
-  ops: OpsSchema,
-  survival: SurvivalSchema,
-  experience: ExperienceSchema,
-  cosmetics: CosmeticsSchema,
-  social: SocialSchema,
-  missions: MissionsSchema,
-  auth: AuthSchema,
-  quizDuel: QuizDuelSchema,
-});
+export const GameConfigSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    global: GlobalSchema,
+    classic: ClassicSchema,
+    topic: TopicSchema,
+    pvp: PvpSchema,
+    room: RoomSchema,
+    matchmaking: MatchmakingSchema,
+    ranked: RankedSchema,
+    rating: RatingSchema,
+    tiers: TierSchema,
+    xp: XpSchema,
+    rewards: RewardsSchema,
+    credits: CreditsSchema,
+    pool: PoolSchema,
+    text: TextSchema,
+    shop: ShopSchema,
+    emotes: EmotesSchema,
+    user: UserSchema,
+    leaderboard: LeaderboardSchema,
+    flags: FlagsSchema,
+    resources: ResourcesSchema,
+    ui: UiSchema,
+    presentation: PresentationSchema,
+    copy: CopySchema,
+    ops: OpsSchema,
+    survival: SurvivalSchema,
+    experience: ExperienceSchema,
+    cosmetics: CosmeticsSchema,
+    social: SocialSchema,
+    missions: MissionsSchema,
+    auth: AuthSchema,
+    quizDuel: QuizDuelSchema,
+  })
+  .superRefine((c, ctx) => {
+    if (c.ranked.scoringVersion !== 'launch-v1') return;
+    for (const mode of ['mc', 'text'] as const) {
+      if (c.pvp[mode].climaxTenths.some((m) => m > 10))
+        ctx.addIssue({
+          code: 'custom',
+          message: 'launch scoring has no multipliers',
+          path: ['pvp', mode, 'climaxTenths'],
+        });
+    }
+  });
 
 export type GameConfig = z.infer<typeof GameConfigSchema>;
 
@@ -1315,8 +1329,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   classic: { ...DEFAULT_CLASSIC_RULES, textComboScores: false },
   topic: { ...DEFAULT_TOPIC_RULES, enabledAnswerModesDefault: { MULTIPLE_CHOICE: true, TEXT_ENTRY: false } },
   pvp: {
-    mc: { ...RANKED_MC_RULES, questionCount: 10 },
-    text: { ...RANKED_TEXT_RULES, questionCount: 10 },
+    mc: { ...LAUNCH_MC_RULES, questionCount: 10 },
+    text: { ...LAUNCH_TEXT_RULES, questionCount: 10 },
     tiePolicy: 'DRAW',
     validAnswerRatioPct: 60,
     rematchRewardLimit: 2,
@@ -1335,6 +1349,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     countdownMs: 3_000,
     revealMs: 3_000,
     comboClimaxDefault: true,
+    finalBonusDefault: true,
     textSpeedEnabledDefault: true,
     pressure: { enabled: false, minElapsedMs: 12_000, remainingMs: 8_000 },
     inviteTtlMs: 3_600_000,
@@ -1342,6 +1357,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   matchmaking: { ...DEFAULT_MATCHMAKING_RULES, rivals: DEFAULT_RIVALS },
   ranked: {
     timezone: 'Asia/Taipei',
+    scoringVersion: 'launch-v1',
     schedule: {
       MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
       TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },

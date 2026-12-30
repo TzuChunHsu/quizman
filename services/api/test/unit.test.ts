@@ -46,6 +46,16 @@ describe('room settings (config.room)', () => {
       pressureTrial: false,
     });
   });
+  it('allows independent room combo and final bonus options', () => {
+    expect(validateRoomSettings(DEFAULT_CONFIG, { ...ok, comboClimax: false, finalBonusEnabled: true })).toMatchObject({
+      comboClimax: false,
+      finalBonusEnabled: true,
+    });
+    expect(validateRoomSettings(DEFAULT_CONFIG, { ...ok, comboClimax: true, finalBonusEnabled: false })).toMatchObject({
+      comboClimax: true,
+      finalBonusEnabled: false,
+    });
+  });
   it('rejects disallowed time, players and pressure', () => {
     expect(() => validateRoomSettings(DEFAULT_CONFIG, { ...ok, timeLimitMs: 25_000 })).toThrow(ApiError);
     expect(() => validateRoomSettings(DEFAULT_CONFIG, { ...ok, maxPlayers: 13 })).toThrow(ApiError);

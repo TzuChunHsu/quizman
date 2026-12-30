@@ -5,7 +5,7 @@
  * GET /v1/me/runs/:id/review.
  */
 import { roundDetail, type RoundMoment } from '../lib/battle-focus.logic';
-import { multiplierLabel } from '../lib/campus.logic';
+import { roundBonusLabel } from '../lib/campus.logic';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -362,7 +362,7 @@ export function RecapDeck({
                 />
                 <Text allowFontScaling={false} style={s.dotText}>
                   {p.questionIndex + 1}
-                  {(p.moment?.tenths ?? 10) > 10 ? '★' : ''}
+                  {(p.moment?.tenths ?? 10) > 10 || (p.moment?.finalBonus ?? 0) > 0 ? '★' : ''}
                 </Text>
               </Pressable>
             ))}
@@ -446,7 +446,7 @@ function RecapCard({
         {p.media ? <QuestionPicture media={p.media} height={212} live={false} /> : null}
         <View style={s.corner}>
           <Text style={s.cornerText}>
-            第 {p.questionIndex + 1} 題 {multiplierLabel(p.moment?.tenths)}
+            第 {p.questionIndex + 1} 題 {roundBonusLabel(p.moment?.tenths, p.moment?.finalBonus)}
           </Text>
         </View>
         {p.promptText ? <Text style={[s.prompt, !p.media && s.promptAlone]}>{p.promptText}</Text> : null}

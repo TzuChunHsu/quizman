@@ -110,6 +110,8 @@ export default function Room() {
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
   const [bonus, setBonus] = useState<boolean | null>(null);
   const enabledBonus = bonus ?? opts.comboClimaxDefault;
+  const [finalBonus, setFinalBonus] = useState<boolean | null>(null);
+  const enabledFinalBonus = finalBonus ?? opts.finalBonusDefault ?? opts.comboClimaxDefault;
   const scoring = useDisplay((x) => x.display.scoring?.[mode]);
   const [topicQuery, setTopicQuery] = useState('');
   const [pickedIds, setTopicIds] = useState<string[]>([]);
@@ -161,6 +163,7 @@ export default function Room() {
                   topicIds,
                   difficulty: 'MIXED',
                   ...(enabledBonus === undefined ? {} : { comboClimax: enabledBonus }),
+                  ...(enabledFinalBonus === undefined ? {} : { finalBonusEnabled: enabledFinalBonus }),
                   questionCount: count,
                   timeLimitMs: timeMs,
                   maxPlayers,
@@ -396,17 +399,29 @@ export default function Room() {
                 value={mode}
                 onChange={pickMode}
               />
+              {mode === 'MULTIPLE_CHOICE' ? (
+                <Segmented
+                  label="連對加分"
+                  value={enabledBonus === undefined ? 'default' : enabledBonus ? 'on' : 'off'}
+                  options={[
+                    ...(opts.comboClimaxDefault === undefined ? [{ value: 'default', label: '依房規' }] : []),
+                    { value: 'on', label: '開啟' },
+                    { value: 'off', label: '關閉' },
+                  ]}
+                  onChange={(v) => setBonus(v === 'default' ? null : v === 'on')}
+                />
+              ) : null}
               <Segmented
-                label={mode === 'MULTIPLE_CHOICE' ? '連對與尾題加倍' : '尾題加倍'}
-                value={enabledBonus === undefined ? 'default' : enabledBonus ? 'on' : 'off'}
+                label="尾題加分"
+                value={enabledFinalBonus === undefined ? 'default' : enabledFinalBonus ? 'on' : 'off'}
                 options={[
-                  ...(opts.comboClimaxDefault === undefined ? [{ value: 'default', label: '依房規' }] : []),
+                  ...(enabledFinalBonus === undefined ? [{ value: 'default', label: '依房規' }] : []),
                   { value: 'on', label: '開啟' },
                   { value: 'off', label: '關閉' },
                 ]}
-                onChange={(v) => setBonus(v === 'default' ? null : v === 'on')}
+                onChange={(v) => setFinalBonus(v === 'default' ? null : v === 'on')}
               />
-              {enabledBonus && finale(scoring, count) ? <Body>{finale(scoring, count)}</Body> : null}
+              {enabledFinalBonus && finale(scoring, count) ? <Body>{finale(scoring, count)}</Body> : null}
               <Segmented
                 label="題數"
                 options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}

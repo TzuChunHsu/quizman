@@ -25,6 +25,8 @@ import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { GOLD_LIP, stageChrome as ink } from '../lib/stage-chrome';
 import type { PublicQuestion } from '../lib/types';
 import { useSession } from '../state/session';
+import { useDisplay } from '../state/display';
+import { climaxTenthsAt } from '../lib/campus.logic';
 import { DISPLAY_FONT } from '../theme';
 import { MatchIntro, ResultBanner, VersusStrip } from './battle-stage';
 import { ArenaStage, CutPanel, LeanTabs, LeanTag } from './block';
@@ -401,6 +403,10 @@ function MatchScene({
 }) {
   const background = useEquippedScene('battle_background');
   const [question] = useState(demo);
+  const scoring = useDisplay((x) => x.display.rankedScoring?.MULTIPLE_CHOICE ?? x.display.scoring?.MULTIPLE_CHOICE);
+  const previewBonus = scoring?.finalBonusPoints ?? (scoring ? 0 : 300);
+  const previewClimax = scoring?.climax ?? [];
+  const previewTenths = climaxTenthsAt(previewClimax, 10, question.questionIndex);
   const [picked, setPicked] = useState<string | null>(null);
   const [pull, setPull] = useState(0);
   const [sticker, setSticker] = useState<MatchSticker | null>(
@@ -427,7 +433,14 @@ function MatchScene({
               sceneBackground={!!background}
               onClose={onClose}
               closeLabel="關閉預覽"
-              progress={<MatchProgress count={10} index={question.questionIndex} climax={[15, 20]} />}
+              progress={
+                <MatchProgress
+                  count={10}
+                  index={question.questionIndex}
+                  climax={previewClimax}
+                  finalBonus={previewBonus}
+                />
+              }
               trailing={<View style={{ width: 42 }} />}
             >
               <Band name={name} outfit={outfit} sticker={sticker} pull={pull} />
@@ -435,7 +448,8 @@ function MatchScene({
             <RoundBand
               index={question.questionIndex}
               count={10}
-              tenths={20}
+              tenths={previewTenths}
+              finalBonus={previewBonus}
               next={10}
               streak={0}
               rank={1}
@@ -458,7 +472,7 @@ function MatchScene({
       >
         <QuestionView
           question={question}
-          multiplier={20}
+          multiplier={previewBonus > 0 ? 15 : previewTenths}
           total={10}
           locked={!!picked}
           reveal={

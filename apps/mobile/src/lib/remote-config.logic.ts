@@ -90,6 +90,7 @@ export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
 
 export interface RoomOptions {
   comboClimaxDefault?: boolean;
+  finalBonusDefault?: boolean;
   maxPlayers: number;
   allowedQuestionCounts: (10 | 15 | 20 | 30)[];
   allowedTimesMs: Record<AnswerModeId, number[]>;
@@ -302,6 +303,7 @@ function mergeRoom(raw: unknown, base: RoomOptions): RoomOptions {
   const int = (v: unknown, lo: number, hi: number) =>
     typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
   if (typeof r.comboClimaxDefault === 'boolean') out.comboClimaxDefault = r.comboClimaxDefault;
+  if (typeof r.finalBonusDefault === 'boolean') out.finalBonusDefault = r.finalBonusDefault;
   if (int(r.maxPlayers, 2, 12)) out.maxPlayers = r.maxPlayers as number;
   const counts = r.allowedQuestionCounts;
   if (Array.isArray(counts) && counts.length > 0 && counts.every((n) => [10, 15, 20, 30].includes(n as number)))

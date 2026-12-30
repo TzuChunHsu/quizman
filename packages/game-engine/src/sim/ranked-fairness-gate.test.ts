@@ -6,7 +6,7 @@
  * receipt-time penalty, not real network or device acceptance, which stays an Owner gate.
  */
 import { describe, expect, it } from 'vitest';
-import { RANKED_MC_RULES, RANKED_TEXT_RULES } from '../pvp';
+import { RANKED_MC_RULES, RANKED_TEXT_RULES, LAUNCH_MC_RULES } from '../pvp';
 import { mcVariants, rttGap, textVariants, type SimVariant } from './pvp-sim';
 
 const GATE_PP = 5;
@@ -33,6 +33,9 @@ describe('ranked fairness at 600 ms', () => {
     expect(Math.abs(textGap)).toBeGreaterThan(GATE_PP);
   });
 
+  it('launch scoring meets the same 600 ms gate', () => {
+    expect(Math.abs(canonicalGap({ name: 'launch', rules: LAUNCH_MC_RULES }, mc, 5500))).toBeLessThanOrEqual(GATE_PP);
+  });
   it('the fairness-v1 candidates pass the unchanged gate (MC 4.66, TEXT 4.03)', () => {
     const mcCandidate = { name: 'MC candidate 150/75/0', rules: { ...mc.rules, speedBonuses: [150, 75, 0] } };
     const textCandidate = {

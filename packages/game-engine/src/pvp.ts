@@ -1,7 +1,7 @@
 /**
  * Multiplayer / ranked scoring (plan §03, §03.2, §03.3, §19.2).
- * MC ranked: score = round((1000 + speed) × climax) + comboBonus  → max 2,900/question, 17,200/match.
- * TEXT ranked: score = round(1000 × climax) + speed (speed never multiplied) → max 1,600/question, 11,500/match.
+ * Launch MC: 1000 + speed + combo + last-question fixed bonus, max 1,550/question, 12,500/match.
+ * Legacy constants retain the multiplier formulas for immutable releases and historical fairness fixtures.
  */
 import { divRoundHalfUp } from './math';
 import type { AnswerMode, JudgedAnswer } from './types';
@@ -21,6 +21,8 @@ export interface PvpScoringRules {
   climaxTenths: number[];
   climaxAppliesTo: 'BASE_AND_SPEED' | 'BASE_ONLY';
   speedEnabled: boolean;
+  /** Flat extra for a correct last answer; never multiplies speed or combo. */
+  finalBonusPoints?: number;
 }
 
 export const RANKED_MC_RULES: PvpScoringRules = {
@@ -51,6 +53,22 @@ export const RANKED_TEXT_RULES: PvpScoringRules = {
   speedEnabled: true,
 };
 
+export const LAUNCH_MC_RULES: PvpScoringRules = {
+  ...RANKED_MC_RULES,
+  speedThresholdsMs: [2500, 10000, 13000],
+  speedBonuses: [150, 100, 50, 0],
+  comboBonuses: [50, 100],
+  climaxTenths: [],
+  climaxAppliesTo: 'BASE_ONLY',
+  finalBonusPoints: 300,
+};
+
+export const LAUNCH_TEXT_RULES: PvpScoringRules = {
+  ...RANKED_TEXT_RULES,
+  climaxTenths: [],
+  finalBonusPoints: 300,
+};
+
 export function validatePvpRules(r: PvpScoringRules): string[] {
   const errs: string[] = [];
   if (r.speedBonuses.length !== r.speedThresholdsMs.length + 1) errs.push('speedBonuses length must be thresholds+1');
@@ -67,6 +85,10 @@ export function validatePvpRules(r: PvpScoringRules): string[] {
     if (r.comboThresholds[i]! <= r.comboThresholds[i - 1]!) errs.push('combo thresholds must ascend');
   if (r.climaxTenths.length > r.questionCount) errs.push('climax longer than match');
   if (r.climaxTenths.some((m) => m < 10 || m > 20)) errs.push('climax multipliers must be within 1.0–2.0');
+  if (r.finalBonusPoints !== undefined && (!Number.isInteger(r.finalBonusPoints) || r.finalBonusPoints < 0))
+    errs.push('final bonus must be a non-negative integer');
+  if ((r.finalBonusPoints ?? 0) > 0 && r.climaxTenths.some((m) => m > 10))
+    errs.push('fixed final bonus cannot stack with multipliers');
   if (!Number.isInteger(r.baseScore) || r.baseScore <= 0) errs.push('baseScore must be a positive integer');
   return errs;
 }
@@ -130,11 +152,20 @@ export function scoreQuestion(
   const streak = prevStreak + 1;
   const speed = speedBonus(rules, ans.elapsedMs!);
   const combo = comboBonus(rules, streak);
+  const finalBonus = questionIndex === rules.questionCount - 1 ? (rules.finalBonusPoints ?? 0) : 0;
   const total =
     rules.climaxAppliesTo === 'BASE_AND_SPEED'
       ? divRoundHalfUp((rules.baseScore + speed) * climax, 10) + combo
       : divRoundHalfUp(rules.baseScore * climax, 10) + speed + combo;
-  return { correct: true, base: rules.baseScore, speed, combo, climaxTenths: climax, streak, total };
+  return {
+    correct: true,
+    base: rules.baseScore,
+    speed,
+    combo,
+    climaxTenths: climax,
+    streak,
+    total: total + finalBonus,
+  };
 }
 
 export function scoreMatch(

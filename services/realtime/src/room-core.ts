@@ -152,6 +152,7 @@ export interface RoomSettings {
   timeLimitMs: number;
   maxPlayers: number;
   comboClimax: boolean;
+  finalBonusEnabled?: boolean;
   speedEnabled: boolean;
   pressureTrial: boolean;
   /** absent on rooms created before Category Survival = QUIZ */
@@ -390,7 +391,14 @@ export const isDuel = (s: { settings: RoomSettings }) => s.settings.mode === 'QU
  */
 export function rankedSettings(cfg: GameConfig, kind: 'ROOM' | 'RANKED', settings: RoomSettings): RoomSettings {
   if (kind !== 'RANKED' || settings.answerMode !== 'TEXT_ENTRY' || !cfg.flags.quizDuel) return settings;
-  return { ...settings, mode: 'QUIZ_DUEL', maxPlayers: 2, comboClimax: false, speedEnabled: false };
+  return {
+    ...settings,
+    mode: 'QUIZ_DUEL',
+    maxPlayers: 2,
+    comboClimax: false,
+    finalBonusEnabled: false,
+    speedEnabled: false,
+  };
 }
 
 // ------------------------------------------------------------------ creation
@@ -469,7 +477,10 @@ export function effectiveRules(cfg: GameConfig, s: RoomState): PvpScoringRules {
   return {
     ...scaled,
     speedEnabled: s.settings.answerMode === 'TEXT_ENTRY' ? s.settings.speedEnabled : scaled.speedEnabled,
-    climaxTenths: s.settings.comboClimax ? scaled.climaxTenths : [],
+    climaxTenths: (s.settings.finalBonusEnabled ?? s.settings.comboClimax) ? scaled.climaxTenths : [],
+    ...(scaled.finalBonusPoints !== undefined
+      ? { finalBonusPoints: (s.settings.finalBonusEnabled ?? s.settings.comboClimax) ? scaled.finalBonusPoints : 0 }
+      : {}),
     comboThresholds: s.settings.comboClimax ? scaled.comboThresholds : [],
     comboBonuses: s.settings.comboClimax ? scaled.comboBonuses : [],
   };
@@ -522,6 +533,7 @@ function presentationRules(rules: PvpScoringRules) {
   return {
     speedEnabled: rules.speedEnabled,
     climax: rules.climaxTenths,
+    ...(rules.finalBonusPoints !== undefined ? { finalBonusPoints: rules.finalBonusPoints } : {}),
     comboThresholds: rules.comboThresholds,
     comboBonuses: rules.comboBonuses,
     climaxAppliesTo: rules.climaxAppliesTo,

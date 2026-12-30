@@ -39,6 +39,9 @@ export const configKey = (a: Pick<ActiveConfig, 'releaseId' | 'configHash' | 'ov
 export function readableReleaseConfig(raw: unknown): unknown {
   const c = structuredClone(raw) as {
     flags?: Record<string, unknown>;
+    pvp?: { mc?: Record<string, unknown>; text?: Record<string, unknown> };
+    room?: Record<string, unknown>;
+    ranked?: Record<string, unknown>;
     shop?: {
       clubPass?: Record<string, unknown>;
       iap?: Record<string, unknown>;
@@ -57,7 +60,15 @@ export function readableReleaseConfig(raw: unknown): unknown {
   if (rotation?.eligibleTypes) rotation.eligibleTypes = rotation.eligibleTypes.filter((t) => t !== 'home_theme');
   const wardrobe = c.experience?.wardrobe;
   if (wardrobe?.slots) wardrobe.slots = wardrobe.slots.filter((s) => s !== 'home_theme');
-  return deepMerge<unknown>(DEFAULT_CONFIG, c);
+  const merged = deepMerge(DEFAULT_CONFIG, c);
+  // Old published snapshots already contain their complete multiplier rules. Do not
+  // inject a new flat bonus into a pinned release which never defined one.
+  for (const mode of ['mc', 'text'] as const) {
+    if (c.pvp?.[mode] && !Object.hasOwn(c.pvp[mode]!, 'finalBonusPoints')) delete merged.pvp[mode].finalBonusPoints;
+  }
+  if (c.room && !Object.hasOwn(c.room, 'finalBonusDefault')) delete merged.room.finalBonusDefault;
+  if (c.ranked && !Object.hasOwn(c.ranked, 'scoringVersion')) delete merged.ranked.scoringVersion;
+  return merged;
 }
 
 /** Parsed release configs by release id + hash. A release's config never changes once published. */

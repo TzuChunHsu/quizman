@@ -1,4 +1,4 @@
-import { climaxTenthsAt, multiplierLabel, type MatchRulesView } from './campus.logic';
+import { climaxTenthsAt, finalBonusAt, roundBonusLabel, multiplierLabel, type MatchRulesView } from './campus.logic';
 import type { RevealedPlayer } from './gameplay-feedback.logic';
 
 export function readScoring(raw: unknown): MatchRulesView | undefined {
@@ -24,18 +24,22 @@ export function readScoring(raw: unknown): MatchRulesView | undefined {
     speedBonuses: numbers(r.speedBonuses),
     comboThresholds: numbers(r.comboThresholds),
     comboBonuses: numbers(r.comboBonuses),
+    ...(typeof r.finalBonusPoints === 'number' && Number.isSafeInteger(r.finalBonusPoints) && r.finalBonusPoints >= 0
+      ? { finalBonusPoints: r.finalBonusPoints }
+      : {}),
     climax: numbers(r.climaxTenths).filter((n) => n >= 10 && n <= 20),
     climaxAppliesTo: r.climaxAppliesTo === 'BASE_ONLY' ? 'BASE_ONLY' : 'BASE_AND_SPEED',
   };
 }
 export function finale(r: MatchRulesView | undefined, count = r?.questionCount ?? 0) {
   if (!r) return '';
+  if ((r.finalBonusPoints ?? 0) > 0) return '第' + count + '題 答對額外 +' + r.finalBonusPoints;
   return r.climax
     .flatMap((v, i) => (v > 10 ? ['第' + (count - r.climax.length + i + 1) + '題 ' + multiplierLabel(v)] : []))
     .join('、');
 }
 export function scoreRules(r?: MatchRulesView) {
-  if (!r) return ['答對得分，搶快與尾題倍率依本場規則顯示'];
+  if (!r) return ['答對得分，搶快與尾題加分依本場規則顯示'];
   const speed = r.speedThresholdsMs
     ?.flatMap((ms, i) => (r.speedBonuses?.[i] ? [ms / 1000 + ' 秒內 +' + r.speedBonuses[i]] : []))
     .join('、');
@@ -47,13 +51,20 @@ export function scoreRules(r?: MatchRulesView) {
     r.speedEnabled && speed ? '搶快：' + speed : '',
     combo,
     finale(r),
-    finale(r) ? (r.climaxAppliesTo === 'BASE_ONLY' ? '只有基本分乘上倍率' : '基本分和搶快分乘上倍率，連對分另加') : '',
+    (r.finalBonusPoints ?? 0) > 0
+      ? '各項加分獨立相加'
+      : finale(r)
+        ? r.climaxAppliesTo === 'BASE_ONLY'
+          ? '只有基本分乘上倍率'
+          : '基本分和搶快分乘上倍率，連對分另加'
+        : '',
   ].filter((v): v is string => !!v);
 }
 
 export type RoundMoment = {
   index: number;
   tenths: number;
+  finalBonus?: number;
   mine: RevealedPlayer;
   rival?: RevealedPlayer;
   typed?: string;
@@ -74,7 +85,17 @@ export function moment(
   // Only decompose a confirmed server award with a complete rule snapshot.
   const base = rules?.climaxAppliesTo ? (mine.correct ? rules.baseScore : 0) : undefined;
   const extra = base === undefined ? undefined : mine.points - base - (mine.speedBonus ?? 0) - (mine.comboBonus ?? 0);
-  return { index, mine, rival, tenths, typed: mine.missed ? undefined : typed, base, extra };
+  const finalBonus = finalBonusAt(rules, index);
+  return {
+    index,
+    mine,
+    rival,
+    tenths,
+    ...(finalBonus > 0 ? { finalBonus } : {}),
+    typed: mine.missed ? undefined : typed,
+    base,
+    extra,
+  };
 }
 export function missedLabel(p: RevealedPlayer) {
   return p.missed === 'PASS' ? '已跳過' : p.missed === 'TIMEOUT' ? '時間到' : p.correct ? '答對' : '答錯';
@@ -86,10 +107,10 @@ export function roundDetail(m: RoundMoment) {
   const { mine: p } = m;
   return [
     missedLabel(p),
-    multiplierLabel(m.tenths),
+    roundBonusLabel(m.tenths, m.finalBonus),
     m.base ? '基本 ' + m.base : null,
     p.speedBonus ? '搶快 +' + p.speedBonus : null,
-    m.extra ? '倍率加成 +' + m.extra : null,
+    m.extra ? (m.finalBonus ? '尾題加分 +' : '倍率加成 +') + m.extra : null,
     p.comboBonus ? '連對 +' + p.comboBonus : null,
     '本題 +' + p.points,
   ]
