@@ -36,9 +36,10 @@ describe('Elo (plan §03)', () => {
   it('floor clamps at 0', () => {
     expect(eloUpdate(RR, 10, 10, 'WIN')).toMatchObject({ newA: 26, newB: 0 });
   });
-  it('soft reset 0.4', () => {
-    expect(softReset(RR, 1400)).toBe(1160);
-    expect(softReset(RR, 800)).toBe(920);
+  it('soft reset 0.65', () => {
+    expect(softReset(RR, 1400)).toBe(1260);
+    expect(softReset(RR, 800)).toBe(870);
+    expect(softReset(RR, 2500)).toBe(1799);
     expect(softReset(RR, 1000)).toBe(1000);
   });
 });
@@ -52,8 +53,8 @@ describe('tiers', () => {
     expect(tierFor(TR, 1500)).toBe('DIAMOND');
     expect(tierFor(TR, 1899)).toBe('MASTER');
     expect(tierFor(TR, 1900)).toBe('GRANDMASTER');
-    expect(tierFor(TR, 2100, { rankAmongGrandmasters: 50, validGames: 20 })).toBe('LEGEND');
-    expect(tierFor(TR, 2100, { rankAmongGrandmasters: 50, validGames: 19 })).toBe('GRANDMASTER');
+    expect(tierFor(TR, 2100, { rankAmongGrandmasters: 50, validGames: 30 })).toBe('LEGEND');
+    expect(tierFor(TR, 2100, { rankAmongGrandmasters: 50, validGames: 29 })).toBe('GRANDMASTER');
     expect(tierFor(TR, 2100, { rankAmongGrandmasters: 101, validGames: 99 })).toBe('GRANDMASTER');
   });
 });

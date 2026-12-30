@@ -3,6 +3,8 @@
  * public fields travel. A block in either direction answers NOT_FOUND, and the statistics follow the owner's
  * statsVisibility setting.
  */
+import { legendCrest, seasonRewardsPresent } from './schema-caps';
+import { legendModes } from './leaderboards';
 import type { AnySql } from '@ka/db';
 import { divisionFor, tierFor } from '@ka/game-engine';
 import { ApiError, type GameConfig } from '@ka/shared';
@@ -26,18 +28,20 @@ export async function publicPlayer(
   now: number,
 ) {
   const cfg = active.config;
+  const crest = legendCrest(sql, userId, await seasonRewardsPresent(sql));
   const [p] = await sql<
     {
       user_id: string;
       nickname: string;
       level: number;
       is_guest: boolean;
+      crest: string | null;
       visibility: string | null;
       badges: Badge[];
       blocked: boolean;
     }[]
   >`
-    SELECT p.user_id, p.nickname, p.level, p.is_guest, p.settings ->> 'statsVisibility' AS visibility,
+    SELECT ${crest} AS crest, p.user_id, p.nickname, p.level, p.is_guest, p.settings ->> 'statsVisibility' AS visibility,
       EXISTS (SELECT 1 FROM game.blocks b WHERE (b.user_id = ${viewer.user_id} AND b.blocked_user_id = p.user_id)
                                             OR (b.user_id = p.user_id AND b.blocked_user_id = ${viewer.user_id})) AS blocked,
       COALESCE((SELECT json_agg(json_build_object('id', a.award_id, 'title', a.definition_snapshot ->> 'title',
@@ -60,6 +64,7 @@ export async function publicPlayer(
         SELECT answer_mode, rating, wins, losses, games FROM game.ratings
         WHERE season_id = ${season.season_id} AND user_id = ${userId}`
     : [];
+  const legends = await legendModes(sql, cfg.tiers, season?.season_id, userId, ratings);
   const [all] = visible
     ? await sql<{ games: number; questions: number; correct: number; best_streak: number | null }[]>`
         SELECT games::int, questions::int, correct::int, best_streak FROM game.player_stats
@@ -79,12 +84,13 @@ export async function publicPlayer(
     ranks: ratings.map((r) => ({
       answerMode: r.answer_mode,
       rating: r.rating,
-      tier: tierFor(cfg.tiers, r.rating),
+      tier: legends.has(r.answer_mode) ? ('LEGEND' as const) : tierFor(cfg.tiers, r.rating),
       division: divisionFor(cfg.tiers, r.rating),
       games: r.games,
       wins: r.wins,
       losses: r.losses,
     })),
+    ...(p.crest ? { legendSeason: p.crest } : {}),
     badges: p.badges,
     /** null = the player keeps their record private */
     stats: visible

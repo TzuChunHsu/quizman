@@ -88,18 +88,21 @@ Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
 - Matchmaking: ±100 rating, widened by 100 every 10 s up to ±400; avoids an immediate rematch; after 60 s the player
   is asked to keep waiting or cancel. Optional [adaptive AI opponents](adr/0047-ranked-rivals.md) require player consent. Human pairings take priority. The default offers multiple-choice practice only. An explicit release switch can disable it. Practice does not change Elo, XP, coins, qualification or streaks.
 - Elo: initial 1000, K 32, floor 0 (ADR 0006). An even 1000 vs 1000 win → 1016 / 984.
-  Season 60 days; soft reset `1000 + round((r − 1000) × 0.4)`. A match settles in the season it started in.
-- Points for how a match was played (`rating.performance`, `packages/game-engine/src/ranked-score.ts`) are added to Elo:
-  win streak of 3 / 5 / 8 → +2 / +4 / +6; at least 60% of right answers in the first third of the clock → +3;
-  accuracy ≥ 90% → +3, < 40% → −2; a win by ≥ 1.5× → +2; ending a rival's streak → +3; a loss within 10% → +3;
-  leaving → −8. The extra is limited to ±10 and only a quarter of a positive extra counts from Diamond up. A win always gains and a
+  Seasons run for 60 days, aligning the next end to Taipei midnight. Keep the announced current boundary.
+  Each rollover applies `min(1799, 1000 + round((r − 1000) × 0.65))` per mode, including inactive non-neutral ratings.
+  Round ties away from zero. Active matches have up to ten minutes to drain. After finalization a late result
+  becomes a no-contest and cannot change standings or payouts.
+- Performance: consecutive wins 3 / 5 / 8 grant +2 / +3 / +4. Accuracy ≥90% adds 2, below 40% costs 2.
+  Breaking a streak or losing within 10% adds 2. Leaving costs 8. Speed and margin of victory add no Elo.
+  Positive extras are quartered from Diamond up, then capped at +5. The penalty floor is −10. A win always gains and a
   loss always costs at least 1. The first 5 games of a season move 1.5× as fast. The receipt lists every part.
 - Each tier below Master has three divisions (III, II, I). Dropping below a threshold demotes at once.
 - Season rewards (`rewards.season`, `docs/ECONOMY_CATALOG.md`): written at the rollover for the highest tier reached,
   after at least 10 games, and opened once by the player.
 - A player who stays when the opponent leaves keeps the win, the medals and the first-win bonus.
 - Tiers: Bronze < 900 ≤ Silver < 1100 ≤ Gold < 1300 ≤ Platinum < 1500 ≤ Diamond < 1700 ≤ Master < 1900 ≤ Grandmaster;
-  Legend = top 100 with ≥ 20 games.
+  Legend = top 100 eligible Grandmasters per mode after filtering for ≥30 games and board eligibility.
+  The latest season finished in Legend grants a persistent profile crest, regardless of claim status.
 - Leaving, or staying disconnected past the 30 s grace, abandons the match: the abandoning player loses and the match
   ends when fewer than 2 players remain. If a player never shows up or the question plan cannot be built, the match
   is NO_CONTEST; ABORTED and NO_CONTEST change no rating and pay no rewards.

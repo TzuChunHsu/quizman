@@ -24,7 +24,7 @@ import { xpFraction } from '../../src/lib/campus.logic';
 
 import { useExperience } from '../../src/lib/experience-query';
 import { rankTierLabel } from '../../src/lib/leaderboard.logic';
-import { RankBadge } from '../../src/components/rank-badge';
+import { RankBadge, LegendCrest } from '../../src/components/rank-badge';
 import { shareFriendCode, useSocialMe } from '../../src/lib/social';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
@@ -99,6 +99,7 @@ export default function Profile() {
           )
         }
       />
+      <LegendCrest season={me.legendSeason} />
       {me.isGuest && (
         <Banner
           kind="info"

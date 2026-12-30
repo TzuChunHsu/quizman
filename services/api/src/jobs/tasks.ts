@@ -326,7 +326,15 @@ async function rolloverOnce(sql: Sql, now: number) {
     if (cur && cur.ends_at.getTime() > now) return { action: 'none' as const };
     const { config, configHash } = await loadActiveConfig(tx, now, { fresh: true });
     const start = cur ? cur.ends_at : new Date(now);
-    const end = new Date(start.getTime() + config.rating.seasonDays * DAY);
+    // Keep the announced boundary. Align the next end to midnight in Taipei (UTC+8).
+    const offset = 8 * 3600000;
+    const end = new Date(Math.floor((start.getTime() + offset) / DAY) * DAY - offset + config.rating.seasonDays * DAY);
+    if (cur && now < start.getTime() + 600000) {
+      const [pending] = await tx`SELECT 1 FROM game.activity_reservations
+        WHERE season_id=${cur.season_id} AND kind='MATCH' AND state NOT IN ('COMPLETED','CANCELLED','ABANDONED')
+        AND match_id IS NOT NULL AND expires_at > ${new Date(now)} LIMIT 1`;
+      if (pending) return { action: 'none' as const };
+    }
     const seasonId = newId();
     if (cur) await tx`UPDATE game.seasons SET status = 'FINALIZED' WHERE season_id = ${cur.season_id}`;
     const rewarded = cur ? await writeSeasonRewards(tx, config, cur.season_id) : 0;
@@ -336,7 +344,7 @@ async function rolloverOnce(sql: Sql, now: number) {
     let carried = 0;
     if (cur) {
       const rows = await tx<{ answer_mode: string; user_id: string; rating: number }[]>`
-        SELECT answer_mode, user_id, rating FROM game.ratings WHERE season_id = ${cur.season_id} AND games > 0`;
+        SELECT answer_mode, user_id, rating FROM game.ratings WHERE season_id = ${cur.season_id} AND (games > 0 OR rating <> ${config.rating.initial})`;
       // The soft reset stays in game-engine (one formula for every caller); the rows go in as a few set-based
       // inserts inside the same transaction, instead of one statement per player.
       for (let i = 0; i < rows.length; i += SEASON_INSERT_CHUNK) {

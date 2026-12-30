@@ -162,34 +162,34 @@ Summary: 546 keys in 31 groups; 531 statically read; 15 not read (known gaps). S
 | `ranked.difficultyWeights.NORMAL` | `45` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `ranked.difficultyWeights.HARD` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts, plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `ranked.minUniquePerMode` | `600` | integer 100…100000 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: ranked-live-health.ts, releases.ts | READ |
-| `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, credits.ts, settlement.ts | READ |
+| `rating.initial` | `1000` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: elo.ts, tasks.ts, credits.ts, season-rewards.ts +2 | READ |
 | `rating.k` | `32` | integer 8…64 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: elo.ts, ranked-score.ts, selection.ts, player.ts +3 | READ |
-| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +54 | READ |
-| `rating.softResetFactor` | `0.4` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts | READ |
+| `rating.floor` | `0` | integer 0…5000 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: classic-v2.ts, category-survival.ts, credits.ts, elo.ts +55 | READ |
+| `rating.softResetFactor` | `0.65` | number 0…1 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: elo.ts, config-provider.ts, season-rewards.ts | READ |
 | `rating.seasonDays` | `60` | integer 14…120 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: tasks.ts | READ |
 | `rating.performance.placementGames` | `5` | integer 0…20 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.placementKPct` | `150` | integer 100…300 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.streak3` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.streak5` | `4` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.streak8` | `6` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.streak5` | `3` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.streak8` | `4` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.fastSharePct` | `60` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.fastPoints` | `3` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.fastPoints` | `0` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.accuratePct` | `90` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.accuratePoints` | `3` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.accuratePoints` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.poorPct` | `40` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.poorPoints` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.closePct` | `10` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.closePoints` | `3` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.closePoints` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.dominantPct` | `50` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.dominantPoints` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.breakerPoints` | `3` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.dominantPoints` | `0` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
+| `rating.performance.breakerPoints` | `2` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.leavePenalty` | `8` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `rating.performance.maxBonus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: ranked-score.ts, ads.ts, liveops.logic.ts | READ |
+| `rating.performance.maxBonus` | `5` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server+app: ranked-score.ts, ads.ts, liveops.logic.ts | READ |
 | `rating.performance.maxMalus` | `10` | integer 0…50 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
 | `rating.performance.highTierPct` | `25` | integer 0…200 | ka_config#rating | GameOps/Owner (2-person) | next ranked season | server: ranked-score.ts | READ |
-| `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, ranked-score.ts, public.ts, experience.ts +2 | READ |
-| `tiers.legendTopN` | `100` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server+app: elo.ts, season-rewards.ts, season-rewards.tsx | READ |
-| `tiers.legendMinGames` | `20` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server: elo.ts | READ |
+| `tiers.thresholds` | `[900,1100,1300,1500,1700,1900]` | array len 6…6 tuple(integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000, integer 0…5000) | ka_config#tiers | GameOps | next ranked season | server: elo.ts, ranked-score.ts, experience.ts, leaderboards.ts +2 | READ |
+| `tiers.legendTopN` | `100` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server+app: elo.ts, leaderboards.ts, season-rewards.ts, season-rewards.tsx | READ |
+| `tiers.legendMinGames` | `30` | integer 1…1000 | ka_config#tiers | GameOps | next ranked season | server+app: elo.ts, config-provider.ts, leaderboards.ts, season-rewards.ts +1 | READ |
 | `xp.classicLevel` | `10` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: solo-hot.ts, solo.ts | READ |
 | `xp.topicCompletion` | `20` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: solo.ts | READ |
 | `xp.topicFirstThreeStar` | `10` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: solo.ts | READ |
@@ -256,14 +256,14 @@ Summary: 546 keys in 31 groups; 531 statically read; 15 not read (known gaps). S
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: clawback.ts, credits.ts, rewards.ts, ranked.tsx +8 | READ |
 | `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, rewards.ts, solo-hot.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, referral.ts, referral.tsx, liveops.tsx +1 | READ |
-| `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, classic-v2.ts, player.ts, public.ts +18 | READ |
+| `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, classic-v2.ts, player.ts, public.ts +19 | READ |
 | `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: rival-settlement.ts, settlement.ts | READ |
 | `rewards.streakBreaker.coins` | `20` | integer 0…500 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: rival-settlement.ts, settlement.ts, stats.ts | READ |
 | `rewards.supplyPopup.maxPerDay` | `1` | integer 0…3 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
 | `rewards.supplyPopup.deferToAnnouncements` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: experience.ts, experience.ts | READ |
 | `credits.version` | `"credit-v2"` | string chars 1…40 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, catalog-seed.ts, category-bank.ts, category-survival.ts +15 | READ |
 | `credits.freeCap` | `10` | integer 1…30 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx | READ |
-| `credits.initial` | `20` | integer 0…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: elo.ts, credits.ts, settlement.ts | READ |
+| `credits.initial` | `20` | integer 0…100 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: elo.ts, tasks.ts, credits.ts, season-rewards.ts +2 | READ |
 | `credits.regenAmount` | `1` | integer 1…5 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
 | `credits.regenIntervalMs` | `1800000` | integer 600000…36000000 | ka_config#credits | Finance (2-person) | new ruleset/board version | server: credits.ts, credits.ts | READ |
 | `credits.reserveCap` | `50` | integer 1…200 | ka_config#credits | Finance (2-person) | new ruleset/board version | server+app: credits.ts, credits.ts, credits.tsx, inspiration.logic.ts | READ |

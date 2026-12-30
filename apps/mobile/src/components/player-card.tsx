@@ -22,7 +22,7 @@ import { DISPLAY_FONT, font, space } from '../theme';
 import { CosmeticAvatar, PlateFill } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
-import { RankBadge } from './rank-badge';
+import { RankBadge, LegendCrest } from './rank-badge';
 import { RankPlaceBadge } from './rating-change';
 import { TitlePlate } from './title-plate';
 import { Button } from './ui';
@@ -31,6 +31,7 @@ export interface PublicPlayer {
   userId: string;
   nickname: string;
   level: number;
+  legendSeason?: string;
   ranks: {
     answerMode: string;
     rating: number;
@@ -272,6 +273,7 @@ export function PlayerSheet({
             tier={bestRank(p)?.tier}
             division={bestRank(p)?.division}
           />
+          <LegendCrest season={p.legendSeason} />
           {p.badges.length ? (
             <View style={styles.badges} accessibilityLabel="展示的成就">
               {p.badges.slice(0, 4).map((b) => (

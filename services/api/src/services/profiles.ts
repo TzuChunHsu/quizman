@@ -5,6 +5,8 @@
  *   an upgraded account (plan §04.1 訪客). When the same auth user is upgraded (anonymous → linked), the wallet and
  *   credit state are created then — progress stays on the same stable user id.
  */
+import { legendCrest, seasonRewardsPresent } from './schema-caps';
+import { legendModes } from './leaderboards';
 import type { Sql, TxSql } from '@ka/db';
 import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
@@ -150,6 +152,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
     bannedUntil: p.banned_until?.toISOString() ?? null,
   };
   const season = await currentSeason(sql, now);
+  const crest = legendCrest(sql, p.user_id, await seasonRewardsPresent(sql));
   const at = new Date(now);
   // Every launch and every finished game reads this page, so its parts come in one round trip.
   const read = async () =>
@@ -162,6 +165,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
           waiting: number;
           pending: number;
           counters: Record<string, number> | null;
+          crest: string | null;
           ratings:
             | { answer_mode: string; rating: number; wins: number; losses: number; draws: number; games: number }[]
             | null;
@@ -175,7 +179,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
          FROM economy.play_credit_state WHERE user_id = ${p.user_id}) AS credit,
         EXISTS (SELECT 1 FROM economy.club_passes
                 WHERE user_id = ${p.user_id} AND status = 'ACTIVE' AND starts_at <= ${at} AND ends_at > ${at}) AS club,
-        e.waiting, e.pending,
+        ${crest} AS crest,e.waiting, e.pending,
         (SELECT json_object_agg(counter, value) FROM economy.daily_counters
          WHERE user_id = ${p.user_id} AND day_key = ${dayKey(now, cfg.global.rewardTimezone)}
            AND counter IN ('chests', 'chest_coins')) AS counters,
@@ -205,6 +209,7 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
   // read-only view of today's milestone counters (Taipei day) for the sticker card; awarding uses rewards.ts
   const counter = (k: string) => Number(r.counters?.[k] ?? 0);
   const ratings = r.ratings ?? [];
+  const legends = await legendModes(sql, cfg.tiers, season?.season_id, p.user_id, ratings);
   return {
     ...base,
     wallet: { coins: w.coins.balance, gems: w.gems.balance, coinsDebt: w.coins.debt, gemsDebt: w.gems.debt },
@@ -213,11 +218,12 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
       today: { count: counter('chests'), stickers: counter('chest_coins') },
       caps: { count: cfg.rewards.dailyChests, stickers: cfg.rewards.dailyChestCoins },
     },
+    ...(r.crest ? { legendSeason: r.crest } : {}),
     rankedSeason: season ? { name: season.name, endsAt: season.ends_at.toISOString() } : null,
     ratings: ratings.map((r) => ({
       answerMode: r.answer_mode,
       rating: r.rating,
-      tier: tierFor(cfg.tiers, r.rating),
+      tier: legends.has(r.answer_mode) ? ('LEGEND' as const) : tierFor(cfg.tiers, r.rating),
       division: divisionFor(cfg.tiers, r.rating),
       wins: r.wins,
       losses: r.losses,
