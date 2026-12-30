@@ -59,9 +59,9 @@ This modeled result is not physical-device or network acceptance.
 
 The launch release uses `ranked.scoringVersion=launch-v1` and configurable `pvp.mc` and
 `pvp.text` fields. Clear legacy `climaxTenths` arrays when publishing fixed final bonuses;
-the configuration validator rejects stacking them. Explicit older releases keep their
-pinned rules, including fairness-v1, and the ranked version switch is allowed only between
-seasons. Deploying code does not activate a content release. The separate Quiz Duel clock
+the configuration validator rejects stacking them. Unversioned snapshots automatically use launch scoring for new games without a content publish.
+Running matches keep their stored rules. Explicit scoring versions remain authoritative,
+and switching between different effective versions still requires a season boundary. The separate Quiz Duel clock
 and Elo settlement rules are unchanged.
 
 A match is valid for rewards when each player answered ≥ 60 % of questions; rewards against

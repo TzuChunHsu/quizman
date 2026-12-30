@@ -246,3 +246,20 @@ export function publicConfig(c: GameConfig, version: string) {
   };
 }
 export type PublicConfig = ReturnType<typeof publicConfig>;
+
+/** Unversioned snapshots predate fixed final awards. Resolve them identically on both
+ * Workers during rolling deploys. A running match already owns its scored rules. */
+export function withDefaultScoring(config: GameConfig): GameConfig {
+  if (config.ranked.scoringVersion !== undefined) return config;
+  const pvp = { ...config.pvp };
+  for (const mode of ['mc', 'text'] as const) {
+    const { questionCount, answerTimeMs } = pvp[mode];
+    pvp[mode] = { ...structuredClone(DEFAULT_CONFIG.pvp[mode]), questionCount, answerTimeMs };
+  }
+  return {
+    ...config,
+    pvp,
+    ranked: { ...config.ranked, scoringVersion: DEFAULT_CONFIG.ranked.scoringVersion },
+    room: { ...config.room, finalBonusDefault: config.room.finalBonusDefault ?? config.room.comboClimaxDefault },
+  };
+}

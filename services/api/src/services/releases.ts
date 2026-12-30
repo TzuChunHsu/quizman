@@ -17,6 +17,7 @@ import {
   announcementLinkAllowed,
   catalogProblems,
   MissionCatalogZ,
+  DEFAULT_CONFIG,
   MAX_ACHIEVEMENTS,
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PLATFORMS,
@@ -1155,7 +1156,8 @@ export async function activate(
       >`SELECT config #>> '{ranked,scoringVersion}' AS ranked_scoring_version
         FROM content.releases WHERE release_id = ${cur.release_id}`
     : [];
-  if ((previous?.ranked_scoring_version ?? null) !== r.ranked_scoring_version) {
+  const defaultVersion = DEFAULT_CONFIG.ranked.scoringVersion;
+  if ((previous?.ranked_scoring_version ?? defaultVersion) !== (r.ranked_scoring_version ?? defaultVersion)) {
     // Share the season rollover lock so the previous rules cannot start a new season during this switch.
     await tx`SELECT pg_advisory_xact_lock(hashtext('season.rollover'))`;
     const [running] = await tx`SELECT season_id FROM game.seasons

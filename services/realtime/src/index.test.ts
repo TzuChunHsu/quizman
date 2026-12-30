@@ -2,7 +2,7 @@
  * Edge entry (B10): what the Worker does with a WebSocket upgrade before any Durable Object sees it.
  * The DOs are stubbed: these tests only check which requests are let through, and with which headers.
  */
-import { issueWsTicket, signRequest, signToken } from '@ka/shared';
+import { DEFAULT_CONFIG, issueWsTicket, signRequest, signToken } from '@ka/shared';
 import { describe, expect, it } from 'vitest';
 import type { RealtimeEnv } from './api-client';
 import worker from './index';
@@ -225,7 +225,7 @@ describe('realtime edge: link check', () => {
         const status = api(new URL(req.url).pathname);
         return Response.json(
           status === 200
-            ? { data: { releaseId: 'r1', config: {} }, error: null }
+            ? { data: { releaseId: 'r1', config: DEFAULT_CONFIG }, error: null }
             : { data: null, error: { code: 'X' } },
           { status },
         );
