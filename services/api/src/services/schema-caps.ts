@@ -29,3 +29,13 @@ export function resetSchemaCapsCache(): void {
   supportRequestsGone = false;
   seasonRewardsHere = false;
 }
+
+/** The latest earned Legend crest survives claims and later demotions. Restrict each
+ * lookup to the player's season keys; it needs no inventory entry or artwork URL. */
+export function legendCrest(sql: AnySql, userId: string, enabled: boolean) {
+  if (!enabled) return sql`NULL::text`;
+  return sql`(SELECT sn.name FROM game.seasons sn
+ WHERE sn.status='FINALIZED' AND (SELECT rw.tier FROM game.season_rewards rw
+ WHERE rw.season_id=sn.season_id AND rw.user_id=${userId})='LEGEND'
+ ORDER BY sn.ends_at DESC LIMIT 1)`;
+}

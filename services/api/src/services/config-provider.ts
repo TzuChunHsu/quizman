@@ -67,6 +67,31 @@ export function readableReleaseConfig(raw: unknown): unknown {
   }
   if (c.room && !Object.hasOwn(c.room, 'finalBonusDefault')) delete merged.room.finalBonusDefault;
   if (c.ranked && !Object.hasOwn(c.ranked, 'scoringVersion')) delete merged.ranked.scoringVersion;
+  // Published versioned releases already carry a deliberate policy, including overrides.
+  if (merged.ranked.scoringVersion !== undefined) return merged;
+  // Upgrade only the previous shipped defaults for the unversioned launch snapshot.
+  const prior = {
+    streak5: 4,
+    streak8: 6,
+    fastPoints: 3,
+    accuratePoints: 3,
+    closePoints: 3,
+    dominantPoints: 2,
+    breakerPoints: 3,
+    maxBonus: 10,
+  };
+  const performance = { ...merged.rating.performance };
+  for (const key of Object.keys(prior) as (keyof typeof prior)[]) {
+    if (performance[key] === prior[key]) performance[key] = DEFAULT_CONFIG.rating.performance[key];
+  }
+  merged.rating = {
+    ...merged.rating,
+    performance,
+    softResetFactor:
+      merged.rating.softResetFactor === 0.4 ? DEFAULT_CONFIG.rating.softResetFactor : merged.rating.softResetFactor,
+  };
+  if (merged.tiers.legendMinGames === 20)
+    merged.tiers = { ...merged.tiers, legendMinGames: DEFAULT_CONFIG.tiers.legendMinGames };
   return withDefaultScoring(merged);
 }
 

@@ -1,3 +1,4 @@
+import { completeMatchLocks } from '../src/services/activity-lock';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { verifyToken, type WsTicketClaims } from '@ka/shared';
 import { expireReservationsAndRooms, rolloverSeason } from '../src/jobs/tasks';
@@ -121,7 +122,9 @@ it('does not overwrite a newer queue lock, converts both exact locks atomically,
   expect(closed.body.error).toMatchObject({ code: 'TEMPORARY_UNAVAILABLE', details: { reason: 'NO_ACTIVE_SEASON' } });
   const lateReplay = await signedCall(h, 'POST', `${path}/match`, matching, SECRETS.serviceSigning);
   expect(lateReplay.body.data).toEqual({ ok: true });
-  await rolloverSeason(h.api, h.clock.now());
+  expect((await rolloverSeason(h.api, h.clock.now())).action).toBe('none');
+  await h.api.begin((tx) => completeMatchLocks(tx, matchId, h.clock.now()));
+  expect((await rolloverSeason(h.api, h.clock.now())).action).toBe('rolled');
   newIsolate();
   const oldSeason = await signedCall(
     h,

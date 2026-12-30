@@ -25,18 +25,17 @@ describe('ratingChange', () => {
     expect(change({}, { total: 7000 }, 'LOSS').delta).toBe(-16);
     expect(change({ rating: 800 }, { rating: 1200 }, 'WIN').parts[0]!.points).toBeGreaterThan(25);
   });
-  it('pays streaks, speed and accuracy, and names every part', () => {
+  it('pays streaks and accuracy without double counting speed, and names every part', () => {
     const r = change({ streak: 4, accuracyPct: 90, fastPct: 80, total: 7000 }, {}, 'WIN');
     expect(r.parts).toEqual([
       { code: 'BASE', points: 16 },
-      { code: 'STREAK', points: 4 },
-      { code: 'ACCURATE', points: 3 },
-      { code: 'FAST', points: 3 },
+      { code: 'STREAK', points: 3 },
+      { code: 'ACCURATE', points: 2 },
     ]);
-    expect(r.delta).toBe(26);
+    expect(r.delta).toBe(21);
   });
   it('softens a close, well played loss and deepens a poor one, but a loss never gains', () => {
-    expect(change({ total: 6900, accuracyPct: 90, fastPct: 90 }, { total: 7000 }, 'LOSS').delta).toBe(-7);
+    expect(change({ total: 6900, accuracyPct: 90, fastPct: 90 }, { total: 7000 }, 'LOSS').delta).toBe(-12);
     expect(change({ total: 500, accuracyPct: 10, fastPct: 100 }, { total: 7000 }, 'LOSS').delta).toBe(-18);
     expect(
       change({ rating: 600, total: 6900, accuracyPct: 95, fastPct: 90 }, { rating: 1900, total: 7000 }, 'LOSS').delta,
@@ -49,7 +48,7 @@ describe('ratingChange', () => {
   it('reads the legs of 極限攻防 as a score, not as points', () => {
     const codes = (a: number, b: number, o: 'WIN' | 'LOSS') =>
       change({ total: a }, { total: b }, o).parts.map((p) => p.code);
-    expect(codes(2, 0, 'WIN')).toContain('DOMINANT');
+    expect(codes(2, 0, 'WIN')).toEqual(['BASE']);
     expect(codes(2, 1, 'WIN')).toEqual(['BASE']);
     expect(codes(1, 2, 'LOSS')).toContain('CLOSE');
     expect(codes(0, 2, 'LOSS')).toEqual(['BASE']);
@@ -60,8 +59,8 @@ describe('ratingChange', () => {
       change({ rating: 1600, streak: 9, accuracyPct: 100, fastPct: 100, total: 7000 }, { rating: 1600 }, 'WIN'),
       change({ rating: 5 }, { total: 9000 }, 'LOSS'),
     ];
-    expect(cases[0]!.delta).toBe(26);
-    expect(cases[1]!.delta).toBe(19);
+    expect(cases[0]!.delta).toBe(21);
+    expect(cases[1]!.delta).toBe(18);
     expect(cases[2]!.after).toBeGreaterThanOrEqual(0);
     for (const c of cases) expect(c.parts.reduce((n, p) => n + p.points, 0)).toBe(c.delta);
   });

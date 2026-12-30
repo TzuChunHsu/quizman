@@ -24,6 +24,7 @@
  * counted live in the exact endpoint mode. The ranked UI requests bounded precision instead: without a recent
  * snapshot or when the gap is too large to count cheaply, it receives only the live lower bound.
  */
+import type { TierRules } from '@ka/game-engine';
 import type { AnySql, Sql } from '@ka/db';
 
 type Mode = 'MULTIPLE_CHOICE' | 'TEXT_ENTRY';
@@ -322,4 +323,36 @@ export async function rebuildRankSnapshots(
     built.push({ board: board_key.split('|')[0]!, rows, ms: Math.round(clock() - started) });
   }
   return { due: due.length, built: built.length, boards: built };
+}
+
+/** The public ladder still lists all players. Legend places count eligible grandmasters only. */
+export async function legendIds(
+  sql: AnySql,
+  tiers: TierRules,
+  season: string,
+  mode: string,
+  rows: readonly { rating: number; games: number }[],
+) {
+  const floor = tiers.thresholds[5];
+  if (!rows.some((r) => r.rating >= floor && r.games >= tiers.legendMinGames)) return new Set<string>();
+  const qualified = await sql<{ user_id: string }[]>`SELECT r.user_id FROM game.ratings r
+ WHERE r.season_id=${season} AND r.answer_mode=${mode} AND r.rating>=${floor}
+ AND r.games>=${tiers.legendMinGames} AND r.games>0 AND ${listed(sql, 'r')}
+ ORDER BY r.rating DESC,r.user_id LIMIT ${tiers.legendTopN}`;
+  return new Set(qualified.map((r) => r.user_id));
+}
+
+export async function legendModes(
+  sql: AnySql,
+  tiers: TierRules,
+  season: string | undefined,
+  userId: string,
+  rows: readonly { answer_mode: string; rating: number; games: number }[],
+) {
+  const modes = new Set<string>();
+  if (season)
+    for (const row of rows) {
+      if ((await legendIds(sql, tiers, season, row.answer_mode, [row])).has(userId)) modes.add(row.answer_mode);
+    }
+  return modes;
 }

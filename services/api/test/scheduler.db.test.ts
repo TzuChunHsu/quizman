@@ -66,7 +66,7 @@ it('carries every rated player into the next season with the soft reset, in one 
   expect(rolled.action).toBe('rolled');
   const { seasonId, carried } = rolled as { seasonId: string; carried: number };
   const expected = await h.admin<{ answer_mode: string; user_id: string; rating: number }[]>`
-    SELECT answer_mode, user_id, rating FROM game.ratings WHERE season_id = ${season!.season_id} AND games > 0`;
+    SELECT answer_mode, user_id, rating FROM game.ratings WHERE season_id = ${season!.season_id} AND (games > 0 OR rating <> 1000)`;
   expect(carried).toBe(expected.length);
   const { config } = await loadActiveConfig(h.api, h.clock.now());
   const next = new Map(

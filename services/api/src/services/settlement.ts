@@ -86,6 +86,11 @@ export async function settleMatch(
     }
     if (matchReleaseId === null) throw new ApiError('NOT_FOUND', 'unknown match');
 
+    // Serialize with finalization. A late retry cannot change already awarded standings.
+    if (req.kind === 'RANKED' && req.seasonId && req.status === 'COMPLETED') {
+      const [season] = await tx`SELECT status FROM game.seasons WHERE season_id=${req.seasonId} FOR SHARE`;
+      if (season?.status === 'FINALIZED') req = { ...req, status: 'NO_CONTEST' };
+    }
     const cfg = await releaseConfig(tx, matchReleaseId);
     const endedAt = Date.parse(req.endedAt);
     if (req.exposedQuestions) {

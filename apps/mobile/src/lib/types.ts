@@ -120,6 +120,7 @@ export interface Me {
     today: { count: number; stickers: number };
     caps: { count: number; stickers: number };
   };
+  legendSeason?: string;
   rankedSeason?: { name: string; endsAt: string } | null;
   ratings: {
     answerMode: AnswerMode;

@@ -85,3 +85,26 @@ describe('reading a release published by an earlier version', () => {
     expect(() => primeReleaseConfig('older-run', olderRelease())).not.toThrow();
   });
 });
+
+it('updates the original season policy on read and leaves future explicit settings intact', () => {
+  const old = structuredClone(DEFAULT_CONFIG);
+  delete old.ranked.scoringVersion;
+  old.rating.softResetFactor = 0.4;
+  old.tiers.legendMinGames = 20;
+  Object.assign(old.rating.performance, {
+    streak5: 4,
+    streak8: 6,
+    fastPoints: 3,
+    accuratePoints: 3,
+    closePoints: 3,
+    dominantPoints: 2,
+    breakerPoints: 3,
+    maxBonus: 10,
+  });
+  const read = () => validateConfig(readableReleaseConfig(old));
+  expect(read().rating).toEqual(DEFAULT_CONFIG.rating);
+  expect(read().tiers.legendMinGames).toBe(30);
+  old.ranked.scoringVersion = 'launch-v1';
+  expect(read().rating).toEqual(old.rating);
+  expect(read().tiers.legendMinGames).toBe(20);
+});

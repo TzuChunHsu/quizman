@@ -64,7 +64,7 @@ it('moves points by result, win streak, speed and accuracy, and tells the player
     (await call(h, 'GET', `/v1/me/matches/${req.matchId}/rewards`, { token: tok })).body.data.receipt.rating;
   const won = await receipt(a.tok);
   const codes = won.parts.map((p: { code: string }) => p.code);
-  expect(codes).toEqual(expect.arrayContaining(['BASE', 'STREAK', 'FAST', 'ACCURATE', 'DOMINANT']));
+  expect(codes).toEqual(expect.arrayContaining(['BASE', 'STREAK', 'ACCURATE']));
   expect(won.before).toMatchObject({ rating: 1190 });
   expect(won.streak).toBe(3);
   const sum = (r: { parts: { points: number }[] }) => r.parts.reduce((n, p) => n + p.points, 0);
@@ -144,4 +144,73 @@ it('rolls back a transient failure after rewards and retries the whole rollover 
     await h.admin`DROP FUNCTION game.fail_roll_once()`;
     await h.admin`DROP SEQUENCE game.roll_attempt`;
   }
+});
+
+it('reserves Legend for qualified players, drains pending matches and carries inactive ratings', async () => {
+  h.clock.t = (await activeSeason()).ends_at.getTime() - 3600000;
+  const eligible = await player(),
+    short = await player(),
+    banned = await player();
+  const old = await activeSeason();
+  for (const [p, rating, games] of [
+    [short, 2400, 29],
+    [banned, 2350, 40],
+    [eligible, 2300, 30],
+  ] as const)
+    await rate(p.user, 'MULTIPLE_CHOICE', rating, rating, games);
+  await h.admin`UPDATE game.profiles SET banned_until='infinity' WHERE user_id=${banned.user}`;
+  const me = async () => (await call(h, 'GET', '/v1/me', { token: eligible.tok })).body.data;
+  expect((await me()).ratings[0].tier).toBe('LEGEND');
+  const board = (await call(h, 'GET', '/v1/leaderboards/ranked?answerMode=MULTIPLE_CHOICE')).body.data;
+  expect(board.entries.slice(0, 2).map((r: { tier: string }) => r.tier)).toEqual(['GRANDMASTER', 'LEGEND']);
+  const end = old.ends_at.getTime();
+  const id = randomUUID();
+  await h.admin`INSERT INTO game.activity_reservations(user_id,lock_id,kind,ref_id,answer_mode,match_id,state,session_id,expires_at,season_id)
+ VALUES(${eligible.user},${randomUUID()},'MATCH','ranked:MULTIPLE_CHOICE','MULTIPLE_CHOICE',${id},'IN_MATCH','season-test',${new Date(end + 1200000)},${old.season_id})`;
+  expect((await rolloverSeason(h.api, end + 1000)).action).toBe('none');
+  h.clock.t = end + 600000;
+  expect((await rolloverSeason(h.api, h.clock.now())).action).toBe('rolled');
+  const next = await activeSeason();
+  expect(next.ends_at.toISOString().slice(11)).toBe('16:00:00.000Z');
+  eligible.tok = await token(h, eligible.user);
+  expect(await me()).toMatchObject({ legendSeason: expect.any(String), ratings: [{ rating: 1799, games: 0 }] });
+  expect(await h.admin`SELECT 1 FROM game.season_rewards WHERE user_id=${banned.user}`).toHaveLength(0);
+  const req = {
+    matchId: id,
+    kind: 'RANKED',
+    answerMode: 'MULTIPLE_CHOICE',
+    seasonId: old.season_id,
+    rulesetHash: 'b'.repeat(64),
+    status: 'COMPLETED',
+    questionCount: 10,
+    endedAt: new Date(end).toISOString(),
+    players: [eligible, short].map((p, i) => ({
+      userId: p.user,
+      total: 8000 - i * 1000,
+      correct: 8 - i,
+      answered: 10,
+      validSubmissions: 10,
+      abandoned: false,
+    })),
+  };
+  await h.admin`INSERT INTO game.match_plans(match_id,kind,answer_mode,release_id,plan) VALUES(${id},'RANKED','MULTIPLE_CHOICE','r-season-1','{}'::jsonb)`;
+  const result = await signedCall(
+    h,
+    'POST',
+    '/internal/settlements',
+    { ...req, summaryHash: await sha256(canonicalJson(req)) },
+    SECRETS.serviceSigning,
+  );
+  expect(result.status, JSON.stringify(result.body.error)).toBe(200);
+  expect((await h.admin`SELECT status FROM game.matches WHERE match_id=${id}`)[0]?.status).toBe('NO_CONTEST');
+  expect(
+    (await h.admin`SELECT rating FROM game.ratings WHERE season_id=${old.season_id} AND user_id=${eligible.user}`)[0]
+      ?.rating,
+  ).toBe(2300);
+  await rolloverSeason(h.api, next.ends_at.getTime());
+  expect(
+    (
+      await h.admin`SELECT rating FROM game.ratings WHERE season_id=${(await activeSeason()).season_id} AND user_id=${eligible.user}`
+    )[0]?.rating,
+  ).toBe(1519);
 });

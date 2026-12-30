@@ -14,7 +14,7 @@ export const DEFAULT_RATING_RULES: RatingRules = {
   initial: 1000,
   k: 32,
   floor: 0,
-  softResetFactor: 0.4,
+  softResetFactor: 0.65,
   seasonDays: 60,
 };
 
@@ -45,10 +45,12 @@ export function eloUpdate(
   return { newA, newB, deltaA: newA - a, deltaB: newB - b };
 }
 
+export const SEASON_START_CAP = 1799;
+
 export function softReset(rules: RatingRules, old: number): number {
   const diff = old - rules.initial;
   const scaled = Math.sign(diff) * Math.round(Math.abs(diff) * rules.softResetFactor);
-  return Math.max(rules.floor, rules.initial + scaled);
+  return Math.max(rules.floor, Math.min(SEASON_START_CAP, rules.initial + scaled));
 }
 
 export const TIERS = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'LEGEND'] as const;
@@ -64,7 +66,7 @@ export interface TierRules {
 export const DEFAULT_TIER_RULES: TierRules = {
   thresholds: [900, 1100, 1300, 1500, 1700, 1900],
   legendTopN: 100,
-  legendMinGames: 20,
+  legendMinGames: 30,
 };
 
 export function tierFor(

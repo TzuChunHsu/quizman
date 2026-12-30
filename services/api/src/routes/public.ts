@@ -22,7 +22,7 @@ import { isEtagMatch } from '../lib/cache-headers';
 import { configKey, loadActiveConfig } from '../services/config-provider';
 import { SharedCache } from '../services/shared-cache';
 import { rulesetId } from '../services/content';
-import { boardTtlMs, classicPage, rankedLadder, rankedPage } from '../services/leaderboards';
+import { boardTtlMs, classicPage, legendIds, rankedLadder, rankedPage } from '../services/leaderboards';
 import { currentSeason } from '../services/settlement';
 import { BOARD_LOOKS_ROWS, boardLooks, lookItems } from '../services/ticket-looks';
 
@@ -155,7 +155,7 @@ export function publicRoutes() {
       now,
       async () => {
         const rows = await rankedPage(d.sql, season.season_id, q.answerMode, size, q.page * size);
-        const gm = cfg.tiers.thresholds[5];
+        const legends = await legendIds(d.sql, cfg.tiers, season.season_id, q.answerMode, rows);
         // the top of the board shows each player's look; one who plays under an alias stays unrecognisable
         const looks = q.page
           ? null
@@ -173,11 +173,7 @@ export function publicRoutes() {
             ...(worn && { looks: worn }),
             rating: row.rating,
             games: row.games,
-            tier: tierFor(
-              cfg.tiers,
-              row.rating,
-              row.rating >= gm ? { rankAmongGrandmasters: rank, validGames: row.games } : undefined,
-            ),
+            tier: legends.has(row.user_id) ? 'LEGEND' : tierFor(cfg.tiers, row.rating),
           };
         });
         const ladder = q.top && !q.page ? await rankedLadder(d.sql, season.season_id, q.answerMode) : null;

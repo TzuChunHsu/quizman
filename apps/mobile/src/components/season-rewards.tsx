@@ -37,6 +37,11 @@ interface SeasonRewards {
   minGames: number;
   current: { tier: string; games: number; qualified: boolean } | null;
   legendTopN: number;
+  legendMinGames: number;
+  legendFloor: number;
+  resetPct: number;
+  initial: number;
+  resetCap: number;
   tiers: (Prize & { tier: string; from: number | null })[];
 }
 
@@ -117,7 +122,11 @@ export function SeasonRewardStrip() {
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.title}>{rankTierLabel(t.tier)}</Text>
                 <Text style={s.note}>
-                  {t.tier === 'LEGEND' ? `季末前 ${data.legendTopN} 名` : i === 0 ? '參賽就有' : `${t.from} 分`}
+                  {t.tier === 'LEGEND'
+                    ? `季末 ${data.legendFloor ?? 1900} 分以上、滿 ${data.legendMinGames ?? 30} 場者前 ${data.legendTopN} 名`
+                    : i === 0
+                      ? `滿 ${data.minGames} 場`
+                      : `${t.from} 分`}
                   {t.items.length ? `　${t.items.join('、')}` : ''}
                 </Text>
               </View>
@@ -126,8 +135,10 @@ export function SeasonRewardStrip() {
           );
         })}
         <Text style={s.note}>
-          一季至少打 {data.minGames} 場。看的是這一季到過的最高段位，掉下來也算數；兩種作答方式取比較高的那個。
-          新的一季積分會往中間靠攏，重新往上爬。
+          同一模式滿 {data.minGames}{' '}
+          場，依本季最高段位發獎，兩種模式擇優領一次。傳奇以季末排名為準，另獲個人檔案專屬賽季傳奇徽章。
+          {'\n'}換季時，保留結算積分與 {data.initial ?? 1000} 分差距的 {data.resetPct ?? 65}%，最高從{' '}
+          {data.resetCap ?? 1799} 分開始。前五場基礎升降分為 1.5 倍。
         </Text>
         <Button label="知道了" kind="secondary" onPress={() => setOpen(false)} />
       </Sheet>

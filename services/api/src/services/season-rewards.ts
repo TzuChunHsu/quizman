@@ -3,8 +3,9 @@
  * reached, in the better of the two modes; the top of GRANDMASTER at the end of the season is LEGEND. Consumer of
  * config.rewards.season. Rows are written in the rollover transaction and opened by the player once.
  */
+import { legendModes } from './leaderboards';
 import type { AnySql, TxSql } from '@ka/db';
-import { tierFor, tierIndex, TIERS, type Tier } from '@ka/game-engine';
+import { SEASON_START_CAP, tierFor, tierIndex, TIERS, type Tier } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
 import { seasonRewardsPresent } from './schema-caps';
@@ -39,7 +40,12 @@ export function seasonResults(cfg: GameConfig, rows: readonly RatingRow[]) {
   const legends = new Set<string>();
   for (const mode of new Set(rows.map((r) => r.answer_mode))) {
     rows
-      .filter((r) => r.answer_mode === mode && tierFor(cfg.tiers, r.rating) === 'GRANDMASTER')
+      .filter(
+        (r) =>
+          r.answer_mode === mode &&
+          r.games >= cfg.tiers.legendMinGames &&
+          tierFor(cfg.tiers, r.rating) === 'GRANDMASTER',
+      )
       .sort((a, b) => b.rating - a.rating || (a.user_id < b.user_id ? -1 : 1))
       .forEach((r, i) => {
         const place = { rankAmongGrandmasters: i + 1, validGames: r.games };
@@ -70,7 +76,7 @@ export async function writeSeasonRewards(tx: TxSql, cfg: GameConfig, seasonId: s
     SELECT r.user_id, r.answer_mode, r.rating, r.peak_rating, r.games, r.wins
     FROM game.ratings r
     WHERE r.season_id = ${seasonId} AND r.games > 0
-      AND (SELECT p.deleted_at IS NULL AND NOT p.is_guest FROM game.profiles p WHERE p.user_id = r.user_id)`;
+      AND (SELECT p.deleted_at IS NULL AND NOT p.is_guest AND (p.banned_until IS NULL OR p.banned_until < now()) FROM game.profiles p WHERE p.user_id = r.user_id)`;
   const results = seasonResults(cfg, rows);
   let written = 0;
   for (let i = 0; i < results.length; i += CHUNK) {
@@ -124,10 +130,15 @@ export async function seasonRewardView(sql: AnySql, cfg: GameConfig, releaseId: 
         SELECT user_id, answer_mode, rating, peak_rating, games, wins FROM game.ratings
         WHERE season_id = ${season.season_id} AND user_id = ${userId} AND games > 0`
     : [];
+  const legends = await legendModes(sql, cfg.tiers, season?.season_id, userId, mine);
   const minGames = cfg.rewards.season.minGames;
   const peaks = mine.map((r) => {
     const peak = Math.max(r.rating, r.peak_rating ?? r.rating);
-    return { tier: tierFor(cfg.tiers, peak), games: r.games, qualified: r.games >= minGames };
+    return {
+      tier: legends.has(r.answer_mode) ? ('LEGEND' as const) : tierFor(cfg.tiers, peak),
+      games: r.games,
+      qualified: r.games >= minGames,
+    };
   });
   const best = [...peaks].sort(
     (a, b) => Number(b.qualified) - Number(a.qualified) || tierIndex(b.tier) - tierIndex(a.tier) || b.games - a.games,
@@ -157,6 +168,11 @@ export async function seasonRewardView(sql: AnySql, cfg: GameConfig, releaseId: 
     /** the highest tier so far; `qualified` once enough games are played */
     current: best ?? null,
     legendTopN: cfg.tiers.legendTopN,
+    legendMinGames: cfg.tiers.legendMinGames,
+    legendFloor: cfg.tiers.thresholds[5],
+    resetPct: Math.round(cfg.rating.softResetFactor * 100),
+    initial: cfg.rating.initial,
+    resetCap: SEASON_START_CAP,
     tiers: TIERS.map((tier, i) => ({
       tier,
       from: i === 0 ? cfg.rating.floor : (cfg.tiers.thresholds[i - 1] ?? null),
