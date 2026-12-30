@@ -1326,7 +1326,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
     const index = question.questionIndex;
     const finalBonus = finalBonusAt(rules, index);
-    const emphasis = finalBonus > 0 ? 15 : climaxTenths; // visual only; never scoring
+    const emphasis = finalBonus >= 1000 ? 20 : finalBonus > 0 ? 15 : climaxTenths; // visual only; never scoring
     const other = board.find((p) => p.userId !== me?.userId);
     const total = board.find((p) => p.userId === me?.userId)?.total ?? 0;
     const myRankNow = 1 + board.filter((p) => p.total > total).length;

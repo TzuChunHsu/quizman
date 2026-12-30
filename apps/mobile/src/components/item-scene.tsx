@@ -404,7 +404,7 @@ function MatchScene({
   const background = useEquippedScene('battle_background');
   const [question] = useState(demo);
   const scoring = useDisplay((x) => x.display.rankedScoring?.MULTIPLE_CHOICE ?? x.display.scoring?.MULTIPLE_CHOICE);
-  const previewBonus = scoring?.finalBonusPoints ?? (scoring ? 0 : 300);
+  const previewBonus = scoring?.finalBonusPoints ?? (scoring ? 0 : 1000);
   const previewClimax = scoring?.climax ?? [];
   const previewTenths = climaxTenthsAt(previewClimax, 10, question.questionIndex);
   const [picked, setPicked] = useState<string | null>(null);
@@ -472,7 +472,7 @@ function MatchScene({
       >
         <QuestionView
           question={question}
-          multiplier={previewBonus > 0 ? 15 : previewTenths}
+          multiplier={previewBonus >= 1000 ? 20 : previewBonus > 0 ? 15 : previewTenths}
           total={10}
           locked={!!picked}
           reveal={

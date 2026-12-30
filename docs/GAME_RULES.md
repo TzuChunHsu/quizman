@@ -44,17 +44,18 @@ T00-10).**
 | Base (correct) | 1,000                                | 1,000                |
 | Speed bonus    | +150 <2.5 s, +100 <10 s, +50 <13 s   | +100 <8 s, +50 <16 s |
 | Combo bonus    | +50 at streak 3–4, +100 at streak 5+ | none                 |
-| Final bonus    | Q10 correct +300, Q9 ordinary        | last correct +300    |
-| Max total      | 12,500                               | 11,300               |
+| Final bonus    | Q10 correct +1,000, Q9 ordinary      | last correct +300    |
+| Max total      | 13,200                               | 11,300               |
 
-All bonuses are additive. A wrong answer, timeout or PASS scores zero and resets the streak.
-The top speed bucket ends at 2,500 ms (exclusive); the last question pays at most 1,550 points.
+All bonuses are additive: the last correct MC answer doubles its 1,000-point base only. A wrong answer, timeout or PASS scores zero and resets the streak.
+The top speed bucket ends at 2,500 ms (exclusive); the last question pays at most 2,250 points.
 Equal totals are a draw; there is no elapsed-time tie breaker or catch-up subsidy. Enumerating all
 1,024 binary correctness patterns with minimum and maximum speed awards proves that a player
-can win with one fewer correct answer, but not with two fewer. Example: eight correct with
+can win with one fewer correct answer, but not with two fewer (six fast correct answers can
+exactly tie eight slow correct answers at 8,200 in the extreme). Example: eight correct with
 100 speed and 500 combo points earns 8,600, while seven consecutive fast answers ending
-on Q10 earn 8,750. The canonical 20,000-match, 600 ms additive network gap is 4.59 percentage
-points (5.00 gate); the initially proposed 4/8/12-second buckets yielded 7.03 and were discarded.
+on Q10 earn 9,450. The canonical 20,000-match, 600 ms additive network gap is 4.47 percentage
+points (5.00 gate); the earlier +300 ending had a 4.59-point gap. The initially proposed 4/8/12-second buckets yielded 7.03 and were discarded.
 This modeled result is not physical-device or network acceptance.
 
 The launch release uses `ranked.scoringVersion=launch-v1` and configurable `pvp.mc` and

@@ -252,8 +252,13 @@ export function MatchProgress({
             ]}
           >
             {label ? (
-              <Text allowFontScaling={false} style={[styles.roundMultiplier, reached && { color: '#4A2300' }]}>
-                {label}
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.roundMultiplier, reached && { color: '#4A2300' }]}
+              >
+                {slot === segments.length - 1 && finalBonus >= 1000 ? '★' : label}
               </Text>
             ) : null}
           </Pop>

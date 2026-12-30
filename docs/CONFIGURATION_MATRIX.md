@@ -88,7 +88,7 @@ Summary: 546 keys in 31 groups; 531 statically read; 15 not read (known gaps). S
 | `pvp.mc.climaxTenths` | `[]` | array len 0…3 of integer 10…20 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, battle-focus.logic.ts | READ |
 | `pvp.mc.climaxAppliesTo` | `"BASE_ONLY"` | BASE_AND_SPEED / BASE_ONLY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, room-core.ts, [roomId].tsx, battle-focus.logic.ts | READ |
 | `pvp.mc.speedEnabled` | `true` | boolean | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, room-core.ts, [roomId].tsx +2 | READ |
-| `pvp.mc.finalBonusPoints` | `300` | integer 0…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: field-help.ts, pvp.ts, config-provider.ts, room-core.ts +4 | READ |
+| `pvp.mc.finalBonusPoints` | `1000` | integer 0…10000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: field-help.ts, pvp.ts, config-provider.ts, room-core.ts +4 | READ |
 | `pvp.text.answerMode` | `"TEXT_ENTRY"` | MULTIPLE_CHOICE / TEXT_ENTRY | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: tickets.ts, classic.ts, pvp.ts, internal.ts +39 | READ |
 | `pvp.text.questionCount` | `10` | 10 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, topic.ts, content.ts, matches.ts +17 | READ |
 | `pvp.text.answerTimeMs` | `20000` | integer 5000…30000 | ka_config#pvp | GameOps (2-person) | new ruleset/board version | server+app: pvp.ts, matches.ts, matchmaker-do.ts, room-core.ts +3 | READ |

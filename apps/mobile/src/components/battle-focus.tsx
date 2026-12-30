@@ -54,7 +54,7 @@ export function RoundBand({
   const sweep = useRef(new Animated.Value(0)).current;
   const hot = tenths > 10 || finalBonus > 0;
   const last = index === count - 1;
-  const red = tenths >= 20;
+  const red = tenths >= 20 || finalBonus >= 1000;
   const preview = !!round && (next > 10 || nextFinalBonus > 0);
   const tier = thresholds?.find((n) => n > streak);
   useEffect(() => {
@@ -98,7 +98,7 @@ export function RoundBand({
       accessible
       accessibilityLiveRegion="polite"
       accessibilityLabel={[label, info, detail].filter(Boolean).join('，')}
-      style={[s.band, gold && s.gold, (preview ? next >= 20 : red) && s.red]}
+      style={[s.band, gold && s.gold, (preview ? next >= 20 || nextFinalBonus >= 1000 : red) && s.red]}
     >
       {hot && !reduce && !round ? (
         <Animated.View
