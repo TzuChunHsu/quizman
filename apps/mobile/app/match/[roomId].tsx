@@ -1336,6 +1336,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
         count={questionCount}
         tenths={climaxTenths}
         next={climaxTenthsAt(rules?.climax ?? [], questionCount, index + 1)}
+        baseScore={rules?.baseScore}
+        fresh={turn?.question === index}
         finalBonus={finalBonus}
         nextFinalBonus={finalBonusAt(rules, index + 1)}
         closeRound={
@@ -1395,6 +1397,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                     count={questionCount}
                     index={question.questionIndex}
                     climax={rules?.climax ?? []}
+                    baseScore={rules?.baseScore}
                     finalBonus={rules?.finalBonusPoints}
                   />
                 }

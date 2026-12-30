@@ -1,6 +1,6 @@
 /**
  * Multiplayer / ranked scoring (plan §03, §03.2, §03.3, §19.2).
- * Launch MC: 1000 + speed + combo + last-question fixed bonus, max 2,250/question, 13,200/match.
+ * Launch MC: 1000 + speed + combo + last-question fixed bonus, max 2,325/question, 13,650/match.
  * Legacy constants retain the multiplier formulas for immutable releases and historical fairness fixtures.
  */
 import { divRoundHalfUp } from './math';
@@ -56,8 +56,8 @@ export const RANKED_TEXT_RULES: PvpScoringRules = {
 export const LAUNCH_MC_RULES: PvpScoringRules = {
   ...RANKED_MC_RULES,
   speedThresholdsMs: [2500, 10000, 13000],
-  speedBonuses: [150, 100, 50, 0],
-  comboBonuses: [50, 100],
+  speedBonuses: [125, 100, 50, 0],
+  comboBonuses: [100, 200],
   climaxTenths: [],
   climaxAppliesTo: 'BASE_ONLY',
   finalBonusPoints: 1000,

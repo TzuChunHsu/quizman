@@ -446,7 +446,7 @@ function RecapCard({
         {p.media ? <QuestionPicture media={p.media} height={212} live={false} /> : null}
         <View style={s.corner}>
           <Text style={s.cornerText}>
-            第 {p.questionIndex + 1} 題 {roundBonusLabel(p.moment?.tenths, p.moment?.finalBonus)}
+            第 {p.questionIndex + 1} 題 {roundBonusLabel(p.moment?.tenths, p.moment?.finalBonus, p.moment?.baseScore)}
           </Text>
         </View>
         {p.promptText ? <Text style={[s.prompt, !p.media && s.promptAlone]}>{p.promptText}</Text> : null}

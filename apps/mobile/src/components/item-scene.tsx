@@ -438,6 +438,7 @@ function MatchScene({
                   count={10}
                   index={question.questionIndex}
                   climax={previewClimax}
+                  baseScore={scoring?.baseScore ?? 1000}
                   finalBonus={previewBonus}
                 />
               }
@@ -449,6 +450,7 @@ function MatchScene({
               index={question.questionIndex}
               count={10}
               tenths={previewTenths}
+              baseScore={scoring?.baseScore ?? 1000}
               finalBonus={previewBonus}
               next={10}
               streak={0}

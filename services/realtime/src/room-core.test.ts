@@ -1153,8 +1153,8 @@ it('launch room settings independently apply combo and final points, with the sa
   expect(rank).toMatchObject({
     climaxTenths: [],
     finalBonusPoints: 1000,
-    comboBonuses: [50, 100],
-    speedBonuses: [150, 100, 50, 0],
+    comboBonuses: [100, 200],
+    speedBonuses: [125, 100, 50, 0],
   });
   const onlyFinal: RoomState = {
     ...state,
@@ -1167,7 +1167,7 @@ it('launch room settings independently apply combo and final points, with the sa
     settings: { ...state.settings, comboClimax: true, finalBonusEnabled: false },
   };
   expect(effectiveRules(launch, onlyFinal)).toMatchObject({ finalBonusPoints: 1000, comboBonuses: [] });
-  expect(effectiveRules(launch, onlyCombo)).toMatchObject({ finalBonusPoints: 0, comboBonuses: [50, 100] });
+  expect(effectiveRules(launch, onlyCombo)).toMatchObject({ finalBonusPoints: 0, comboBonuses: [100, 200] });
 });
 
 it('server settles the approved 7 vs 8 last-question comeback using the pinned launch rules', () => {
@@ -1180,13 +1180,13 @@ it('server settles the approved 7 vs 8 last-question comeback using the pinned l
   for (let i = 0; i < 10; i++) {
     const first = answer(launch, state, B, ans(i, i >= 3 ? 'a' : 'b'), state.qOpenedAt + 1000);
     state = answer(launch, first.state, A, ans(i, i < 8 ? 'a' : 'b'), state.qOpenedAt + (i === 0 ? 5000 : 14000)).state;
-    if (i === 8) expect(standings(state).map((x) => x.total)).toEqual([8600, 7200]);
+    if (i === 8) expect(standings(state).map((x) => x.total)).toEqual([9100, 7350]);
     if (i === 9)
       expect(snapshotFor(state, B).reveal?.results.find((p) => p.userId === B)).toMatchObject({
-        points: 2250,
-        total: 9450,
+        points: 2325,
+        total: 9675,
       });
     state = tick(launch, state, state.phaseEndsAt).state;
   }
-  expect(standings(state).map((x) => x.total)).toEqual([9450, 8600]);
+  expect(standings(state).map((x) => x.total)).toEqual([9675, 9100]);
 });

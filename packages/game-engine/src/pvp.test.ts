@@ -103,16 +103,16 @@ describe('outcomes', () => {
 });
 
 describe('launch MC balance', () => {
-  it('awards fixed points only and keeps Q9 ordinary, with maximum 13,200', () => {
+  it('awards fixed points only and keeps Q9 ordinary, with maximum 13,650', () => {
     expect(validatePvpRules(LAUNCH)).toEqual([]);
     expect([2499, 2500, 9999, 10000, 12999, 13000].map((ms) => speedBonus(LAUNCH, ms))).toEqual([
-      150, 100, 100, 50, 50, 0,
+      125, 100, 100, 50, 50, 0,
     ]);
-    expect(scoreQuestion(LAUNCH, 8, ans(0), 8).total).toBe(1250);
-    expect(scoreQuestion(LAUNCH, 9, ans(0), 9).total).toBe(2250);
+    expect(scoreQuestion(LAUNCH, 8, ans(0), 8).total).toBe(1325);
+    expect(scoreQuestion(LAUNCH, 9, ans(0), 9).total).toBe(2325);
     expect(scoreQuestion(LAUNCH, 9, ans(0, false), 9)).toMatchObject({ total: 0, streak: 0 });
-    expect(maxMatchScore(LAUNCH)).toBe(13200);
-    expect(scoreQuestion({ ...LAUNCH, baseScore: 2000 }, 9, ans(0), 9).total).toBe(3250);
+    expect(maxMatchScore(LAUNCH)).toBe(13650);
+    expect(scoreQuestion({ ...LAUNCH, baseScore: 2000 }, 9, ans(0), 9).total).toBe(3325);
   });
   it('allows the agreed 7 versus 8 comeback but two fewer cannot win', () => {
     const a = scoreMatch(
@@ -123,7 +123,7 @@ describe('launch MC balance', () => {
       LAUNCH,
       Array.from({ length: 10 }, (_, i) => ans(1000, i >= 3)),
     );
-    expect([a.total, b.total]).toEqual([8600, 9450]);
+    expect([a.total, b.total]).toEqual([9100, 9675]);
     const min = Array(11).fill(Infinity);
     const max = Array(11).fill(0);
     for (let mask = 0; mask < 1024; mask++) {
@@ -145,7 +145,7 @@ describe('launch MC balance', () => {
       );
     }
     for (let n = 0; n <= 8; n++) expect(max[n]).toBeLessThanOrEqual(min[n + 2]);
-    expect(max[6]).toBe(8200);
-    expect(min[8]).toBe(8200);
+    expect(max[6]).toBe(8350);
+    expect(min[8]).toBe(8400);
   });
 });

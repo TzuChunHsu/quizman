@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { roundBonusLabel } from '../lib/campus.logic';
-import { gapLabel, roundSummary, type RoundMoment } from '../lib/battle-focus.logic';
+import { gapLabel, streakBadge, roundSummary, type RoundMoment } from '../lib/battle-focus.logic';
 import { DISPLAY_FONT } from '../theme';
 import { Pop, useGameplayReduceMotion } from './play-feedback';
 
@@ -15,6 +15,8 @@ export function RoundBand({
   count,
   tenths,
   next,
+  baseScore,
+  fresh,
   finalBonus = 0,
   nextFinalBonus = 0,
   closeRound = false,
@@ -34,6 +36,8 @@ export function RoundBand({
   count: number;
   tenths: number;
   next: number;
+  baseScore?: number;
+  fresh?: boolean;
   finalBonus?: number;
   nextFinalBonus?: number;
   closeRound?: boolean;
@@ -56,7 +60,14 @@ export function RoundBand({
   const last = index === count - 1;
   const red = tenths >= 20 || finalBonus >= 1000;
   const preview = !!round && (next > 10 || nextFinalBonus > 0);
-  const tier = thresholds?.find((n) => n > streak);
+  const badge = notice
+    ? null
+    : streakBadge(
+        round?.mine.streak ?? streak,
+        thresholds,
+        round ? (round.mine.correct ? (round.mine.comboBonus ?? 0) : 0) : undefined,
+      );
+  const size = badge?.upgraded ? 25 : 18;
   useEffect(() => {
     if (!hot || reduce || round) return;
     sweep.setValue(0);
@@ -64,40 +75,43 @@ export function RoundBand({
     a.start();
     return () => a.stop();
   }, [index, hot, reduce, sweep, round]);
-  const label = preview
-    ? '下題 ' + roundBonusLabel(next, nextFinalBonus)
-    : hot
-      ? (last ? '最終題 ' : '加分題 ') + roundBonusLabel(tenths, finalBonus)
-      : computer
-        ? '電腦補位 · 計分'
-        : players > 2
-          ? '你 ' + total.toLocaleString('zh-TW') + ' 分'
-          : round?.mine.comboBonus
-            ? '連對 +' + round.mine.comboBonus
-            : round?.mine.speedBonus
-              ? '搶快 +' + round.mine.speedBonus
-              : '第 ' + (index + 1) + ' / ' + count + ' 題';
+  const compact = !!badge && (hot || preview);
+  const label =
+    !preview && last && finalBonus > 0 && finalBonus === baseScore
+      ? '分數加倍'
+      : preview
+        ? '下題 ' + roundBonusLabel(next, nextFinalBonus, baseScore)
+        : hot
+          ? (last ? '最終題 ' : '加分題 ') + roundBonusLabel(tenths, finalBonus, baseScore)
+          : computer
+            ? '電腦補位 · 計分'
+            : players > 2
+              ? '你 ' + total.toLocaleString('zh-TW') + ' 分'
+              : round?.mine.speedBonus
+                ? '搶快 +' + round.mine.speedBonus
+                : '第 ' + (index + 1) + ' / ' + count + ' 題';
   const info =
     notice ??
-    (players > 2
-      ? '第 ' +
-        rank +
-        ' 名 · ' +
-        (hot || preview
-          ? total.toLocaleString('zh-TW') + ' 分'
-          : showCount && !round
-            ? answered + '/' + players + ' 已答'
-            : players + ' 人')
-      : (closeRound && !round ? '勝負未定 · ' : '') + gapLabel(gap));
-  const chain = streak >= 2 && !notice && !round && players === 2;
-  const detail = chain && tier ? '再 ' + (tier - streak) + ' 題加成' : chain ? '連對 ' + streak + ' 題' : '';
+    (compact
+      ? players > 2
+        ? '第 ' + rank + ' 名'
+        : gapLabel(gap).replaceAll(' ', '')
+      : players > 2
+        ? '第 ' +
+          rank +
+          ' 名 · ' +
+          (hot || preview
+            ? total.toLocaleString('zh-TW') + ' 分'
+            : showCount && !round
+              ? answered + '/' + players + ' 已答'
+              : players + ' 人')
+        : (closeRound && !round && !badge ? '勝負未定 · ' : '') + gapLabel(gap));
   const gold = preview || hot;
-  const chainTier = streak >= 7 ? 3 : streak >= 5 ? 2 : 1;
   return (
     <View
       accessible
       accessibilityLiveRegion="polite"
-      accessibilityLabel={[label, info, detail].filter(Boolean).join('，')}
+      accessibilityLabel={[label, info, badge?.text].filter(Boolean).join('，')}
       style={[s.band, gold && s.gold, (preview ? next >= 20 || nextFinalBonus >= 1000 : red) && s.red]}
     >
       {hot && !reduce && !round ? (
@@ -115,35 +129,42 @@ export function RoundBand({
         />
       ) : null}
       <Pop event={gold ? index + ':' + preview : undefined} style={s.tag}>
-        {gold ? (
+        {gold && !(compact && width < 375) ? (
           <Image
             source={(preview ? nextFinalBonus > 0 || next >= 20 : last) ? crown : lightning}
             style={s.art}
             accessible={false}
           />
         ) : null}
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[s.text, gold && s.bright]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[s.text, gold && s.bright, compact && { fontSize: 14 }]}>
           {label}
         </Text>
       </Pop>
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}
-        style={[s.text, { flex: 1, textAlign: 'right', fontSize: chain ? 13 : 15 }]}
+        style={[s.text, { flex: 1, textAlign: 'right', fontSize: badge ? 13 : 15 }]}
       >
         {info}
       </Text>
-      {chain ? (
-        <View style={s.tag}>
-          <Image source={flame} style={{ width: 14 + chainTier * 4, height: 14 + chainTier * 4 }} accessible={false} />
+      {badge ? (
+        <Pop event={fresh && round ? index : undefined} style={s.tag}>
+          <Image source={flame} style={{ width: size, height: size }} accessible={false} />
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            style={[s.text, { fontSize: 12, color: chainTier > 1 ? '#FFB59B' : '#FFE39A' }]}
+            style={[
+              s.text,
+              {
+                flexShrink: 1,
+                fontSize: badge.upgraded ? 14 : 13,
+                color: gold ? '#FFF5DA' : badge.upgraded ? '#FFB59B' : '#FFE39A',
+              },
+            ]}
           >
-            {detail}
+            {badge.text}
           </Text>
-        </View>
+        </Pop>
       ) : null}
     </View>
   );

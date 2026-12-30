@@ -14,7 +14,7 @@ import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, petPose, tugPet, type TugPe
 import { hitTug, ropeSegments, stepTug, TUG_START, tugPose, type TugPhase, type TugWorld } from '../lib/tug.logic';
 import { useArenaMotion } from './ArenaMotion';
 
-export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3 };
+export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3; overtake?: boolean };
 
 const FRAME_MS = 42;
 /** the rope is drawn thicker than in the poses, so it reads on every ground and on small screens */
@@ -89,12 +89,19 @@ export function TugOfWar({
   const played = useRef<string | undefined>(undefined);
   const key = pull?.key;
   const side = pull?.side;
+  const overtake = pull?.overtake;
   const strength = pull?.strength ?? 1;
   useEffect(() => {
     if (!key || !side || played.current === key) return;
     played.current = key;
-    if (motion) world.current = hitTug(world.current, side, strength);
-  }, [key, motion, side, strength]);
+    if (!motion) return;
+    world.current = hitTug(world.current, side, overtake ? 2 : strength);
+    if (!overtake) return;
+    const heave = setTimeout(() => {
+      world.current = hitTug(world.current, side, 3);
+    }, 220);
+    return () => clearTimeout(heave);
+  }, [key, motion, side, strength, overtake]);
 
   const now = motion ? w : { ...TUG_START, x: rest };
   const size = height * 1.3;

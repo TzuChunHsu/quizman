@@ -69,6 +69,7 @@ export interface MatchRulesView {
 export function finalBonusAt(rules: MatchRulesView | null | undefined, index: number): number {
   return rules && index === rules.questionCount - 1 ? (rules.finalBonusPoints ?? 0) : 0;
 }
-export function roundBonusLabel(tenths?: number | null, finalBonus?: number): string | null {
+export function roundBonusLabel(tenths?: number | null, finalBonus?: number, baseScore?: number): string | null {
+  if (finalBonus && finalBonus > 0 && finalBonus === baseScore) return '分數加倍';
   return finalBonus && finalBonus > 0 ? '+' + finalBonus : multiplierLabel(tenths);
 }

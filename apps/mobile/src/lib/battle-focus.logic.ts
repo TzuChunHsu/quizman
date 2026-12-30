@@ -33,6 +33,7 @@ export function readScoring(raw: unknown): MatchRulesView | undefined {
 }
 export function finale(r: MatchRulesView | undefined, count = r?.questionCount ?? 0) {
   if (!r) return '';
+  if (r.finalBonusPoints && r.finalBonusPoints === r.baseScore) return '第' + count + '題 基本分加倍';
   if ((r.finalBonusPoints ?? 0) > 0) return '第' + count + '題 答對額外 +' + r.finalBonusPoints;
   return r.climax
     .flatMap((v, i) => (v > 10 ? ['第' + (count - r.climax.length + i + 1) + '題 ' + multiplierLabel(v)] : []))
@@ -52,7 +53,9 @@ export function scoreRules(r?: MatchRulesView) {
     combo,
     finale(r),
     (r.finalBonusPoints ?? 0) > 0
-      ? '各項加分獨立相加'
+      ? r.finalBonusPoints === r.baseScore
+        ? '搶快與連對照常計分，不加倍'
+        : '各項加分獨立相加'
       : finale(r)
         ? r.climaxAppliesTo === 'BASE_ONLY'
           ? '只有基本分乘上倍率'
@@ -65,6 +68,7 @@ export type RoundMoment = {
   index: number;
   tenths: number;
   finalBonus?: number;
+  baseScore?: number;
   mine: RevealedPlayer;
   rival?: RevealedPlayer;
   typed?: string;
@@ -91,7 +95,7 @@ export function moment(
     mine,
     rival,
     tenths,
-    ...(finalBonus > 0 ? { finalBonus } : {}),
+    ...(finalBonus > 0 ? { finalBonus, baseScore: rules?.baseScore } : {}),
     typed: mine.missed ? undefined : typed,
     base,
     extra,
@@ -107,7 +111,7 @@ export function roundDetail(m: RoundMoment) {
   const { mine: p } = m;
   return [
     missedLabel(p),
-    roundBonusLabel(m.tenths, m.finalBonus),
+    m.finalBonus ? null : roundBonusLabel(m.tenths),
     m.base ? '基本 ' + m.base : null,
     p.speedBonus ? '搶快 +' + p.speedBonus : null,
     m.extra ? (m.finalBonus ? '尾題加分 +' : '倍率加成 +') + m.extra : null,
@@ -159,4 +163,11 @@ export function matchesAck(
     payload.questionIndex === index &&
     payload.locked === true
   );
+}
+
+export function streakBadge(streak: number, thresholds?: number[], award?: number) {
+  const [start, upgrade] = thresholds ?? [];
+  if (award !== undefined ? award <= 0 : !start || streak < start) return null;
+  const name = streak === 3 ? '三' : streak === 5 ? '五' : String(streak);
+  return { upgraded: !!upgrade && streak >= upgrade, text: name + '連對' + (award ? ' +' + award : '') };
 }

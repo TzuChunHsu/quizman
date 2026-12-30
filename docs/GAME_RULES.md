@@ -38,24 +38,23 @@ T00-10).**
 
 ## PvP scoring (launch-v1, rooms and ranked MC), 10 questions
 
-|                | MC                                   | TEXT quiz rooms      |
-| -------------- | ------------------------------------ | -------------------- |
-| Time limit     | 15 s                                 | 20 s reference       |
-| Base (correct) | 1,000                                | 1,000                |
-| Speed bonus    | +150 <2.5 s, +100 <10 s, +50 <13 s   | +100 <8 s, +50 <16 s |
-| Combo bonus    | +50 at streak 3–4, +100 at streak 5+ | none                 |
-| Final bonus    | Q10 correct +1,000, Q9 ordinary      | last correct +300    |
-| Max total      | 13,200                               | 11,300               |
+|                | MC                                    | TEXT quiz rooms      |
+| -------------- | ------------------------------------- | -------------------- |
+| Time limit     | 15 s                                  | 20 s reference       |
+| Base (correct) | 1,000                                 | 1,000                |
+| Speed bonus    | +125 <2.5 s, +100 <10 s, +50 <13 s    | +100 <8 s, +50 <16 s |
+| Combo bonus    | +100 at streak 3–4, +200 at streak 5+ | none                 |
+| Final bonus    | Q10 correct +1,000, Q9 ordinary       | last correct +300    |
+| Max total      | 13,650                                | 11,300               |
 
 All bonuses are additive: the last correct MC answer doubles its 1,000-point base only. A wrong answer, timeout or PASS scores zero and resets the streak.
-The top speed bucket ends at 2,500 ms (exclusive); the last question pays at most 2,250 points.
+The top speed bucket ends at 2,500 ms (exclusive); the last question pays at most 2,325 points.
 Equal totals are a draw; there is no elapsed-time tie breaker or catch-up subsidy. Enumerating all
 1,024 binary correctness patterns with minimum and maximum speed awards proves that a player
-can win with one fewer correct answer, but not with two fewer (six fast correct answers can
-exactly tie eight slow correct answers at 8,200 in the extreme). Example: eight correct with
-100 speed and 500 combo points earns 8,600, while seven consecutive fast answers ending
-on Q10 earn 9,450. The canonical 20,000-match, 600 ms additive network gap is 4.47 percentage
-points (5.00 gate); the earlier +300 ending had a 4.59-point gap. The initially proposed 4/8/12-second buckets yielded 7.03 and were discarded.
+can win with one fewer correct answer, but not with two fewer. Six correct answers earn at most
+8,350, while eight earn at least 8,400. Eight correct with 100 speed and 1,000 combo points earn
+9,100, while seven consecutive fast answers ending on Q10 earn 9,675. The canonical 20,000-match,
+600 ms additive network gap is 3.335 percentage points (5.00 gate).
 This modeled result is not physical-device or network acceptance.
 
 The launch release uses `ranked.scoringVersion=launch-v1` and configurable `pvp.mc` and

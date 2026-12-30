@@ -219,11 +219,13 @@ export function MatchProgress({
   count,
   index,
   climax,
+  baseScore,
   finalBonus = 0,
 }: {
   count: number;
   index: number;
   climax: readonly number[];
+  baseScore?: number;
   finalBonus?: number;
 }) {
   const styles = useStyles();
@@ -234,11 +236,11 @@ export function MatchProgress({
       style={styles.roundTrack}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${roundBonusLabel(segments.find((x) => x.current)?.tenths, index === count - 1 ? finalBonus : 0) ?? ''}`}
+      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${roundBonusLabel(segments.find((x) => x.current)?.tenths, index === count - 1 ? finalBonus : 0, baseScore) ?? ''}`}
       accessibilityValue={{ min: 0, max: count, now: index + 1 }}
     >
       {segments.map(({ tenths, reached, current }, slot) => {
-        const label = roundBonusLabel(tenths, slot === segments.length - 1 ? finalBonus : 0);
+        const label = roundBonusLabel(tenths, slot === segments.length - 1 ? finalBonus : 0, baseScore);
         return (
           <Pop
             key={slot}
@@ -258,7 +260,7 @@ export function MatchProgress({
                 adjustsFontSizeToFit
                 style={[styles.roundMultiplier, reached && { color: '#4A2300' }]}
               >
-                {slot === segments.length - 1 && finalBonus >= 1000 ? '★' : label}
+                {label === '分數加倍' ? '×2' : label}
               </Text>
             ) : null}
           </Pop>
@@ -467,11 +469,13 @@ export function ScoreStrip({
     // the line leans: it stands right of the middle beside the names
     const lean = seamShift((arena - fit.header) / 2);
     const clear = seamGap(fit.header, width) / 2;
+    const changedLead = revealed && !!burst && burst.question === question && (burst.overtook || overtaken);
     const pull: TugPull | null = revealed
       ? {
           key: `reveal:${question ?? 0}`,
           side: gainMine === gainRival ? 'both' : gainMine > gainRival ? 'mine' : 'theirs',
-          strength: burst?.overtook || overtaken || tenths >= 20 ? 3 : Math.abs(gainMine - gainRival) < 300 ? 1 : 2,
+          overtake: changedLead,
+          strength: changedLead || tenths >= 20 ? 3 : Math.abs(gainMine - gainRival) < 300 ? 1 : 2,
         }
       : impact && 'side' in impact
         ? { key: impact.key, side: impact.side === 'self' ? 'mine' : 'theirs', strength: 1 }
@@ -479,7 +483,7 @@ export function ScoreStrip({
     const callout = !revealed
       ? null
       : burst?.overtook
-        ? '逆轉超車！'
+        ? '比分反超！'
         : overtaken
           ? '被超車了！'
           : burst?.brokeStreak
@@ -512,6 +516,7 @@ export function ScoreStrip({
               room={width / 2 + lean - clear - 7}
               outfit={outfit}
               leading={Math.sign(gap)}
+              overtake={changedLead && gap > 0 ? question : undefined}
               tick={!revealed && answered.has(first.userId)}
             />
           </View>
@@ -522,6 +527,7 @@ export function ScoreStrip({
               room={width / 2 - lean - clear - 7}
               outfit={rivalOutfit}
               leading={-Math.sign(gap)}
+              overtake={changedLead && gap < 0 ? question : undefined}
               tick={!revealed && answered.has(second.userId)}
             />
           </View>
@@ -649,6 +655,7 @@ export function DuelSide({
   player,
   mine,
   leading = 0,
+  overtake,
   tick,
   outfit,
   fit,
@@ -661,6 +668,7 @@ export function DuelSide({
   mine?: boolean;
   outfit?: EquipmentArt;
   leading?: number;
+  overtake?: number;
   tick?: boolean;
 }) {
   const styles = useStyles();
@@ -690,16 +698,18 @@ export function DuelSide({
           {name}
         </Text>
         <TitleChip outfit={outfit} small align={mine ? 'flex-start' : 'flex-end'} />
-        <AnimatedNumber
-          value={player.total}
-          skip={false}
-          fromCurrent
-          style={[
-            styles.fighterScore,
-            { fontSize: fit.score, lineHeight: Math.ceil(fit.score * 1.12) },
-            leading > 0 && { color: '#FFE27A' },
-          ]}
-        />
+        <Pop event={overtake} delay={220}>
+          <AnimatedNumber
+            value={player.total}
+            skip={false}
+            fromCurrent
+            style={[
+              styles.fighterScore,
+              { fontSize: fit.score, lineHeight: Math.ceil(fit.score * 1.12) },
+              leading > 0 && { color: '#FFE27A' },
+            ]}
+          />
+        </Pop>
       </View>
       {tick ? (
         <Pop event={player.userId} style={[styles.lockStamp, mine ? { left: 0 } : { right: 0 }]}>
