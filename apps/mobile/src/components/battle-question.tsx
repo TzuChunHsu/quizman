@@ -34,6 +34,8 @@ const KEYS = 'ABCD';
 export function QuestionBoard({
   question: q,
   position,
+  missed,
+  multiplier,
   height,
   width,
   picture,
@@ -46,6 +48,8 @@ export function QuestionBoard({
 }: {
   question: PublicQuestion;
   position: string;
+  missed?: 'PASS' | 'TIMEOUT';
+  multiplier?: number;
   height: number;
   width: number;
   picture: number;
@@ -61,23 +65,35 @@ export function QuestionBoard({
   const judged = graded === true || graded === false;
   const deck = useDisplay((x) => x.display.copy);
   const feverFrom = useDisplay((x) => x.display.presentation.feverTiers[1]);
-  const verdict = judged
-    ? reactionLine(deck, answerCategory(graded, streak ?? 0, feverFrom), q.questionId) || (graded ? '答對了' : '答錯了')
-    : '';
+  const verdict =
+    missed === 'TIMEOUT'
+      ? '時間到'
+      : missed === 'PASS'
+        ? '已跳過'
+        : judged
+          ? reactionLine(deck, answerCategory(graded, streak ?? 0, feverFrom), q.questionId) ||
+            (graded ? '答對了' : '答錯了')
+          : '';
   return (
     <View style={{ height, width }}>
-      {q.media ? <QuestionPicture media={q.media} height={picture} live={live} /> : null}
+      {q.media ? <QuestionPicture media={q.media} height={picture} live={live} deadline={q.deadlineAt} /> : null}
       {q.promptText ? (
         <View style={[s.promptBox, !q.media && { paddingTop: CORNER }]}>
           <StagePrompt fit={prompt} width={width - 2 * PROMPT_SIDE} balance={!q.media} />
         </View>
       ) : null}
       {showBurst && graded === true ? <CorrectBurst key={q.questionId} size={Math.min(260, height, width)} /> : null}
-      <View style={s.corner} pointerEvents="box-none">
+      {multiplier && multiplier > 10 ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { borderWidth: 2, borderColor: multiplier >= 20 ? '#FC6545' : '#FFD35A' }]}
+        />
+      ) : null}
+      <View style={[s.corner, q.media && s.imageCorner]} pointerEvents="box-none">
         {/* the verdict takes the number's corner, so it never lies on the words or the picture */}
         <Pop event={judged ? `${q.questionId}:${graded}` : undefined}>
           {judged ? (
-            <View accessible accessibilityLabel={`${graded ? '答對了' : '答錯了'}，${verdict}`}>
+            <View accessible accessibilityLabel={missed ? verdict : `${graded ? '答對了' : '答錯了'}，${verdict}`}>
               <LeanTag text={`${graded ? '✓' : '✕'} ${verdict}`} tone={graded ? 'green' : 'red'} size={17} />
             </View>
           ) : (
@@ -114,12 +130,12 @@ export function QuestionBoard({
 function Voters({ people }: { people: readonly Voter[] }) {
   return (
     <View style={s.voters} pointerEvents="none">
-      {people.slice(0, 4).map((p) => (
+      {people.slice(0, 2).map((p) => (
         <View key={p.userId} style={[s.voter, { borderColor: p.color }]}>
-          <PlayerFace outfit={p.outfit} size={28} />
+          <PlayerFace outfit={p.outfit} size={20} />
         </View>
       ))}
-      {people.length > 4 ? <LeanTag text={`＋${people.length - 4}`} tone="deep" /> : null}
+      {people.length > 2 ? <LeanTag text={`＋${people.length - 2}`} tone="deep" /> : null}
     </View>
   );
 }
@@ -130,6 +146,8 @@ export function BattleQuestion({
   width,
   scale,
   position,
+  missed,
+  multiplier,
   streak,
   graded,
   answerBurst,
@@ -145,6 +163,8 @@ export function BattleQuestion({
   width: number;
   scale: number;
   position: string;
+  missed?: 'PASS' | 'TIMEOUT';
+  multiplier?: number;
   streak?: number;
   graded?: boolean | null;
   answerBurst?: boolean;
@@ -171,6 +191,8 @@ export function BattleQuestion({
       <QuestionBoard
         question={q}
         position={position}
+        missed={missed}
+        multiplier={multiplier}
         height={fit.board}
         width={width}
         picture={fit.picture}
@@ -214,8 +236,16 @@ export function BattleQuestion({
                   >
                     <View style={s.plate}>
                       <View style={[s.plateFace, mine && !revealed && s.plateMine]} />
-                      <Text allowFontScaling={false} style={[s.letter, mine && !revealed && { color: '#FFD24A' }]}>
-                        {right ? '✓' : revealed && mine ? '✕' : KEYS[i]}
+                      <Text
+                        allowFontScaling={false}
+                        style={[
+                          s.letter,
+                          revealed && (right || mine) && { fontSize: 21 },
+                          mine && !revealed && { color: '#FFD24A' },
+                        ]}
+                      >
+                        {KEYS[i]}
+                        {right ? '✓' : revealed && mine ? '✕' : ''}
                       </Text>
                     </View>
                     <Text
@@ -231,7 +261,9 @@ export function BattleQuestion({
                 )}
               </Pressable>
               {answerBurst === true && right && mine && graded === true ? (
-                <CorrectBurst size={Math.min(92, Math.round(fit.optionHeight * 1.5))} placement="left" />
+                <View pointerEvents="none" style={{ position: 'absolute', top: -12, left: 36, width: 32, height: 32 }}>
+                  <CorrectBurst size={32} placement="middle" />
+                </View>
               ) : null}
               {people.length ? <Voters people={people} /> : null}
             </Animated.View>
@@ -268,6 +300,7 @@ const s = StyleSheet.create({
   },
   position: { color: '#FFD24A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
   category: { flex: 1, color: '#CEDAFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 24 },
+  imageCorner: { backgroundColor: '#071637CF', paddingHorizontal: 6, borderRadius: 6 },
   onPicture: { textShadowColor: '#081652', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   key: { flex: 1, paddingBottom: OPTION_LIP },
   face: {
@@ -298,7 +331,7 @@ const s = StyleSheet.create({
     lineHeight: 34,
   },
   text: { flex: 1, fontFamily: DISPLAY_FONT, textAlign: 'center', paddingLeft: 8, paddingRight: 18 },
-  voters: { position: 'absolute', right: 8, top: -13, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 3 },
+  voters: { position: 'absolute', right: 5, top: -10, flexDirection: 'row', alignItems: 'center', gap: 4, zIndex: 3 },
   voter: { borderWidth: 3, borderRadius: 17, backgroundColor: '#FFFFFF' },
   typed: { paddingHorizontal: 14 },
 });

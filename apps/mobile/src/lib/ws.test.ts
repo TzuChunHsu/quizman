@@ -192,3 +192,20 @@ describe('MatchSocket reconnect feedback', () => {
     client.close();
   });
 });
+
+it('never reports a submission id when offline or when send fails', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', TestSocket);
+  const status = vi.fn();
+  const client = new MatchSocket('wss://room.example', 'ticket', vi.fn(), status);
+  expect(client.send('ANSWER', {})).toBeNull();
+  client.connect();
+  const socket = TestSocket.instances[0]!;
+  socket.open();
+  socket.send.mockImplementationOnce(() => {
+    throw Error('closed');
+  });
+  expect(client.send('ANSWER', {})).toBeNull();
+  expect(status).toHaveBeenLastCalledWith('reconnecting');
+  client.close();
+});

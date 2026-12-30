@@ -36,29 +36,44 @@ T00-10).**
 - Stars at 60 / 80 / 100 % correct. First clear and first 3-star give coins once per topic × difficulty
   (10/15/25 and 30/45/75).
 
-## PvP scoring (rooms and ranked), 10 questions
+## PvP scoring (launch-v1, rooms and ranked MC), 10 questions
 
-|                | MC                                     | TEXT                         |
-| -------------- | -------------------------------------- | ---------------------------- |
-| Time limit     | 15 s                                   | 20 s                         |
-| Base (correct) | 1000                                   | 1000                         |
-| Speed bonus    | +200 if < 3 s, +100 if < 7 s           | +100 if < 8 s, +50 if < 16 s |
-| Combo bonus    | +200 at a 3-streak, +500 at a 5-streak | none                         |
-| Climax         | Q9 ×1.5, Q10 ×2.0 on base + speed      | Q10 ×1.5 on base only        |
-| Max total      | 17,200                                 | 11,500                       |
+|                | MC                                    | TEXT quiz rooms      |
+| -------------- | ------------------------------------- | -------------------- |
+| Time limit     | 15 s                                  | 20 s reference       |
+| Base (correct) | 1,000                                 | 1,000                |
+| Speed bonus    | +125 <2.5 s, +100 <10 s, +50 <13 s    | +100 <8 s, +50 <16 s |
+| Combo bonus    | +100 at streak 3–4, +200 at streak 5+ | none                 |
+| Final bonus    | Q10 correct +1,000, Q9 ordinary       | last correct +300    |
+| Max total      | 13,650                                | 11,300               |
 
-Speed boundaries use server receive time: 2,999 ms gets the top bucket, 3,000 ms does not. Wrong, timeout and PASS
-score 0. Fixture: Q10 MC answered in < 3 s with a 9-streak = 2,900. Equal totals are a **draw**. A match is valid
-for rewards when each player answered ≥ 60 % of questions; rewards against the same opponent are limited to 2 per
-day.
+All bonuses are additive: the last correct MC answer doubles its 1,000-point base only. A wrong answer, timeout or PASS scores zero and resets the streak.
+The top speed bucket ends at 2,500 ms (exclusive); the last question pays at most 2,325 points.
+Equal totals are a draw; there is no elapsed-time tie breaker or catch-up subsidy. Enumerating all
+1,024 binary correctness patterns with minimum and maximum speed awards proves that a player
+can win with one fewer correct answer, but not with two fewer. Six correct answers earn at most
+8,350, while eight earn at least 8,400. Eight correct with 100 speed and 1,000 combo points earn
+9,100, while seven consecutive fast answers ending on Q10 earn 9,675. The canonical 20,000-match,
+600 ms additive network gap is 3.335 percentage points (5.00 gate).
+This modeled result is not physical-device or network acceptance.
+
+The launch release uses `ranked.scoringVersion=launch-v1` and configurable `pvp.mc` and
+`pvp.text` fields. Clear legacy `climaxTenths` arrays when publishing fixed final bonuses;
+the configuration validator rejects stacking them. Explicit older releases keep their
+pinned rules, including fairness-v1, and the ranked version switch is allowed only between
+seasons. Deploying code does not activate a content release. The separate Quiz Duel clock
+and Elo settlement rules are unchanged.
+
+A match is valid for rewards when each player answered ≥ 60 % of questions; rewards against
+the same opponent are limited to 2 per day.
 
 ## Rooms
 
-2–12 players, host-configured question count (10/15/20/30), time limits from an allow-list, optional
-combo/climax and text speed bonus. Lobby TTL 10 min, host transfer after 30 s offline, 30 s reconnect grace,
+2–12 players, host-configured question count (10/15/20/30), time limits from an allow-list, independent optional
+combo and final bonus, and optional text speed bonus. Lobby TTL 10 min, host transfer after 30 s offline, 30 s reconnect grace,
 3 s countdown and 3 s reveal. The first valid answer per player counts; the server broadcasts `PLAYER_LOCKED` (no
 answer content; at once in 1v1, in 200 ms batches in larger rooms) and reveals only after all answered or the deadline passed. TEXT rooms put the speed buckets at
-32 %/64 % of the chosen time (`room.textSpeedReferenceMs` = 25 s reference), MC rooms scale from the ranked MC time.
+32 %/64 % of the chosen time (`room.textSpeedReferenceMs` = 25 s reference), MC rooms scale thresholds from the 15-second launch reference. The flat final bonus always applies only to the last question, regardless of room length.
 Optional pressure trial (off by default, `room.pressure.enabled` plus the host's opt-in): 1v1 rooms only; the first
 non-PASS submission of a question, right or wrong, moves the deadline once to
 `min(original, max(start + minElapsedMs, received + remainingMs))` (defaults 12 s and 8 s) and sends
@@ -91,7 +106,7 @@ Emotes: 6 ids, 3 s cooldown, 12 per match, only in lobby and reveal phases.
 
 ## Open items for the Owner
 
-- RTT fairness gate miss in simulation (ADR 0009).
+- Launch-v1 passed the existing canonical RTT simulation gate; representative device/network acceptance remains open.
 - All numbers above are defaults from the candidate plan; they become binding only after T00-10 sign-off.
 
 ## 2026Q4 changes

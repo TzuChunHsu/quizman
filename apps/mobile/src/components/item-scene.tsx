@@ -25,10 +25,13 @@ import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { GOLD_LIP, stageChrome as ink } from '../lib/stage-chrome';
 import type { PublicQuestion } from '../lib/types';
 import { useSession } from '../state/session';
+import { useDisplay } from '../state/display';
+import { climaxTenthsAt } from '../lib/campus.logic';
 import { DISPLAY_FONT } from '../theme';
 import { MatchIntro, ResultBanner, VersusStrip } from './battle-stage';
 import { ArenaStage, CutPanel, LeanTabs, LeanTag } from './block';
 import { SceneBackdrop, useEquippedScene } from './cosmetic-scenes';
+import { RoundBand } from './battle-focus';
 import { ClashFloor } from './clash-floor';
 import { MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
 import { PlaySprite } from './play-feedback';
@@ -272,7 +275,7 @@ export function ItemScene({
 const demo = (): PublicQuestion => ({
   questionId: 'preview',
   variantId: 'preview',
-  questionIndex: 2,
+  questionIndex: 9,
   answerMode: 'MULTIPLE_CHOICE',
   promptType: 'TEXT',
   promptText: '台灣最高的山是哪一座？',
@@ -400,6 +403,10 @@ function MatchScene({
 }) {
   const background = useEquippedScene('battle_background');
   const [question] = useState(demo);
+  const scoring = useDisplay((x) => x.display.rankedScoring?.MULTIPLE_CHOICE ?? x.display.scoring?.MULTIPLE_CHOICE);
+  const previewBonus = scoring?.finalBonusPoints ?? (scoring ? 0 : 1000);
+  const previewClimax = scoring?.climax ?? [];
+  const previewTenths = climaxTenthsAt(previewClimax, 10, question.questionIndex);
   const [picked, setPicked] = useState<string | null>(null);
   const [pull, setPull] = useState(0);
   const [sticker, setSticker] = useState<MatchSticker | null>(
@@ -426,11 +433,34 @@ function MatchScene({
               sceneBackground={!!background}
               onClose={onClose}
               closeLabel="關閉預覽"
-              progress={<MatchProgress count={10} index={2} climax={[8, 9]} />}
+              progress={
+                <MatchProgress
+                  count={10}
+                  index={question.questionIndex}
+                  climax={previewClimax}
+                  baseScore={scoring?.baseScore ?? 1000}
+                  finalBonus={previewBonus}
+                />
+              }
               trailing={<View style={{ width: 42 }} />}
             >
               <Band name={name} outfit={outfit} sticker={sticker} pull={pull} />
             </StageBand>
+            <RoundBand
+              index={question.questionIndex}
+              count={10}
+              tenths={previewTenths}
+              baseScore={scoring?.baseScore ?? 1000}
+              finalBonus={previewBonus}
+              next={10}
+              streak={0}
+              rank={1}
+              total={320}
+              players={2}
+              answered={0}
+              gap={80}
+              showCount={false}
+            />
             <ClockBar remainingMs={7200} limitMs={10000} />
           </View>
         }
@@ -444,6 +474,7 @@ function MatchScene({
       >
         <QuestionView
           question={question}
+          multiplier={previewBonus >= 1000 ? 20 : previewBonus > 0 ? 15 : previewTenths}
           total={10}
           locked={!!picked}
           reveal={

@@ -85,21 +85,17 @@ export function ClockBar({
 }) {
   const { fraction, seconds, urgent, max } = stageTime(remainingMs, limitMs);
   // drawn twice, on the dark track and on the gold, so the words read on both
+  const active = remainingMs > 0 ? zones.find((zone) => limitMs - remainingMs < zone.elapsedMs) : undefined;
   const words = (color: string) => (
     <>
       <Text allowFontScaling={false} style={[s.seconds, { color }]}>
         {seconds} 秒
       </Text>
-      {zones.slice(0, 3).map((zone) => (
-        <View
-          key={zone.elapsedMs}
-          style={[s.mark, { left: `${(1 - zone.elapsedMs / limitMs) * 100}%`, borderLeftColor: color }]}
-        >
-          <Text allowFontScaling={false} style={[s.bonus, { color }]}>
-            +{zone.bonus}
-          </Text>
-        </View>
-      ))}
+      {zones.length ? (
+        <Text style={[s.bonus, { color, position: 'absolute', right: 14, top: 5 }]} allowFontScaling={false}>
+          {active ? '搶快 +' + active.bonus : '搶快已結束'}
+        </Text>
+      ) : null}
     </>
   );
   return (
@@ -108,7 +104,7 @@ export function ClockBar({
       accessible
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max, now: seconds }}
-      accessibilityLabel={`剩下 ${seconds} 秒${zones.map((z) => `，${z.elapsedMs / 1000} 秒內加 ${z.bonus} 分`).join('')}`}
+      accessibilityLabel={`剩下 ${seconds} 秒${active ? '，搶快加 ' + active.bonus + ' 分' : ''}${zones.map((z) => `，${z.elapsedMs / 1000} 秒內加 ${z.bonus} 分`).join('')}`}
     >
       <View style={s.track}>
         <View style={StyleSheet.absoluteFill}>{words('#CEDAFF')}</View>
@@ -119,6 +115,19 @@ export function ClockBar({
             {words(urgent ? '#FFFFFF' : '#5A2B00')}
           </View>
         </View>
+        {zones.map((zone) => (
+          <View
+            key={zone.elapsedMs}
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              width: 2,
+              height: 6,
+              left: ((1 - zone.elapsedMs / limitMs) * 100 + '%') as `${number}%`,
+              backgroundColor: '#80572D',
+            }}
+          />
+        ))}
       </View>
     </View>
   );

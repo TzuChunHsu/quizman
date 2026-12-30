@@ -223,6 +223,7 @@ export const CreateQuizRoomReqZ = z.strictObject({
   timeLimitMs: z.number().int(),
   maxPlayers: z.number().int().min(2).max(12),
   comboClimax: z.boolean().optional(),
+  finalBonusEnabled: z.boolean().optional(),
   speedEnabled: z.boolean().optional(),
   pressureTrial: z.boolean().optional(),
 });

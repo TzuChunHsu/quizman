@@ -59,4 +59,17 @@ export interface MatchRulesView {
   speedThresholdsMs?: number[];
   speedBonuses?: number[];
   climax: number[];
+  finalBonusPoints?: number;
+  comboThresholds?: number[];
+  comboBonuses?: number[];
+  climaxAppliesTo?: 'BASE_ONLY' | 'BASE_AND_SPEED';
+}
+
+/** Fixed final bonus is presentation metadata from the pinned match rules. */
+export function finalBonusAt(rules: MatchRulesView | null | undefined, index: number): number {
+  return rules && index === rules.questionCount - 1 ? (rules.finalBonusPoints ?? 0) : 0;
+}
+export function roundBonusLabel(tenths?: number | null, finalBonus?: number, baseScore?: number): string | null {
+  if (finalBonus && finalBonus > 0 && finalBonus === baseScore) return '分數加倍';
+  return finalBonus && finalBonus > 0 ? '+' + finalBonus : multiplierLabel(tenths);
 }

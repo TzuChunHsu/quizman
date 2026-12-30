@@ -44,6 +44,7 @@ import {
   tickCs,
   scoreQuestion,
   speedBonus,
+  comboBonus,
   validateInput,
   type AnswerMode,
   type CategoryIndex,
@@ -151,6 +152,7 @@ export interface RoomSettings {
   timeLimitMs: number;
   maxPlayers: number;
   comboClimax: boolean;
+  finalBonusEnabled?: boolean;
   speedEnabled: boolean;
   pressureTrial: boolean;
   /** absent on rooms created before Category Survival = QUIZ */
@@ -389,7 +391,14 @@ export const isDuel = (s: { settings: RoomSettings }) => s.settings.mode === 'QU
  */
 export function rankedSettings(cfg: GameConfig, kind: 'ROOM' | 'RANKED', settings: RoomSettings): RoomSettings {
   if (kind !== 'RANKED' || settings.answerMode !== 'TEXT_ENTRY' || !cfg.flags.quizDuel) return settings;
-  return { ...settings, mode: 'QUIZ_DUEL', maxPlayers: 2, comboClimax: false, speedEnabled: false };
+  return {
+    ...settings,
+    mode: 'QUIZ_DUEL',
+    maxPlayers: 2,
+    comboClimax: false,
+    finalBonusEnabled: false,
+    speedEnabled: false,
+  };
 }
 
 // ------------------------------------------------------------------ creation
@@ -468,7 +477,10 @@ export function effectiveRules(cfg: GameConfig, s: RoomState): PvpScoringRules {
   return {
     ...scaled,
     speedEnabled: s.settings.answerMode === 'TEXT_ENTRY' ? s.settings.speedEnabled : scaled.speedEnabled,
-    climaxTenths: s.settings.comboClimax ? scaled.climaxTenths : [],
+    climaxTenths: (s.settings.finalBonusEnabled ?? s.settings.comboClimax) ? scaled.climaxTenths : [],
+    ...(scaled.finalBonusPoints !== undefined
+      ? { finalBonusPoints: (s.settings.finalBonusEnabled ?? s.settings.comboClimax) ? scaled.finalBonusPoints : 0 }
+      : {}),
     comboThresholds: s.settings.comboClimax ? scaled.comboThresholds : [],
     comboBonuses: s.settings.comboClimax ? scaled.comboBonuses : [],
   };
@@ -521,10 +533,24 @@ function presentationRules(rules: PvpScoringRules) {
   return {
     speedEnabled: rules.speedEnabled,
     climax: rules.climaxTenths,
+    ...(rules.finalBonusPoints !== undefined ? { finalBonusPoints: rules.finalBonusPoints } : {}),
+    comboThresholds: rules.comboThresholds,
+    comboBonuses: rules.comboBonuses,
+    climaxAppliesTo: rules.climaxAppliesTo,
     baseScore: rules.baseScore,
     answerTimeMs: rules.answerTimeMs,
     speedThresholdsMs: rules.speedThresholdsMs,
     speedBonuses: rules.speedBonuses,
+  };
+}
+
+function questionView(s: RoomState, q: PlanQuestion) {
+  return {
+    ...q.public,
+    questionIndex: q.index,
+    opensAt: s.qOpenedAt,
+    deadlineAt: s.qDeadline,
+    limitMs: s.rules!.answerTimeMs,
   };
 }
 
@@ -538,11 +564,14 @@ export function snapshotFor(s: RoomState, userId: string, now = Date.now()) {
     questionIndex: s.qIndex,
     questionCount: s.plan?.questions.length ?? s.settings.questionCount,
     ...(s.rules ? { rules: presentationRules(s.rules) } : {}),
-    question:
-      q && (s.phase === 'QUESTION' || s.phase === 'REVEAL')
-        ? { ...q.public, opensAt: s.qOpenedAt, deadlineAt: s.qDeadline }
+    question: q && (s.phase === 'QUESTION' || s.phase === 'REVEAL') ? questionView(s, q) : null,
+    myStreak: me?.streak ?? 0,
+    myAnswer:
+      q && me
+        ? me.answers[s.qIndex]
+          ? { locked: true, optionId: me.answers[s.qIndex]!.optionId }
+          : { locked: false }
         : null,
-    myAnswer: q && me ? (me.answers[s.qIndex] ? { locked: true } : { locked: false }) : null,
     lockedUserIds:
       q && s.phase === 'QUESTION'
         ? Object.values(s.players)
@@ -576,6 +605,7 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
     results: Object.values(s.players).map((p) => {
       const a = p.answers[q.index];
       const speed = a?.correct && a.elapsedMs !== null && s.rules ? speedBonus(s.rules, a.elapsedMs) : 0;
+      const combo = a?.correct && s.rules ? comboBonus(s.rules, p.streak) : 0;
       let previousStreak = 0;
       if (!a?.correct) {
         for (let i = q.index - 1; i >= 0 && p.answers[i]?.correct; i--) previousStreak++;
@@ -587,6 +617,8 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
         total: p.total,
         streak: p.streak,
         optionId: a?.optionId ?? null,
+        ...(a?.kind === 'PASS' || a?.kind === 'TIMEOUT' ? { missed: a.kind } : {}),
+        ...(combo ? { comboBonus: combo } : {}),
         ...(speed > 0 ? { speedBonus: speed } : {}),
         ...(previousStreak > 0 ? { previousStreak } : {}),
       };
@@ -976,13 +1008,7 @@ function openQuestion(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   out.push({
     to: 'all',
     type: 'QUESTION',
-    payload: {
-      ...q.public,
-      questionIndex: q.index,
-      opensAt: s.qOpenedAt,
-      deadlineAt: s.qDeadline,
-      limitMs: s.rules!.answerTimeMs,
-    },
+    payload: questionView(s, q),
   });
   void cfg;
 }

@@ -210,6 +210,7 @@ export function cue(c: Cue) {
       'lock',
       'buzz_in',
       'fast_correct',
+      'final_question',
       'cs_your_turn',
       'cs_valid',
       'cs_invalid',

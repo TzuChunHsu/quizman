@@ -455,7 +455,10 @@ export class RoomDO implements DurableObject {
       seq: core.envelopeSeq(s, type),
       requestId,
       serverTime: Date.now(),
-      payload,
+      payload:
+        this.data?.rival && (type === 'LOBBY' || type === 'SNAPSHOT' || type === 'MATCH_START')
+          ? { ...(payload as object), computerOpponent: true }
+          : payload,
     };
   }
 

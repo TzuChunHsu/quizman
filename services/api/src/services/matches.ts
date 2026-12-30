@@ -148,6 +148,7 @@ function validateQuizSettings(cfg: GameConfig, s: z.infer<typeof CreateQuizRoomR
     timeLimitMs: s.timeLimitMs,
     maxPlayers: s.maxPlayers,
     comboClimax: s.comboClimax ?? r.comboClimaxDefault,
+    finalBonusEnabled: s.finalBonusEnabled ?? s.comboClimax ?? r.finalBonusDefault ?? r.comboClimaxDefault,
     speedEnabled: s.answerMode === 'TEXT_ENTRY' ? (s.speedEnabled ?? r.textSpeedEnabledDefault) : true,
     pressureTrial: s.pressureTrial ?? false,
   };

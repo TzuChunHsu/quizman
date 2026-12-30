@@ -4,6 +4,8 @@
  * who got it, and the explanation is a sheet of paper the corgi leans on. Data: GET /v1/me/matches/:id/review and
  * GET /v1/me/runs/:id/review.
  */
+import { roundDetail, type RoundMoment } from '../lib/battle-focus.logic';
+import { roundBonusLabel } from '../lib/campus.logic';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -73,7 +75,9 @@ export function MatchRecap({
   theirs,
   rivalName,
   picks,
+  moments,
 }: {
+  moments?: ReadonlyMap<number, RoundMoment>;
   matchId?: string;
   mine?: readonly boolean[] | null;
   theirs?: readonly boolean[] | null;
@@ -97,8 +101,12 @@ export function MatchRecap({
       ),
   });
   const pages = useMemo(
-    () => recapPages(review.data ?? [], { mine, theirs, picks }),
-    [mine, picks, review.data, theirs],
+    () =>
+      recapPages(review.data ?? [], { mine, theirs, picks }).map((page) => ({
+        ...page,
+        moment: moments?.get(page.questionIndex),
+      })),
+    [mine, picks, review.data, theirs, moments],
   );
   if (matchId && !pages.length && (review.isError || (review.isSuccess && !review.isFetching)))
     return (
@@ -354,6 +362,7 @@ export function RecapDeck({
                 />
                 <Text allowFontScaling={false} style={s.dotText}>
                   {p.questionIndex + 1}
+                  {(p.moment?.tenths ?? 10) > 10 || (p.moment?.finalBonus ?? 0) > 0 ? '★' : ''}
                 </Text>
               </Pressable>
             ))}
@@ -419,7 +428,12 @@ function RecapCard({
   reported: boolean;
   onReport?: () => void;
 }) {
-  const given = p.picked ?? (p.blank ? '沒有作答' : null);
+  const given =
+    p.moment?.mine.missed === 'PASS'
+      ? '主動跳過'
+      : p.moment?.mine.missed === 'TIMEOUT'
+        ? '逾時未答'
+        : (p.moment?.typed ?? p.picked ?? (p.blank ? '沒有作答' : null));
   // short answers sit side by side, so the explanation starts higher up
   const longest = Math.max(textEm(p.answer), given ? textEm(given) : 0);
   const beside = !!given && longest <= 6;
@@ -431,11 +445,28 @@ function RecapCard({
       <View style={s.board}>
         {p.media ? <QuestionPicture media={p.media} height={212} live={false} /> : null}
         <View style={s.corner}>
-          <Text style={s.cornerText}>第 {p.questionIndex + 1} 題</Text>
+          <Text style={s.cornerText}>
+            第 {p.questionIndex + 1} 題 {roundBonusLabel(p.moment?.tenths, p.moment?.finalBonus, p.moment?.baseScore)}
+          </Text>
         </View>
         {p.promptText ? <Text style={[s.prompt, !p.media && s.promptAlone]}>{p.promptText}</Text> : null}
       </View>
 
+      {p.moment ? (
+        <Text
+          style={{
+            fontFamily: DISPLAY_FONT,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            backgroundColor: '#142451',
+            fontSize: 16,
+            lineHeight: 24,
+            color: '#FFE080',
+          }}
+        >
+          {roundDetail(p.moment)}
+        </Text>
+      ) : null}
       <View style={[s.plates, beside && { flexDirection: 'row' }]}>
         <View style={[s.answer, s.answerRight, beside && s.answerHalf]}>
           <GradeMark ok size={28} />
@@ -445,8 +476,8 @@ function RecapCard({
           </View>
         </View>
         {given ? (
-          <View style={[s.answer, s.answerWrong, beside && s.answerHalf]}>
-            <GradeMark ok={false} size={28} />
+          <View style={[s.answer, p.moment?.mine.correct ? s.answerRight : s.answerWrong, beside && s.answerHalf]}>
+            <GradeMark ok={!!p.moment?.mine.correct} size={28} />
             <View style={{ flex: 1 }}>
               <Text style={s.answerLabel}>你的答案</Text>
               <Text style={[s.answerText, { fontSize: answerSize }]}>{given}</Text>

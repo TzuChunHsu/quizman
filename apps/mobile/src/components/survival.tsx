@@ -3,6 +3,7 @@
  * already accepted and who is out. The typed guess goes to the server (CS_SUBMIT); the client never judges it.
  * The visual timer follows the server deadline and runs independently of turn submissions.
  */
+import { useRemaining } from './QuestionView';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +48,7 @@ export interface SurvivalStageProps {
   notice: string | null;
   ticker: string[];
   maxChars: number;
+  offline?: boolean;
   categoryRules?: string | null;
   onClose(): void;
   onSubmit(text: string): void;
@@ -155,6 +157,10 @@ function AnswerWall({
   );
 }
 
+function VoteTimer({ deadline }: { deadline: number }) {
+  const ms = useRemaining(deadline, true);
+  return <Text style={[styles.askNote, ms <= 3000 && { color: '#FFB0AB' }]}>剩下 {Math.ceil(ms / 1000)} 秒</Text>;
+}
 export function SurvivalStage(p: SurvivalStageProps) {
   const { view, meId } = p;
   const mine = isMyTurn(view, meId);
@@ -176,7 +182,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
   const full = view.settings.turnSeconds * 1000;
   const chips = [
     view.wordChainNextEdge ? `接龍開頭：${view.wordChainNextEdge}` : null,
-    view.finalDuel ? '最終對決' : null,
+    view.finalDuel ? '最終對決' : view.players.filter((x) => x.alive).length === 3 ? '最後三人' : null,
     view.settings.validationMode && view.settings.validationMode !== 'SYSTEM_STRICT'
       ? validationModeLabel[view.settings.validationMode]
       : null,
@@ -207,7 +213,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
         trailing={<View style={{ width: 42 }} />}
       >
         {up && chips.length ? (
-          <Text style={styles.rules} numberOfLines={1}>
+          <Text style={[styles.rules, view.wordChainNextEdge && { fontSize: 18, color: '#FFE071' }]} numberOfLines={1}>
             {chips.join('　')}
           </Text>
         ) : null}
@@ -293,6 +299,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
               accessibilityRole="button"
               accessibilityHint="放棄會直接出局"
               hitSlop={8}
+              disabled={p.offline}
               onPress={() => (confirmPass ? p.onPass() : setConfirmPass(true))}
               style={styles.pass}
             >
@@ -322,6 +329,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
       <View style={up ? { paddingHorizontal: 10 } : [styles.dock, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {mine ? (
           <AnswerBar
+            disabled={p.offline}
             turn={`${view.currentPlayerId}:${view.accepted.length}`}
             placeholder="說出一個答案"
             maxLength={p.maxChars}
@@ -333,6 +341,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
           />
         ) : vote ? (
           <View style={styles.ask} accessibilityLiveRegion="polite">
+            <VoteTimer deadline={vote.deadline} />
             <Text style={styles.askTitle} numberOfLines={2}>
               {p.nameOf(vote.submitterId)}說「{vote.candidateText}」，算不算？
             </Text>
@@ -349,6 +358,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
                   ] as const
                 ).map(([choice, label, kind]) => (
                   <Button
+                    disabled={p.offline}
                     key={choice}
                     label={label}
                     kind={kind}
@@ -365,6 +375,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
           </View>
         ) : pending ? (
           <View style={styles.ask} accessibilityLiveRegion="polite">
+            <VoteTimer deadline={pending.deadline} />
             <Text style={styles.askTitle} numberOfLines={2}>
               {pending.submitterId === meId ? '你' : p.nameOf(pending.submitterId)}說「{pending.candidateText}」
             </Text>
@@ -378,6 +389,7 @@ export function SurvivalStage(p: SurvivalStageProps) {
                   ] as const
                 ).map(([action, label, kind]) => (
                   <Button
+                    disabled={p.offline}
                     key={action}
                     label={label}
                     kind={kind}
@@ -397,9 +409,15 @@ export function SurvivalStage(p: SurvivalStageProps) {
             {view.phase === 'CATEGORY_REVEAL'
               ? '分類揭曉！輪流說出屬於這一類的答案'
               : view.phase === 'TURN' && !meAlive
-                ? '你出局了，看看誰撐到最後'
+                ? '你已出局 · ' +
+                  eliminationText[view.players.find((x) => x.id === meId)?.eliminatedReason ?? 'TIMEOUT'] +
+                  ' · 剩 ' +
+                  view.players.filter((x) => x.alive).length +
+                  ' 人'
                 : view.phase === 'TURN' && view.currentPlayerId
-                  ? `${p.nameOf(view.currentPlayerId)}正在想`
+                  ? next === meId
+                    ? '下一位是你，準備作答！'
+                    : `${p.nameOf(view.currentPlayerId)}正在想`
                   : '準備下一回合'}
           </Text>
         )}

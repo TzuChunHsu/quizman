@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RANKED_MC_RULES as MC,
   RANKED_TEXT_RULES as TX,
+  LAUNCH_MC_RULES as LAUNCH,
   maxMatchScore,
   outcomeFor,
   rankScores,
@@ -98,5 +99,53 @@ describe('outcomes', () => {
   it('room ranks share ties', () => {
     const r = rankScores([{ total: 10 }, { total: 30 }, { total: 30 }, { total: 5 }]);
     expect(r.map((x) => x.rank)).toEqual([1, 1, 3, 4]);
+  });
+});
+
+describe('launch MC balance', () => {
+  it('awards fixed points only and keeps Q9 ordinary, with maximum 13,650', () => {
+    expect(validatePvpRules(LAUNCH)).toEqual([]);
+    expect([2499, 2500, 9999, 10000, 12999, 13000].map((ms) => speedBonus(LAUNCH, ms))).toEqual([
+      125, 100, 100, 50, 50, 0,
+    ]);
+    expect(scoreQuestion(LAUNCH, 8, ans(0), 8).total).toBe(1325);
+    expect(scoreQuestion(LAUNCH, 9, ans(0), 9).total).toBe(2325);
+    expect(scoreQuestion(LAUNCH, 9, ans(0, false), 9)).toMatchObject({ total: 0, streak: 0 });
+    expect(maxMatchScore(LAUNCH)).toBe(13650);
+    expect(scoreQuestion({ ...LAUNCH, baseScore: 2000 }, 9, ans(0), 9).total).toBe(3325);
+  });
+  it('allows the agreed 7 versus 8 comeback but two fewer cannot win', () => {
+    const a = scoreMatch(
+      LAUNCH,
+      Array.from({ length: 10 }, (_, i) => ans(i === 0 ? 5000 : 14000, i < 8)),
+    );
+    const b = scoreMatch(
+      LAUNCH,
+      Array.from({ length: 10 }, (_, i) => ans(1000, i >= 3)),
+    );
+    expect([a.total, b.total]).toEqual([9100, 9675]);
+    const min = Array(11).fill(Infinity);
+    const max = Array(11).fill(0);
+    for (let mask = 0; mask < 1024; mask++) {
+      const correct = Array.from({ length: 10 }, (_, i) => Boolean(mask & (1 << i)));
+      const n = correct.filter(Boolean).length;
+      min[n] = Math.min(
+        min[n],
+        scoreMatch(
+          LAUNCH,
+          correct.map((c) => ans(15000, c)),
+        ).total,
+      );
+      max[n] = Math.max(
+        max[n],
+        scoreMatch(
+          LAUNCH,
+          correct.map((c) => ans(0, c)),
+        ).total,
+      );
+    }
+    for (let n = 0; n <= 8; n++) expect(max[n]).toBeLessThanOrEqual(min[n + 2]);
+    expect(max[6]).toBe(8350);
+    expect(min[8]).toBe(8400);
   });
 });

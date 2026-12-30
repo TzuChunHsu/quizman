@@ -27,6 +27,7 @@ import { renewalIsFinal } from '../src/lib/ws.logic';
 import { RATING_RULE_LINES } from '../src/lib/ranked-result.logic';
 import { queueOpenNow, quizDuelRuleLines, rankedModeLabels, scheduleText } from '../src/lib/remote-config.logic';
 import { DISPLAY_FONT, font, space } from '../src/theme';
+import { scoreRules, finale } from '../src/lib/battle-focus.logic';
 import { useDisplay } from '../src/state/display';
 import { useMatchTicket } from '../src/state/match';
 
@@ -187,10 +188,12 @@ export default function Ranked() {
     autoConsumed.current = true;
     setAutoResolved(true);
   };
+  const scoring = useDisplay((x) => x.display.rankedScoring?.[mode]);
   const ruleLines = duelRules
     ? [...quizDuelRuleLines(quizDuel, true), ...RATING_RULE_LINES]
     : [
         '一對一，同時出題、伺服器計時',
+        ...scoreRules(scoring),
         '同分為和局，不比毫秒',
         ...RATING_RULE_LINES,
         `${labels.MULTIPLE_CHOICE}與${labels.TEXT_ENTRY}各自計分、各自排行`,
@@ -271,6 +274,13 @@ export default function Ranked() {
           style={styles.modeTile}
         />
         <View style={styles.time}>
+          {!duelRules && scoring ? (
+            <Text style={styles.timeText}>
+              {[scoring.questionCount + ' 題', scoring.answerTimeMs / 1000 + ' 秒／題', finale(scoring)]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : null}
           <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>
           <Button
             label="規則"

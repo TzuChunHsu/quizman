@@ -1,5 +1,5 @@
 import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig } from '@ka/shared';
-import { buildCategoryIndex, seededRng, type CategoryBank } from '@ka/game-engine';
+import { buildCategoryIndex, seededRng, RANKED_MC_RULES, RANKED_TEXT_RULES, type CategoryBank } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
   announceNextRoom,
@@ -35,7 +35,15 @@ import {
   type RoomState,
 } from './room-core';
 
-const cfg: GameConfig = structuredClone(DEFAULT_CONFIG);
+const cfg: GameConfig = {
+  ...structuredClone(DEFAULT_CONFIG),
+  pvp: {
+    ...structuredClone(DEFAULT_CONFIG.pvp),
+    mc: { ...structuredClone(RANKED_MC_RULES), questionCount: 10 },
+    text: { ...structuredClone(RANKED_TEXT_RULES), questionCount: 10 },
+  },
+};
+delete cfg.ranked.scoringVersion;
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 const C = '00000000-0000-4000-8000-00000000000c';
@@ -154,7 +162,16 @@ describe('ranked match flow', () => {
     let s = tick(cfg, ranked(), RANKED_INTRO_MS).state;
     for (let i = 0; i < 4; i++) {
       const first = answer(cfg, s, A, ans(i, 'a'), s.qOpenedAt + 1000);
+      expect(snapshotFor(first.state, A).myAnswer).toEqual({ locked: true, optionId: 'a' });
       const during = snapshotFor(first.state, B);
+      expect(during.myStreak).toBe(i);
+      expect(during.question).toMatchObject({
+        questionIndex: i,
+        opensAt: s.qOpenedAt,
+        deadlineAt: s.qDeadline,
+        limitMs: s.rules!.answerTimeMs,
+      });
+      expect(during.myAnswer).toEqual({ locked: false });
       expect(during).toMatchObject({ rules: { speedEnabled: true, speedThresholdsMs: [3000, 7000] }, reveal: null });
       expect(JSON.stringify(first.out.filter((o) => o.to === 'all'))).not.toMatch(/optionId|speedBonus|previousStreak/);
       const last = answer(cfg, first.state, B, ans(i, i < 3 ? 'a' : 'b'), s.qOpenedAt + 4000);
@@ -168,6 +185,7 @@ describe('ranked match flow', () => {
         ],
       });
       expect(snapshotFor(last.state, A).reveal).toEqual(reveal);
+      expect(snapshotFor(last.state, A).reveal?.results[0]?.comboBonus ?? 0).toBe(i >= 2 ? 200 : 0);
       s = tick(cfg, last.state, last.state.phaseEndsAt).state;
     }
   });
@@ -1126,4 +1144,49 @@ it('persists the rival decision before human input and runs an entire match with
     expect(s.players[B]!.answers[i]?.optionId).toBe(move.value);
   }
   expect(tick(cfg, s, s.phaseEndsAt).state.phase).toBe('FINISHED');
+});
+
+it('launch room settings independently apply combo and final points, with the same ranked defaults', () => {
+  const state = ranked();
+  const launch = structuredClone(DEFAULT_CONFIG);
+  const rank = effectiveRules(launch, state);
+  expect(rank).toMatchObject({
+    climaxTenths: [],
+    finalBonusPoints: 1000,
+    comboBonuses: [100, 200],
+    speedBonuses: [125, 100, 50, 0],
+  });
+  const onlyFinal: RoomState = {
+    ...state,
+    kind: 'ROOM',
+    settings: { ...state.settings, comboClimax: false, finalBonusEnabled: true },
+  };
+  const onlyCombo: RoomState = {
+    ...state,
+    kind: 'ROOM',
+    settings: { ...state.settings, comboClimax: true, finalBonusEnabled: false },
+  };
+  expect(effectiveRules(launch, onlyFinal)).toMatchObject({ finalBonusPoints: 1000, comboBonuses: [] });
+  expect(effectiveRules(launch, onlyCombo)).toMatchObject({ finalBonusPoints: 0, comboBonuses: [100, 200] });
+});
+
+it('server settles the approved 7 vs 8 last-question comeback using the pinned launch rules', () => {
+  const launch = structuredClone(DEFAULT_CONFIG);
+  const start = ranked();
+  const waiting: RoomState = { ...start, phase: 'WAITING', plan: null, rules: null };
+  let state = planLoaded(launch, waiting, plan(), 0).state;
+  state = tick(launch, state, RANKED_INTRO_MS).state;
+  expect(snapshotFor(state, A).rules).toMatchObject({ finalBonusPoints: 1000, climax: [] });
+  for (let i = 0; i < 10; i++) {
+    const first = answer(launch, state, B, ans(i, i >= 3 ? 'a' : 'b'), state.qOpenedAt + 1000);
+    state = answer(launch, first.state, A, ans(i, i < 8 ? 'a' : 'b'), state.qOpenedAt + (i === 0 ? 5000 : 14000)).state;
+    if (i === 8) expect(standings(state).map((x) => x.total)).toEqual([9100, 7350]);
+    if (i === 9)
+      expect(snapshotFor(state, B).reveal?.results.find((p) => p.userId === B)).toMatchObject({
+        points: 2325,
+        total: 9675,
+      });
+    state = tick(launch, state, state.phaseEndsAt).state;
+  }
+  expect(standings(state).map((x) => x.total)).toEqual([9675, 9100]);
 });

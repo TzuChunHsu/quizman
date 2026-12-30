@@ -39,11 +39,13 @@ export function AnswerBar({
 }) {
   const [text, setText] = useState('');
   const [voice, setVoice] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const changed = useRef(0);
   const speaking = useVoiceMode((v) => v.on);
   const live = useRef(onText);
   live.current = onText;
   const write = (value: string) => {
+    setConfirming(false);
     changed.current = Date.now();
     setText(value);
     live.current?.(value);
@@ -51,11 +53,13 @@ export function AnswerBar({
   useEffect(() => {
     setText('');
     setVoice(null);
+    setConfirming(false);
     live.current?.('');
   }, [turn]);
   const ready = !disabled && canSend(text);
   const send = () => {
     if (!ready) return;
+    setConfirming(false);
     onSend(text.trim());
     if (!clearOnSend) return;
     setText('');
@@ -86,6 +90,7 @@ export function AnswerBar({
           onFocus={() => useVoiceMode.getState().set(false)}
           onSubmitEditing={() => {
             if (returnShouldSubmit(text, changed.current, Date.now())) send();
+            else if (ready) setConfirming(true);
           }}
           // a long answer gets smaller letters, so all of it stays in sight above the keyboard
           style={[s.input, Array.from(text).length > 7 && { fontSize: 16, paddingHorizontal: 10 }]}
@@ -97,7 +102,7 @@ export function AnswerBar({
           onSkip={onSkip}
           onNotice={setVoice}
         />
-        <Button label="送出" compact style={s.send} onPress={send} disabled={!ready} />
+        <Button label={confirming ? '確認送出' : '送出'} compact style={s.send} onPress={send} disabled={!ready} />
       </View>
     </View>
   );

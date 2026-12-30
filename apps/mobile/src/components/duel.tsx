@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  legDuration,
   canSendDuelAnswer,
   legTopicText,
   runningDeadline,
@@ -48,6 +49,7 @@ export interface DuelStageProps {
   answerEffect?: { key: string; userId: string } | null;
   sceneBackground?: boolean;
   notice: string | null;
+  offline?: boolean;
   onClose(): void;
   /** ranked topic pick: the topic of every leg */
   legs?: DuelLegTopic[];
@@ -79,11 +81,17 @@ const pip = StyleSheet.create({
 });
 
 /** The rival's clock beside the round while the keyboard leaves room for one plate only. */
-function RivalClock({ view, userId, name }: { view: DuelView; userId: string; name: string }) {
+function RivalClock({ view, userId }: { view: DuelView; userId: string }) {
   const deadline = runningDeadline(view, userId);
   const running = useRemaining(deadline ?? 0, deadline !== null);
   const seconds = Math.ceil((deadline !== null ? running : (view.clocks[userId] ?? 0)) / 1000);
-  return <LeanTag text={`${name}　${seconds} 秒`} size={16} style={{ alignSelf: 'center' }} />;
+  return (
+    <LeanTag
+      text={`${view.leg === 2 ? '決勝局' : '第 ' + (view.leg + 1) + ' 局'} · 對手 ${seconds} 秒`}
+      size={16}
+      style={{ alignSelf: 'center' }}
+    />
+  );
 }
 
 // Phase-specific beats run only on transitions, never on the active clocks' 100 ms updates.
@@ -194,10 +202,15 @@ export function DuelStage(p: DuelStageProps) {
         onClose={p.onClose}
         progress={
           keyboardUp ? (
-            <RivalClock view={view} userId={opp} name={p.nameOf(opp)} />
+            <RivalClock view={view} userId={opp} />
           ) : (
             <LeanTag
-              text={`第 ${Math.min(view.leg + 1, view.legs)} / ${view.legs} 局${topic ? `　${topic}` : ''}`}
+              tone={view.leg === 2 ? 'red' : 'gold'}
+              text={
+                view.leg === 2
+                  ? '決勝局 · 每人 ' + legDuration(view) / 1000 + ' 秒'
+                  : `第 ${Math.min(view.leg + 1, view.legs)} / ${view.legs} 局${topic ? `　${topic}` : ''}`
+              }
               size={topic ? 14 : 16}
               style={styles.leg}
             />
@@ -220,7 +233,7 @@ export function DuelStage(p: DuelStageProps) {
                 me,
                 deadline: runningDeadline(view, id),
                 ms,
-                fullMs: view.rules.initialMs,
+                fullMs: legDuration(view),
                 status: me ? '換你答' : '作答中',
                 label: `${me ? '你' : p.nameOf(id)}，剩 ${Math.ceil(ms / 1000)} 秒，贏 ${won} 局`,
                 extra: <LegPips won={won} need={Math.floor(view.legs / 2) + 1} />,
@@ -247,7 +260,12 @@ export function DuelStage(p: DuelStageProps) {
             landsAt={landsAt}
           />
         ) : q?.media ? (
-          <QuestionPicture media={q.media} live={view.phase === 'TURN'} />
+          <QuestionPicture
+            key={q.questionId}
+            media={q.media}
+            live={view.phase === 'TURN'}
+            deadline={runningDeadline(view, view.active)}
+          />
         ) : (
           <View style={styles.textQuestion}>{q?.promptText ? <FittedPrompt text={q.promptText} /> : null}</View>
         )}
@@ -257,6 +275,7 @@ export function DuelStage(p: DuelStageProps) {
             accessibilityLabel={`跳過，扣 ${view.rules.skipPenaltyMs / 1000} 秒`}
             accessibilityHint="換一題，仍然是你的回合"
             hitSlop={8}
+            disabled={p.offline}
             onPress={() => p.onSkip(view.rev)}
             style={styles.skip}
           >
@@ -279,7 +298,15 @@ export function DuelStage(p: DuelStageProps) {
             ) : null}
             {hint ? <Text style={styles.hint}>答案 {hint}</Text> : null}
             {wrong > 0 ? (
-              <LeanTag tone="red" size={15} text={`答錯 ${wrong} / ${view.rules.maxWrongPerQuestion}`} />
+              <LeanTag
+                tone="red"
+                size={15}
+                text={
+                  wrong + 1 === view.rules.maxWrongPerQuestion
+                    ? '再錯就換題'
+                    : `答錯 ${wrong} / ${view.rules.maxWrongPerQuestion}`
+                }
+              />
             ) : null}
           </View>
         ) : null}
@@ -302,13 +329,14 @@ export function DuelStage(p: DuelStageProps) {
         {mine ? (
           <>
             <AnswerBar
+              disabled={p.offline}
               turn={view.rev}
               placeholder="輸入答案"
               maxLength={maxLength}
               canSend={(value) => canSendDuelAnswer(value, p.maxScalars)}
               onSend={(value) => p.onAnswer(view.rev, value)}
               onSkip={() => p.onSkip(view.rev)}
-              notice={p.notice}
+              notice={p.notice ?? (keyboardUp && p.ticker[0]?.includes('扣 ') ? p.ticker[0] : null)}
             />
             {keyboardUp ? null : (
               <Text style={styles.rule}>答對換對手；答錯扣 {view.rules.wrongPenaltyMs / 1000} 秒，可以再答</Text>

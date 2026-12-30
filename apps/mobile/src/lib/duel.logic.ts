@@ -26,6 +26,7 @@ export interface DuelView {
   rules: {
     legBreakMs?: number;
     initialMs: number;
+    deciderMs?: number;
     wrongPenaltyMs: number;
     skipPenaltyMs: number;
     maxWrongPerQuestion: number;
@@ -86,6 +87,7 @@ export function parseDuelView(raw: unknown): DuelView | null {
         d.coin && num(rules.coinFlipMs) ? num(rules.coinFlipMs) + COIN_REVEAL_MS : 0,
       ),
       initialMs: num(rules.initialMs, 60_000),
+      deciderMs: num(rules.deciderMs, num(rules.initialMs, 60_000)),
       wrongPenaltyMs: num(rules.wrongPenaltyMs),
       skipPenaltyMs: num(rules.skipPenaltyMs),
       maxWrongPerQuestion: num(rules.maxWrongPerQuestion, 3),
@@ -284,3 +286,7 @@ const SKIP_WORDS =
   /^(?:我要|我|請|幫我)?(?:pass|passed|帕斯|趴斯|怕死|跳過|跳过|略過|略过|下一題|下一题)(?:掉|了|吧|啦|這題|这题|這一題|这一题)?$/i;
 export const isSpokenSkip = (text: string): boolean =>
   SKIP_WORDS.test(text.normalize('NFKC').replace(/[\s\p{P}]+/gu, ''));
+
+export function legDuration(view: DuelView) {
+  return view.leg === 2 ? (view.rules.deciderMs ?? view.rules.initialMs) : view.rules.initialMs;
+}
