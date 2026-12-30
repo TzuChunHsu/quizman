@@ -183,10 +183,22 @@ export class MatchSocket {
     this.send('RESUME', { lastSeq: this.seq.lastSeq });
   }
 
-  send(type: string, payload: unknown): string {
+  send(type: string, payload: unknown): string | null {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return null;
     const id = requestId(Crypto.randomUUID());
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ v: 1, type, requestId: id, payload }));
-    return id;
+    try {
+      ws.send(JSON.stringify({ v: 1, type, requestId: id, payload }));
+      return id;
+    } catch {
+      if (ws === this.ws) {
+        this.ws = null;
+        this.stopPing();
+        ws.close();
+        if (!this.closed) this.dropped();
+      }
+      return null;
+    }
   }
 
   close() {

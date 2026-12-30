@@ -4,6 +4,8 @@
  * `presentation.*`). The bundled fallback equals the v1.5 defaults so the app never shows the retired names
  * (入場券 / 金幣 / 鑽石) even before the first config fetch.
  */
+import { readScoring } from './battle-focus.logic';
+import type { MatchRulesView } from './campus.logic';
 import { FALLBACK_DECK, mergeDeck, type FeedbackDeck } from './feedback-copy.logic';
 import { volumeFraction } from './settings.logic';
 import {
@@ -30,6 +32,8 @@ export interface DisplayConfig {
     hapticsDefault: boolean;
     feverTiers: [number, number];
   };
+  scoring?: Partial<Record<AnswerModeId, MatchRulesView>>;
+  rankedScoring?: Partial<Record<AnswerModeId, MatchRulesView>>;
   rivals?: Record<AnswerModeId, boolean> & { ranked: boolean };
   /** ranked opening hours per answer mode (Taipei time); the server still enforces them */
   rankedSchedule: Record<AnswerModeId, QueueSchedule>;
@@ -85,6 +89,7 @@ export const FALLBACK_QUIZ_DUEL: QuizDuelDisplay = {
 };
 
 export interface RoomOptions {
+  comboClimaxDefault?: boolean;
   maxPlayers: number;
   allowedQuestionCounts: (10 | 15 | 20 | 30)[];
   allowedTimesMs: Record<AnswerModeId, number[]>;
@@ -159,6 +164,14 @@ export function mergeDisplayConfig(raw: unknown): DisplayConfig {
   if (typeof r.ui?.reportCard === 'boolean') out.ui.reportCard = r.ui.reportCard;
   const per = r.ui?.stickerGridPerRow;
   if (typeof per === 'number' && Number.isInteger(per) && per >= 5 && per <= 20) out.ui.stickerGridPerRow = per;
+  const config = raw as { pvp?: Record<string, unknown>; ranked?: Record<string, unknown> };
+  if (config.pvp) {
+    out.scoring = { MULTIPLE_CHOICE: readScoring(config.pvp.mc), TEXT_ENTRY: readScoring(config.pvp.text) };
+    out.rankedScoring = {
+      MULTIPLE_CHOICE: readScoring(config.ranked?.mc) ?? out.scoring.MULTIPLE_CHOICE,
+      TEXT_ENTRY: readScoring(config.ranked?.text) ?? out.scoring.TEXT_ENTRY,
+    };
+  }
   const ai = r.rivals;
   if (ai?.ranked === true)
     out.rivals = {
@@ -288,6 +301,7 @@ function mergeRoom(raw: unknown, base: RoomOptions): RoomOptions {
   const r = raw as Record<string, unknown>;
   const int = (v: unknown, lo: number, hi: number) =>
     typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  if (typeof r.comboClimaxDefault === 'boolean') out.comboClimaxDefault = r.comboClimaxDefault;
   if (int(r.maxPlayers, 2, 12)) out.maxPlayers = r.maxPlayers as number;
   const counts = r.allowedQuestionCounts;
   if (Array.isArray(counts) && counts.length > 0 && counts.every((n) => [10, 15, 20, 30].includes(n as number)))

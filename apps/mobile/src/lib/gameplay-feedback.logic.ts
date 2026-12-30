@@ -22,6 +22,8 @@ export interface RevealedPlayer {
   streak: number;
   correct: boolean;
   speedBonus?: number;
+  comboBonus?: number;
+  missed?: 'PASS' | 'TIMEOUT';
   previousStreak?: number;
 }
 

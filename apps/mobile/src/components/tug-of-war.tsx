@@ -13,7 +13,6 @@ import { RANK_UP_BURST } from '../lib/brand-art';
 import { ROPE_STRIP, TUG_DUST, TUG_RIBBON, TUG_ROPE, petPose, tugPet, type TugPet } from '../lib/tug-pets';
 import { hitTug, ropeSegments, stepTug, TUG_START, tugPose, type TugPhase, type TugWorld } from '../lib/tug.logic';
 import { useArenaMotion } from './ArenaMotion';
-import { LeanTag } from './block';
 
 export type TugPull = { key: string; side: 'mine' | 'theirs' | 'both'; strength: 1 | 2 | 3 };
 
@@ -133,6 +132,16 @@ export function TugOfWar({
     >
       {width > 0 ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <View
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: 1,
+              width: 2,
+              height: height * 0.44,
+              backgroundColor: '#FFEAB588',
+            }}
+          />
           <Paws at={a.x - grips[0].x * size + size * 0.16} way={-1} top={height * 0.93} w={now} on={poses[0] === 5} />
           <Paws at={b.x + grips[1].x * size - size * 0.16} way={1} top={height * 0.93} w={now} on={poses[1] === 5} />
           {rope.map((p, i) => (
@@ -193,11 +202,6 @@ export function TugOfWar({
           ) : null}
         </View>
       ) : null}
-      {hot ? (
-        <View style={styles.hot} accessible={false}>
-          <LeanTag text={`分數 ×${tenths / 10}`} tone={tenths >= 20 ? 'red' : 'gold'} size={15} style={styles.hotTag} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -230,9 +234,3 @@ function Paws({ at, way, top, w, on }: { at: number; way: 1 | -1; top: number; w
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  hot: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
-  // a tag stands at the left by itself, where it covered the animal on that side
-  hotTag: { alignSelf: 'center' },
-});

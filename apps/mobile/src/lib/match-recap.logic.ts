@@ -13,6 +13,7 @@ export interface ReviewQuestion {
 }
 
 export interface RecapPage extends ReviewQuestion {
+  moment?: import('./battle-focus.logic').RoundMoment;
   /** null when nobody kept score per question (極限攻防 counts legs) */
   mine: boolean | null;
   theirs: boolean | null;

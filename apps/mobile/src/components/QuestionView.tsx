@@ -5,7 +5,7 @@
  * The countdown is drawn from the server-aligned clock; nothing here changes deadlines or scores.
  */
 import { useDisplay } from '../state/display';
-import { cue } from '../lib/feedback';
+import { cue, lightHaptic } from '../lib/feedback';
 import { countdownCue, sameBeat, stageBeat } from '../lib/stage.logic';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -27,6 +27,8 @@ export interface QuestionViewProps {
   streak?: number;
   question: PublicQuestion;
   locked: boolean;
+  missed?: 'PASS' | 'TIMEOUT';
+  multiplier?: number;
   reveal: Reveal | null;
   myOptionId?: string | null;
   onAnswerOption(optionId: string): void;
@@ -82,6 +84,8 @@ export function QuestionView({
   question: q,
   streak = 0,
   locked,
+  missed,
+  multiplier,
   reveal,
   myOptionId,
   onAnswerOption,
@@ -102,7 +106,8 @@ export function QuestionView({
     const sound = countdownCue(lastBeat.current, beat, locked || !!reveal);
     lastBeat.current = Math.min(lastBeat.current, beat);
     if (sound) cue(sound);
-  }, [beat, locked, reveal]);
+    if (sound === 'countdown_tick' && !reduce) lightHaptic();
+  }, [beat, locked, reveal, reduce]);
   const textScale = useTextScale();
   const stage = useStageViewport();
   const [stageWidth, setStageWidth] = useState(0);
@@ -133,6 +138,8 @@ export function QuestionView({
   const shared = {
     question: q,
     position: positionText,
+    missed,
+    multiplier,
     streak: fever ? streak : undefined,
     graded,
   };

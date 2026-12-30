@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canSendDuelAnswer,
+  legDuration,
   duelEventLine,
   duelResultText,
   parseDuelResult,
@@ -173,4 +174,13 @@ describe('ranked topic pick and voice (ADR 0037)', () => {
     expect(spokenAnswer('台 北 101')).toBe('台北 101');
     expect(spokenAnswer(' Eiffel Tower! ')).toBe('Eiffel Tower');
   });
+});
+
+it('scales the decider to its own published duration, including a resumed match', () => {
+  const view = parseDuelUpdate({
+    ...payload,
+    duel: { ...payload.duel, legs: 3, leg: 2, rules: { ...payload.duel.rules, deciderMs: 17000 } },
+  })!.view;
+  expect(legDuration(view)).toBe(17000);
+  expect(legDuration({ ...view, leg: 1 })).toBe(60000);
 });

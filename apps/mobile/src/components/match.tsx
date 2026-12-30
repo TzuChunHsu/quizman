@@ -159,9 +159,10 @@ export function MatchEmotes({
     <View style={{ zIndex: 9 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={expanded ? '收起表情' : '開啟表情'}
-        style={styles.emoteTrigger}
+        disabled={!sendable}
+        accessibilityState={{ expanded, disabled: !sendable }}
+        accessibilityLabel={!sendable ? '揭曉後可送表情' : expanded ? '收起表情' : '開啟表情'}
+        style={[styles.emoteTrigger, !sendable && { opacity: 0.55 }]}
         onPress={() => {
           cue('ui_tap');
           setExpanded(!expanded);
@@ -222,7 +223,7 @@ export function MatchProgress({ count, index, climax }: { count: number; index: 
       style={styles.roundTrack}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`第 ${index + 1} / ${count} 題`}
+      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${multiplierLabel(matchProgressSegments(count, index, climax).find((x) => x.current)?.tenths) ?? ''}`}
       accessibilityValue={{ min: 0, max: count, now: index + 1 }}
     >
       {matchProgressSegments(count, index, climax).map(({ tenths, reached, current }, slot) => {
@@ -454,7 +455,7 @@ export function ScoreStrip({
       ? {
           key: `reveal:${question ?? 0}`,
           side: gainMine === gainRival ? 'both' : gainMine > gainRival ? 'mine' : 'theirs',
-          strength: burst?.overtook || overtaken ? 3 : 2,
+          strength: burst?.overtook || overtaken || tenths >= 20 ? 3 : Math.abs(gainMine - gainRival) < 300 ? 1 : 2,
         }
       : impact && 'side' in impact
         ? { key: impact.key, side: impact.side === 'self' ? 'mine' : 'theirs', strength: 1 }
@@ -466,14 +467,16 @@ export function ScoreStrip({
         : overtaken
           ? '被超車了！'
           : burst?.brokeStreak
-            ? '斷他連勝！'
-            : gainMine > 0 && gainRival > 0
-              ? '互不相讓！'
-              : gainMine > 0
-                ? '拉過來了！'
-                : gainRival > 0
-                  ? '被拉走了！'
-                  : '兩邊都落空！';
+            ? '中斷對手連對！'
+            : gap === 0 && gainMine > gainRival
+              ? '追平了！'
+              : gainMine > 0 && gainRival > 0
+                ? '互不相讓！'
+                : gainMine > 0
+                  ? '拉過來了！'
+                  : gainRival > 0
+                    ? '被拉走了！'
+                    : '兩邊都落空！';
     return (
       <View
         testID="duel-stage"
@@ -536,8 +539,15 @@ export function ScoreStrip({
         ) : null}
         {callout ? (
           <Slam event={`reveal:${question ?? 0}`} style={styles.callout}>
-            <Text style={[styles.calloutText, gainMine < gainRival && styles.calloutCold]}>{callout}</Text>
-            {points ? <Text style={styles.calloutPoints}>+{points.toLocaleString('zh-TW')}</Text> : null}
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.calloutText, { flexShrink: 1 }, gainMine < gainRival && styles.calloutCold]}
+            >
+              {callout}
+            </Text>
+            <Text style={styles.calloutPoints}>你 +{gainMine}</Text>
+            <Text style={[styles.calloutPoints, styles.calloutCold]}>對手 +{gainRival}</Text>
           </Slam>
         ) : null}
         {children}
@@ -547,41 +557,44 @@ export function ScoreStrip({
   return (
     <View style={styles.groupScore}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.plates}>
-        {players.map((p) => {
-          const mine = p.userId === meId;
-          const tick = !revealed && answered.has(p.userId);
-          const wear = mine ? outfit : outfits?.get(p.userId);
-          return (
-            <View
-              key={p.userId}
-              style={[styles.plate, !p.connected && { opacity: 0.5 }]}
-              accessible
-              accessibilityLabel={`${p.nickname}${mine ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}`}
-            >
-              <View style={[StyleSheet.absoluteFill, LEAN, styles.plateFace, mine && styles.plateMe]} />
-              <PlayerFace outfit={wear} size={34} />
-              <View style={{ flexShrink: 1 }}>
-                <Text style={styles.plateName} numberOfLines={1}>
-                  {p.nickname}
-                </Text>
-                <Text style={styles.plateScore}>
-                  {p.total.toLocaleString('zh-TW')}
-                  {mine && points !== undefined ? (
-                    <Text style={styles.groupPoints}>　+{points.toLocaleString('zh-TW')}</Text>
-                  ) : null}
-                </Text>
-              </View>
-              {tick && (
-                <View style={styles.tick}>
-                  <Icon name="check" size={13} color="#FFFFFF" />
+        {[...players]
+          .sort((a, b) => b.total - a.total)
+          .map((p) => {
+            const mine = p.userId === meId;
+            const tick = !revealed && answered.has(p.userId);
+            const wear = mine ? outfit : outfits?.get(p.userId);
+            return (
+              <View
+                key={p.userId}
+                style={[styles.plate, !p.connected && { opacity: 0.5 }]}
+                accessible
+                accessibilityLabel={`${p.nickname}${mine ? '（你）' : ''} ${p.total} 分${tick ? '，已作答' : ''}`}
+              >
+                <View style={[StyleSheet.absoluteFill, LEAN, styles.plateFace, mine && styles.plateMe]} />
+                <PlayerFace outfit={wear} size={34} />
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={styles.plateName} numberOfLines={1}>
+                    {mine ? '你' : p.nickname}
+                    {p.connected ? '' : ' · 離線'}
+                  </Text>
+                  <Text style={styles.plateScore}>
+                    {p.total.toLocaleString('zh-TW')}
+                    {mine && points !== undefined ? (
+                      <Text style={styles.groupPoints}>　+{points.toLocaleString('zh-TW')}</Text>
+                    ) : null}
+                  </Text>
                 </View>
-              )}
-              {sticker?.userId === p.userId && (
-                <StickerBubble sticker={sticker} outfit={wear} tail="left" size={40} style={{ left: 44, top: 2 }} />
-              )}
-            </View>
-          );
-        })}
+                {tick && (
+                  <View style={styles.tick}>
+                    <Icon name="check" size={13} color="#FFFFFF" />
+                  </View>
+                )}
+                {sticker?.userId === p.userId && (
+                  <StickerBubble sticker={sticker} outfit={wear} tail="left" size={40} style={{ left: 44, top: 2 }} />
+                )}
+              </View>
+            );
+          })}
       </ScrollView>
       {children}
     </View>
@@ -635,7 +648,7 @@ export function DuelSide({
   tick?: boolean;
 }) {
   const styles = useStyles();
-  const name = player.connected ? player.nickname : `${player.nickname}（離線）`;
+  const name = (mine ? '你 · ' : '') + (player.connected ? player.nickname : `離線 · ${player.nickname}`);
   const words = room - fit.face - GAP;
   const letters = fitName(name, words, fit.name, 13);
   return (
@@ -800,7 +813,7 @@ const useStyles = makeThemedStyles((palette) =>
     },
     calloutText: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
     calloutCold: { color: '#CFE2FF' },
-    calloutPoints: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 21, lineHeight: 28 },
+    calloutPoints: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 28 },
     groupPoints: { color: palette.chalk, fontFamily: DISPLAY_FONT, fontSize: 14 },
     groupScore: { paddingTop: 4, paddingBottom: 8, zIndex: 3 },
     roundTrack: { flexDirection: 'row', height: 18, gap: 4, paddingHorizontal: 2 },
@@ -811,11 +824,11 @@ const useStyles = makeThemedStyles((palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    roundGold: { backgroundColor: '#7A1B2A' },
+    roundGold: { minWidth: 31, backgroundColor: '#7A1B2A' },
     roundReached: { backgroundColor: '#FFD24A' },
     roundActive: { backgroundColor: '#FFFFFF' },
     roundMultiplier: {
-      fontSize: 11,
+      fontSize: 12,
       lineHeight: 15,
       fontFamily: DISPLAY_FONT,
       color: '#FFE27A',

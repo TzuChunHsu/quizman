@@ -44,6 +44,7 @@ import {
   tickCs,
   scoreQuestion,
   speedBonus,
+  comboBonus,
   validateInput,
   type AnswerMode,
   type CategoryIndex,
@@ -521,10 +522,23 @@ function presentationRules(rules: PvpScoringRules) {
   return {
     speedEnabled: rules.speedEnabled,
     climax: rules.climaxTenths,
+    comboThresholds: rules.comboThresholds,
+    comboBonuses: rules.comboBonuses,
+    climaxAppliesTo: rules.climaxAppliesTo,
     baseScore: rules.baseScore,
     answerTimeMs: rules.answerTimeMs,
     speedThresholdsMs: rules.speedThresholdsMs,
     speedBonuses: rules.speedBonuses,
+  };
+}
+
+function questionView(s: RoomState, q: PlanQuestion) {
+  return {
+    ...q.public,
+    questionIndex: q.index,
+    opensAt: s.qOpenedAt,
+    deadlineAt: s.qDeadline,
+    limitMs: s.rules!.answerTimeMs,
   };
 }
 
@@ -538,11 +552,14 @@ export function snapshotFor(s: RoomState, userId: string, now = Date.now()) {
     questionIndex: s.qIndex,
     questionCount: s.plan?.questions.length ?? s.settings.questionCount,
     ...(s.rules ? { rules: presentationRules(s.rules) } : {}),
-    question:
-      q && (s.phase === 'QUESTION' || s.phase === 'REVEAL')
-        ? { ...q.public, opensAt: s.qOpenedAt, deadlineAt: s.qDeadline }
+    question: q && (s.phase === 'QUESTION' || s.phase === 'REVEAL') ? questionView(s, q) : null,
+    myStreak: me?.streak ?? 0,
+    myAnswer:
+      q && me
+        ? me.answers[s.qIndex]
+          ? { locked: true, optionId: me.answers[s.qIndex]!.optionId }
+          : { locked: false }
         : null,
-    myAnswer: q && me ? (me.answers[s.qIndex] ? { locked: true } : { locked: false }) : null,
     lockedUserIds:
       q && s.phase === 'QUESTION'
         ? Object.values(s.players)
@@ -576,6 +593,7 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
     results: Object.values(s.players).map((p) => {
       const a = p.answers[q.index];
       const speed = a?.correct && a.elapsedMs !== null && s.rules ? speedBonus(s.rules, a.elapsedMs) : 0;
+      const combo = a?.correct && s.rules ? comboBonus(s.rules, p.streak) : 0;
       let previousStreak = 0;
       if (!a?.correct) {
         for (let i = q.index - 1; i >= 0 && p.answers[i]?.correct; i--) previousStreak++;
@@ -587,6 +605,8 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
         total: p.total,
         streak: p.streak,
         optionId: a?.optionId ?? null,
+        ...(a?.kind === 'PASS' || a?.kind === 'TIMEOUT' ? { missed: a.kind } : {}),
+        ...(combo ? { comboBonus: combo } : {}),
         ...(speed > 0 ? { speedBonus: speed } : {}),
         ...(previousStreak > 0 ? { previousStreak } : {}),
       };
@@ -976,13 +996,7 @@ function openQuestion(cfg: GameConfig, s: RoomState, now: number, out: Outbound[
   out.push({
     to: 'all',
     type: 'QUESTION',
-    payload: {
-      ...q.public,
-      questionIndex: q.index,
-      opensAt: s.qOpenedAt,
-      deadlineAt: s.qDeadline,
-      limitMs: s.rules!.answerTimeMs,
-    },
+    payload: questionView(s, q),
   });
   void cfg;
 }

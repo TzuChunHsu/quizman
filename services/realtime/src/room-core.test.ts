@@ -154,7 +154,16 @@ describe('ranked match flow', () => {
     let s = tick(cfg, ranked(), RANKED_INTRO_MS).state;
     for (let i = 0; i < 4; i++) {
       const first = answer(cfg, s, A, ans(i, 'a'), s.qOpenedAt + 1000);
+      expect(snapshotFor(first.state, A).myAnswer).toEqual({ locked: true, optionId: 'a' });
       const during = snapshotFor(first.state, B);
+      expect(during.myStreak).toBe(i);
+      expect(during.question).toMatchObject({
+        questionIndex: i,
+        opensAt: s.qOpenedAt,
+        deadlineAt: s.qDeadline,
+        limitMs: s.rules!.answerTimeMs,
+      });
+      expect(during.myAnswer).toEqual({ locked: false });
       expect(during).toMatchObject({ rules: { speedEnabled: true, speedThresholdsMs: [3000, 7000] }, reveal: null });
       expect(JSON.stringify(first.out.filter((o) => o.to === 'all'))).not.toMatch(/optionId|speedBonus|previousStreak/);
       const last = answer(cfg, first.state, B, ans(i, i < 3 ? 'a' : 'b'), s.qOpenedAt + 4000);
@@ -168,6 +177,7 @@ describe('ranked match flow', () => {
         ],
       });
       expect(snapshotFor(last.state, A).reveal).toEqual(reveal);
+      expect(snapshotFor(last.state, A).reveal?.results[0]?.comboBonus ?? 0).toBe(i >= 2 ? 200 : 0);
       s = tick(cfg, last.state, last.state.phaseEndsAt).state;
     }
   });

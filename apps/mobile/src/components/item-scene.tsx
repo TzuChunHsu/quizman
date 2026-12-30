@@ -29,6 +29,7 @@ import { DISPLAY_FONT } from '../theme';
 import { MatchIntro, ResultBanner, VersusStrip } from './battle-stage';
 import { ArenaStage, CutPanel, LeanTabs, LeanTag } from './block';
 import { SceneBackdrop, useEquippedScene } from './cosmetic-scenes';
+import { RoundBand } from './battle-focus';
 import { ClashFloor } from './clash-floor';
 import { MatchProgress, ScoreStrip, stickers, stickerSource, type MatchSticker } from './match';
 import { PlaySprite } from './play-feedback';
@@ -272,7 +273,7 @@ export function ItemScene({
 const demo = (): PublicQuestion => ({
   questionId: 'preview',
   variantId: 'preview',
-  questionIndex: 2,
+  questionIndex: 9,
   answerMode: 'MULTIPLE_CHOICE',
   promptType: 'TEXT',
   promptText: '台灣最高的山是哪一座？',
@@ -426,11 +427,24 @@ function MatchScene({
               sceneBackground={!!background}
               onClose={onClose}
               closeLabel="關閉預覽"
-              progress={<MatchProgress count={10} index={2} climax={[8, 9]} />}
+              progress={<MatchProgress count={10} index={question.questionIndex} climax={[15, 20]} />}
               trailing={<View style={{ width: 42 }} />}
             >
               <Band name={name} outfit={outfit} sticker={sticker} pull={pull} />
             </StageBand>
+            <RoundBand
+              index={question.questionIndex}
+              count={10}
+              tenths={20}
+              next={10}
+              streak={0}
+              rank={1}
+              total={320}
+              players={2}
+              answered={0}
+              gap={80}
+              showCount={false}
+            />
             <ClockBar remainingMs={7200} limitMs={10000} />
           </View>
         }
@@ -444,6 +458,7 @@ function MatchScene({
       >
         <QuestionView
           question={question}
+          multiplier={20}
           total={10}
           locked={!!picked}
           reveal={

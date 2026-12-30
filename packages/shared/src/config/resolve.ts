@@ -3,6 +3,7 @@
  *   default seed < approved global < whitelisted region/locale/mode/topic override < room allowed settings.
  * Result is a complete immutable snapshot with a content hash. Player preferences never override rules.
  */
+import { rankedScoringRules } from './ranked-scoring';
 import { DEFAULT_CONFIG, GameConfigSchema, RETIRED_KEYS, type GameConfig } from './schema';
 
 export type DeepPartial<T> = T extends (infer U)[]
@@ -152,12 +153,19 @@ export function publicConfig(c: GameConfig, version: string) {
     },
     pvp: { mc: c.pvp.mc, text: c.pvp.text },
     room: {
+      comboClimaxDefault: c.room.comboClimaxDefault,
       maxPlayers: c.room.maxPlayers,
       allowedQuestionCounts: c.room.allowedQuestionCounts,
       allowedTimesMs: c.room.allowedTimesMs,
       defaultTimeMs: c.room.defaultTimeMs,
     },
-    ranked: { timezone: c.ranked.timezone, schedule: c.ranked.schedule },
+    ranked: {
+      timezone: c.ranked.timezone,
+      schedule: c.ranked.schedule,
+      ...(c.ranked.scoringVersion
+        ? { mc: rankedScoringRules(c, 'MULTIPLE_CHOICE'), text: rankedScoringRules(c, 'TEXT_ENTRY') }
+        : {}),
+    },
     ...(c.matchmaking.rivals?.enabled
       ? {
           rivals: {

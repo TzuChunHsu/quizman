@@ -1,3 +1,12 @@
+import { RoundBand, MatchHighlights } from '../../src/components/battle-focus';
+import {
+  moment,
+  matchesAck,
+  finale,
+  roundSummary,
+  type Attempt,
+  type RoundMoment,
+} from '../../src/lib/battle-focus.logic';
 import { refreshGrant } from '../../src/lib/reward-refresh';
 import { topicLabels } from '../../src/lib/topic-catalog-query';
 import { RuleLines } from '../../src/components/block';
@@ -134,6 +143,7 @@ interface EntryQuote {
   resource: string;
 }
 interface Lobby {
+  computerOpponent?: boolean;
   entry?: { required: true; cost: number; status: 'OPEN' | 'CLAIMING' | 'HELD' | 'COMMITTED'; payerId: string | null };
   roomId: string;
   code: string | null;
@@ -187,6 +197,9 @@ function matchRules(count: number, raw: Partial<MatchRulesView>): MatchRulesView
     speedBonuses: raw.speedBonuses,
     speedThresholdsMs: raw.speedThresholdsMs,
     climax: raw.climax ?? [],
+    comboBonuses: raw.comboBonuses,
+    comboThresholds: raw.comboThresholds,
+    climaxAppliesTo: raw.climaxAppliesTo,
   };
 }
 
@@ -222,6 +235,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const chestShown = useRef(false);
   // my option of every question, for the 復盤 after the match
   const [picks, setPicks] = useState<ReadonlyMap<number, string | null>>(new Map());
+  const publicScoring = useDisplay((x) => x.display.scoring);
+  const [moments, setMoments] = useState<ReadonlyMap<number, RoundMoment>>(new Map());
+  const attempt = useRef<Attempt | null>(null);
+  const confirmed = useRef(-1);
+  const syncing = useRef(true);
+  const [syncingView, setSyncing] = useState(true);
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [rankedLock, setRankedLock] = useState<ReturnType<typeof lockBeat>>(null);
   const [lockedIds, setLockedIds] = useState<ReadonlySet<string>>(new Set());
@@ -291,6 +311,42 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   const sock = useRef<MatchSocket | null>(null);
   useSocketWake(sock);
+  useEffect(() => {
+    if (!pendingAnswer) return;
+    const timer = setTimeout(() => {
+      if (attempt.current?.id === pendingAnswer) sock.current?.requestSnapshot();
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [pendingAnswer]);
+  function submitAnswer(q: PublicQuestion, choice: { optionId: string } | { text: string; pass: boolean }) {
+    const index = q.questionIndex;
+    if (
+      played.current.index !== index ||
+      played.current.revealed >= index ||
+      confirmed.current === index ||
+      attempt.current ||
+      syncing.current ||
+      status !== 'open'
+    )
+      return;
+    const payload =
+      'optionId' in choice
+        ? { optionId: choice.optionId }
+        : { action: choice.pass ? 'PASS' : 'SUBMIT', ...(choice.pass ? {} : { answerText: choice.text }) };
+    const id = sock.current?.send('ANSWER', { questionIndex: index, answerMode: q.answerMode, ...payload });
+    if (!id) {
+      setErr('尚未送出，請確認連線再試一次。');
+      return;
+    }
+    setErr(null);
+    attempt.current = {
+      index,
+      id,
+      ...('optionId' in choice ? { optionId: choice.optionId } : { typed: choice.pass ? undefined : choice.text }),
+    };
+    setPendingAnswer(id);
+    setMyOption(attempt.current.optionId ?? null);
+  }
   const muted = useMuted((s) => s.ids);
   const toggleMute = useMuted((s) => s.toggle);
   // the socket handler is created once per ticket: read the latest values through refs, not stale closures
@@ -396,6 +452,27 @@ function MatchScreen({ roomId }: { roomId: string }) {
         });
       }
     };
+    const ready = () => {
+      syncing.current = false;
+      setSyncing(false);
+    };
+    const record = (r: RevealMsg) => {
+      const index = r.questionIndex;
+      const active = attempt.current;
+      const item = moment(
+        index,
+        r.results,
+        live.current.me?.userId,
+        rulesRef.current,
+        active?.index === index ? active.typed : undefined,
+      );
+      if (item) {
+        setMoments((all) => new Map(all).set(index, { ...item, typed: item.typed ?? all.get(index)?.typed }));
+        setPicks((all) => new Map(all).set(index, item.mine.optionId ?? null));
+      }
+      setPendingAnswer(null);
+      attempt.current = null;
+    };
     const s = new MatchSocket(
       ticket.url,
       ticket.ticket,
@@ -406,7 +483,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             // after a reconnect the snapshot is the whole truth for this player: open question, own lock, reveal
             const snap = p as unknown as Lobby & {
               question: PublicQuestion | null;
-              myAnswer: { locked: boolean } | null;
+              myStreak: number;
+              myAnswer: { locked: boolean; optionId?: string | null } | null;
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
               survival?: unknown;
@@ -418,6 +496,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
               rules?: MatchRulesView;
               nextCode?: string;
             };
+            ready();
+            setErr(null);
             setLobby(snap);
             if (snap.nextCode) setNextCode(snap.nextCode);
             currentCs = parseCsView(snap.survival);
@@ -434,13 +514,25 @@ function MatchScreen({ roomId }: { roomId: string }) {
             prev.index = snap.question?.questionIndex ?? prev.index;
             prev.locked = new Set(snap.lockedUserIds ?? []);
             setQuestion(snap.question);
+            setStreak(snap.myStreak ?? 0);
             setTotals(new Map(snap.players.map((player) => [player.userId, player.total])));
             if (snap.reveal) {
+              record(snap.reveal);
               prev.revealed = snap.reveal.questionIndex;
               prev.streaks = new Map(snap.reveal.results.map((player) => [player.userId, player.streak]));
               setStreak(prev.streaks.get(live.current.me?.userId ?? '') ?? 0);
             }
-            setMyOption(snap.reveal?.results.find((x) => x.userId === live.current.me?.userId)?.optionId ?? null);
+            const saved = attempt.current;
+            const same = saved?.index === snap.question?.questionIndex;
+            const accepted = !!snap.myAnswer?.locked;
+            confirmed.current = accepted ? prev.index : -1;
+            if (!accepted && same && saved && !snap.reveal) setErr('未收到答案，請重新作答。');
+            if (!same || !accepted) attempt.current = null;
+            setPendingAnswer(null);
+            setMyOption(
+              snap.reveal?.results.find((x) => x.userId === live.current.me?.userId)?.optionId ??
+                (accepted ? (snap.myAnswer?.optionId ?? attempt.current?.optionId ?? null) : null),
+            );
             setLocked(!!snap.myAnswer?.locked);
             setRankedLock(null);
             setTurn(null);
@@ -457,7 +549,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
             resultMusic(false);
             cue('start');
             setStartsAt(typeof p.startsAt === 'number' ? p.startsAt : null);
-            setLobby((current) => (current ? { ...current, phase: 'COUNTDOWN' } : current));
+            setLobby((current) =>
+              current
+                ? { ...current, phase: 'COUNTDOWN', computerOpponent: !!p.computerOpponent || current.computerOpponent }
+                : current,
+            );
             setErr(null);
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
             if (p.mode === 'QUIZ_DUEL') {
@@ -474,6 +570,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
           case 'QUESTION': {
             const next = p as unknown as PublicQuestion;
             const previous = played.current;
+            if (next.questionIndex <= previous.index) break;
+            ready();
+            setErr(null);
+            attempt.current = null;
+            confirmed.current = -1;
+            setPendingAnswer(null);
             const r = rulesRef.current;
             const climax = r && climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10;
             if (previous.index !== next.questionIndex) cue(climax ? 'final_question' : 'question');
@@ -504,6 +606,14 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           }
           case 'ANSWER_ACK': {
+            if (
+              !matchesAck(attempt.current, played.current.index, m.requestId, p) ||
+              confirmed.current === played.current.index
+            )
+              break;
+            confirmed.current = played.current.index;
+            setPendingAnswer(null);
+            cue('lock');
             setLocked(true);
             const state = played.current;
             if (p.locked === true && typeof p.questionIndex === 'number' && p.questionIndex !== state.ownBeat) {
@@ -516,6 +626,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           }
           case 'DEADLINE_REVISION':
+            if (p.questionIndex !== played.current.index) break;
             setQuestion((q) => (q ? { ...q, deadlineAt: p.deadlineAt as number } : q));
             break;
           case 'REVEAL': {
@@ -523,6 +634,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             const state = played.current;
             if (r.questionIndex !== state.index || state.revealed >= r.questionIndex) break;
             state.revealed = r.questionIndex;
+            record(r);
+            setErr(null);
             const { me: player, feverThreshold, settings: prefs } = live.current;
             const mine = r.results.find((x) => x.userId === player?.userId);
             const beat = duelTurn(r.results, state.streaks, player?.userId);
@@ -534,17 +647,18 @@ function MatchScreen({ roomId }: { roomId: string }) {
             });
             state.streaks = new Map(r.results.map((x) => [x.userId, x.streak]));
             if (mine && mine.optionId !== undefined) setMyOption(mine.optionId);
-            if (mine) setPicks((all) => new Map(all).set(r.questionIndex, mine.optionId ?? null));
+
             setStreak(mine?.streak ?? 0);
             setReveal(r);
             setTotals(new Map(r.results.map((x) => [x.userId, x.total])));
             if (!mine) break;
-            cue(mine.correct ? (topSpeedBonus(mine, rulesRef.current) ? 'fast_correct' : 'correct') : 'wrong');
             if (beat.overtook) cue('opponent_overtaken');
-            if (beat.brokeStreak && !prefs.hideOthersEffects) cue('streak_breaker');
-            if (!mine.correct && prior >= feverThreshold) cue('fever_end');
+            else if (beat.brokeStreak && !prefs.hideOthersEffects) cue('streak_breaker');
+            else if (!mine.correct && prior >= feverThreshold) cue('fever_end');
             else if (mine.streak >= feverThreshold && prior < feverThreshold) cue('fever');
-            if (mine.streak === 2) cue('combo_start');
+            else if (mine.streak === 2) cue('combo_start');
+            else if (!mine.missed)
+              cue(mine.correct ? (topSpeedBonus(mine, rulesRef.current) ? 'fast_correct' : 'correct') : 'wrong');
             break;
           }
           case 'ROOM_NEXT':
@@ -640,11 +754,23 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setErr('房間已關閉');
             break;
           case 'ERROR':
+            if (m.requestId && attempt.current?.id === m.requestId && confirmed.current !== attempt.current.index) {
+              attempt.current = null;
+              setPendingAnswer(null);
+              setMyOption(null);
+              setLocked(false);
+            }
             setErr(roomErrorText(String(p.code ?? ''), String(p.message ?? '')));
             break;
         }
       },
-      setStatus,
+      (state) => {
+        if (state !== 'open') {
+          syncing.current = true;
+          setSyncing(true);
+        }
+        setStatus(state);
+      },
       async () => (await api<{ ws: { ticket: string } }>(`/v1/rooms/${roomId}/ticket`, { method: 'POST' })).ws.ticket,
       true,
     );
@@ -1000,6 +1126,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           </View>
         ) : null}
         <SurvivalStage
+          offline={status !== 'open'}
           onClose={onClose}
           view={cs}
           category={categoryName(cs, csCategories)}
@@ -1047,6 +1174,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           </View>
         ) : null}
         <DuelStage
+          offline={status !== 'open'}
           onClose={onClose}
           view={duel}
           questions={duelQuestions}
@@ -1130,13 +1258,17 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <RatingChange rating={receipt.rating} />
         ) : null}
         {done ? (
-          <MatchRecap
-            matchId={end.matchId}
-            mine={own?.marks}
-            theirs={rival?.marks}
-            rivalName={rival?.nickname}
-            picks={picks}
-          />
+          <>
+            <MatchHighlights records={moments} count={rules?.questionCount ?? 0} />
+            <MatchRecap
+              moments={moments}
+              matchId={end.matchId}
+              mine={own?.marks}
+              theirs={rival?.marks}
+              rivalName={rival?.nickname}
+              picks={picks}
+            />
+          </>
         ) : null}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
         {receipt && (receipt.coins || receipt.bonus || receipt.xp) ? (
@@ -1157,9 +1289,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 extra={
                   duelText
                     ? `極限攻防 · ${duelText.score}`
-                    : receipt?.rating
-                      ? `排位積分 ${signed(receipt.rating.after.rating - receipt.rating.before.rating)}`
-                      : `本場最高 ${Math.max(...end.standings.map((x) => x.total), 0)} 分`
+                    : (roundSummary(moments, rules?.questionCount ?? 0)?.highlight ??
+                      (receipt?.rating
+                        ? `排位積分 ${signed(receipt.rating.after.rating - receipt.rating.before.rating)}`
+                        : `本場最高 ${Math.max(...end.standings.map((x) => x.total), 0)} 分`))
                 }
                 result={{
                   mode: ranked ? 'ranked' : 'friends',
@@ -1183,7 +1316,42 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (question) {
     const questionCount = rules?.questionCount ?? lobby?.settings?.questionCount ?? 10;
     const climaxTenths = rules ? climaxTenthsAt(rules.climax, questionCount, question.questionIndex) : 10;
-    const timer = <QuestionCountdown question={question} zones={speedZones(rules, question.limitMs)} />;
+    const index = question.questionIndex;
+    const other = board.find((p) => p.userId !== me?.userId);
+    const total = board.find((p) => p.userId === me?.userId)?.total ?? 0;
+    const myRankNow = 1 + board.filter((p) => p.total > total).length;
+    const focus = (
+      <RoundBand
+        index={index}
+        count={questionCount}
+        tenths={climaxTenths}
+        next={climaxTenthsAt(rules?.climax ?? [], questionCount, index + 1)}
+        computer={lobby?.computerOpponent}
+        streak={streak}
+        thresholds={rules?.comboThresholds}
+        rank={myRankNow}
+        total={total}
+        players={board.length}
+        answered={lockedIds.size}
+        gap={total - (other?.total ?? 0)}
+        round={reveal ? moments.get(index) : undefined}
+        showCount={!settings.hideOthersEffects}
+        notice={
+          reveal
+            ? undefined
+            : syncingView
+              ? '同步中…'
+              : pendingAnswer
+                ? '送出中…'
+                : locked
+                  ? board.length > 2 && !settings.hideOthersEffects
+                    ? '已鎖定 · 第 ' + myRankNow + ' 名'
+                    : '已鎖定，等待揭曉'
+                  : undefined
+        }
+      />
+    );
+    const timer = <QuestionCountdown question={question} zones={locked ? [] : speedZones(rules, question.limitMs)} />;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
       <Screen scroll={false} bleed backdrop={stageBackdrop} edges={['bottom']}>
@@ -1191,7 +1359,14 @@ function MatchScreen({ roomId }: { roomId: string }) {
         <StageViewport
           fixed
           pageKey={question?.questionId}
-          keyboardHud={reveal ? undefined : <View style={{ paddingTop: insets.top }}>{timer}</View>}
+          keyboardHud={
+            reveal ? undefined : (
+              <View style={{ paddingTop: insets.top }}>
+                {timer}
+                {focus}
+              </View>
+            )
+          }
           hud={
             <View style={{ zIndex: 20 }}>
               <StageBand
@@ -1238,7 +1413,18 @@ function MatchScreen({ roomId }: { roomId: string }) {
                 </View>
               </StageBand>
               {/* the bar keeps its place after the reveal, so the page never jumps */}
-              {reveal ? <View style={styles.spentClock} /> : timer}
+              {reveal ? (
+                <View style={styles.spentClock}>
+                  {board.length > 2 ? (
+                    <Text style={{ fontFamily: DISPLAY_FONT, color: '#FFE27A', textAlign: 'center', fontSize: 18 }}>
+                      第 {myRankNow} 名　你 {total} 分　+{myReveal?.points ?? 0}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                timer
+              )}
+              {focus}
             </View>
           }
         >
@@ -1248,7 +1434,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             total={rules?.questionCount ?? lobby?.settings?.questionCount}
             voters={voters}
             question={question}
-            locked={locked}
+            locked={locked || !!pendingAnswer || status !== 'open' || syncingView}
+            missed={myReveal?.missed}
+            multiplier={climaxTenths}
             reveal={
               reveal
                 ? ({
@@ -1263,24 +1451,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
             graded={myReveal ? myReveal.correct : null}
             answerBurst={!!reveal && turn?.question === question.questionIndex}
             myOptionId={myOption}
-            onAnswerOption={(id) => {
-              setMyOption(id);
-              cue('lock');
-              sock.current?.send('ANSWER', {
-                questionIndex: question.questionIndex,
-                answerMode: 'MULTIPLE_CHOICE',
-                optionId: id,
-              });
-            }}
-            onAnswerText={(text, pass) => {
-              cue('lock');
-              sock.current?.send('ANSWER', {
-                questionIndex: question.questionIndex,
-                answerMode: 'TEXT_ENTRY',
-                action: pass ? 'PASS' : 'SUBMIT',
-                ...(pass ? {} : { answerText: text }),
-              });
-            }}
+            onAnswerOption={(optionId) => submitAnswer(question, { optionId })}
+            onAnswerText={(text, pass) => submitAnswer(question, { text, pass })}
           />
         </StageViewport>
         {/* over the page, not in it: a connection notice must not push the answers off the screen */}
@@ -1308,9 +1480,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
           mode={lobby?.settings?.mode === 'QUIZ_DUEL' ? 'TEXT_ENTRY' : lobby?.settings?.answerMode}
           startsAt={startsAt}
           caption={
-            lobby?.settings?.mode === 'QUIZ_DUEL'
-              ? '極限攻防'
-              : `${ranked ? '排位競技' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
+            lobby?.computerOpponent
+              ? '電腦補位 · 排位計分'
+              : lobby?.settings?.mode === 'QUIZ_DUEL'
+                ? '極限攻防'
+                : `${ranked ? '排位競技' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
           }
         />
       </Screen>
@@ -1398,7 +1572,15 @@ function MatchScreen({ roomId }: { roomId: string }) {
           ? [{ label: '搶快加分', value: set.speedEnabled ? '有' : '沒有' }]
           : []),
         ...(quizMode && set.comboClimax !== undefined
-          ? [{ label: '最後加倍', value: set.comboClimax ? '有' : '沒有' }]
+          ? [
+              {
+                label: '尾題倍率',
+                value: set.comboClimax
+                  ? finale(publicScoring?.[set.answerMode ?? 'MULTIPLE_CHOICE'], set.questionCount) || '依房規'
+                  : '關閉',
+                wide: true,
+              },
+            ]
           : []),
         ...(topicNames.length ? [{ label: '出題範圍', value: topicNames.join('、'), wide: true }] : []),
       ];
@@ -1446,6 +1628,18 @@ function MatchScreen({ roomId }: { roomId: string }) {
               />
             )}
           </View>
+          {!ranked && lobby.phase === 'LOBBY' ? (
+            <Text style={styles.reason}>
+              已準備 {lobby.players.filter((p) => p.ready || p.userId === lobby.hostId).length} / {lobby.players.length}
+              {isHost && lobby.players.some((p) => !p.ready && p.userId !== lobby.hostId)
+                ? '　等待 ' +
+                  lobby.players
+                    .filter((p) => !p.ready && p.userId !== lobby.hostId)
+                    .map((p) => p.nickname)
+                    .join('、')
+                : ''}
+            </Text>
+          ) : null}
           <SeatChart
             players={lobby.players}
             hostId={lobby.kind === 'ROOM' ? lobby.hostId : null}

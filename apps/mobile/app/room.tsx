@@ -2,6 +2,7 @@
  * Friend rooms: join with a six-character code, or open a room. The choices offered come from the published room
  * config (room.* — player limit, question counts, per-mode times); the server validates them again on create.
  */
+import { finale } from '../src/lib/battle-focus.logic';
 import { roomChoices, type RoomChoice } from '../src/lib/topic-catalog-query';
 import { CutPanel, LEAN, RuleLines } from '../src/components/block';
 import { Image } from 'expo-image';
@@ -107,6 +108,9 @@ export default function Room() {
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
   const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
+  const [bonus, setBonus] = useState<boolean | null>(null);
+  const enabledBonus = bonus ?? opts.comboClimaxDefault;
+  const scoring = useDisplay((x) => x.display.scoring?.[mode]);
   const [topicQuery, setTopicQuery] = useState('');
   const [pickedIds, setTopicIds] = useState<string[]>([]);
   const eligible = roomTopics(topics.data?.topics ?? [], duelRoom ? 'DUEL' : mode);
@@ -156,6 +160,7 @@ export default function Room() {
                   answerMode: mode,
                   topicIds,
                   difficulty: 'MIXED',
+                  ...(enabledBonus === undefined ? {} : { comboClimax: enabledBonus }),
                   questionCount: count,
                   timeLimitMs: timeMs,
                   maxPlayers,
@@ -391,6 +396,17 @@ export default function Room() {
                 value={mode}
                 onChange={pickMode}
               />
+              <Segmented
+                label={mode === 'MULTIPLE_CHOICE' ? '連對與尾題加倍' : '尾題加倍'}
+                value={enabledBonus === undefined ? 'default' : enabledBonus ? 'on' : 'off'}
+                options={[
+                  ...(opts.comboClimaxDefault === undefined ? [{ value: 'default', label: '依房規' }] : []),
+                  { value: 'on', label: '開啟' },
+                  { value: 'off', label: '關閉' },
+                ]}
+                onChange={(v) => setBonus(v === 'default' ? null : v === 'on')}
+              />
+              {enabledBonus && finale(scoring, count) ? <Body>{finale(scoring, count)}</Body> : null}
               <Segmented
                 label="題數"
                 options={opts.allowedQuestionCounts.map((n) => ({ value: n, label: `${n} 題` }))}

@@ -59,4 +59,7 @@ export interface MatchRulesView {
   speedThresholdsMs?: number[];
   speedBonuses?: number[];
   climax: number[];
+  comboThresholds?: number[];
+  comboBonuses?: number[];
+  climaxAppliesTo?: 'BASE_ONLY' | 'BASE_AND_SPEED';
 }
