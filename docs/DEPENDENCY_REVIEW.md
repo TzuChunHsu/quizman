@@ -2,8 +2,8 @@
 
 See the [2026-12-15 maintenance audit](DEPENDENCY_MAINTENANCE_2026-12-15.md) for current pins and scan results.
 
-Reviewed 2026-12-10. Policy: [ADR 0010](adr/0010-dependency-baseline.md). Scans are re-run in CI on every PR
-(`.github/workflows/ci.yml`). The **Approved** column is for the Owner and is empty until signed.
+Reviewed 2026-12-10. Policy: [ADR 0010](adr/0010-dependency-baseline.md). Run lockfile and container scans manually from GitHub Actions
+(`.github/workflows/osv.yml`). Gitleaks still runs on PRs and pushes to main. The **Approved** column is for the Owner and is empty until signed.
 
 ## Scan results (actually executed, 2026-12-10)
 
