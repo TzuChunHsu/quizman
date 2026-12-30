@@ -5,7 +5,7 @@
  * If the CMS is down nothing here changes: the game keeps the last active release (plan §06).
  */
 import type { AnySql } from '@ka/db';
-import { ApiError, DEFAULT_CONFIG, deepMerge, validateConfig, type GameConfig } from '@ka/shared';
+import { ApiError, DEFAULT_CONFIG, deepMerge, validateConfig, withDefaultScoring, type GameConfig } from '@ka/shared';
 import { clearSharedCaches } from './shared-cache';
 
 export interface ActiveConfig {
@@ -61,14 +61,13 @@ export function readableReleaseConfig(raw: unknown): unknown {
   const wardrobe = c.experience?.wardrobe;
   if (wardrobe?.slots) wardrobe.slots = wardrobe.slots.filter((s) => s !== 'home_theme');
   const merged = deepMerge(DEFAULT_CONFIG, c);
-  // Old published snapshots already contain their complete multiplier rules. Do not
-  // inject a new flat bonus into a pinned release which never defined one.
+  // Preserve explicit legacy versions without stacking a new flat bonus on multipliers.
   for (const mode of ['mc', 'text'] as const) {
     if (c.pvp?.[mode] && !Object.hasOwn(c.pvp[mode]!, 'finalBonusPoints')) delete merged.pvp[mode].finalBonusPoints;
   }
   if (c.room && !Object.hasOwn(c.room, 'finalBonusDefault')) delete merged.room.finalBonusDefault;
   if (c.ranked && !Object.hasOwn(c.ranked, 'scoringVersion')) delete merged.ranked.scoringVersion;
-  return merged;
+  return withDefaultScoring(merged);
 }
 
 /** Parsed release configs by release id + hash. A release's config never changes once published. */

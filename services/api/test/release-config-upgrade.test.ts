@@ -53,17 +53,24 @@ describe('reading a release published by an earlier version', () => {
     expect(live.shop.clubPass.adFreeTicketsPerDay).toBe(3);
   });
 
-  it('does not inject launch points or version into a pinned legacy release', () => {
+  it('defaults unversioned releases to launch scoring for public and room reads without rewriting them', async () => {
     const original = structuredClone(DEFAULT_CONFIG);
     original.pvp.mc = RANKED_MC_RULES as typeof original.pvp.mc;
     original.pvp.text = RANKED_TEXT_RULES as typeof original.pvp.text;
     delete original.room.finalBonusDefault;
     delete original.ranked.scoringVersion;
     const parsed = validateConfig(readableReleaseConfig(original));
-    expect(parsed.pvp.mc).toEqual(RANKED_MC_RULES);
-    expect(parsed.pvp.text).toEqual(RANKED_TEXT_RULES);
-    expect(parsed.ranked.scoringVersion).toBeUndefined();
-    expect(parsed.room.finalBonusDefault).toBeUndefined();
+    expect(parsed.pvp.mc).toEqual(DEFAULT_CONFIG.pvp.mc);
+    expect(parsed.pvp.text).toEqual(DEFAULT_CONFIG.pvp.text);
+    expect(parsed.ranked.scoringVersion).toBe('launch-v1');
+    expect(parsed.room.finalBonusDefault).toBe(true);
+    expect(publicConfig(parsed, 'test').ranked.mc).toEqual(parsed.pvp.mc);
+    const sql = (async () => [{ config: original }]) as never;
+    expect((await releaseConfig(sql, 'unversioned-room')).pvp).toEqual(parsed.pvp);
+    expect(original.ranked.scoringVersion).toBeUndefined();
+    expect(original.pvp.mc).toEqual(RANKED_MC_RULES);
+    original.ranked.scoringVersion = 'fairness-v1';
+    expect(validateConfig(readableReleaseConfig(original)).pvp.mc).toEqual(RANKED_MC_RULES);
   });
 
   it('still refuses a wrong value', () => {

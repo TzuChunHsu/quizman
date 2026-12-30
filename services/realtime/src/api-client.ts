@@ -1,5 +1,5 @@
 /** Signed calls from the realtime Worker/DOs to the API's /internal routes (HMAC over ts+method+path+sha256(body)). */
-import { signRequest, type GameConfig } from '@ka/shared';
+import { signRequest, withDefaultScoring, type GameConfig } from '@ka/shared';
 
 export interface RealtimeEnv {
   API: { fetch(req: Request): Promise<Response> } | undefined;
@@ -55,12 +55,18 @@ export async function releaseConfig(env: RealtimeEnv, releaseId: string): Promis
   const hit = configCache.get(releaseId);
   if (hit) return hit;
   const r = await apiCall<{ config: GameConfig }>(env, 'GET', `/internal/configs/${encodeURIComponent(releaseId)}`);
-  configCache.set(releaseId, r.config);
-  return r.config;
+  const config = withDefaultScoring(r.config);
+  configCache.set(releaseId, config);
+  return config;
 }
 
 export async function activeConfig(
   env: RealtimeEnv,
 ): Promise<{ releaseId: string; configHash: string; config: GameConfig }> {
-  return apiCall(env, 'GET', '/internal/configs-active');
+  const result = await apiCall<{ releaseId: string; configHash: string; config: GameConfig }>(
+    env,
+    'GET',
+    '/internal/configs-active',
+  );
+  return { ...result, config: withDefaultScoring(result.config) };
 }
