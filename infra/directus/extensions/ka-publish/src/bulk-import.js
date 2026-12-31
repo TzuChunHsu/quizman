@@ -1,8 +1,10 @@
 // A whole question bank in one CSV file (ADR 0039). A pasted sheet stops at 500 rows; this takes the uploaded file in
 // parts of 400 rows, each checked by the API and written in its own transaction, so a CMS that sleeps or restarts
 // halfway loses nothing: importing the same file again skips every question that is already there.
-import { LENGTH_TEXT, readable } from './question-length.js';
+import { LENGTH_TEXT, readable, writingProblem } from './question-length.js';
 import { randomUUID } from 'node:crypto';
+import questionRewrites from './question-rewrites.json' with { type: 'json' };
+import { rewriter } from './question-rewrites.js';
 import { factFamilyUuid, isImagePrompt, planDraftImport, rightsRef } from './drafts.js';
 import { driveId, PICTURE_BATCH, pictureRows, pictureStandIns } from './picture-import.js';
 
@@ -91,6 +93,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
     created: 0,
     skipped: 0,
     tooLong: 0,
+    refused: [],
     ranked: 0,
     retired: 0,
     topics: 0,
@@ -147,6 +150,7 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
   }
 
   const kept = new Set();
+  const shorten = rewriter(questionRewrites);
   const save = async (data) => {
     await database.transaction(async (trx) => {
       for (const [table, list] of [
@@ -160,7 +164,8 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
     });
   };
   for (const all of checked) {
-    const questions = all.filter((q) => !isImagePrompt(q));
+    // a prompt that was shortened since is recognised by its new text, so the same file adds nothing twice
+    const questions = all.filter((q) => !isImagePrompt(q)).map((q) => ({ ...q, prompt: shorten(q.prompt.trim()) }));
     const texts = questions.map((q) => q.prompt.trim());
     const have = new Map();
     // only live and draft questions count as present: a retired one may come back in a new bank
@@ -171,8 +176,14 @@ export async function importBank(csv, { ranked = false, retireExisting = false }
       .select('p.text', 'p.question'))
       have.set(p.text, p.question);
     for (const id of have.values()) kept.add(id);
-    const fresh = questions.filter((q) => !have.has(q.prompt.trim()));
-    result.skipped += questions.length - fresh.length;
+    const missing = questions.filter((q) => !have.has(q.prompt.trim()));
+    result.skipped += questions.length - missing.length;
+    // the writing rules hold for new questions only
+    const fresh = missing.filter((q) => {
+      const problem = writingProblem(q.prompt, q.mc?.options, q.mc?.correctIndex);
+      if (problem) result.refused.push(`${q.key}：${problem}`);
+      return !problem;
+    });
     if (fresh.length) {
       const { problems, plan } = planDraftImport(fresh, bySlug, new Set());
       if (problems.length) return { ...result, problems: problems.slice(0, 40) };
@@ -290,6 +301,9 @@ export function bankReport(r) {
       : '',
     r.left?.length
       ? `有 ${r.left.length} 題的圖片不能用，沒有匯入：\n${r.left.slice(0, 40).join('\n')}${r.left.length > 40 ? '\n……' : ''}`
+      : '',
+    r.refused?.length
+      ? `有 ${r.refused.length} 題不符合出題規則，沒有匯入。改好後再匯入同一個檔案就會補上：\n${r.refused.slice(0, 40).join('\n')}${r.refused.length > 40 ? '\n……' : ''}`
       : '',
     r.tooLong ? `有 ${r.tooLong} 題超過字數標準（${LENGTH_TEXT}），已匯入但不會上架，縮短後才會出現。` : '',
     r.topics ? `新增主題 ${r.topics} 個。` : '',

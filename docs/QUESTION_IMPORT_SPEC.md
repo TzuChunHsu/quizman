@@ -4,6 +4,9 @@ For editors and reviewers who prepare questions outside Directus. Covers T02A-03
 T02A-V15-01. The importer only converts and validates. It never approves, verifies or publishes anything: a
 question becomes publishable only after a named reviewer approves it in Directus.
 
+Write new questions by [QUESTION_WRITING_RULES.md](QUESTION_WRITING_RULES.md). An import leaves out a new question that breaks one of the
+rules it can check (prompt over 45 characters, foreign words in brackets, a correct option much longer than the others).
+
 ## Flow
 
 1. Write rows in a UTF-8 CSV (one row per fact) using the columns below. Excel "CSV UTF-8" and Google Sheets

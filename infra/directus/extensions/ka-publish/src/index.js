@@ -1,5 +1,8 @@
 import releaseText from './release.zh-TW.json' with { type: 'json' };
 import officialTopics from './official-topics.zh-TW.json' with { type: 'json' };
+import questionRewrites from './question-rewrites.json' with { type: 'json' };
+import { applyRewrites } from './question-rewrites.js';
+import { writingProblem } from './question-length.js';
 import { bankReport, importBank } from './bulk-import.js';
 import { sendRelease } from './release-parts.js';
 import { directusSharp, shrinkPicture } from './picture-import.js';
@@ -249,6 +252,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
         .then(() => syncConfigFields())
+        .then(() => shortenQuestions())
         .catch((e) => {
           logger.error(`ka-publish setup failed: ${e?.message ?? e}`);
           return recordSetupProblems([
@@ -506,6 +510,18 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       });
       if (!r.ok) return await finish('failed', `檢查服務沒有回應：${r.error?.message ?? r.status}`);
       if (!r.data.ok) return await finish('failed', importReport(r.data, null));
+      const against = r.data.questions
+        .map((q) => [q.key, writingProblem(q.prompt, q.mc?.options, q.mc?.correctIndex)])
+        .filter(([, problem]) => problem);
+      if (against.length)
+        return await finish(
+          'failed',
+          importReport(
+            r.data,
+            null,
+            against.map(([k, problem]) => `${k}：${problem}`),
+          ),
+        );
       const topics = await new ItemsService('ka_topics', { schema }).readByQuery({ limit: -1, fields: ['id', 'slug'] });
       const prompts = r.data.questions.filter((q) => !isImagePrompt(q)).map((q) => q.prompt.trim());
       const existing = prompts.length
@@ -1087,6 +1103,16 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.info(`ka-publish navigation ${describeNavigationOp(o)}`);
     }
     logger.info(`ka-publish navigation: ${ops.length} changes applied`);
+  }
+
+  // over-long question prompts get their shorter wording once (src/question-rewrites.js); own failure, never blocks setup
+  async function shortenQuestions() {
+    try {
+      const n = await applyRewrites(database, questionRewrites);
+      if (n) logger.info(`ka-publish question rewrites: ${n} prompts shortened`);
+    } catch (e) {
+      logger.warn(`ka-publish question rewrites stopped, continued on the next start: ${e?.message ?? e}`);
+    }
   }
 
   // the columns a list shows before anyone has arranged it (src/list-defaults.js); an arrangement is never replaced

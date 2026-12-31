@@ -47,6 +47,8 @@ The Owner revoked the earlier no-merge rule. `main` is the single authoritative,
   code comments, developer-facing error messages, asset documentation and progress reports committed to GitHub.
 - Traditional Chinese stays where it is product content: UI strings, questions, answers, category names, cosmetic
   names, player-facing messages and localisation resources.
+- Questions follow [docs/QUESTION_WRITING_RULES.md](docs/QUESTION_WRITING_RULES.md). Do not change an existing question or answer unless
+  that file calls for it; a reworded question keeps its meaning, its answer and its options.
 - Do not rewrite published history or force-push to translate old commit messages. Existing Chinese engineering
   documents are translated to English without dropping requirements, technical details or Owner decisions.
 - Conversation with the Owner may be in Traditional Chinese.
