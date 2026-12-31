@@ -20,6 +20,21 @@
         "QUIZMAN_LEVELPLAY_MODE": "off"
       }
     },
+    "phone-test": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "QUIZMAN_STORE_BUILD": "1",
+        "IOS_BUNDLE_ID": "org.codegi.quizman",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://quizman.codegi.org/privacy/",
+        "EXPO_PUBLIC_TERMS_URL": "https://quizman.codegi.org/terms/",
+        "QUIZMAN_ADMOB_MODE": "off",
+        "QUIZMAN_LEVELPLAY_MODE": "off"
+      }
+    },
     "development": {
       "developmentClient": true,
       "distribution": "internal"

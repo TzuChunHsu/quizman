@@ -2,13 +2,14 @@ name: EAS store build
 
 # Started by hand only: Actions > EAS store build > Run workflow. It queues production builds on Expo's servers, so no
 # local toolchain is needed. It never submits to a store and never changes the CMS. Setup: docs/EAS_BUILD.md.
+# "android-phone-test" builds an APK to install on a phone instead: the live server, no ads, never for a store.
 on:
   workflow_dispatch:
     inputs:
       platform:
         description: Platform to build
         type: choice
-        options: [all, android, ios]
+        options: [all, android, ios, android-phone-test]
         default: all
       check_only:
         description: Only check the settings, without using a build
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   build:
     # Store binaries come from main only.
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.platform != 'android-phone-test' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -69,3 +70,32 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas env:exec production 'eas build --platform ios --profile production --non-interactive --no-wait' --non-interactive
+
+  phone-test:
+    if: ${{ inputs.platform == 'android-phone-test' }}
+    runs-on: ubuntu-24.04
+    # waits for Expo's queue and the build, so the run ends with the link to the APK
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npx -y npm@11 ci --no-audit --no-fund
+      - run: npm install --global --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+      # app.config.js is evaluated before the profile is read, so the ad switches are given here as well
+      - name: Build the APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >-
+          eas env:exec production
+          'QUIZMAN_STORE_BUILD=1 QUIZMAN_ADMOB_MODE=off QUIZMAN_LEVELPLAY_MODE=off
+          eas build --platform android --profile phone-test --non-interactive'
+          --non-interactive

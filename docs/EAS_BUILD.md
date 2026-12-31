@@ -18,6 +18,12 @@ only, and never submits to a store. `testflight` builds keep ads off; only `prod
 Actions → EAS store build → Run workflow. Start with `check_only`: it validates the EAS variables and uses no build.
 The job ends once the builds are queued. Follow them, and download the results, on expo.dev.
 
+## A build for a phone
+
+Choose `android-phone-test` as the platform. It makes an APK that can be opened on an Android phone, talks to the live
+server and has no ads. The run waits for the build and prints its link. It is signed with the same key as the store
+build and is never uploaded to a store.
+
 ## Version numbers
 
 `appVersionSource` is `remote`: EAS stores the last build number and increments it. A local number would be lost with
