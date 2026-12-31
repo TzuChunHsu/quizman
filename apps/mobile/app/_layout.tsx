@@ -13,7 +13,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { StoreRecovery } from '../src/components/StoreRecovery';
@@ -25,6 +25,7 @@ import { computeBackoffMs } from '../src/lib/request-optimizer';
 import { publicConfigKey, publicConfigOptions } from '../src/lib/public-config-refresh';
 import { bootstrapProfile, profileQueryOptions } from '../src/lib/profile-query';
 import { APP_CONFIG } from '../src/lib/config';
+import { rememberMatch, resumeMatch } from '../src/lib/match-resume';
 import { gateFromConfig, gateText } from '../src/lib/service-gate.logic';
 import { queryPolicy } from '../src/lib/settings.logic';
 import { setAppleAuthorizationCodeHandler, supabase } from '../src/lib/supabase';
@@ -306,9 +307,42 @@ function UpdateGateScreen() {
         <CorgiArt pose="forceUpdate" size={160} />
         <Title>{t.title}</Title>
         <Body style={{ textAlign: 'center' }}>{t.body}</Body>
+        {APP_CONFIG.storeUrl ? (
+          <Button label="前往更新" onPress={() => void Linking.openURL(APP_CONFIG.storeUrl).catch(() => undefined)} />
+        ) : null}
       </Floor>
     </View>
   );
+}
+
+/** Remembers the match while it runs; a cold start goes straight back, since a lost connection is only forgiven briefly. */
+function MatchResume() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const userId = useSession((s) => s.me?.userId);
+  const ticket = useMatchTicket((s) => s.t);
+  const tried = useRef(false);
+  const here = useRef(pathname);
+  useEffect(() => {
+    here.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    if (userId && ticket) rememberMatch(userId, ticket);
+  }, [userId, ticket]);
+  useEffect(() => {
+    if (!userId || tried.current) return;
+    tried.current = true;
+    if (useMatchTicket.getState().t) return;
+    void resumeMatch(userId).then((t) => {
+      if (!t || useSession.getState().me?.userId !== userId) return;
+      const page = `/match/${t.roomId}`;
+      if (here.current.startsWith('/match/') && here.current !== page) return;
+      loginSupply.consume();
+      useMatchTicket.getState().set(t);
+      if (here.current !== page) router.push(page);
+    });
+  }, [userId, router]);
+  return null;
 }
 
 /** Owner decision 2026-12-11: a guest is reminded on every launch that unlinked progress is lost with the device. */
@@ -320,7 +354,8 @@ function LinkReminder() {
   useEffect(() => {
     if (!loaded) void load();
   }, [loaded, load]);
-  const visible = loaded && showLinkReminder(me, dismissed, settings, lastDismissedAt);
+  const playing = /^\/(match|run)\//.test(usePathname());
+  const visible = loaded && !playing && showLinkReminder(me, dismissed, settings, lastDismissedAt);
   return (
     <Dialog visible={visible} title={LINK_REMINDER.title} onClose={dismiss}>
       <Body>{LINK_REMINDER.body}</Body>
@@ -439,6 +474,7 @@ export default function RootLayout() {
           <PublicConfig />
           <AuthGate />
           <ProfileSync />
+          <MatchResume />
           <RewardClock />
           <PresenceHeartbeat />
           <QueryPolicy />

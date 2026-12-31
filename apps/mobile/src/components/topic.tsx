@@ -193,7 +193,7 @@ const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     frame: { aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: palette.wainscot, justifyContent: 'center' },
     // the picture reaches a little under the band, so the part people look at stays above it
-    poster: { position: 'absolute', left: 0, right: 0, top: 0, height: '72%', aspectRatio: undefined },
+    poster: { position: 'absolute', left: 0, right: 0, top: 0, height: '72%', aspectRatio: 'auto' },
     mastery: { position: 'absolute', right: -4, bottom: '100%', marginBottom: 8 },
     name: { fontFamily: DISPLAY_FONT, color: '#FFFFFF', fontSize: 20, lineHeight: 27 },
     meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },

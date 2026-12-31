@@ -7,7 +7,7 @@ import { CutPanel } from '../src/components/block';
 import { TrialEntry } from '../src/components/TrialEntry';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { StageMark } from '../src/components/StageMark';
@@ -17,6 +17,7 @@ import type { Provider } from '../src/lib/account-link.logic';
 import { linkProviders } from '../src/lib/link-reminder.logic';
 import { errorText } from '../src/lib/api';
 import { useDisplay } from '../src/state/display';
+import { legalLinks } from '../src/lib/contact.logic';
 import { APP_CONFIG } from '../src/lib/config';
 import { signInAsGuest, signInToLocalDevelopment, signInWithProvider } from '../src/lib/supabase';
 import { nativeAppleAvailable } from '../src/lib/apple-auth';
@@ -56,6 +57,30 @@ function WelcomeBackdrop({ below = 200 }: { below?: number }) {
         </Svg>
       </View>
     </View>
+  );
+}
+
+const LEGAL = legalLinks(APP_CONFIG.privacyUrl, APP_CONFIG.termsUrl);
+/** What starting to play agrees to; both texts open before any account exists. */
+function LegalLine() {
+  if (LEGAL.length < 2) return null;
+  return (
+    <Text style={styles.legal}>
+      開始遊玩即表示同意
+      {[...LEGAL].reverse().map((l, i) => (
+        <Text key={l.url}>
+          {i ? '和' : ''}
+          <Text
+            accessibilityRole="link"
+            suppressHighlighting
+            style={styles.legalLink}
+            onPress={() => void Linking.openURL(l.url).catch(() => undefined)}
+          >
+            {l.label}
+          </Text>
+        </Text>
+      ))}
+    </Text>
   );
 }
 
@@ -186,6 +211,7 @@ export default function Welcome() {
             busy={busy === 'guest'}
           />
         ) : null}
+        <LegalLine />
       </View>
     </Screen>
   );
@@ -199,6 +225,8 @@ const styles = StyleSheet.create({
   lead: { fontSize: font.lead, color: ink.ink, fontFamily: DISPLAY_FONT, textAlign: 'center', marginBottom: 2 },
   appleButton: { height: PROVIDER_BUTTON.height, alignSelf: 'stretch' },
   or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
+  legal: { color: ink.soft, fontSize: 13, lineHeight: 22, fontFamily: DISPLAY_FONT, textAlign: 'center' },
+  legalLink: { color: ink.ink, textDecorationLine: 'underline' },
   orText: { color: ink.soft, fontSize: font.body, fontFamily: DISPLAY_FONT },
   rule: { flex: 1, height: 1, backgroundColor: ink.seam },
   devBox: { gap: space.md, padding: space.lg, borderTopColor: 'rgba(229, 196, 131, 0.5)' },

@@ -495,7 +495,7 @@ export function LowSparksSheet({
       ) : null}
       {freeModes.room ? <Button label="開好友房（不用靈感）" kind="secondary" onPress={() => go('/room')} /> : null}
       <Button label={`用${names.coins}或${names.gems}兌換`} kind="secondary" onPress={() => go('/credits')} />
-      <Button label="看看月卡與禮包" kind="quiet" onPress={() => go('/store')} />
+      {liveops?.topUps ? <Button label="看看月卡與禮包" kind="quiet" onPress={() => go('/store')} /> : null}
     </Sheet>
   );
 }

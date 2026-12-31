@@ -104,6 +104,7 @@ import { MatchSocket } from '../../src/lib/ws';
 import { useSocketWake } from '../../src/lib/ws-wake';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
+import { forgetMatch } from '../../src/lib/match-resume';
 import { useMatchTicket } from '../../src/state/match';
 import { useRoomEdit, type RoomNow } from '../../src/state/room-edit';
 import { logFinishedMatch } from '../../src/lib/match-log';
@@ -292,6 +293,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
   });
   const [emote, setEmote] = useState<MatchSticker | null>(null);
   const over = !!(end || csEnd || duelEnd);
+  useEffect(() => {
+    if (over) forgetMatch();
+  }, [over]);
   const [totals, setTotals] = useState<ReadonlyMap<string, number>>(new Map());
   const [streak, setStreak] = useState(0);
   const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
@@ -826,6 +830,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   // Release the reservation on hardware back as well as the explicit leave action; the socket may already be gone.
   const closeMatch = useCallback(() => {
+    forgetMatch();
     sock.current?.close();
     if (shouldLeaveFriendRoom(roomId, ticket, lobby?.kind, !!(end || csEnd || duelEnd)))
       void api(`/v1/rooms/${roomId}/leave`, { method: 'POST' }).catch(() => undefined);
