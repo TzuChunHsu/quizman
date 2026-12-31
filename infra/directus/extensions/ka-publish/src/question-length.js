@@ -18,3 +18,19 @@ export function readable(prompt, options = []) {
 }
 
 export const LENGTH_TEXT = `題目 ${QUESTION_LENGTH.prompt} 字、每個選項 ${QUESTION_LENGTH.option} 字、合計 ${QUESTION_LENGTH.total} 字`;
+
+/**
+ * Rules for writing a NEW question (docs/QUESTION_WRITING_RULES.md), stricter than what may be played above. An import
+ * leaves out a new question that breaks one and says why; questions already in the bank are not touched.
+ */
+export const WRITING = { prompt: 45, giveawayMin: 8, giveawayRatio: 1.5 };
+
+export function writingProblem(prompt, options = [], correctIndex = -1) {
+  if (size(prompt) > WRITING.prompt) return `題目 ${size(prompt)} 字，超過 ${WRITING.prompt} 字`;
+  if (/[（(][^）)]*[A-Za-z]{4,}[^）)]*[）)]/.test(prompt)) return '題目用括號附上外文，請拿掉';
+  const right = size(options[correctIndex]);
+  const wrong = Math.max(0, ...options.filter((_, i) => i !== correctIndex).map(size));
+  if (options.length > 1 && right >= WRITING.giveawayMin && right > wrong * WRITING.giveawayRatio)
+    return '正確答案比其他選項長很多，看長度就猜得到';
+  return null;
+}

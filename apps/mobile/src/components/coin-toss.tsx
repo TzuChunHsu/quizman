@@ -137,7 +137,6 @@ export function CoinToss({ face, winner, meId, opponentId, nameOf, outfitOf, lan
           ))}
         </Animated.View>
       </View>
-      <Text style={s.note}>正反面由伺服器擲出，你和對手看到的是同一枚</Text>
       <View style={s.sides}>
         {meId ? side(meId, sides.mine, true) : null}
         {side(opponentId, sides.theirs, false)}

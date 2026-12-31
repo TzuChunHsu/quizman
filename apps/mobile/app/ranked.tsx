@@ -281,7 +281,7 @@ export default function Ranked() {
                 .join(' · ')}
             </Text>
           ) : null}
-          <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>
+          {schedule[mode].alwaysOpen ? null : <Text style={styles.timeText}>{scheduleText(schedule[mode])}</Text>}
           <Button
             label="規則"
             kind="quiet"
@@ -298,9 +298,8 @@ export default function Ranked() {
               onPress={() => setAllowRival((v) => !v)}
               style={{ paddingVertical: 10 }}
             >
-              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受電腦補位</Text>
+              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受電腦補位（一樣計分）</Text>
             </Pressable>
-            <Text style={styles.timeText}>補位賽與真人對戰採用相同積分規則，勝敗都計入排位、場次及連勝。</Text>
           </View>
         )}
         <SeasonRewardClaim />

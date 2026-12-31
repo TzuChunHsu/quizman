@@ -54,8 +54,10 @@ export const harderTier = (difficulty: Difficulty | null) =>
   difficulty === 'EASY' ? 'NORMAL' : difficulty === 'NORMAL' ? 'HARD' : null;
 
 /** Keep the climax rounds individually visible when earlier rounds are grouped into ten segments. */
+/** One segment per question, so each can take the colour of its own answer. */
+const MAX_SEGMENTS = 30;
 export function matchProgressSegments(count: number, index: number, climax: readonly number[]) {
-  const slots = Math.max(1, Math.min(10, count));
+  const slots = Math.max(1, Math.min(MAX_SEGMENTS, count));
   const final = Math.min(slots, climax.length);
   const regularRounds = Math.max(0, count - final);
   const regularSlots = slots - final;

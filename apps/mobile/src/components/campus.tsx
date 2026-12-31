@@ -217,13 +217,21 @@ export function EmptyView({
   );
 }
 
-export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => void }) {
+export function ErrorView({
+  text,
+  onRetry,
+  retryLabel = '再試一次',
+}: {
+  text: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+}) {
   const s = useStyles();
   return (
     <View style={s.state} accessibilityLiveRegion="assertive">
       <CorgiArt pose="error" size={150} />
       <Text style={[s.stateText, s.emptyText]}>{text}</Text>
-      {onRetry && <Button label="再試一次" kind="secondary" compact onPress={onRetry} />}
+      {onRetry && <Button label={retryLabel} kind="secondary" compact onPress={onRetry} />}
     </View>
   );
 }

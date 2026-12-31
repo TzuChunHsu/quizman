@@ -162,6 +162,7 @@ function RunScreen({ runId }: { runId: string }) {
   const [startRematch] = useState(() =>
     rematchActions({ quote: entryQuote, create: createRun, key: newKey, now: () => serverClock.now() }),
   );
+  const [marked, setMarked] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [resultProfile, setResultProfile] = useState<Me | null>(null);
   const settlementAnnounced = useRef(false);
   const submitting = useRef(false);
@@ -188,11 +189,13 @@ function RunScreen({ runId }: { runId: string }) {
         run: RunDto;
         question: PublicQuestion | null;
         settlement?: Settlement | null;
+        marks?: { index: number; correct: boolean }[];
         last?: { question: PublicQuestion; reveal: Reveal; correct: boolean; optionId: string | null } | null;
       }>(`/v1/solo/runs/${runId}`, { signal: request.signal });
       if (request.signal.aborted) return;
       setRun(r.run);
       setQuestion(r.last?.question ?? r.question);
+      if (r.marks) setMarked(new Map(r.marks.map((m) => [m.index, m.correct])));
       // reopened during a reveal, or the clock ran out: the same question with its answer, not an empty page
       if (r.last) {
         setMyOption(r.last.optionId);
@@ -406,6 +409,7 @@ function RunScreen({ runId }: { runId: string }) {
       });
       setGain(r.run.score - run.score);
       setResult(r);
+      setMarked((all) => new Map(all).set(question.questionIndex, r.correct));
       setRun(r.run);
       setErr(null);
       if (r.settlement) {
@@ -654,21 +658,26 @@ function RunScreen({ runId }: { runId: string }) {
   const onStage = !finished && !!question && (run.state === 'QUESTION_OPEN' || !!result) && (!offered || reviveWaits);
   // during a reveal the index still belongs to the question on screen
   const shownNumber = Math.min(total, question && result ? (question.questionIndex % total) + 1 : current + 1);
+  // the bar holds one level or the whole game; its first segment is this question
+  const firstShown = (question?.questionIndex ?? run.questionIndex) - (shownNumber - 1);
+  const barMarks = new Map(
+    [...marked].map(([i, ok]) => [i - firstShown, ok] as const).filter(([i]) => i >= 0 && i < total),
+  );
   const hud = !finished ? (
     <View style={{ zIndex: 20 }}>
       <StageBand
         sceneBackground={!!battleBg}
         closeLabel="離開挑戰"
         onClose={() => (activeTopic ? setLeaving(true) : setLeavingClassic(true))}
-        progress={question || canAdvance ? <MatchProgress count={total} index={shownNumber - 1} climax={[]} /> : null}
+        progress={
+          question || canAdvance ? (
+            <MatchProgress count={total} index={shownNumber - 1} climax={[]} marks={barMarks} />
+          ) : null
+        }
       >
         <View style={styles.strip}>
           <Text style={styles.where} numberOfLines={1}>
-            {ten
-              ? `答對 ${run.correct}`
-              : run.classic
-                ? `第 ${run.classic.level} 關`
-                : `答對 ${run.topic?.correct ?? 0}`}
+            {run.classic && !ten ? `第 ${run.classic.level} 關` : ''}
           </Text>
           <Pop event={landed || undefined}>
             <Text style={styles.score} accessibilityLabel={`${run.score} 分`}>
@@ -820,14 +829,12 @@ function RunScreen({ runId }: { runId: string }) {
             <View style={styles.ready}>
               <CorgiArt pose="classicReady" size={128} />
               <Text style={styles.readyTitle}>歡迎回來</Text>
-              <Text style={styles.readyBody}>目前 {run.score} 分，按「下一題」接著玩。</Text>
             </View>
           )}
           {run.state === 'NEXT_READY' && run.questionIndex === 0 && !result && (
             <View style={styles.ready}>
               <CorgiArt pose="classicReady" size={128} />
               <Text style={styles.readyTitle}>舞台就緒，換你上場</Text>
-              <Text style={styles.readyBody}>按下開始後才會開始計時。</Text>
             </View>
           )}
 
@@ -1207,13 +1214,6 @@ const useStyles = makeThemedStyles((palette) =>
     toastText: { color: '#3E2100', fontFamily: DISPLAY_FONT, fontSize: 16, textAlign: 'center' },
     ready: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, paddingVertical: space.xl },
     readyTitle: { fontFamily: DISPLAY_FONT, fontSize: font.display, color: palette.ink },
-    readyBody: {
-      fontFamily: DISPLAY_FONT,
-      color: palette.inkSoft,
-      fontSize: font.body,
-      textAlign: 'center',
-      lineHeight: 24,
-    },
     revive: { alignItems: 'stretch', gap: space.md, padding: space.xl, marginVertical: 'auto' },
     reviveTitle: { fontFamily: DISPLAY_FONT, fontSize: font.title, color: palette.ink, textAlign: 'center' },
     reviveBody: {

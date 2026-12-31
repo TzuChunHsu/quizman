@@ -628,6 +628,8 @@ export const UserSchema = z
     nicknameDiscountPct: int(0, 90),
     /** V7 temporary free-rename campaign: changes are free until this ISO time ('' = none) */
     freeRenameUntil: z.union([z.literal(''), z.string().datetime()]),
+    /** words nobody may use in a name, on top of the built-in list (services/api nickname-filter.ts) */
+    blockedNameWords: z.array(z.string().trim().min(1).max(20)).max(500).default([]),
   })
   .refine((u) => u.nicknameMin <= u.nicknameMax, { message: 'nicknameMin must be ≤ nicknameMax' });
 
@@ -1498,6 +1500,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     nicknameChangeCurrency: 'gems',
     nicknameDiscountPct: 0,
     freeRenameUntil: '',
+    blockedNameWords: [],
   },
   leaderboard: { cacheTtlS: 30, pageSize: 50 },
   flags: {

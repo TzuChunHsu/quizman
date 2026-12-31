@@ -174,7 +174,7 @@ export default function MailScreen() {
       {me.data?.isGuest && (
         <Banner
           kind="info"
-          text="訪客可以收官方通知，也能領開放給所有玩家的免費獎勵和補償；有些活動只給綁定帳號的玩家。"
+          text="有些活動獎勵要綁定帳號才能領。"
           action={{ label: '綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
@@ -186,11 +186,11 @@ export default function MailScreen() {
         style={{ alignSelf: 'flex-start' }}
       />
       {items.length === 0 ? (
-        <EmptyView text="信箱是空的。官方通知、活動獎勵和維護補償會寄到這裡。" />
+        <EmptyView text="目前沒有信件。" />
       ) : (
         <>
           <View style={styles.head}>
-            <Text style={styles.count}>{mail.data.unread > 0 ? `${mail.data.unread} 封未讀` : '都看過了'}</Text>
+            <Text style={styles.count}>{mail.data.unread > 0 ? `${mail.data.unread} 封未讀` : ''}</Text>
             {mail.data.unread > 0 ? (
               <Button label="全部標為已讀" kind="quiet" compact onPress={() => void readAll()} />
             ) : null}

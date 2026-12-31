@@ -132,13 +132,11 @@ export default function CreditsScreen() {
 
   const recovery = inspirationState(c.free, c.freeCap, c.nextCreditAt, serverClock.now());
   const status =
-    recovery.status === 'surplus'
-      ? '超出自然回復上限'
-      : recovery.status === 'full'
-        ? '靈感充足'
-        : recovery.status === 'recovering'
-          ? '構思中'
-          : '等待回復';
+    recovery.status === 'surplus' || recovery.status === 'full'
+      ? '靈感充足'
+      : recovery.status === 'recovering'
+        ? '構思中'
+        : '等待回復';
   const most = pick ? exchangeRoom(pick.offer, c, me?.wallet?.[pick.offer.currency]) : 0;
 
   return (
@@ -168,10 +166,6 @@ export default function CreditsScreen() {
               {formatDuration(recovery.nextMs)} 後回復{pc}
             </Text>
           </View>
-        ) : recovery.status === 'surplus' ? (
-          <Text style={styles.timerText}>額外點數會保留，低於上限才會自然回復。</Text>
-        ) : recovery.status === 'full' ? (
-          <Text style={styles.timerText}>已回滿，消耗後會隨時間回復。</Text>
         ) : null}
       </CutPanel>
 
@@ -179,7 +173,7 @@ export default function CreditsScreen() {
         <ResourceIcon kind="play_credit" size={42} />
         <View style={styles.reserveText}>
           <Text style={styles.reserveTitle}>備用{pc}</Text>
-          <Text style={styles.note}>免費{pc}用完後才會消耗備用點數。</Text>
+          <Text style={styles.note}>免費{pc}用完才會用到</Text>
         </View>
         <Text style={styles.reserveValue}>
           {c.reserve} / {c.reserveCap}

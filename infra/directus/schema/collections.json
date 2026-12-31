@@ -9703,6 +9703,283 @@
     ]
   },
   {
+    "collection": "ops_player_reports",
+    "meta": {
+      "note": "玩家檢舉：玩家檢舉其他玩家的紀錄。看完在「處理結果」選一項再儲存，雙方會收到信。要停權，請複製「玩家編號」，到「管理請求」選停權。",
+      "singleton": false,
+      "icon": "report",
+      "group": null,
+      "display_template": "{{status}} {{reason}} {{reported_name}}"
+    },
+    "schema": {
+      "name": "ops_player_reports"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "hidden": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "檢舉編號"
+            }
+          ]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "status",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown",
+          "display": "labels",
+          "options": {
+            "choices": [
+              {
+                "text": "待處理",
+                "value": "OPEN"
+              },
+              {
+                "text": "已處理",
+                "value": "RESOLVED"
+              },
+              {
+                "text": "不處分",
+                "value": "REJECTED"
+              }
+            ]
+          },
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "OPEN"
+        }
+      },
+      {
+        "field": "reason",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "select-dropdown",
+          "display": "labels",
+          "options": {
+            "choices": [
+              {
+                "text": "暱稱不當",
+                "value": "NICKNAME"
+              },
+              {
+                "text": "騷擾或洗表情",
+                "value": "HARASSMENT"
+              },
+              {
+                "text": "作弊",
+                "value": "CHEATING"
+              },
+              {
+                "text": "內容不當",
+                "value": "OFFENSIVE"
+              },
+              {
+                "text": "其他",
+                "value": "OTHER"
+              }
+            ]
+          },
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "檢舉原因"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "reported_name",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "被檢舉時的暱稱"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "current_name",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "收到檢舉時的狀態"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "note",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input-multiline",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "玩家說明"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "total_reports",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "這位玩家被檢舉幾次"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "reporter",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "width": "half",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "檢舉的玩家"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "player_id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "note": "停權時要用：到「管理請求」選停權，把這串編號貼進去",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "玩家編號"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "reported_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "datetime",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "檢舉時間"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "decision",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-radio",
+          "options": {
+            "choices": [
+              {
+                "text": "重設暱稱（改成玩家＋亂碼，對方可免費再改一次）",
+                "value": "RESET_NAME"
+              },
+              {
+                "text": "已另外處理（例如停權）",
+                "value": "HANDLED"
+              },
+              {
+                "text": "沒有違規，不處分",
+                "value": "NO_ACTION"
+              }
+            ]
+          },
+          "note": "只有 Owner 可以決定，儲存後不能再改",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "處理結果"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "result",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "interface": "input",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "執行結果"
+            }
+          ]
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ops_reports",
     "meta": {
       "note": "檢舉（唯讀投影）",

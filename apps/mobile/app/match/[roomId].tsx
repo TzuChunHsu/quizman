@@ -238,6 +238,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const seen = useReportQuestions(roomId, question);
   const chestShown = useRef(false);
   // my option of every question, for the 復盤 after the match
+  const [marks, setMarks] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [picks, setPicks] = useState<ReadonlyMap<number, string | null>>(new Map());
   const publicScoring = useDisplay((x) => x.display.scoring);
   const [moments, setMoments] = useState<ReadonlyMap<number, RoundMoment>>(new Map());
@@ -482,6 +483,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
         setMoments((all) => new Map(all).set(index, { ...item, typed: item.typed ?? all.get(index)?.typed }));
         setPicks((all) => new Map(all).set(index, item.mine.optionId ?? null));
       }
+      const own = r.results.find((x) => x.userId === live.current.me?.userId);
+      if (own) setMarks((all) => new Map(all).set(index, !!own.correct));
       setPendingAnswer(null);
       attempt.current = null;
     };
@@ -496,6 +499,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             const snap = p as unknown as Lobby & {
               question: PublicQuestion | null;
               myStreak: number;
+              myMarks?: boolean[];
               myAnswer: { locked: boolean; optionId?: string | null } | null;
               reveal: RevealMsg | null;
               lockedUserIds?: string[];
@@ -527,6 +531,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             prev.locked = new Set(snap.lockedUserIds ?? []);
             setQuestion(snap.question);
             setStreak(snap.myStreak ?? 0);
+            if (snap.myMarks) setMarks(new Map(snap.myMarks.map((ok, i) => [i, ok])));
             setTotals(new Map(snap.players.map((player) => [player.userId, player.total])));
             if (snap.reveal) {
               record(snap.reveal);
@@ -559,6 +564,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           case 'MATCH_START': {
             resultMusic(false);
+            setMarks(new Map());
             cue('start');
             setStartsAt(typeof p.startsAt === 'number' ? p.startsAt : null);
             setLobby((current) =>
@@ -837,6 +843,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     <PlayerSheet
       userId={profileOf}
       onClose={() => setProfileOf(null)}
+      context={(end ?? csEnd)?.matchId}
       muted={!!profileOf && muted.has(profileOf)}
       onToggleMute={profileOf && profileOf !== me?.userId ? () => toggleMute(profileOf) : undefined}
     />
@@ -1049,7 +1056,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   if (!ticket)
     return (
       <Screen onClose={() => router.dismissTo('/battle')}>
-        <ErrorView text="連線資訊已過期，請從對戰頁重新加入。" onRetry={() => router.dismissTo('/battle')} />
+        <ErrorView text="連線已過期，請重新加入。" retryLabel="回對戰頁" onRetry={() => router.dismissTo('/battle')} />
       </Screen>
     );
 
@@ -1060,10 +1067,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     status === 'closed' && !end && !csEnd ? (
       <Banner kind="error" text="連線已結束，無法回到這一局。" action={{ label: '回首頁', onPress: leave }} />
     ) : status !== 'open' && status !== 'closed' ? (
-      <Banner
-        kind="warn"
-        text={status === 'reconnecting' ? '重新連線中…連線恢復後會同步伺服器上的作答狀態。' : '連線中…'}
-      />
+      <Banner kind="warn" text={status === 'reconnecting' ? '重新連線中…' : '連線中…'} />
     ) : null;
 
   const nickname = (id: string) => lobby?.players.find((x) => x.userId === id)?.nickname ?? '玩家';
@@ -1413,6 +1417,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
                     climax={rules?.climax ?? []}
                     baseScore={rules?.baseScore}
                     finalBonus={rules?.finalBonusPoints}
+                    marks={marks}
                   />
                 }
                 trailing={

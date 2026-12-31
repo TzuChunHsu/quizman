@@ -124,9 +124,6 @@ export default function RedeemScreen() {
           }
         />
       )}
-      <Body muted small>
-        輸入活動送的兌換碼，獎勵馬上放進你的帳號。
-      </Body>
       <View style={styles.row}>
         <TextInput
           value={code}

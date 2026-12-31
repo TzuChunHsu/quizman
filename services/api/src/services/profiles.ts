@@ -10,6 +10,7 @@ import { legendModes } from './leaderboards';
 import type { Sql, TxSql } from '@ka/db';
 import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
+import { nameProblem } from '../lib/nickname-filter';
 import type { AuthUser } from '../lib/auth';
 import { forceEndLock, lockRows } from './activity-lock';
 import { claimPending, creditsFrom, ensureCreditState, policyFrom, type CreditFacts } from './credits';
@@ -100,22 +101,10 @@ export function assertRegistered(p: ProfileRow) {
   if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'register to use this feature');
 }
 
-const RESERVED = [
-  'admin',
-  'gm',
-  'official',
-  'support',
-  'moderator',
-  '官方',
-  '客服',
-  '管理員',
-  '系統',
-  'knowledgearena',
-];
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u;
 
-/** Nickname validation (plan §05 暱稱): NFKC, grapheme length bounds, no control/bidi chars, reserved words. */
+/** Nickname validation (plan §05 暱稱): NFKC, grapheme length bounds, no control/bidi chars, no abuse, staff names or contacts. */
 export function validateNickname(cfg: GameConfig, raw: string): string {
   const name = raw.normalize('NFKC').trim().replace(/\s+/gu, ' ');
   if (CONTROL.test(name)) throw new ApiError('VALIDATION_FAILED', 'nickname contains invalid characters');
@@ -125,8 +114,15 @@ export function validateNickname(cfg: GameConfig, raw: string): string {
       'VALIDATION_FAILED',
       `nickname must be ${cfg.user.nicknameMin}–${cfg.user.nicknameMax} characters`,
     );
-  const folded = name.toLowerCase().replace(/[\s_.-]/gu, '');
-  if (RESERVED.some((r) => folded.includes(r))) throw new ApiError('VALIDATION_FAILED', 'nickname is reserved');
+  const problem = nameProblem(name, cfg.user.blockedNameWords);
+  if (problem)
+    throw new ApiError(
+      'VALIDATION_FAILED',
+      problem === 'RESERVED' ? 'nickname is reserved' : 'nickname is not allowed',
+      {
+        reason: `NAME_${problem}`,
+      },
+    );
   return name;
 }
 

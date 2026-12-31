@@ -150,7 +150,7 @@ export default function ReferralScreen() {
           </Text>
         </CutPanel>
       ) : (
-        <EmptyView text="目前沒有進行中的好友集結活動。你的好友碼仍然可以分享給朋友。" />
+        <EmptyView text="目前沒有集結活動。" />
       )}
 
       <CutPanel tone="blue" style={styles.ticket}>

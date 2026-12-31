@@ -242,21 +242,21 @@
     },
     "ops_players": {
       "group": "folder_ops",
-      "sort": 1,
+      "sort": 2,
       "hidden": false,
       "zh": "玩家",
       "en": "Players"
     },
     "ops_matches": {
       "group": "folder_ops",
-      "sort": 2,
+      "sort": 3,
       "hidden": false,
       "zh": "對戰紀錄",
       "en": "Matches"
     },
     "ops_purchases": {
       "group": "folder_ops",
-      "sort": 3,
+      "sort": 4,
       "hidden": true,
       "zh": "購買紀錄",
       "en": "Purchases"
@@ -268,37 +268,44 @@
       "zh": "錯題回報",
       "en": "Question reports"
     },
-    "ops_reports": {
+    "ops_player_reports": {
       "group": "folder_ops",
-      "sort": 4,
+      "sort": 1,
       "hidden": false,
       "zh": "玩家檢舉",
       "en": "Player reports"
     },
-    "ops_admin_requests": {
+    "ops_reports": {
       "group": "folder_ops",
       "sort": 5,
+      "hidden": true,
+      "zh": "檢舉原始紀錄",
+      "en": "Raw reports"
+    },
+    "ops_admin_requests": {
+      "group": "folder_ops",
+      "sort": 6,
       "hidden": false,
       "zh": "操作申請",
       "en": "Admin requests"
     },
     "ops_admin_decisions": {
       "group": "folder_ops",
-      "sort": 6,
+      "sort": 7,
       "hidden": false,
       "zh": "操作審核",
       "en": "Admin decisions"
     },
     "ops_owner_confirmations": {
       "group": "folder_ops",
-      "sort": 7,
+      "sort": 8,
       "hidden": false,
       "zh": "Owner 確認",
       "en": "Owner confirmations"
     },
     "ops_operating_mode_changes": {
       "group": "folder_ops",
-      "sort": 8,
+      "sort": 9,
       "hidden": false,
       "zh": "營運模式",
       "en": "Operating mode"

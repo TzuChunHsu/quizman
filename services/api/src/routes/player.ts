@@ -1,3 +1,4 @@
+import { createPlayerReport, isPlayerReport } from '../services/player-reports';
 import { adAlias, levelPlayReady } from '../services/levelplay';
 /**
  * Authenticated player routes (/v1/*). The client sends intents only — never score, balance, rating, role or actor.
@@ -1675,6 +1676,8 @@ export function playerRoutes() {
     const req = await body(c, ReportReqZ);
     const d = c.get('deps');
     await rateLimit(d.sql, c.get('user').userId, 'report', 20, 3_600_000, d.now());
+    if (isPlayerReport(req.targetType))
+      return ok(c, { reportId: await d.sql.begin((tx) => createPlayerReport(tx, c.get('user').userId, req)) }, 201);
     const [row] = await d.sql<{ report_id: string }[]>`
       INSERT INTO game.reports (reporter_id, target_type, target_id, reason, note, context_id)
       VALUES (${c.get('user').userId}, ${req.targetType}, ${req.targetId}, ${req.reason}, ${req.note ?? null}, ${req.contextId ?? null}) RETURNING report_id`;

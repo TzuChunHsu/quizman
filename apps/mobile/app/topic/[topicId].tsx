@@ -229,7 +229,7 @@ export default function TopicScreen() {
             <Display size={font.lead} color={palette.navy}>
               {label}
             </Display>
-            <Body>共 {count} 題。答對累積星星，搶快再加分，總分決定寶箱等級。</Body>
+            <Body>共 {count} 題，答對拿星星，分數越高寶箱越好。</Body>
             <CostLine
               kind="play_credit"
               label={names.play_credit}

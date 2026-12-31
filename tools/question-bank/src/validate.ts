@@ -88,6 +88,20 @@ export function readable(prompt: string, options: readonly string[] = []): boole
   );
 }
 
+/** Rules for new questions (docs/QUESTION_WRITING_RULES.md), the same as writingProblem in question-length.js. */
+export const WRITING = { prompt: 45, giveawayMin: 8, giveawayRatio: 1.5 } as const;
+export function writingProblem(prompt: string, options: readonly string[] = [], correctIndex = -1): string | null {
+  const size = (text: string) => [...text].length;
+  if (size(prompt) > WRITING.prompt) return `the prompt has ${size(prompt)} characters, at most ${WRITING.prompt}`;
+  if (/[（(][^）)]*[A-Za-z]{4,}[^）)]*[）)]/.test(prompt))
+    return 'foreign words in brackets do not belong in the prompt';
+  const right = size(options[correctIndex] ?? '');
+  const wrong = Math.max(0, ...options.filter((_, i) => i !== correctIndex).map(size));
+  if (options.length > 1 && right >= WRITING.giveawayMin && right > wrong * WRITING.giveawayRatio)
+    return 'the correct option is much longer than the others';
+  return null;
+}
+
 const norm = (s: string) => normalizeAnswer(s, PROFILES['default-v1']!).replace(/\s+/g, '');
 function bigrams(s: string): Set<string> {
   const n = norm(s);
@@ -152,6 +166,9 @@ export function validateBank(
       issues.push({ key: q.key, level: 'error', message: 'TEXT prompt must not carry media; use IMAGE_TEXT' });
     if (!readable(q.prompt, q.mc?.options) && !(q.text && readable(q.prompt)))
       issues.push({ key: q.key, level: 'warning', message: `TOO LONG: ${LENGTH_RULE}; it is never published` });
+    const writing = writingProblem(q.prompt, q.mc?.options, q.mc?.correctIndex);
+    if (writing)
+      issues.push({ key: q.key, level: 'warning', message: `WRITING RULE: ${writing}; a new one is not imported` });
     const verified = !!q.verifiedAt && !!q.reviewer;
     if (q.rankedEligible && !verified)
       issues.push({ key: q.key, level: 'error', message: 'rankedEligible requires verifiedAt and reviewer' });

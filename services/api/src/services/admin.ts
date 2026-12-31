@@ -10,7 +10,7 @@ import { recordAdminReset } from './nickname';
 import type { Sql, TxSql } from '@ka/db';
 import { randomCode, type Rng } from '@ka/game-engine';
 import { ApiError, uuid, type AdminActionReq } from '@ka/shared';
-import { newId } from '../lib/ids';
+import { isUuid, newId } from '../lib/ids';
 import { setExclusion, type ExclusionReason } from './analytics';
 import { forceEndLock } from './activity-lock';
 import { clearConfigCache, loadActiveConfig } from './config-provider';
@@ -324,7 +324,7 @@ async function buildPreview(
       SELECT p.nickname, p.is_guest, p.banned_until,
              (SELECT balance::text FROM economy.wallets w WHERE w.user_id = p.user_id AND w.currency = 'coins') AS coins,
              (SELECT balance::text FROM economy.wallets w WHERE w.user_id = p.user_id AND w.currency = 'gems') AS gems
-      FROM game.profiles p WHERE p.user_id::text = ${req.targetId} AND p.deleted_at IS NULL`;
+      FROM game.profiles p WHERE p.user_id = ${isUuid(req.targetId) ? req.targetId : null}::uuid AND p.deleted_at IS NULL`;
     if (!u) throw new ApiError('NOT_FOUND', 'player not found');
     return {
       ...base,

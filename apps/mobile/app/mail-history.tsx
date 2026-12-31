@@ -41,7 +41,7 @@ export default function MailHistory() {
   return (
     <Screen>
       {items.length === 0 ? (
-        <EmptyView text="還沒有領過信件獎勵。活動獎勵和維護補償領取後會記在這裡。" />
+        <EmptyView text="還沒有領取紀錄。" />
       ) : (
         <View style={{ gap: space.sm }}>
           {items.map((h) => (

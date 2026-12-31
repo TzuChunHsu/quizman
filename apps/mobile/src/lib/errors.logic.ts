@@ -47,6 +47,9 @@ export function apiErrorText(code: string, details?: unknown): string {
       ? `客服改用電子郵件，請寄信到 ${email}。`
       : '客服改用電子郵件，請到設定頁查看信箱。';
   }
+  if (code === 'VALIDATION_FAILED' && reason === 'NAME_BLOCKED_WORD') return '這個名字含有不適合的字，換一個試試。';
+  if (code === 'VALIDATION_FAILED' && reason === 'NAME_RESERVED') return '這個名字容易被當成官方人員，換一個試試。';
+  if (code === 'VALIDATION_FAILED' && reason === 'NAME_CONTACT') return '名字裡不能放網址、電話或通訊帳號。';
   if (code === 'FORBIDDEN' && reason === 'INVITE_EXPIRED')
     return '這個邀請連結已過期。房間還開著的話，可以請房主給你房號，用房號加入。';
   return API_ERROR_TEXT[code] ?? `操作無法完成，請稍後再試（${code}）。`;

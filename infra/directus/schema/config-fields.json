@@ -3811,6 +3811,15 @@
       "default": ""
     },
     {
+      "key": "user.blockedNameWords",
+      "group": "user",
+      "groupLabel": "暱稱規則與改名價格",
+      "highRisk": false,
+      "kind": "json",
+      "default": [],
+      "help": "暱稱禁用詞，格式是 [\"詞一\", \"詞二\"]。髒話、冒充官方和聯絡方式已經內建，這裡只放另外要擋的詞。"
+    },
+    {
       "key": "leaderboard.cacheTtlS",
       "group": "leaderboard",
       "groupLabel": "排行榜",

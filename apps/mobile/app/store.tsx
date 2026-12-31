@@ -123,7 +123,7 @@ export default function StoreScreen() {
             action={{ label: '綁定', onPress: () => setNeedLink(true) }}
           />
         ) : shop.data && !open ? (
-          <Banner kind="info" text="儲值還沒開放。下面是開放後的內容，現在還不能買。" />
+          <Banner kind="info" text="儲值還沒開放，可以先看看內容。" />
         ) : null}
 
         {open && ids.length > 0 && !prices.isLoading && ids.some((id) => !prices.data?.[id]) && (

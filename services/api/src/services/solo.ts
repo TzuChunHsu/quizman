@@ -998,8 +998,16 @@ export async function getRun(sql: Sql, ctx: SoloCtx, userId: string, runId: stri
       question,
       settlement: storedSettlement(run),
       last: run.state === 'REVEAL' ? await lastAnswered(tx, cfg, ctx, run) : null,
+      marks: run.state === 'FINISHED' || run.state === 'CANCELLED' ? [] : await recentMarks(tx, run.run_id),
     };
   });
+}
+
+/** Right or wrong for the latest answers, so the progress bar keeps its colours when a run is opened again. */
+async function recentMarks(tx: TxSql, runId: string) {
+  return tx<{ index: number; correct: boolean }[]>`
+    SELECT question_index AS index, is_correct AS correct FROM game.solo_answers
+    WHERE run_id = ${runId} ORDER BY question_index DESC LIMIT 30`;
 }
 
 /** The question a REVEAL belongs to, so an app that is reopened (or let the clock run out) still shows it. */

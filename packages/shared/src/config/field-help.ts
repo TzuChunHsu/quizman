@@ -18,6 +18,8 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'rewards.tenCoinsPerCorrect':
     '單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰。生存挑戰的寶箱給得比這少時，會補到這個數。填 0 就不發。',
   'rewards.tenExtraCoinsPerCorrect': '經典十題每答對一題再多發多少柯基幣，加在上一項之上。填 0 就和主題挑戰一樣。',
+  'user.blockedNameWords':
+    '暱稱禁用詞，格式是 ["詞一", "詞二"]。髒話、冒充官方和聯絡方式已經內建，這裡只放另外要擋的詞。',
   'missions.chestNeeds': '做完幾個任務就能開寶箱，每日和每週一樣。剩下的任務還是有自己的獎勵。',
   'missions.dailyChestLuck':
     '每日寶箱的手氣：times 是柯基幣變幾倍，pct 是機率（百分比）。遊戲裡會把機率寫給玩家看。清空就沒有加倍。',

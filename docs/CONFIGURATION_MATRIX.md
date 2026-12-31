@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 547 keys in 31 groups; 532 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -147,9 +147,9 @@ Summary: 547 keys in 31 groups; 532 statically read; 15 not read (known gaps). S
 | `matchmaking.rivals.curve` | `[[600,55,33,25,6500,3500,650,25],[700,60,37,27,6200,3330,620` | array len 2…40 of array len 8…8 tuple(integer 0…5000, integer 0…100, integer 0…100, integer 0…100, integer 900…20000, integer 500…12000, integer 100…1500, integer 0…100) | ka_config#matchmaking | GameOps (2-person) | queue tickets after activation | server: field-help.ts, rival.ts | READ |
 | `ranked.timezone` | `"Asia/Taipei"` | Asia/Taipei | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: matches.ts | READ |
 | `ranked.scoringVersion` | `"launch-v1"` | fairness-v1 / launch-v1 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: field-help.ts, ranked-scoring.ts, config-provider.ts, releases.ts | READ |
-| `ranked.schedule.MULTIPLE_CHOICE.alwaysOpen` | `true` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
+| `ranked.schedule.MULTIPLE_CHOICE.alwaysOpen` | `true` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, ranked.tsx, remote-config.logic.ts | READ |
 | `ranked.schedule.MULTIPLE_CHOICE.windows` | `[]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, plans.ts, remote-config.logic.ts | READ |
-| `ranked.schedule.TEXT_ENTRY.alwaysOpen` | `false` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, remote-config.logic.ts | READ |
+| `ranked.schedule.TEXT_ENTRY.alwaysOpen` | `false` | boolean | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, ranked.tsx, remote-config.logic.ts | READ |
 | `ranked.schedule.TEXT_ENTRY.windows` | `[{"start":"20:00","end":"23:00"}]` | array len 0…6 of object | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server+app: time.ts, plans.ts, remote-config.logic.ts | READ |
 | `ranked.categoryWeights.life` | `20` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, ranked-live-health.ts, releases.ts | READ |
 | `ranked.categoryWeights.geography` | `15` | integer 0…100 | ka_config#ranked | GameOps/Content (2-person) | next ranked season | server: plans.ts, ranked-live-health.ts, releases.ts | READ |
@@ -344,6 +344,7 @@ Summary: 547 keys in 31 groups; 532 statically read; 15 not read (known gaps). S
 | `user.nicknameChangeCurrency` | `"gems"` | coins / gems | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.nicknameDiscountPct` | `0` | integer 0…90 | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.freeRenameUntil` | `""` |  | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
+| `user.blockedNameWords` | `[]` | array len 0…500 of string chars 1…20 | ka_config#user | Moderator | next request after activation | server: field-help.ts, profiles.ts | READ |
 | `leaderboard.cacheTtlS` | `30` | integer 15…60 | ka_config#leaderboard | Ops | next request after activation | server: public.ts | READ |
 | `leaderboard.pageSize` | `50` | integer 10…100 | ka_config#leaderboard | Ops | next request after activation | server: public.ts, social.ts | READ |
 | `flags.purchases` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: field-help.ts, iap-reconcile.ts, iap-provider.ts, rival-looks.ts | READ |

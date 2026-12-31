@@ -32,10 +32,7 @@ export default function ProfileEdit() {
         </Text>
         <Icon name="pencil" size={30} color="#FFE27A" />
       </CutPanel>
-      <Text style={styles.note}>
-        暱稱會出現在對戰、好友房和排行榜（排行榜可以在設定改用匿名代號）。點鉛筆就能修改。
-      </Text>
-      {me?.publicAlias ? <Text style={styles.note}>公開代號 {me.publicAlias} 不能修改。</Text> : null}
+      {me?.publicAlias ? <Text style={styles.note}>排行榜匿名代號　{me.publicAlias}</Text> : null}
 
       <SectionTitle>造型</SectionTitle>
       <MenuGroup>
