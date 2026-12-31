@@ -53,3 +53,4 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0045](0045-arena-ui-and-earned-titles.md)         | Arena UI, one display face, earned titles                             | accepted (Owner 2026-12-24)                     |
 | [0046](0046-picture-bank-and-large-releases.md)    | Picture bank from Google Drive, releases sent in parts                | accepted (Owner 2026-12-25)                     |
 | [0048](0048-levelplay-rewards.md)                  | LevelPlay for opt-in rewarded ads, AdMob later                        | selected (Owner 2026-12-28), activation pending |
+| [0049](0049-email-code-sign-in.md)                 | Email sign-in and binding with a 6-digit code                         | accepted (Owner 2026-12-31), activation pending |

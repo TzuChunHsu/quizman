@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 549 keys in 31 groups; 534 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -303,7 +303,7 @@ Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). S
 | `text.hints.firstCharInPractice` | `true` | boolean | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `text.hints.firstCharInRanked` | `false` | false | ka_config#text | Content | new ruleset/board version | — | NOT READ (KI-CFG-10) |
 | `shop.quoteTtlMs` | `60000` | integer 15000…120000 | ka_config#shop | Finance (2-person) | next request after activation | server: credits.ts, room-entry.ts, shop.ts, solo.ts | READ |
-| `shop.ads.provider` | `"none"` | none / mock / admob / levelplay | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, missions.ts, player.ts, ads.ts +9 | READ |
+| `shop.ads.provider` | `"none"` | none / mock / admob / levelplay | ka_config#shop | Finance (2-person) | next request after activation | server+app: field-help.ts, missions.ts, player.ts, ads.ts +8 | READ |
 | `shop.ads.sessionTtlMs` | `900000` | integer 60000…3600000 | ka_config#shop | Finance (2-person) | next request after activation | server: field-help.ts, ads.ts | READ |
 | `shop.ads.placements.reviveClassic.perDay` | `1` | integer 0…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: ads.ts, credits.ts, credits.tsx, inspiration.logic.ts +1 | READ |
 | `shop.ads.placements.sparksRecharge.credits` | `2` | integer 1…5 | ka_config#shop | Finance (2-person) | next request after activation | server+app: catalog-seed.ts, api.ts, rewards.ts, player.ts +39 | READ |
@@ -541,6 +541,7 @@ Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). S
 | `auth.providers.apple` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, roots.ts, server-api.ts, sign-in.ts +2 | READ |
 | `auth.providers.google` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, ads.ts, push-auth.ts, config.ts +1 | READ |
 | `auth.providers.facebook` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
+| `auth.providers.email` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: local-auth.ts, player.ts, push-auth.ts, settings.tsx +8 | READ |
 | `auth.providers.guest` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: activity.ts, analytics.ts, welcome.tsx, remote-config.logic.ts | READ |
 | `auth.linkReminder.enabled` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: field-help.ts, rivals.ts, category-bank.ts, classic.ts +22 | READ |
 | `auth.linkReminder.minHoursBetween` | `0` | integer 0…720 | ka_config#auth | Owner | next /v1/config fetch (app start) | app: link-reminder.logic.ts, remote-config.logic.ts, link-reminder.ts | READ |

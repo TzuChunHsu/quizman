@@ -45,6 +45,7 @@
 - 遊戲紀錄：最近 20 局單人與 20 場對戰（不超過 30 天）、作答明細 7 天（`DATA_RETENTION_POLICY.md`）。
 - 購買：商店交易 ID、商品、金額與退款狀態（財務紀錄，去識別化後保留）。付款資料由 Apple／Google 處理，App 與伺服器都拿不到。
 - 廣告：Google Mobile Ads SDK 會依 UMP 同意結果處理裝置資料；只請求非個人化廣告。廣告 session 紀錄 90 天後刪除（0034）。
+- Email：玩家用 Email 登入或綁定時輸入的地址，由 Supabase Auth 保存，驗證碼信經 Cloudflare 寄出（ADR 0049，`auth.providers.email` 開啟後才適用）。Google／Apple 登入時，對方提供的 Email 也由 Supabase Auth 保存。
 - 客服：玩家主動寄信時的 Email（不在 App 內收集）。
 - 語音輸入（極限攻防，ADR 0037）：玩家按下「語音」時才用麥克風，由系統語音辨識（iOS 為 Apple、Android 為裝置的語音服務）轉成文字填進答案欄。App 不錄音、不保存或上傳聲音；隱私表單需依 Apple／Google 對語音辨識的處理方式填寫，並在隱私權政策說明。
 - 分析：題目統計彙總，不含個人識別。

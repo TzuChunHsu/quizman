@@ -17,7 +17,7 @@ AGENTS.md 不變式 9 的解讀：訪客**可以**拿、花免費、綁在帳號
 個人紀錄），這些不能交易、不能提領、不能轉給別人；訪客**不能**用或拿汪鑽（付費貨幣）、不能購買或儲值、不能上官方排行榜、
 不能排位、不能用官方商店優惠碼。
 
-訪客 = Supabase 匿名登入（`is_guest = true`）。綁定 Google、Facebook 或 Apple 後是同一個 user id，進度、錢包、靈感、
+訪客 = Supabase 匿名登入（`is_guest = true`）。綁定 Google、Facebook、Apple 或 Email（ADR 0049）後是同一個 user id，進度、錢包、靈感、
 紀錄、成就全部保留，初始的 5 個靈感不會再發一次（以 user id 為唯一鍵，`INITIAL_GRANT`）。
 
 | 功能                           | 訪客                                                                                                                 | 出處                                                              | 狀態                        |

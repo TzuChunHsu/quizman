@@ -7,9 +7,7 @@
  * - switch: only from a guest whose provider account already belongs to another user, after a confirmation.
  * Only one of them runs at a time on the device ({@link createExclusive}). Cancelling keeps the current session.
  */
-import type { Provider } from './account-link.logic';
-
-export const AUTH_PROVIDERS: readonly Provider[] = ['apple', 'google', 'facebook'];
+import { METHOD_NAME, TAKEN_CODES, type Provider, type SignInMethod } from './account-link.logic';
 
 /** expo-apple-authentication rejects with this code when the player closes the Apple sheet. */
 export function isAppleCancel(e: unknown): boolean {
@@ -17,10 +15,10 @@ export function isAppleCancel(e: unknown): boolean {
   return code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED';
 }
 
-/** Supabase Auth answers this when the provider account is already linked to another user. */
+/** Supabase Auth answers this when the provider account or its email address is already on another user. */
 export function isIdentityExists(e: unknown): boolean {
   const err = e as { code?: unknown; message?: unknown } | null;
-  if (err?.code === 'identity_already_exists') return true;
+  if (TAKEN_CODES.includes(err?.code)) return true;
   return typeof err?.message === 'string' && /already (been )?linked|identity.*already exists/i.test(err.message);
 }
 
@@ -57,7 +55,7 @@ export function createExclusive() {
   };
 }
 
-export type IdentityRow = { identityId: string; provider: Provider; email: string | null; linkedAt: string | null };
+export type IdentityRow = { identityId: string; provider: SignInMethod; email: string | null; linkedAt: string | null };
 
 /** The sign-in methods on the account, from supabase.auth.getUserIdentities(); anything else is left out. */
 export function accountIdentities(
@@ -71,11 +69,11 @@ export function accountIdentities(
 ): IdentityRow[] {
   const out: IdentityRow[] = [];
   for (const i of list) {
-    if (!(AUTH_PROVIDERS as readonly string[]).includes(i.provider)) continue;
+    if (!(i.provider in METHOD_NAME)) continue;
     const data = (i.identity_data ?? {}) as { email?: unknown };
     out.push({
       identityId: i.identity_id ?? i.id ?? '',
-      provider: i.provider as Provider,
+      provider: i.provider as SignInMethod,
       email: typeof data.email === 'string' && data.email ? data.email : null,
       linkedAt: i.created_at ?? null,
     });
@@ -83,14 +81,17 @@ export function accountIdentities(
   return out;
 }
 
-/** Unlinking is offered only while another sign-in method stays on the account (Supabase enforces it too). */
-export function canUnlink(rows: readonly IdentityRow[]): boolean {
-  return rows.length >= 2;
+/**
+ * Unlinking is offered only while another sign-in method stays on the account (Supabase enforces it too). An email
+ * address stays: a code can still reach the account while any linked provider uses the same address.
+ */
+export function canUnlink(rows: readonly IdentityRow[], row: IdentityRow): boolean {
+  return rows.length >= 2 && row.provider !== 'email';
 }
 
 /** Providers the player can still add: offered on this platform, shown by the published config, not linked yet. */
 export function addableProviders(offered: readonly Provider[], rows: readonly IdentityRow[]): Provider[] {
-  const have = new Set(rows.map((r) => r.provider));
+  const have = new Set<SignInMethod>(rows.map((r) => r.provider));
   return offered.filter((p) => !have.has(p));
 }
 

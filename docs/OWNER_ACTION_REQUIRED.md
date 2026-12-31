@@ -1,5 +1,12 @@
 # Owner Action Required
 
+## Email sign-in (ADR 0049, 2026-12-31)
+
+The code is ready and the button is hidden. Follow the activation steps in
+[ADR 0049](adr/0049-email-code-sign-in.md): Cloudflare Email Sending for `mail.codegi.org`, SMTP, templates and limits in
+Supabase, a test on a phone, then publish `auth.providers.email`. Supply an icon for the email button (transparent PNG or
+SVG, square, at least 72 px); an @ stands in for it.
+
 ## 極限攻防 and CMS V2 (ADR 0036, 2026-12-18)
 
 Merged with `flags.quizDuel` on by default; the hosted game changes only when you publish a new release.

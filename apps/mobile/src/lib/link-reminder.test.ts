@@ -12,7 +12,7 @@ describe('guest link reminder (Owner decision 2026-12-11)', () => {
   it('offers Apple on iOS only, and Facebook only when the published config turns it on', () => {
     expect(linkProviders('ios')).toEqual(['apple', 'google']);
     expect(linkProviders('android')).toEqual(['google']);
-    const on = { apple: true, google: true, facebook: true, guest: true };
+    const on = { apple: true, google: true, facebook: true, email: false, guest: true };
     expect(linkProviders('ios', on)).toEqual(['apple', 'google', 'facebook']);
     expect(linkProviders('android', on)).toEqual(['google', 'facebook']);
   });
@@ -39,10 +39,12 @@ describe('published reminder settings (config auth.linkReminder)', () => {
   });
 
   it('leaves hidden providers out of the link buttons', () => {
-    expect(linkProviders('ios', { apple: true, google: false, facebook: true, guest: true })).toEqual([
+    expect(linkProviders('ios', { apple: true, google: false, facebook: true, email: false, guest: true })).toEqual([
       'apple',
       'facebook',
     ]);
-    expect(linkProviders('android', { apple: true, google: true, facebook: false, guest: true })).toEqual(['google']);
+    expect(linkProviders('android', { apple: true, google: true, facebook: false, email: false, guest: true })).toEqual(
+      ['google'],
+    );
   });
 });

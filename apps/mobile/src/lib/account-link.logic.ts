@@ -1,5 +1,5 @@
 /**
- * Owner guest rule 4 (2026-12-11): when a guest tries to link a Google, Facebook or Apple account that already
+ * Owner guest rule 4 (2026-12-11): when a guest tries to link a provider account or an email address that already
  * belongs to another QuizMan account, nothing is merged and nothing is deleted. The player chooses: stay on the
  * guest progress, or switch to the existing account after a clear confirmation. The guest session is kept on this
  * device so the player can come back to it. Pure, unit-tested in account-link.test.ts.
@@ -7,10 +7,21 @@
 
 export type Provider = 'apple' | 'google' | 'facebook';
 
-export const PROVIDER_NAME: Record<Provider, string> = { apple: 'Apple', google: 'Google', facebook: 'Facebook' };
+/** Every way into an account: the providers, and an email address with a code (ADR 0049). */
+export type SignInMethod = Provider | 'email';
 
-/** Supabase Auth error code for an identity that is already linked to a user. */
-export const IDENTITY_EXISTS = 'identity_already_exists';
+export const METHOD_NAME: Record<SignInMethod, string> = {
+  apple: 'Apple',
+  google: 'Google',
+  facebook: 'Facebook',
+  email: 'Email',
+};
+
+/**
+ * Supabase Auth error codes for a sign-in method that is already on another user: the provider account itself, or its
+ * email address (an account bound by email code, or by another provider with the same address).
+ */
+export const TAKEN_CODES: readonly unknown[] = ['identity_already_exists', 'email_exists'];
 
 export type AuthCallback = { code: string | null; errorCode: string | null; errorDescription: string | null };
 
@@ -36,7 +47,7 @@ export type LinkOutcome =
   | { kind: 'cancelled' };
 
 export function linkOutcome(cb: AuthCallback): LinkOutcome {
-  if (cb.errorCode === IDENTITY_EXISTS || /already (been )?linked|already exists/i.test(cb.errorDescription ?? ''))
+  if (TAKEN_CODES.includes(cb.errorCode) || /already (been )?linked|already exists/i.test(cb.errorDescription ?? ''))
     return { kind: 'identity_exists' };
   if (cb.errorCode || cb.errorDescription) return { kind: 'error', message: cb.errorDescription ?? cb.errorCode! };
   if (cb.code) return { kind: 'linked', code: cb.code };
@@ -59,12 +70,13 @@ export function parseSavedGuest(raw: string | null | undefined): SavedGuest | nu
 }
 
 export const EXISTING_ACCOUNT = {
-  title: (p: Provider) => `這個 ${PROVIDER_NAME[p]} 帳號已經有自己的進度`,
+  title: (p: SignInMethod) =>
+    p === 'email' ? '這個 Email 已經有自己的進度' : `這個 ${METHOD_NAME[p]} 帳號已經有自己的進度`,
   body:
     '它已經綁在另一個 考考你帳號上。為了保護兩邊的資料，我們不會自動合併柯基幣、靈感、獎勵或戰績，' +
     '也不會刪除任何一邊。',
   stay: '留在目前的訪客進度',
-  switchTo: (p: Provider) => `改用既有的 ${PROVIDER_NAME[p]} 帳號`,
+  switchTo: (p: SignInMethod) => `改用既有的 ${METHOD_NAME[p]} 帳號`,
   confirmTitle: '確定要切換嗎？',
   confirmBody:
     '切換後會看到既有帳號的進度。目前的訪客進度不會合併，也不會刪除，會先保存在這台裝置上，之後可以在設定裡切回來。' +
