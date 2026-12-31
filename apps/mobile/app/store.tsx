@@ -137,11 +137,7 @@ export default function StoreScreen() {
             <ClubCard liveops={liveops.data} onMessage={setMsg} />
           ))}
         {me?.isGuest ? (
-          <Banner
-            kind="info"
-            text="儲值要先綁定 Google、Facebook 或 Apple 帳號。"
-            action={{ label: '綁定', onPress: () => setNeedLink(true) }}
-          />
+          <Banner kind="info" text="儲值要先綁定帳號。" action={{ label: '綁定', onPress: () => setNeedLink(true) }} />
         ) : null}
 
         {open && ids.length > 0 && !prices.isLoading && ids.some((id) => !prices.data?.[id]) && (

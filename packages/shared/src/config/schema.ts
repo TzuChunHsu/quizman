@@ -1671,7 +1671,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     seed: 1,
   },
   auth: {
-    providers: { apple: true, google: true, facebook: true, guest: true },
+    // Facebook stays hidden until Meta business verification is done (Owner, 2026-12-31)
+    providers: { apple: true, google: true, facebook: false, guest: true },
     linkReminder: { enabled: true, minHoursBetween: 0 },
   },
   quizDuel: {

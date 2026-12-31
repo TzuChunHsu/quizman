@@ -433,17 +433,17 @@ export function queueOpenNow(q: QueueSchedule, nowMs: number): boolean {
 }
 
 /**
- * Reads config `auth` field by field; anything missing or malformed keeps the default (every button shown, reminder on
- * every launch), so an older or broken publish never hides every way in.
+ * Reads config `auth` field by field; anything missing or malformed keeps the default (Apple, Google and guest shown,
+ * Facebook hidden, reminder on every launch), so an older or broken publish never hides every way in.
  */
 export function mergeAuth(raw: unknown): DisplayConfig['auth'] {
   const a = (raw ?? {}) as { providers?: Record<string, unknown>; linkReminder?: Record<string, unknown> };
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   const providers: ProviderButtons = {
-    apple: bool(a.providers?.apple, true),
-    google: bool(a.providers?.google, true),
-    facebook: bool(a.providers?.facebook, true),
-    guest: bool(a.providers?.guest, true),
+    apple: bool(a.providers?.apple, DEFAULT_PROVIDER_BUTTONS.apple),
+    google: bool(a.providers?.google, DEFAULT_PROVIDER_BUTTONS.google),
+    facebook: bool(a.providers?.facebook, DEFAULT_PROVIDER_BUTTONS.facebook),
+    guest: bool(a.providers?.guest, DEFAULT_PROVIDER_BUTTONS.guest),
   };
   if (!providers.apple && !providers.google && !providers.facebook && !providers.guest)
     Object.assign(providers, DEFAULT_PROVIDER_BUTTONS);

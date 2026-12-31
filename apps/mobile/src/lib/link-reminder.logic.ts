@@ -1,16 +1,15 @@
 /**
  * Guests (Owner decision 2026-12-11): a guest plays without signing in, under an id the server gives the device.
- * Buying needs a Google, Facebook or Apple link, and an unlinked guest loses everything with the device, so the app
+ * Buying needs a linked account, and an unlinked guest loses everything with the device, so the app
  * reminds a guest to link once on every launch. Pure, unit-tested in link-reminder.test.ts.
  */
 export const LINK_REMINDER = {
   title: '綁定帳號，保住你的進度',
-  body: '你目前是訪客。換手機、刪除 App 或清除資料後，訪客的進度、收藏和紀錄都會消失，也無法找回。綁定 Google、Facebook 或 Apple 帳號就能保留，之後也才能儲值、用汪鑽和參加排位。',
+  body: '你目前是訪客。換手機、刪除 App 或清除資料後，訪客的進度、收藏和紀錄都會消失，也無法找回。綁定帳號就能保留，之後也才能儲值、用汪鑽和參加排位。',
   later: '稍後再說',
 };
 
-export const LINK_TO_BUY =
-  '儲值和汪鑽商品需要先綁定 Google、Facebook 或 Apple 帳號。綁定後進度會保留在同一個帳號；柯基幣商品訪客也能買。';
+export const LINK_TO_BUY = '儲值和汪鑽商品需要先綁定帳號。綁定後進度會保留在同一個帳號；柯基幣商品訪客也能買。';
 
 /** Published reminder settings (config `auth.linkReminder`); the defaults keep the Owner rule: every launch. */
 export type LinkReminderSettings = { enabled: boolean; minHoursBetween: number };
@@ -35,7 +34,8 @@ export function showLinkReminder(
 
 /** Sign-in buttons the published config shows (config `auth.providers`); display only, never a security boundary. */
 export type ProviderButtons = { apple: boolean; google: boolean; facebook: boolean; guest: boolean };
-export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = { apple: true, google: true, facebook: true, guest: true };
+/** Same defaults as the shared config: Facebook stays hidden until the Owner publishes it on (2026-12-31). */
+export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = { apple: true, google: true, facebook: false, guest: true };
 
 /** Apple sign-in is offered on iOS only, like on the welcome screen; hidden providers are left out. */
 export function linkProviders(

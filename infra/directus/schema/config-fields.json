@@ -5327,7 +5327,7 @@
       "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
       "highRisk": false,
       "kind": "boolean",
-      "default": true
+      "default": false
     },
     {
       "key": "auth.providers.guest",

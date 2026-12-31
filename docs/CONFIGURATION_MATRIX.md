@@ -540,7 +540,7 @@ Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). S
 | `missions.seed` | `1` | integer 1…1000000 | ka_config#missions | GameOps/Finance | next request after activation | server: synthetic.ts, experience.ts, missions.ts | READ |
 | `auth.providers.apple` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, roots.ts, server-api.ts, sign-in.ts +2 | READ |
 | `auth.providers.google` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, ads.ts, push-auth.ts, config.ts +1 | READ |
-| `auth.providers.facebook` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
+| `auth.providers.facebook` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
 | `auth.providers.guest` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: activity.ts, analytics.ts, welcome.tsx, remote-config.logic.ts | READ |
 | `auth.linkReminder.enabled` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: field-help.ts, rivals.ts, category-bank.ts, classic.ts +22 | READ |
 | `auth.linkReminder.minHoursBetween` | `0` | integer 0…720 | ka_config#auth | Owner | next /v1/config fetch (app start) | app: link-reminder.logic.ts, remote-config.logic.ts, link-reminder.ts | READ |

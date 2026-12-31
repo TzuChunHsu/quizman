@@ -9,9 +9,12 @@ describe('guest link reminder (Owner decision 2026-12-11)', () => {
     expect(showLinkReminder(null, false)).toBe(false);
   });
 
-  it('offers Apple on iOS only', () => {
-    expect(linkProviders('ios')).toEqual(['apple', 'google', 'facebook']);
-    expect(linkProviders('android')).toEqual(['google', 'facebook']);
+  it('offers Apple on iOS only, and Facebook only when the published config turns it on', () => {
+    expect(linkProviders('ios')).toEqual(['apple', 'google']);
+    expect(linkProviders('android')).toEqual(['google']);
+    const on = { apple: true, google: true, facebook: true, guest: true };
+    expect(linkProviders('ios', on)).toEqual(['apple', 'google', 'facebook']);
+    expect(linkProviders('android', on)).toEqual(['google', 'facebook']);
   });
 });
 
