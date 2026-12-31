@@ -62,7 +62,7 @@ smaller letters and two lines.
 `lobby.tsx` (Owner 2026-12-25). From the top: the game's name by itself on the stage, then the corgi on its buzzer before a wall
 of four topic paintings between two gold lines (`home-band.webp`, washed with the stage's blue so the corgi leads). The name
 never touches the corgi. There is no start key: the whole piece starts a classic run, and rings leave the buzzer to say so.
-A small line 「拍下搶答鈕開始」 helps players below level 4 and then goes away. Under it three posters (topics, ranked, friends'
+A small line 「開始經典闖關」 helps players below level 4 and then goes away. Under it three posters (topics, ranked, friends'
 room), then the chest.
 
 The corgi keeps the forward-facing `home-corgi-buzzer` pose with a small strike rebound and the flash

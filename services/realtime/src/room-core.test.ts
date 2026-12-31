@@ -10,6 +10,7 @@ import {
   entryReserved,
   disconnect,
   canRenewTicket,
+  changeSettings,
   effectiveRules,
   emote,
   envelopeSeq,
@@ -1189,4 +1190,52 @@ it('server settles the approved 7 vs 8 last-question comeback using the pinned l
     state = tick(launch, state, state.phaseEndsAt).state;
   }
   expect(standings(state).map((x) => x.total)).toEqual([9675, 9100]);
+});
+
+describe('the host changes the settings of an open lobby', () => {
+  const settings = {
+    answerMode: 'MULTIPLE_CHOICE' as const,
+    topicIds: ['t1'],
+    difficulty: 'MIXED',
+    questionCount: 10,
+    timeLimitMs: 15_000,
+    maxPlayers: 4,
+    comboClimax: true,
+    speedEnabled: true,
+    pressureTrial: false,
+  };
+  const lobby = () => {
+    let s = createRoomState({
+      roomId: 'room1',
+      code: 'ABCDEF',
+      kind: 'ROOM',
+      hostId: A,
+      settings,
+      releaseId: 'r1',
+      configHash: 'h',
+      now: 0,
+      cfg,
+    });
+    for (const userId of [A, B, C]) s = join(cfg, s, { userId, nickname: userId }, 1).state;
+    return setReady(s, B, true).state;
+  };
+
+  it('tells everyone, keeps them seated and asks the others for 準備 again', () => {
+    const before = lobby();
+    const r = changeSettings(before, A, { ...settings, answerMode: 'TEXT_ENTRY', questionCount: 20, maxPlayers: 3 });
+    expect(r.state.settings).toMatchObject({ answerMode: 'TEXT_ENTRY', questionCount: 20, maxPlayers: 3 });
+    expect(Object.keys(r.state.players)).toHaveLength(3);
+    expect(r.state.players[B]!.ready).toBe(false);
+    expect(r.out).toMatchObject([{ to: 'all', type: 'LOBBY', payload: { settings: { questionCount: 20 } } }]);
+    expect(before.settings.questionCount).toBe(10);
+  });
+
+  it('refuses other players, too few seats and a match that has started', () => {
+    expect(() => changeSettings(lobby(), B, settings)).toThrow(/only the host/);
+    expect(() => changeSettings(lobby(), A, { ...settings, maxPlayers: 2 })).toThrow(/too many players/);
+    let s = lobby();
+    s = setReady(s, C, true).state;
+    s = start(cfg, s, A, MATCH).state;
+    expect(() => changeSettings(s, A, settings)).toThrow(/not in lobby/);
+  });
 });

@@ -89,6 +89,56 @@ describe('rooms', () => {
   });
 });
 
+describe('更改設定', () => {
+  it('moves the room and every member to the new answer mode, so they can still reconnect', async () => {
+    const host = uid();
+    const guest = uid();
+    const hostTok = await token(h, host);
+    const guestTok = await token(h, guest);
+    const quiz = {
+      answerMode: 'MULTIPLE_CHOICE',
+      topicIds: [topicId],
+      difficulty: 'MIXED',
+      questionCount: 10,
+      timeLimitMs: 15_000,
+      maxPlayers: 4,
+    };
+    const created = await call(h, 'POST', '/v1/rooms', { token: hostTok, body: quiz });
+    const { roomId, code } = created.body.data;
+    await call(h, 'POST', '/v1/rooms/join', { token: guestTok, body: { code } });
+
+    const typed = { ...quiz, answerMode: 'TEXT_ENTRY', timeLimitMs: 25_000, questionCount: 20 };
+    const changed = await call(h, 'PUT', `/v1/rooms/${roomId}/settings`, { token: hostTok, body: typed });
+    expect(changed.status, JSON.stringify(changed.body.error)).toBe(200);
+    expect(h.realtimeCalls.at(-1)).toMatchObject({ roomId, userId: host, settings: { questionCount: 20 } });
+    const locks = await h.admin`SELECT answer_mode FROM game.activity_reservations WHERE ref_id = ${roomId}`;
+    expect(locks.map((l) => l.answer_mode)).toEqual(['TEXT_ENTRY', 'TEXT_ENTRY']);
+    const [room] = await h.admin`SELECT answer_mode, settings FROM game.rooms WHERE room_id = ${roomId}`;
+    expect(room).toMatchObject({ answer_mode: 'TEXT_ENTRY', settings: { questionCount: 20, timeLimitMs: 25_000 } });
+    const late = await call(h, 'POST', '/v1/rooms/join', { token: await token(h, uid()), body: { code } });
+    const claims = await verifyToken<WsTicketClaims>(SECRETS.ticket, late.body.data.ws.ticket, h.clock.now());
+    expect(claims).toMatchObject({ answerMode: 'TEXT_ENTRY' });
+
+    const bad = await call(h, 'PUT', `/v1/rooms/${roomId}/settings`, {
+      token: hostTok,
+      body: { ...quiz, timeLimitMs: 12_000 },
+    });
+    expect(bad.body.error?.code).toBe('VALIDATION_FAILED');
+
+    // the room knows who the host is; a refusal leaves the row and the locks alone
+    const real = h.deps.realtime.changeRoomSettings;
+    h.deps.realtime.changeRoomSettings = async () => ({ refused: { code: 'FORBIDDEN', message: 'only the host' } });
+    try {
+      const no = await call(h, 'PUT', `/v1/rooms/${roomId}/settings`, { token: guestTok, body: quiz });
+      expect(no.body.error?.code).toBe('FORBIDDEN');
+    } finally {
+      h.deps.realtime.changeRoomSettings = real;
+    }
+    const [same] = await h.admin`SELECT answer_mode FROM game.rooms WHERE room_id = ${roomId}`;
+    expect(same!.answer_mode).toBe('TEXT_ENTRY');
+  });
+});
+
 describe('reconnect tickets', () => {
   it('renews a 30 s ticket only for a room member with the original activity lock and session', async () => {
     const member = uid();

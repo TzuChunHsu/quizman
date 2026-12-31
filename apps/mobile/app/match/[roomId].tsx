@@ -105,6 +105,8 @@ import { useSocketWake } from '../../src/lib/ws-wake';
 import { lockedUserIds, roomErrorText } from '../../src/lib/ws.logic';
 import { shouldLeaveFriendRoom } from '../../src/lib/navigation-shell.logic';
 import { useMatchTicket } from '../../src/state/match';
+import { useRoomEdit, type RoomNow } from '../../src/state/room-edit';
+import { logFinishedMatch } from '../../src/lib/match-log';
 import { useMuted } from '../../src/state/muted';
 import { useSession } from '../../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles } from '../../src/theme';
@@ -280,6 +282,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
     retry: false,
   });
   const [emote, setEmote] = useState<MatchSticker | null>(null);
+  const over = !!(end || csEnd || duelEnd);
+  useEffect(() => {
+    if (over) logFinishedMatch(qc);
+  }, [over, qc]);
   const [totals, setTotals] = useState<ReadonlyMap<string, number>>(new Map());
   const [streak, setStreak] = useState(0);
   const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
@@ -1686,9 +1692,26 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
       {settingRows.length ? (
         <View style={{ gap: 6 }}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            比賽設定
-          </Text>
+          <View style={styles.settingHead}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              比賽設定
+            </Text>
+            {lobby?.kind === 'ROOM' && isHost && lobby.phase === 'LOBBY' && set ? (
+              <Button
+                label="更改設定"
+                kind="secondary"
+                compact
+                disabled={status !== 'open'}
+                accessibilityHint="換玩法、主題、時間或人數，大家留在房間裡"
+                onPress={() => {
+                  useRoomEdit
+                    .getState()
+                    .set({ roomId: lobby.roomId, players: lobby.players.length, settings: set as RoomNow });
+                  router.push({ pathname: '/room', params: { edit: lobby.roomId } });
+                }}
+              />
+            ) : null}
+          </View>
           <RoomSettings rows={settingRows} />
         </View>
       ) : null}
@@ -1778,6 +1801,7 @@ const useStyles = makeThemedStyles((palette) =>
       zIndex: 4,
     },
     heading: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.lead + 1 },
+    settingHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     entry: { gap: 8 },
   }),
 );

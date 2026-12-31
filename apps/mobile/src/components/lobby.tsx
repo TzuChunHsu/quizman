@@ -210,7 +210,7 @@ export function HomeBand({
       </Animated.View>
       {hint ? (
         <Text allowFontScaling={false} style={[s.hint, low && s.hintLow]}>
-          拍下搶答鈕開始
+          開始經典闖關
         </Text>
       ) : null}
     </Pressable>
@@ -277,9 +277,10 @@ const s = StyleSheet.create({
   posterArt: { position: 'absolute', top: 0, bottom: 0, left: '-14.4%', width: '128.8%' },
   posterName: {
     position: 'absolute',
-    left: '-10%',
-    right: '2%',
-    bottom: '10.5%',
+    // the middle of the colour band: the poster leans, so its foot stands left of its middle
+    left: '-14%',
+    right: '0%',
+    bottom: '13.4%',
     textAlign: 'center',
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,

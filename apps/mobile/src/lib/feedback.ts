@@ -67,13 +67,33 @@ export type Cue = keyof typeof effects;
 // The cues a match needs with no load delay stay loaded; others share a small least-recently-used pool, so a
 // long session does not keep one native player per cue (there are more than forty) for the life of the app.
 const PINNED_CUES: ReadonlySet<Cue> = new Set<Cue>(['lock', 'correct', 'wrong', 'fever']);
-const SFX_POOL_SIZE = 12;
-const players = new LruPool<Cue, AudioPlayer>(
-  SFX_POOL_SIZE,
-  PINNED_CUES,
-  (c) => createAudioPlayer(effects[c]),
-  retirePlayer,
-);
+const SFX_POOL_SIZE = 20;
+/** Players that stand at the start of their sound and can play in the same frame. */
+const rewound = new WeakSet<AudioPlayer>();
+const startedAt = new WeakMap<AudioPlayer, number>();
+/**
+ * A seek takes a trip to the native player, and doing it before every play made each sound late. So a player winds
+ * back as soon as its sound is over and waits at the start.
+ */
+function createEffect(c: Cue): AudioPlayer {
+  const p = createAudioPlayer(effects[c]);
+  rewound.add(p);
+  p.addListener('playbackStatusUpdate', (status) => {
+    // the end of an earlier play can be reported after the next one began
+    if (!status.didJustFinish || Date.now() - (startedAt.get(p) ?? 0) < 100) return;
+    try {
+      p.pause(); // Android would start again from the beginning after the seek
+      void p.seekTo(0).then(
+        () => rewound.add(p),
+        () => undefined,
+      );
+    } catch {
+      /* the player was released meanwhile */
+    }
+  });
+  return p;
+}
+const players = new LruPool<Cue, AudioPlayer>(SFX_POOL_SIZE, PINNED_CUES, createEffect, retirePlayer);
 function player(c: Cue) {
   return players.get(c);
 }
@@ -99,13 +119,7 @@ export function useGameAudio() {
   const musicPlayer = useRef<AudioPlayer | null>(null);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false }).catch(() => undefined);
-    for (const name of ['lock', 'correct', 'wrong', 'fever'] as const) {
-      try {
-        player(name);
-      } catch {
-        /* optional */
-      }
-    }
+    warmCues([...PINNED_CUES, 'ui_tap', 'gift_open', 'coin_claim']);
     const sub = AppState.addEventListener('change', (state) => {
       setActive(state === 'active');
       // nothing plays in the background, so free every non-core player until the app comes back
@@ -190,12 +204,19 @@ export function cue(c: Cue) {
     if (ch.sound && AppState.currentState === 'active' && (!ids || ids.includes(assetNames[c] ?? c))) {
       const p = player(c);
       p.volume = volumeFraction(settings, 'sfx');
-      void p
-        .seekTo(0)
-        .then(() => {
-          if (players.peek(c) === p && AppState.currentState === 'active') p.play();
-        })
-        .catch(() => undefined);
+      if (rewound.delete(p)) {
+        startedAt.set(p, Date.now());
+        p.play();
+      } else
+        void p
+          .seekTo(0)
+          .then(() => {
+            if (players.peek(c) !== p || AppState.currentState !== 'active') return;
+            rewound.delete(p);
+            startedAt.set(p, Date.now());
+            p.play();
+          })
+          .catch(() => undefined);
     }
   } catch {
     /* ignore */
@@ -224,6 +245,17 @@ export function cue(c: Cue) {
           ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
           : Haptics.selectionAsync();
     h.catch(() => undefined);
+  }
+}
+
+/** Loads sounds a page is about to need, so that the first one is not late. */
+export function warmCues(cues: readonly Cue[]) {
+  for (const c of cues) {
+    try {
+      player(c);
+    } catch {
+      /* optional */
+    }
   }
 }
 

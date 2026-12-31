@@ -221,15 +221,16 @@ export function LeanAvatar({ size, outfit }: { size: number; outfit?: EquipmentA
     <View style={{ width: size + 8, height: size + 12 }}>
       <View style={[LEAN, styles.leanEdge, { width: size + 6, height: size + 6, top: 5 }]} />
       <View style={[LEAN, styles.leanRim, { width: size + 6, height: size + 6 }]}>
-        <View style={{ transform: [{ skewX: '9deg' }], margin: -size * 0.13, width: size * 1.26, height: size * 1.26 }}>
+        {/* the art is a round picture that fills its square: at this size the lean cuts no ear and no chin */}
+        <View style={{ transform: [{ skewX: '9deg' }], alignSelf: 'center' }}>
           <CosmeticAvatar
-            size={size * 1.26}
+            size={size - 2}
             outfit={outfit}
             fallback={
               <Image
                 source={AVATAR_DEFAULT}
-                style={{ width: size * 1.26, height: size * 1.26 }}
-                contentFit="cover"
+                style={{ width: size - 2, height: size - 2 }}
+                contentFit="contain"
                 accessible={false}
               />
             }

@@ -1,5 +1,6 @@
 import { useClaimGate } from '../lib/use-claim-gate';
-import { showPrize } from './RewardChest';
+import { useQueryClient } from '@tanstack/react-query';
+import { openPrize, showPrize } from './RewardChest';
 import { CLUB_BADGE } from '../lib/badge-art';
 import { rewardUnit } from '../lib/rewarded';
 /**
@@ -15,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Body, Button } from './ui';
 import { CutPanel, LEAN, LeanBar } from './block';
-import { Icon } from './icons';
+import { Icon, ResourceIcon } from './icons';
 import { Dialog, Sheet } from './game';
 import { errorText } from '../lib/api';
 import { cue } from '../lib/feedback';
@@ -25,6 +26,7 @@ import {
   adButton,
   canPlayAd,
   nextPlaysTier,
+  withClaimedTier,
   placement,
   supplyDayText,
   type AdPlacement,
@@ -301,6 +303,7 @@ export function DailyChest({
 }) {
   const s = useStyles();
   const names = useNames();
+  const qc = useQueryClient();
   const refresh = useRefreshRewards();
   const { busy, begin, finish } = useClaimGate(false);
   const d = liveops?.dailyPlays;
@@ -308,35 +311,55 @@ export function DailyChest({
   const next = nextPlaysTier(d);
   const max = d.tiers[d.tiers.length - 1]?.plays ?? 1;
   const ready = !!next?.reached;
-  const reward = next ? supplyDayText({ coins: next.coins, credits: next.credits }, names) : '';
   const open = () => {
     if (!next) return;
     if (!begin(true)) return;
+    const chest = openPrize('今日寶箱');
     claimDailyPlays(next.plays)
       .then((paid) => {
-        cue(next.coins ? 'coin_claim' : 'spark_gain');
-        showPrize(supplyDayText(paid, names), paid);
+        chest.show(supplyDayText(paid, names), paid);
+        // the row moves on under the dialog, once, instead of when every refresh has come back
+        qc.setQueriesData<LiveOps>({ queryKey: ['liveops'] }, (old) => old && withClaimedTier(old, next.plays));
       })
-      .catch((e: unknown) => onMessage?.({ kind: 'error', text: errorText(e) }))
+      .catch((e: unknown) => {
+        chest.drop();
+        onMessage?.({ kind: 'error', text: errorText(e) });
+      })
       .finally(() => {
-        return refresh().finally(finish);
+        finish();
+        void refresh();
       });
   };
+  // every state has the same three places with the same sizes: opening a chest never moves the page
   return (
     <View style={s.chestRow}>
       <Image
         source={ready ? DAILY_CHEST.ready : next ? DAILY_CHEST.closed : DAILY_CHEST.opened}
         style={s.chest}
         contentFit="contain"
+        transition={0}
         accessible={false}
       />
-      <View style={{ flex: 1, gap: 5 }}>
-        <Text style={s.chestText} numberOfLines={2}>
-          {ready ? `寶箱裡有 ${reward}` : next ? `今天再玩 ${next.plays - d.plays} 局開寶箱` : '今天的寶箱都開完了'}
+      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+        <Text style={s.chestText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          {ready ? '寶箱可以開了！' : next ? `今天再玩 ${next.plays - d.plays} 局開寶箱` : '今天的寶箱都開完了'}
         </Text>
         <LeanBar fraction={d.plays / max} steps={max} label={`今天玩了 ${Math.min(d.plays, max)} 局，共 ${max} 局`} />
       </View>
-      {ready ? <Button label="打開" compact busy={busy} onPress={open} style={{ alignSelf: 'center' }} /> : null}
+      <View style={s.chestSide}>
+        {ready ? (
+          <Button label="打開" compact busy={busy} onPress={open} />
+        ) : next ? (
+          <View
+            style={s.chestNext}
+            accessible
+            accessibilityLabel={`下一個寶箱：${supplyDayText({ coins: next.coins, credits: next.credits }, names)}`}
+          >
+            <ResourceIcon kind={next.coins ? 'coins' : 'play_credit'} size={26} />
+            <Text style={s.chestAmount}>{next.coins || next.credits}</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -398,7 +421,10 @@ export function ClubCard({
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
     caption: { color: palette.inkSoft, fontFamily: DISPLAY_FONT, fontSize: font.caption, textAlign: 'center' },
-    chestRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    chestRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 62 },
+    chestSide: { width: 84, alignItems: 'stretch', justifyContent: 'center' },
+    chestNext: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    chestAmount: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, lineHeight: 26 },
     chest: { width: 72, height: 60 },
     chestText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 18, lineHeight: 23 },
     club: { gap: space.sm },

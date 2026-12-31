@@ -175,6 +175,12 @@ export function signedRealtimeClient(
       if (!res.ok) throw new Error(`realtime member check failed: ${res.status}`);
       return (await res.json()) as Awaited<ReturnType<RealtimeClient['memberStatus']>>;
     },
+    async changeRoomSettings({ roomId, userId, settings }) {
+      const res = await post(`/internal/rooms/${roomId}/settings`, { userId, settings });
+      if (res.status === 409) return { refused: (await res.json()) as { code: string; message: string } };
+      if (!res.ok) throw new Error(`realtime settings change failed: ${res.status}`);
+      return (await res.json()) as { previous: unknown };
+    },
     async leaveRoom({ roomId, userId, lockId }) {
       const res = await post(`/internal/rooms/${roomId}/leave`, { userId, lockId });
       if (!res.ok) throw new Error(`realtime room leave failed: ${res.status}`);

@@ -1,7 +1,7 @@
 /**
  * Realtime Worker entry (plan §06). Public: WebSocket upgrades authenticated by short-lived, single-use, scoped
  * tickets issued by the API or the matchmaker (never the Supabase JWT, never anything the client claims about itself).
- * Internal (HMAC-signed by the API): room init, membership check, leave.
+ * Internal (HMAC-signed by the API): room init, membership check, settings, leave.
  *
  * Tickets are read only from Sec-WebSocket-Protocol ("ka.v1, t.<ticket>"): a URL query would end up in access
  * logs. Nothing here logs a ticket; the target DO consumes its jti exactly once.
@@ -28,7 +28,7 @@ const ticketFrom = (req: Request): string | null => {
   return t ? t.slice(2) : null;
 };
 
-const INTERNAL = /^\/internal\/rooms\/([0-9a-f-]{36})\/(init|member|leave)$/;
+const INTERNAL = /^\/internal\/rooms\/([0-9a-f-]{36})\/(init|member|leave|settings)$/;
 
 export default {
   async fetch(req: Request, env: RealtimeEnv): Promise<Response> {
@@ -134,6 +134,7 @@ export default {
           new Request('https://room/init', { method: 'POST', body: JSON.stringify({ ...input, kind: 'ROOM' }) }),
         );
       }
+      if (action === 'settings') return stub.fetch(new Request('https://room/settings', { method: 'POST', body }));
       const { userId, lockId } = JSON.parse(body) as { userId: string; lockId?: string };
       return stub.fetch(
         new Request(`https://room/${action}`, { method: 'POST', body: JSON.stringify({ userId, lockId }) }),

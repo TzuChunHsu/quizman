@@ -17,6 +17,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen } from '../../src/components/ui';
 import { LevelRewards } from '../../src/components/level-rewards';
 import { MenuGroup, MenuRow, StudentId, Tag } from '../../src/components/game';
+import { MatchLog } from '../../src/components/match-log';
 import { PlayerRecord } from '../../src/components/PlayerRecord';
 import { RenameSheet } from '../../src/components/RenameSheet';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
@@ -185,6 +186,7 @@ export default function Profile() {
         />
       ) : null}
       <LevelRewards track />
+      <MatchLog />
       <PlayerRecord />
 
       <Text accessibilityRole="header" style={styles.consoleTitle}>

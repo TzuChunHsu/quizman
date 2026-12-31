@@ -20,7 +20,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ErrorView, ExamStartOverlay, ChargeProgress, LivesBar, CorgiArt } from '../../src/components/campus';
+import { ErrorView, ChargeProgress, LivesBar, CorgiArt } from '../../src/components/campus';
+import { ExamStartOverlay } from '../../src/components/exam-start';
 import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
@@ -34,7 +35,7 @@ import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
-import { cue, resultMusic } from '../../src/lib/feedback';
+import { cue, resultMusic, warmCues } from '../../src/lib/feedback';
 import { eventText } from '../../src/lib/remote-config.logic';
 import { clearPendingRevive, startVerifiedAd, useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
@@ -95,6 +96,9 @@ interface Settlement {
   personalBest?: boolean;
   levelUp?: number;
 }
+
+/** loaded while the page opens, so that none of them is late the first time */
+const RUN_CUES = ['question', 'fast_correct', 'combo_start', 'combo', 'coin', 'fever_end', 'level_up'] as const;
 
 export default function RunRoute() {
   const { runId } = useLocalSearchParams<{ runId: string }>();
@@ -266,9 +270,13 @@ function RunScreen({ runId }: { runId: string }) {
     if (old === undefined || old === comboCount || complete) return;
     if (old >= fever && comboCount === 0) cue('fever_end');
     else if (old < fever && comboCount >= fever) cue('fever');
-    if (comboCount === 2) cue('combo_start');
-    else if (comboCount > 2 && comboCount < fever) cue('combo');
+    // the streak is heard when its points land on the total, not on top of 「答對」
+    const streak = comboCount === 2 ? 'combo_start' : comboCount > 2 && comboCount < fever ? 'combo' : null;
+    if (!streak) return;
+    const landing = setTimeout(() => cue(streak), SCORE_ARRIVES_MS);
+    return () => clearTimeout(landing);
   }, [comboCount, complete, fever]);
+  useEffect(() => warmCues(RUN_CUES), []);
 
   useEffect(() => {
     if (!summaryVisible) return;
@@ -304,10 +312,11 @@ function RunScreen({ runId }: { runId: string }) {
     if (!complete || !settlement || settlementAnnounced.current) return;
     const followup = setTimeout(() => {
       settlementAnnounced.current = true;
-      if (settlement.personalBest) cue('personal_best');
+      // one fanfare, for the biggest news: three at once are only noise
       if (settlement.levelUp) cue('level_up');
+      else if (settlement.awardsUnlocked?.length) cue('achievement');
+      else if (settlement.personalBest) cue('personal_best');
       if (settlement.awardsUnlocked?.length) {
-        cue('achievement');
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       }
     }, 540);
@@ -371,7 +380,6 @@ function RunScreen({ runId }: { runId: string }) {
   // eats answer time (§19.5: presentation must not affect the deadline).
   const start = () => {
     if (run?.state === 'NEXT_READY' && run.questionIndex === 0 && !result && disp.ui.examStamp) {
-      cue('stamp');
       setStamp(true);
     } else void next();
   };
@@ -407,7 +415,7 @@ function RunScreen({ runId }: { runId: string }) {
         .filter((e) => e.type === 'CHECKPOINT' || e.type === 'LEVEL_CLEARED')
         .reduce((n, e) => n + (typeof e.awarded === 'number' ? e.awarded : 0), 0);
       if (cp) {
-        cue('coin');
+        setTimeout(() => cue('coin'), SCORE_ARRIVES_MS);
         setCheckpointCoins((n) => n + cp);
       }
       cue(r.correct ? (run.topic && r.run.score - run.score >= 135 ? 'fast_correct' : 'correct') : 'wrong');
@@ -741,9 +749,7 @@ function RunScreen({ runId }: { runId: string }) {
           onPress={start}
           busy={busy || stamp}
         />
-      ) : run.state === 'QUESTION_OPEN' && ten ? (
-        <Text style={styles.footNote}>再答 {(current < 5 ? 5 : 10) - current} 題結算獎勵</Text>
-      ) : run.state === 'QUESTION_OPEN' ? (
+      ) : run.state === 'QUESTION_OPEN' && !ten ? (
         <ChargeProgress
           runner={!!run.topic}
           value={run.topic ? run.topic.correct : cycle * total + current}
@@ -1010,10 +1016,8 @@ function RunScreen({ runId }: { runId: string }) {
       </Screen>
       <ExamStartOverlay
         visible={stamp}
-        onDone={() => {
-          setStamp(false);
-          void next();
-        }}
+        // the opening stays up until the question is here
+        onDone={() => void next().finally(() => setStamp(false))}
       />
     </View>
   );
@@ -1176,7 +1180,6 @@ const useStyles = makeThemedStyles((palette) =>
     chestArt: { width: 36, height: 32 },
     chestText: { color: '#E4ECFF', fontFamily: DISPLAY_FONT, fontSize: 15, fontVariant: ['tabular-nums'] },
     foot: { minHeight: 62, justifyContent: 'center' },
-    footNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: font.body, textAlign: 'center' },
     spentClock: {
       height: CLOCK_HEIGHT,
       // over the picture band under it, which draws later: the points bounce past the edge as they land

@@ -154,6 +154,41 @@ function validateQuizSettings(cfg: GameConfig, s: z.infer<typeof CreateQuizRoomR
   };
 }
 
+/** The settings of a room, checked against the published config, answer banks and topics of the active release. */
+async function playableSettings(
+  sql: Sql,
+  active: ActiveConfig,
+  input: z.infer<typeof CreateRoomReqZ>,
+  categoryBanks?: CategoryBankSource,
+) {
+  const cfg = active.config;
+  // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
+  if (input.mode === 'QUIZ_DUEL') assertModeEnabled(cfg, 'ROOM', 'TEXT_ENTRY');
+  else if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
+  const settings =
+    input.mode === 'CATEGORY_SURVIVAL'
+      ? validateSurvivalSettings(
+          cfg,
+          input,
+          cfg.flags.categorySurvival && input.validationMode !== 'CUSTOM_CATEGORY'
+            ? await categoryBanks?.current(input.categoryId, bankPolicy(cfg))
+            : undefined,
+        )
+      : input.mode === 'QUIZ_DUEL'
+        ? validateDuelSettings(cfg, input)
+        : validateQuizSettings(cfg, input);
+  // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
+  const topics = await sql<{ topic_id: string; answer_modes: string[]; tags: string[] | null }[]>`
+    SELECT topic_id, answer_modes, tags FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
+  if (topics.length !== settings.topicIds.length || topics.some((t) => !t.answer_modes.includes(settings.answerMode))) {
+    throw new ApiError('VALIDATION_FAILED', 'one or more topics are unavailable for this answer mode');
+  }
+  // 極限攻防 plays its own bank in friend rooms too, as in ranked (ADR 0037, ADR 0043)
+  if (input.mode === 'QUIZ_DUEL' && topics.some((t) => !(t.tags ?? []).includes(DUEL_TOPIC_TAG)))
+    throw new ApiError('VALIDATION_FAILED', 'one or more topics are not 極限攻防 topics');
+  return settings;
+}
+
 export async function createRoom(
   sql: Sql,
   deps: {
@@ -179,30 +214,7 @@ export async function createRoom(
   input: z.infer<typeof CreateRoomReqZ>,
 ) {
   const cfg = active.config;
-  // survival rooms are gated by flags.categorySurvival alone (they never use the quiz answer modes)
-  if (input.mode === 'QUIZ_DUEL') assertModeEnabled(cfg, 'ROOM', 'TEXT_ENTRY');
-  else if (input.mode !== 'CATEGORY_SURVIVAL') assertModeEnabled(cfg, 'ROOM', input.answerMode);
-  const settings =
-    input.mode === 'CATEGORY_SURVIVAL'
-      ? validateSurvivalSettings(
-          cfg,
-          input,
-          cfg.flags.categorySurvival && input.validationMode !== 'CUSTOM_CATEGORY'
-            ? await deps.categoryBanks?.current(input.categoryId, bankPolicy(cfg))
-            : undefined,
-        )
-      : input.mode === 'QUIZ_DUEL'
-        ? validateDuelSettings(cfg, input)
-        : validateQuizSettings(cfg, input);
-  // every topic must exist in the active release and be open for this answer mode (survival rooms have none)
-  const topics = await sql<{ topic_id: string; answer_modes: string[]; tags: string[] | null }[]>`
-    SELECT topic_id, answer_modes, tags FROM content.release_topics WHERE release_id = ${active.releaseId} AND topic_id = ANY(${settings.topicIds}::uuid[])`;
-  if (topics.length !== settings.topicIds.length || topics.some((t) => !t.answer_modes.includes(settings.answerMode))) {
-    throw new ApiError('VALIDATION_FAILED', 'one or more topics are unavailable for this answer mode');
-  }
-  // 極限攻防 plays its own bank in friend rooms too, as in ranked (ADR 0037, ADR 0043)
-  if (input.mode === 'QUIZ_DUEL' && topics.some((t) => !(t.tags ?? []).includes(DUEL_TOPIC_TAG)))
-    throw new ApiError('VALIDATION_FAILED', 'one or more topics are not 極限攻防 topics');
+  const settings = await playableSettings(sql, active, input, deps.categoryBanks);
   const roomId = newId();
   const inviteToken = randomHex(16);
   const inviteHash = await sha256(inviteToken);
@@ -284,6 +296,52 @@ export async function createRoom(
 }
 
 /**
+ * 更改設定 (Owner request 2026-12-30): the host changes the game, topics, times or seats of an open lobby and everyone
+ * stays in it. The room decides who the host is, because the host can change while the room is open, so it is asked
+ * first; the room row and the members' locks follow, since reconnect tickets are checked against their answer mode.
+ */
+export async function changeRoomSettings(
+  sql: Sql,
+  deps: { now: number; realtime: Pick<RealtimeClient, 'changeRoomSettings'>; categoryBanks?: CategoryBankSource },
+  active: ActiveConfig,
+  userId: string,
+  roomId: string,
+  input: z.infer<typeof CreateRoomReqZ>,
+) {
+  const [room] = await sql<{ status: string; expires_at: Date; release_id: string }[]>`
+    SELECT status, expires_at, release_id FROM game.rooms WHERE room_id = ${roomId}`;
+  if (!room || room.status === 'CLOSED' || room.expires_at.getTime() <= deps.now)
+    throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired');
+  if (room.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'match already started');
+  // a room keeps the release it was opened with, and that release would have to hold the new topics
+  if (room.release_id !== active.releaseId)
+    throw new ApiError('CONFLICT', 'the game content was updated; open a new room');
+  const settings = await playableSettings(sql, active, input, deps.categoryBanks);
+  const change = (next: unknown) => deps.realtime.changeRoomSettings({ roomId, userId, settings: next });
+  const r = await change(settings).catch(() => {
+    throw new ApiError('TEMPORARY_UNAVAILABLE', 'realtime service unavailable');
+  });
+  if ('refused' in r) {
+    const { code, message } = r.refused;
+    throw new ApiError(
+      code === 'FORBIDDEN' || code === 'ROOM_NOT_FOUND' || code === 'INVALID_STATE' ? code : 'CONFLICT',
+      message,
+    );
+  }
+  try {
+    await sql.begin(async (tx) => {
+      await tx`UPDATE game.rooms SET settings = ${tx.json(settings)}, answer_mode = ${settings.answerMode} WHERE room_id = ${roomId}`;
+      await tx`UPDATE game.activity_reservations SET answer_mode = ${settings.answerMode}
+               WHERE kind = 'ROOM' AND ref_id = ${roomId} AND answer_mode <> ${settings.answerMode}`;
+    });
+  } catch (e) {
+    await change(r.previous).catch(() => undefined);
+    throw e;
+  }
+  return { settings };
+}
+
+/**
  * Fresh connection ticket for a current member whose verified session owns the room or match lock.
  */
 export async function renewRoomTicket(
@@ -358,16 +416,21 @@ export async function joinRoom(
   const [blocked] =
     await sql`SELECT 1 FROM game.blocks WHERE (user_id = ${room.host_user_id} AND blocked_user_id = ${user.userId}) OR (user_id = ${user.userId} AND blocked_user_id = ${room.host_user_id})`;
   if (blocked) throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired'); // do not reveal blocks
-  const lock = await sql.begin((tx) =>
-    acquireLock(tx, {
+  const { lock, answerMode } = await sql.begin(async (tx) => {
+    // the host may be changing the settings right now: the lock must carry the mode the room has after that
+    const [current] = await tx<{ answer_mode: AnswerMode }[]>`
+      SELECT answer_mode FROM game.rooms WHERE room_id = ${room.room_id} FOR SHARE`;
+    const answerMode = current?.answer_mode ?? room.answer_mode;
+    const lock = await acquireLock(tx, {
       ...user,
       kind: 'ROOM',
       refId: room.room_id,
-      answerMode: room.answer_mode,
+      answerMode,
       ttlMs: room.expires_at.getTime() - deps.now,
       now: deps.now,
-    }),
-  );
+    });
+    return { lock, answerMode };
+  });
   const { ticket } = await issueWsTicket(
     deps.ticketSecret,
     {
@@ -376,7 +439,7 @@ export async function joinRoom(
       lid: lock.lock_id,
       kind: 'ROOM',
       ref: room.room_id,
-      answerMode: room.answer_mode,
+      answerMode,
       nickname: user.nickname,
       ...(await ticketLooks(sql, active, user.userId)),
       host: room.host_user_id === user.userId,

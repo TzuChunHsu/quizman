@@ -391,3 +391,13 @@ Owner request: verify each proposal, adopt what is worthwhile, skip the rest wit
 ## Adaptive ranked rivals
 
 T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-ranked-rivals.md). Both tracks support opt-in practice when open, with shop-only rival outfits. Ranking and economy approval, device validation and human calibration remain open.
+
+## OWN-1230 — Owner review of 2026-12-30
+
+| ID          | Status    | Task                                                                                                                            |
+| ----------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| OWN-1230-01 | In review | Host changes the settings and the game mode of an open friend room; members stay seated and confirm 準備 again                  |
+| OWN-1230-02 | In review | 對戰紀錄 on the player page and history page: 30 days kept on the phone, copied from the server after every match               |
+| OWN-1230-03 | In review | Reward dialog opens on the tap and shakes until the receipt arrives; the daily chest row keeps one size in every state          |
+| OWN-1230-04 | In review | Sounds play in the frame they belong to: players wait rewound, page cues are preloaded, one fanfare per settlement              |
+| OWN-1230-05 | In review | New 讓我考考你 opening on one timeline; full avatar in the home HUD; 保存 key in the wardrobe; poster names centred; copy fixes |

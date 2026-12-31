@@ -6,6 +6,8 @@ import {
   adButton,
   canPlayAd,
   nextPlaysTier,
+  withClaimedTier,
+  type LiveOps,
   rewardText,
   supplyDayText,
   type PlacementStatus,
@@ -108,4 +110,19 @@ it('refreshes at Taipei midnight or the earlier pass boundary', () => {
   expect(nextRewardRefresh(reset - 1000)).toBe(reset);
   expect(nextRewardRefresh(reset)).toBe(reset + 86400000);
   expect(nextRewardRefresh(reset - 1000, new Date(reset - 500).toISOString())).toBe(reset - 500);
+});
+
+it('an opened 今日寶箱 gives way to the next one at once', () => {
+  const live = {
+    dailyPlays: {
+      plays: 3,
+      tiers: [
+        { plays: 1, coins: 20, reached: true, claimed: true },
+        { plays: 3, credits: 1, reached: true, claimed: false },
+        { plays: 5, coins: 60, reached: false, claimed: false },
+      ],
+    },
+  } as unknown as LiveOps;
+  expect(nextPlaysTier(withClaimedTier(live, 3).dailyPlays)?.plays).toBe(5);
+  expect(nextPlaysTier(live.dailyPlays)?.plays).toBe(3);
 });

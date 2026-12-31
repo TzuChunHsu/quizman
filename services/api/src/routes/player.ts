@@ -64,6 +64,7 @@ import {
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
 import {
+  changeRoomSettings,
   createRoom,
   joinRoom,
   leaveQueue,
@@ -1551,6 +1552,26 @@ export function playerRoutes() {
         req,
       ),
       201,
+    );
+  });
+
+  r.put('/rooms/:roomId/settings', async (c) => {
+    const req = await body(c, CreateRoomReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'room.settings', 30, 600_000, now);
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    return ok(
+      c,
+      await changeRoomSettings(
+        d.sql,
+        { now, realtime: d.realtime, categoryBanks: d.categoryBanks },
+        active,
+        userId,
+        idParam(c, 'roomId'),
+        req,
+      ),
     );
   });
 

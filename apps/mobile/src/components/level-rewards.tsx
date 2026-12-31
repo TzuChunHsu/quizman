@@ -18,7 +18,7 @@ import { useSession } from '../state/session';
 import { DISPLAY_FONT, font } from '../theme';
 import { CosmeticImage } from './cosmetics';
 import { ResourceIcon } from './icons';
-import { showPrize } from './RewardChest';
+import { openPrize } from './RewardChest';
 import { Button } from './ui';
 
 export interface LevelReward {
@@ -62,6 +62,7 @@ export function useClaimLevels() {
   const claim = async (quiet = false) => {
     if (!begin(true)) return false;
     setError(null);
+    const chest = quiet ? null : openPrize('升級獎勵');
     try {
       const r = await api<{ levels: number[]; coins: number; gems: number; items?: string[] }>(
         '/v1/me/level-rewards/claim',
@@ -71,15 +72,17 @@ export function useClaimLevels() {
         },
       );
       key.current = newKey();
-      if (!quiet && (r.levels.length || r.items?.length))
-        showPrize(
+      if (r.levels.length || r.items?.length)
+        chest?.show(
           r.items?.length ? `新造型「${r.items.join('」「')}」，到衣櫃換上` : '',
           { coins: r.coins, gems: r.gems },
           r.levels.length ? `等級 ${Math.max(...r.levels)} 獎勵` : '升級獎勵',
         );
+      else chest?.drop();
       await refreshGrant(qc, 'level-rewards', !!r.items?.length);
       return true;
     } catch (e) {
+      chest?.drop();
       setError(errorText(e));
       return false;
     } finally {
@@ -170,16 +173,23 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
               <Medal level={r.level} kind={r.milestone ? 'big' : 'next'} />
             </View>
             <View style={s.pay}>
-              <ResourceIcon kind="coins" size={15} />
+              <ResourceIcon kind="coins" size={18} />
               <Text style={s.payText}>{r.coins}</Text>
             </View>
             {r.gems ? (
               <View style={s.pay}>
-                <ResourceIcon kind="gems" size={15} />
+                <ResourceIcon kind="gems" size={18} />
                 <Text style={s.payText}>{r.gems}</Text>
               </View>
             ) : null}
-            {r.item ? <PetThumb item={r.item} size={34} /> : null}
+            {r.item ? (
+              <>
+                <PetThumb item={r.item} size={42} />
+                <Text allowFontScaling={false} style={s.kind}>
+                  {KIND[r.item.type] ?? '造型'}
+                </Text>
+              </>
+            ) : null}
           </View>
         ))}
       </View>
@@ -249,6 +259,7 @@ const s = StyleSheet.create({
   now: { color: '#FFE27A', fontSize: 15, fontFamily: DISPLAY_FONT },
   pay: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   payText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 14, lineHeight: 19 },
+  kind: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 13, lineHeight: 17 },
   next: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   nextText: { flexShrink: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: font.small + 1 },
 });
