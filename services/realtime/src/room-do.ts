@@ -397,7 +397,7 @@ export class RoomDO implements DurableObject {
         case 'CS_REMATCH':
           return this.sendError(ws, 'INVALID_STATE', 'rematch creates a fresh room via API', msg.requestId);
         case 'ROOM_NEXT':
-          return await this.apply((_cfg, s) => core.announceNextRoom(s, userId, msg.payload.code));
+          return await this.apply((_cfg, s) => core.announceNextRoom(s, userId, msg.payload.code, msg.payload.roomId));
         case 'LEAVE':
           await this.apply((cfg, s) => core.leave(cfg, s, userId, now));
           ws.close(1000, 'left');
@@ -629,7 +629,10 @@ export class RoomDO implements DurableObject {
   private async syncRoomStatus(cfg: GameConfig) {
     const d = this.data!;
     try {
-      await apiCall(this.env, 'POST', `/internal/rooms/${d.state.roomId}/status`, { status: d.pendingRoomStatus });
+      await apiCall(this.env, 'POST', `/internal/rooms/${d.state.roomId}/status`, {
+        status: d.pendingRoomStatus,
+        ...(d.state.hostId ? { hostId: d.state.hostId } : {}),
+      });
     } catch (err) {
       console.error(
         JSON.stringify({ level: 'error', msg: 'room status sync failed', message: (err as Error).message }),

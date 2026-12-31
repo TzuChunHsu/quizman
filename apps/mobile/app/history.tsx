@@ -54,7 +54,7 @@ export default function History() {
     ...historyPageOptions('SOLO', (path, signal) => api<HistoryPage>(path, { signal }), lowData),
     enabled: tab === 'SOLO',
   });
-  const log = useMatchLog();
+  const log = useMatchLog(tab !== 'SOLO');
   const ranked = useQuery({
     queryKey: ['me', 'ranked'],
     queryFn: ({ signal }) => api<{ seasons: RankedSeasonView[] }>('/v1/me/ranked', { signal }),
@@ -103,7 +103,22 @@ export default function History() {
         </>
       )}
 
-      {tab === 'SOLO' ? null : <SectionTitle>{`近 ${MATCH_LOG_DAYS} 天`}</SectionTitle>}
+      {tab === 'SOLO' ? null : (
+        <>
+          <SectionTitle
+            right={
+              <Button
+                compact
+                kind="quiet"
+                label="補回近期紀錄"
+                busy={log.restore.isPending}
+                onPress={() => log.restore.mutate()}
+              />
+            }
+          >{`本機近 ${MATCH_LOG_DAYS} 天`}</SectionTitle>
+          {log.restore.isError ? <Banner kind="warn" text="暫時無法補回紀錄，本機資料已保留。" /> : null}
+        </>
+      )}
       {tab === 'SOLO' && (lowData || (pages.data?.pages.length ?? 0) > 1) && pages.data ? (
         <Button label="更新紀錄" kind="quiet" compact busy={pages.isRefetching} onPress={() => void pages.refetch()} />
       ) : null}

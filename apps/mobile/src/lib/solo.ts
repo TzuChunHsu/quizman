@@ -3,7 +3,29 @@ import { api, newKey } from './api';
 import type { AnswerMode, Difficulty, RunDto } from './types';
 
 export interface EntryQuote {
-  rules?: { checkpoint?: { tiers?: { from: number; name: string; base: number; rates: number[] }[] } | null };
+  rules?: {
+    classic?: {
+      perCorrect: number;
+      tenRate: number;
+      levelXp: number;
+      questions: number;
+      combo: number;
+      fastPct: number;
+      xpCap: number;
+      stages?: { from: number; coins: number; xp: number }[];
+      bonus?: number[];
+      duplicate?: number[];
+    };
+    checkpoint?: {
+      everyLevels: number;
+      base?: number;
+      bonuses?: number[];
+      dailyChests?: number;
+      dailyCoins?: number;
+      dailyPercent?: number[];
+      tiers?: { from: number; name: string; base: number; rates: number[] }[];
+    } | null;
+  };
   quoteId: string;
   cost: number;
   payment: { fromFree: number; fromReserve: number };

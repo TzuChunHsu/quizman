@@ -25,7 +25,7 @@ import { stageChrome as ink } from '../src/lib/stage-chrome';
 
 const SIGN_IN_LABEL: Record<Provider, string> = {
   apple: '使用 Apple 登入',
-  google: '使用 Google 登入',
+  google: '使用 Google 登入考考你',
   facebook: '使用 Facebook 登入',
 };
 const loginEntry = require('../assets/round2/studio-login-entry.webp');

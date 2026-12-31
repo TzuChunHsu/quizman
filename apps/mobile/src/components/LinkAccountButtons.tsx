@@ -10,7 +10,7 @@ import { space } from '../theme';
 import { ProviderButton } from './ProviderButton';
 import { Banner, Body, Button, Title } from './ui';
 
-const LABEL = { apple: '綁定 Apple', google: '綁定 Google', facebook: '綁定 Facebook' } as const;
+const LABEL = { apple: '綁定 Apple', google: '綁定 Google 至考考你', facebook: '綁定 Facebook' } as const;
 
 type Step = { at: 'buttons' } | { at: 'exists'; provider: Provider } | { at: 'confirm'; provider: Provider };
 

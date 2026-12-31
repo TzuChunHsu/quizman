@@ -90,6 +90,41 @@ describe('rooms', () => {
 });
 
 describe('更改設定', () => {
+  it('resumes only the latest closed room for its host and pins guests to that round', async () => {
+    const host = uid(),
+      hostTok = await token(h, host),
+      guestTok = await token(h, uid());
+    const settings = {
+      answerMode: 'MULTIPLE_CHOICE',
+      topicIds: [topicId],
+      difficulty: 'MIXED',
+      questionCount: 10,
+      timeLimitMs: 15000,
+      maxPlayers: 4,
+    };
+    const original = await call(h, 'POST', '/v1/rooms', { token: hostTok, body: settings });
+    const { roomId, code } = original.body.data;
+    const body = { previousRoomId: roomId, settings };
+    await h.admin`UPDATE game.activity_reservations SET state='CANCELLED' WHERE ref_id=${roomId}`;
+    expect((await call(h, 'POST', '/v1/rooms', { token: hostTok, body })).status).not.toBe(201);
+    await signedCall(
+      h,
+      'POST',
+      `/internal/rooms/${roomId}/status`,
+      { status: 'CLOSED', hostId: host },
+      SECRETS.serviceSigning,
+    );
+    expect((await call(h, 'POST', '/v1/rooms', { token: guestTok, body })).status).not.toBe(201);
+    const next = await call(h, 'POST', '/v1/rooms', { token: hostTok, body });
+    expect(next.status, JSON.stringify(next.body.error)).toBe(201);
+    expect(next.body.data.code).toBe(code);
+    expect(next.body.data.roomId).not.toBe(roomId);
+    const join = (expectedRoomId: string) =>
+      call(h, 'POST', '/v1/rooms/join', { token: guestTok, body: { code, expectedRoomId } });
+    expect((await join(roomId)).status).toBe(404);
+    expect((await join(next.body.data.roomId)).status).toBe(200);
+  });
+
   it('moves the room and every member to the new answer mode, so they can still reconnect', async () => {
     const host = uid();
     const guest = uid();

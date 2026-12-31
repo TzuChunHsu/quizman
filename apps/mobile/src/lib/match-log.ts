@@ -1,11 +1,6 @@
-/**
- * 對戰紀錄 on the phone (Owner request 2026-12-30). The server keeps finished matches for a short time; the app copies the
- * newest ones here after every match and whenever the record is opened, and shows 30 days from the phone. Nothing here
- * is ever sent back: ratings, rewards and statistics stay with the server. Another phone starts with what the server
- * still has.
- */
+/** Device-only 30-day log. The result is saved immediately and enriched when the receipt arrives. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSession } from '../state/session';
 import { api, serverClock } from './api';
 import type { HistoryPage } from './history.logic';
@@ -19,48 +14,65 @@ let writing: Promise<unknown> = Promise.resolve();
 function merge(userId: string, fresh: readonly LoggedMatch[]): Promise<LoggedMatch[]> {
   const run = writing.then(async () => {
     const key = storageKey(userId);
-    const rows = mergeMatchLog(
-      readMatchLog(await AsyncStorage.getItem(key).catch(() => null)),
-      fresh,
-      serverClock.now(),
-    );
-    await AsyncStorage.setItem(key, JSON.stringify(rows)).catch(() => undefined);
+    const prefix = key + ':';
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k === key || k.startsWith(prefix));
+    const values = new Map(await AsyncStorage.multiGet(keys));
+    const kept = [...values.values()].flatMap((raw) => readMatchLog(raw));
+    const rows = mergeMatchLog(kept, fresh, serverClock.now());
+    // One small value per match avoids the Android per-row limit. Write before deleting legacy data.
+    const updates: [string, string][] = [];
+    const remaining = new Set(keys);
+    for (const row of rows) {
+      const k = prefix + row.match_id;
+      remaining.delete(k);
+      const value = JSON.stringify([row]);
+      if (values.get(k) !== value) updates.push([k, value]);
+    }
+    if (updates.length) await AsyncStorage.multiSet(updates);
+    if (remaining.size) await AsyncStorage.multiRemove([...remaining]);
     return rows;
   });
   writing = run.catch(() => undefined);
   return run;
 }
 
-/** Copies what the server has now. Without a connection the phone's own rows are the answer. */
-async function sync(userId: string, signal?: AbortSignal): Promise<LoggedMatch[]> {
-  const page = (query: string) => api<HistoryPage>(`/v1/me/history?type=MATCH&limit=20${query}`, { signal });
-  const pages = await Promise.allSettled([page(''), page('&mode=CATEGORY_SURVIVAL')]);
-  if (useSession.getState().me?.userId !== userId) return [];
-  return merge(
-    userId,
-    pages.flatMap((p) => (p.status === 'fulfilled' ? p.value.matches : [])),
-  );
-}
-
-export function useMatchLog() {
+export function useMatchLog(enabled = true) {
   const userId = useSession((s) => s.me?.userId);
-  return useQuery({
+  const qc = useQueryClient();
+  const restore = useMutation({
+    mutationFn: async () => {
+      if (!userId) return;
+      const page = (query: string) => api<HistoryPage>(`/v1/me/history?type=MATCH&limit=20${query}`);
+      const pages = await Promise.all([page(''), page('&mode=CATEGORY_SURVIVAL')]);
+      if (useSession.getState().me?.userId !== userId) return;
+      const rows = await merge(
+        userId,
+        pages.flatMap((p) => p.matches),
+      );
+      if (useSession.getState().me?.userId === userId) qc.setQueryData(matchLogKey(userId), rows);
+    },
+  });
+  const log = useQuery({
     queryKey: matchLogKey(userId),
-    queryFn: ({ signal }) => sync(userId!, signal),
-    enabled: !!userId,
+    queryFn: () => merge(userId!, []),
+    networkMode: 'always',
+    enabled: !!userId && enabled,
     staleTime: 30_000,
   });
+  return { ...log, restore };
 }
 
-/** After a match: the settlement needs a moment on the server, and the player may have left the page by then. */
-export function logFinishedMatch(qc: QueryClient) {
-  const userId = useSession.getState().me?.userId;
-  if (!userId) return;
-  setTimeout(() => {
-    if (useSession.getState().me?.userId !== userId) return;
-    void sync(userId).then(
-      (rows) => qc.setQueryData(matchLogKey(userId), rows),
-      () => undefined,
-    );
-  }, 5000);
+export function logFinishedMatch(qc: QueryClient, userId: string, match: LoggedMatch) {
+  if (useSession.getState().me?.userId !== userId) return;
+  void merge(userId, [match]).then(
+    (rows) => {
+      if (useSession.getState().me?.userId === userId) qc.setQueryData(matchLogKey(userId), rows);
+    },
+    () => {
+      if (useSession.getState().me?.userId === userId)
+        qc.setQueryData<LoggedMatch[]>(matchLogKey(userId), (old) =>
+          mergeMatchLog(old ?? [], [match], serverClock.now()),
+        );
+    },
+  );
 }

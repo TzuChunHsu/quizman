@@ -38,3 +38,8 @@ it('counts a first place in a friend room as a win', () => {
   ];
   expect(matchLogSummary(rows)).toBe('近 30 天 4 場，2 勝');
 });
+
+it('retains busy months without a 400-row cutoff and expires the boundary', () => {
+  const rows = Array.from({ length: 601 }, (_, i) => row(String(i), i % 30));
+  expect(mergeMatchLog(rows, [row('expired', 30)], now)).toHaveLength(601);
+});

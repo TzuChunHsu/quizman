@@ -71,6 +71,7 @@ const SFX_POOL_SIZE = 20;
 /** Players that stand at the start of their sound and can play in the same frame. */
 const rewound = new WeakSet<AudioPlayer>();
 const startedAt = new WeakMap<AudioPlayer, number>();
+const playRequest = new WeakMap<AudioPlayer, symbol>();
 /**
  * A seek takes a trip to the native player, and doing it before every play made each sound late. So a player winds
  * back as soon as its sound is over and waits at the start.
@@ -83,8 +84,11 @@ function createEffect(c: Cue): AudioPlayer {
     if (!status.didJustFinish || Date.now() - (startedAt.get(p) ?? 0) < 100) return;
     try {
       p.pause(); // Android would start again from the beginning after the seek
+      const finished = playRequest.get(p);
       void p.seekTo(0).then(
-        () => rewound.add(p),
+        () => {
+          if (playRequest.get(p) === finished) rewound.add(p);
+        },
         () => undefined,
       );
     } catch {
@@ -203,6 +207,8 @@ export function cue(c: Cue) {
   try {
     if (ch.sound && AppState.currentState === 'active' && (!ids || ids.includes(assetNames[c] ?? c))) {
       const p = player(c);
+      const request = Symbol();
+      playRequest.set(p, request);
       p.volume = volumeFraction(settings, 'sfx');
       if (rewound.delete(p)) {
         startedAt.set(p, Date.now());
@@ -211,7 +217,7 @@ export function cue(c: Cue) {
         void p
           .seekTo(0)
           .then(() => {
-            if (players.peek(c) !== p || AppState.currentState !== 'active') return;
+            if (playRequest.get(p) !== request || players.peek(c) !== p || AppState.currentState !== 'active') return;
             rewound.delete(p);
             startedAt.set(p, Date.now());
             p.play();

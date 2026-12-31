@@ -221,7 +221,7 @@ function FriendsList({
       </SectionTitle>
       {ticket?.code ? (
         <Body muted small>
-          你正在好友房 {ticket.code}，可以直接邀請在線上的好友加入。
+          點好友頭像查看檔案，或邀請好友加入房間 {ticket.code}。
         </Body>
       ) : null}
       {list.length === 0 ? (
@@ -253,7 +253,9 @@ function FriendsList({
                       )
                     }
                   />
-                ) : null
+                ) : (
+                  <Button label="查看檔案" compact kind="quiet" onPress={() => setOpen(f)} />
+                )
               }
             />
           ))}

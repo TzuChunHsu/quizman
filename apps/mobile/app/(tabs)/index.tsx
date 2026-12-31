@@ -219,13 +219,7 @@ export default function HomeScreen() {
             <Strip text="月卡福利待領取 ›" tone="gold" onPress={() => router.push('/store')} />
           </View>
         ) : null}
-        <HomeBand
-          cost={d.entryCost.CLASSIC}
-          costLabel={names.play_credit}
-          // the first levels take a few runs; after that everybody knows the buzzer
-          hint={m.xp.level < 4}
-          onStart={start}
-        />
+        <HomeBand cost={d.entryCost.CLASSIC} costLabel={names.play_credit} hint onStart={start} />
         <View style={styles.posters}>
           {modeEntries(home.data?.cards)
             .filter((e) => e.key !== 'room' || d.roomsEnabled)

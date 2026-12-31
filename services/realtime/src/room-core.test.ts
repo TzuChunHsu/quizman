@@ -744,6 +744,9 @@ describe('friend room shared entry (Owner policy P3)', () => {
     const ended: RoomState = { ...open, phase: 'FINISHED' };
     expect(() => announceNextRoom(ended, B, 'ABC234')).toThrow(/only the host/);
     expect(() => announceNextRoom({ ...ended, kind: 'RANKED' }, A, 'ABC234')).toThrow(RoomError);
+    const resumed = announceNextRoom({ ...ended, code: 'ABC234' }, A, 'ABC234', 'new-id');
+    expect(snapshotFor(resumed.state, B)).toMatchObject({ nextCode: 'ABC234', nextRoomId: 'new-id' });
+    expect(() => announceNextRoom({ ...ended, code: 'ABC234' }, A, 'XYZ234', 'new-id')).toThrow(RoomError);
     const told = announceNextRoom(ended, A, 'ABC234');
     expect(told.out).toEqual([{ to: 'all', type: 'ROOM_NEXT', payload: { code: 'ABC234' } }]);
     expect(snapshotFor(told.state, B)).toMatchObject({ nextCode: 'ABC234' });

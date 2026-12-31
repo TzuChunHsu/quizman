@@ -78,7 +78,7 @@ import type { Voter } from '../../src/components/battle-question';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, finalBonusAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
-import { api, errorText, newKey, serverClock } from '../../src/lib/api';
+import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
 import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
 import { battleMusic, cue, resultMusic } from '../../src/lib/feedback';
@@ -254,6 +254,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [reveal, setReveal] = useState<RevealMsg | null>(null);
   const [end, setEnd] = useState<{
     matchId?: string;
+    endedAt: string;
+    mode: AnswerMode;
+    duel: boolean;
     status: string;
     standings: ReviewStanding[];
   } | null>(null);
@@ -266,7 +269,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [cs, setCs] = useState<CsView | null>(null);
   const [csNotice, setCsNotice] = useState<string | null>(null);
   const [csTicker, setCsTicker] = useState<string[]>([]);
-  const [csEnd, setCsEnd] = useState<{ status: string; matchId?: string; standings: CsStanding[] } | null>(null);
+  const [csEnd, setCsEnd] = useState<{
+    status: string;
+    matchId?: string;
+    endedAt: string;
+    standings: CsStanding[];
+  } | null>(null);
   // 極限攻防 (Quiz Duel): the server's public duel view, both players' questions, a short ticker, the final view
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
@@ -284,15 +292,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
   });
   const [emote, setEmote] = useState<MatchSticker | null>(null);
   const over = !!(end || csEnd || duelEnd);
-  useEffect(() => {
-    if (over) logFinishedMatch(qc);
-  }, [over, qc]);
   const [totals, setTotals] = useState<ReadonlyMap<string, number>>(new Map());
   const [streak, setStreak] = useState(0);
   const [turn, setTurn] = useState<{ question: number; overtook: boolean; brokeStreak: boolean } | null>(null);
   const [survivalRecord, setSurvivalRecord] = useState(false);
   const [returning, setReturning] = useState(false);
   /** the next room of the same people, once its host opened it */
+  const nextRoomId = useRef<string | undefined>(undefined);
   const [nextCode, setNextCode] = useState<string | null>(null);
   const endPlayed = useRef(false);
   const rulesRef = useRef<MatchRulesView | null>(null);
@@ -354,6 +360,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       ...('optionId' in choice ? { optionId: choice.optionId } : { typed: choice.pass ? undefined : choice.text }),
     };
     setPendingAnswer(id);
+    cue('lock');
     setMyOption(attempt.current.optionId ?? null);
   }
   const muted = useMuted((s) => s.ids);
@@ -446,6 +453,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
     };
     const showResult = (result: Record<string, unknown>) => {
       const status = String(result.status ?? '');
+      const endedAt = new Date(
+        typeof result.endedAtMs === 'number' ? result.endedAtMs : serverClock.now(),
+      ).toISOString();
       if (result.mode === 'QUIZ_DUEL') {
         const final = parseDuelResult(result.duel);
         if (final) setDuelEnd(final);
@@ -454,12 +464,23 @@ function MatchScreen({ roomId }: { roomId: string }) {
         resultMusic(true);
         setCsEnd({
           status,
+          endedAt,
           matchId: typeof result.matchId === 'string' ? result.matchId : undefined,
           standings: parseStandings(result.standings),
         });
       } else if (Array.isArray(result.standings)) {
         setEnd({
           status,
+          endedAt,
+          duel: result.mode === 'QUIZ_DUEL',
+          mode:
+            result.answerMode === 'TEXT_ENTRY' || result.mode === 'QUIZ_DUEL'
+              ? 'TEXT_ENTRY'
+              : result.answerMode === 'MULTIPLE_CHOICE'
+                ? 'MULTIPLE_CHOICE'
+                : (live.current.lobby?.settings?.answerMode ?? ticket.queue?.mode) === 'TEXT_ENTRY'
+                  ? 'TEXT_ENTRY'
+                  : 'MULTIPLE_CHOICE',
           matchId: typeof result.matchId === 'string' ? result.matchId : undefined,
           standings: result.standings,
         });
@@ -511,10 +532,12 @@ function MatchScreen({ roomId }: { roomId: string }) {
               questionCount?: number;
               rules?: MatchRulesView;
               nextCode?: string;
+              nextRoomId?: string;
             };
             ready();
             setErr(null);
             setLobby(snap);
+            nextRoomId.current = snap.nextRoomId;
             if (snap.nextCode) setNextCode(snap.nextCode);
             currentCs = parseCsView(snap.survival);
             setCs(currentCs);
@@ -634,7 +657,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
               break;
             confirmed.current = played.current.index;
             setPendingAnswer(null);
-            cue('lock');
             setLocked(true);
             const state = played.current;
             if (p.locked === true && typeof p.questionIndex === 'number' && p.questionIndex !== state.ownBeat) {
@@ -683,6 +705,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             break;
           }
           case 'ROOM_NEXT':
+            nextRoomId.current = typeof p.roomId === 'string' ? p.roomId : undefined;
             if (typeof p.code === 'string') setNextCode(p.code);
             break;
           case 'EMOTE': {
@@ -955,6 +978,43 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = (lobby?.kind ?? ticket?.kind) === 'RANKED';
   useEffect(() => {
+    const uid = me?.userId;
+    if (!uid || settled?.status !== 'COMPLETED' || !settled.matchId) return;
+    const common = { match_id: settled.matchId, ended_at: settled.endedAt, players: settled.standings.length };
+    if (csMine) {
+      logFinishedMatch(qc, uid, {
+        ...common,
+        kind: 'CATEGORY_SURVIVAL',
+        rank: csMine.rank,
+        correct: csMine.accepted,
+        abandoned: csMine.abandoned,
+        outcome: csMine.won ? 'WIN' : null,
+      });
+      return;
+    }
+    const mine = end?.standings.find((s) => s.userId === uid);
+    if (!end || !mine) return;
+    const rating = receipt?.rating;
+    logFinishedMatch(qc, uid, {
+      ...common,
+      kind: ranked ? 'RANKED' : 'ROOM',
+      answer_mode: end.mode,
+      season_id: null,
+      status: end.status,
+      total: mine.total,
+      correct: mine.correct ?? 0,
+      question_count: mine.marks?.length,
+      duel: end.duel,
+      rank: mine.rank,
+      outcome: ranked ? (allTied ? 'DRAW' : mine.rank === 1 ? 'WIN' : 'LOSS') : null,
+      abandoned: !!mine.abandoned,
+      coins_awarded: receipt?.coins ?? 0,
+      rival: receipt?.rival,
+      rating_delta: rating ? rating.after.rating - rating.before.rating : null,
+      rating_after: rating?.after.rating ?? null,
+    });
+  }, [qc, me?.userId, settled, csMine, end, ranked, receipt, allTied]);
+  useEffect(() => {
     if (end?.status === 'COMPLETED' && myRank !== undefined && !endPlayed.current) {
       endPlayed.current = true;
       resultMusic(true);
@@ -1003,14 +1063,22 @@ function MatchScreen({ roomId }: { roomId: string }) {
     setErr(null);
     try {
       type NextRoom = { roomId: string; code?: string; inviteUrl?: string; ws: { url: string; ticket: string } };
+      let sameRoom = true;
+      const open = (body: object) => api<NextRoom>('/v1/rooms', { method: 'POST', body });
       const room =
         isHost && config
-          ? await api<NextRoom>('/v1/rooms', { method: 'POST', body: roomSettingsRequest(config) })
+          ? await open({ previousRoomId: roomId, settings: roomSettingsRequest(config) }).catch((e: unknown) => {
+              // the old code is gone (a long game or a long break): the group still goes on, with a new code
+              if (!(e instanceof ApiError) || e.code !== 'ROOM_NOT_FOUND') throw e;
+              sameRoom = false;
+              return open(roomSettingsRequest(config));
+            })
           : await api<NextRoom>('/v1/rooms/join', {
               method: 'POST',
-              body: { code: nextCode },
+              body: { code: nextCode, expectedRoomId: nextRoomId.current },
             });
-      if (room.code) sock.current?.send('ROOM_NEXT', { code: room.code });
+      if (isHost && room.code)
+        sock.current?.send('ROOM_NEXT', { code: room.code, ...(sameRoom ? { roomId: room.roomId } : {}) });
       const old = sock.current;
       setTimeout(() => old?.close(), 400); // let the announcement leave before the socket closes
       setTicket({
@@ -1018,7 +1086,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         roomId: room.roomId,
         url: room.ws.url,
         ticket: room.ws.ticket,
-        ...(room.code ? { code: room.code, inviteUrl: room.inviteUrl } : {}),
+        ...(room.code || nextCode ? { code: room.code ?? nextCode!, inviteUrl: room.inviteUrl } : {}),
       });
       router.replace(`/match/${room.roomId}`);
     } catch (e) {

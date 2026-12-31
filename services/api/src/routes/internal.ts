@@ -935,8 +935,11 @@ export function internalRoutes() {
 
   r.post('/rooms/:roomId/status', async (c) => {
     const d = c.get('deps');
-    const req = await body(c, z.strictObject({ status: z.enum(['OPEN', 'PLAYING', 'CLOSED']) }));
-    await d.sql`UPDATE game.rooms SET status = ${req.status} WHERE room_id = ${uuid.parse(c.req.param('roomId'))} AND status <> 'CLOSED'`;
+    const req = await body(
+      c,
+      z.strictObject({ status: z.enum(['OPEN', 'PLAYING', 'CLOSED']), hostId: uuid.nullish() }),
+    );
+    await d.sql`UPDATE game.rooms SET status = ${req.status},host_user_id=COALESCE(${req.hostId ?? null}::uuid,host_user_id) WHERE room_id = ${uuid.parse(c.req.param('roomId'))} AND status <> 'CLOSED'`;
     return ok(c, { status: req.status });
   });
 

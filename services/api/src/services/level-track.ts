@@ -70,6 +70,18 @@ export async function levelTrack(sql: AnySql, cfg: GameConfig, releaseId: string
   }
   return {
     level: p.level,
+    schedule: {
+      max: cfg.xp.maxLevel,
+      normal: cfg.xp.levelCoins,
+      every: cfg.xp.milestoneEvery,
+      coins: cfg.xp.milestoneCoins,
+      gems: cfg.xp.milestoneGems,
+      items: cfg.xp.itemRewards.flatMap((id, i) => {
+        const item = published.get(id);
+        const level = (i + 1) * cfg.xp.itemEvery;
+        return item && level <= last ? [{ level, ...item }] : [];
+      }),
+    },
     ready: ready.map((r) => ({ ...r, needsLink: p.is_guest && r.gems > 0 })),
     upcoming,
     nextItem,
