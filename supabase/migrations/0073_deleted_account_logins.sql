@@ -1,6 +1,6 @@
 -- Sign-in data of deleted accounts (Owner 2026-12-31, ADR 0050, docs/ACCOUNT_DELETION_BOUNDARY.md): 14 days after a
 -- player deleted the account, the Supabase Auth user goes too, with its email address, linked providers and sessions.
--- Until then the same sign-in method finds the deleted account and is refused; afterwards it starts a new account.
+-- Until then the same sign-in method still leads to the deleted account; afterwards it starts a new one.
 --
 -- The game API gets no right on the auth schema. It can only call one function, and the function takes no user id: it
 -- finds the accounts itself and holds the age.
@@ -8,7 +8,7 @@
 -- Unlike the other cleanup functions this one keeps the migration role as its owner. On Supabase that role may delete
 -- from auth.users but may not pass the right on, so ka_cleanup cannot hold it.
 --
--- Deploy order: after 0072. The API checks for the function before calling it. No row is touched by this file itself.
+-- Deploy order: after 0072. No row is touched by this file itself.
 
 CREATE FUNCTION cleanup.forget_deleted_logins(p_limit integer) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

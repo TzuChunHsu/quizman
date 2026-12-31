@@ -5790,7 +5790,7 @@ BEGIN
   IF prev IS NULL THEN
     EXECUTE $quizman_migration$-- Sign-in data of deleted accounts (Owner 2026-12-31, ADR 0050, docs/ACCOUNT_DELETION_BOUNDARY.md): 14 days after a
 -- player deleted the account, the Supabase Auth user goes too, with its email address, linked providers and sessions.
--- Until then the same sign-in method finds the deleted account and is refused; afterwards it starts a new account.
+-- Until then the same sign-in method still leads to the deleted account; afterwards it starts a new one.
 --
 -- The game API gets no right on the auth schema. It can only call one function, and the function takes no user id: it
 -- finds the accounts itself and holds the age.
@@ -5798,7 +5798,7 @@ BEGIN
 -- Unlike the other cleanup functions this one keeps the migration role as its owner. On Supabase that role may delete
 -- from auth.users but may not pass the right on, so ka_cleanup cannot hold it.
 --
--- Deploy order: after 0072. The API checks for the function before calling it. No row is touched by this file itself.
+-- Deploy order: after 0072. No row is touched by this file itself.
 
 CREATE FUNCTION cleanup.forget_deleted_logins(p_limit integer) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -5835,9 +5835,9 @@ END $$;
 REVOKE ALL ON FUNCTION cleanup.forget_deleted_logins(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cleanup.forget_deleted_logins(integer) TO ka_api;
 $quizman_migration$;
-    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0073_deleted_account_logins.sql', 'fe9251d30d41c37c1dedc43d553deeb5f7ba65754841f1b8ac00f93790ed71c8');
+    INSERT INTO public.schema_migrations (name, checksum) VALUES ('0073_deleted_account_logins.sql', '589205945a7618ecf2cbbfe782368f547fc333fd768a5005d2a83a557905e49a');
     RAISE NOTICE 'applied 0073_deleted_account_logins.sql';
-  ELSIF prev <> 'fe9251d30d41c37c1dedc43d553deeb5f7ba65754841f1b8ac00f93790ed71c8' THEN
+  ELSIF prev <> '589205945a7618ecf2cbbfe782368f547fc333fd768a5005d2a83a557905e49a' THEN
     RAISE EXCEPTION 'migration 0073_deleted_account_logins.sql was modified after being applied';
   END IF;
 END $bundle$;
