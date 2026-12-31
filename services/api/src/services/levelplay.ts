@@ -51,6 +51,16 @@ export function adAlias(app: LevelPlayApp, user: string) {
     .digest('hex')
     .slice(0, 32);
 }
+// LevelPlay sends UTC calendar minutes. Keep the original text for signature verification.
+function receiptTime(raw: string) {
+  if (raw.length !== 12) return Number(raw) * (raw.length === 10 ? 1000 : 1);
+  const iso = `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}T${raw.slice(8, 10)}:${raw.slice(10)}:00.000Z`;
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time) || new Date(time).toISOString() !== iso)
+    throw new ApiError('SIGNATURE_INVALID', 'invalid LevelPlay callback');
+  return time;
+}
+
 export function authenticateLevelPlay(query: URLSearchParams, apps: LevelPlayApp[]) {
   const deny = () => new ApiError('SIGNATURE_INVALID', 'invalid LevelPlay callback');
   const field = (key: string, pattern: RegExp) => {
@@ -61,7 +71,8 @@ export function authenticateLevelPlay(query: URLSearchParams, apps: LevelPlayApp
   const key = field('app', /^[A-Za-z0-9]{5,64}$/);
   const app = apps.find((a) => a.appKey === key);
   if (!app) throw deny();
-  const timestamp = field('timestamp', /^\d{10}(?:\d{3})?$/);
+  const timestamp = field('timestamp', /^\d{10}(?:\d{2,3})?$/);
+  const time = receiptTime(timestamp);
   const event = field('event', /^[A-Za-z0-9_-]{1,128}$/);
   const alias = field('uid', /^[a-f0-9]{32}$/);
   const reward = field('amount', /^[1-5]$/);
@@ -85,7 +96,8 @@ export function authenticateLevelPlay(query: URLSearchParams, apps: LevelPlayApp
     reward,
     session,
     placement: field('placement', /^[A-Za-z]{1,40}$/),
-    time: Number(timestamp) * (timestamp.length === 10 ? 1000 : 1),
+    time,
+    minutePrecision: timestamp.length === 12,
   };
 }
 export async function recordLevelPlay(
@@ -112,7 +124,8 @@ export async function recordLevelPlay(
     adAlias(app, row.user_id) !== alias ||
     row.placement !== placement ||
     codes[row.placement] !== reward ||
-    time < row.created_at.getTime() - 2000 ||
+    // A minute-resolution receipt can describe any instant within its signed UTC minute.
+    time + (receipt.minutePrecision ? 59999 : 0) < row.created_at.getTime() - 2000 ||
     time > now + 120000 ||
     (row.provider_tx_id && row.provider_tx_id !== tid)
   )
