@@ -165,7 +165,7 @@ export default function Classic() {
       <Sheet visible={!!quote} onClose={() => setQuote(null)} title="確定開始？">
         {quote ? (
           <>
-            <Body>
+            <Body style={{ textAlign: 'center' }}>
               {ten ? '經典十題' : '生存挑戰'}・{d.ui.answerModeLabels[mode]}
             </Body>
             {!ten && quote.rules?.checkpoint?.tiers ? (

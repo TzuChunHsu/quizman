@@ -26,6 +26,8 @@ export const PUBLIC_PLAYERS_MIN = 10;
 /** A topic first published within this many days counts as new. */
 export const NEW_TOPIC_DAYS = 14;
 const CACHE_MS = 60_000;
+/** Counting the question families reads the whole release, and they hardly change within one. */
+const POOL_CACHE_MS = 10 * 60_000;
 
 export interface ImageDto {
   url: string;
@@ -80,7 +82,16 @@ interface TopicRow {
 }
 
 let cache: { key: string; at: number; value: PublicTopic[] } | null = null;
+interface PoolRow {
+  topic_id: string;
+  answer_mode: AnswerMode;
+  difficulty: Difficulty;
+  prompt_type: MediaType | null;
+  families: number;
+}
+let poolCache: { key: string; at: number; value: PoolRow[] } | null = null;
 export const clearTopicCache = () => {
+  poolCache = null;
   cache = null;
 };
 
@@ -136,15 +147,11 @@ export async function publicTopics(
   // Both grouping levels share one scan. A family with multiple media types still counts once for the tier.
   const topicIds = topics.map((t) => t.topic_id);
   const days = cfg.pool.verificationDays;
-  const pool = await sql<
-    {
-      topic_id: string;
-      answer_mode: AnswerMode;
-      difficulty: Difficulty;
-      prompt_type: MediaType | null;
-      families: number;
-    }[]
-  >`
+  const poolKey = JSON.stringify([releaseId, topicIds, days ?? null]);
+  const poolHit = poolCache && poolCache.key === poolKey && now >= poolCache.at && now - poolCache.at < POOL_CACHE_MS;
+  const pool = poolHit
+    ? poolCache!.value
+    : await sql<PoolRow[]>`
     SELECT tv.topic_id, rv.answer_mode, rv.difficulty, rv.prompt_type, count(DISTINCT rv.fact_family_id)::int AS families
     FROM content.release_topic_variants tv
     JOIN content.release_variants rv ON rv.release_id = tv.release_id AND rv.variant_id = tv.variant_id
@@ -157,6 +164,7 @@ export async function publicTopics(
       (tv.topic_id, rv.answer_mode, rv.difficulty, rv.prompt_type),
       (tv.topic_id, rv.answer_mode, rv.difficulty)
     )`;
+  if (!poolHit) poolCache = { key: poolKey, at: now, value: pool };
   const disabled = await sql<{ topic_id: string; answer_mode: string; difficulty: string }[]>`
     SELECT topic_id, answer_mode, difficulty FROM content.disabled_topic_tiers
     WHERE topic_id = ANY(${topicIds}::uuid[])`;
@@ -193,7 +201,7 @@ export async function publicTopics(
   const closedTiers = new Set(disabled.map((t) => tierKey(t.topic_id, t.answer_mode, t.difficulty)));
   const published = new Map(first.map((f) => [f.topic_id, f.first]));
   const counts = new Map(players.map((p) => [p.topic_id, p.n]));
-  const variants = new Map<string, Array<(typeof pool)[number]>>();
+  const variants = new Map<string, PoolRow[]>();
   for (const row of pool) {
     if (row.prompt_type === null) {
       byTier.set(tierKey(row.topic_id, row.answer_mode, row.difficulty), row.families);

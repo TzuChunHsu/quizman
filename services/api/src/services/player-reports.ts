@@ -5,7 +5,7 @@
  */
 import type { Sql, TxSql } from '@ka/db';
 import { ApiError, type ReportReq } from '@ka/shared';
-import { newId } from '../lib/ids';
+import { isUuid, newId } from '../lib/ids';
 import { recordAdminReset } from './nickname';
 
 export const PLAYER_TARGETS = ['NICKNAME', 'PLAYER_BEHAVIOR'] as const;
@@ -14,8 +14,10 @@ export const isPlayerReport = (t: string) => (PLAYER_TARGETS as readonly string[
 /** A report of a player: a real other player, and one open report of the same kind at a time. */
 export async function createPlayerReport(tx: TxSql, reporterId: string, req: ReportReq): Promise<string> {
   if (req.targetId === reporterId) throw new ApiError('VALIDATION_FAILED', 'cannot report yourself');
-  const [target] = await tx`
-    SELECT 1 FROM game.profiles WHERE user_id::text = ${req.targetId} AND deleted_at IS NULL`;
+  // compared as uuid, so the lookup uses the primary key instead of reading every profile
+  const [target] = isUuid(req.targetId)
+    ? await tx`SELECT 1 FROM game.profiles WHERE user_id = ${req.targetId}::uuid AND deleted_at IS NULL`
+    : [];
   if (!target) throw new ApiError('NOT_FOUND', 'player not found');
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`player-report:${reporterId}:${req.targetId}`}))`;
   const [open] = await tx<{ report_id: string }[]>`
@@ -58,7 +60,8 @@ export async function playerReportDetails(sql: Sql, ids: readonly string[]) {
            t.level AS "targetLevel", t.banned_until AS "bannedUntil", p.nickname AS "reporterName",
            a.reports, a.reporters
     FROM game.reports r
-    LEFT JOIN game.profiles t ON t.user_id::text = r.target_id AND t.deleted_at IS NULL
+    LEFT JOIN game.profiles t
+      ON t.user_id = CASE WHEN r.target_type = ANY(${[...PLAYER_TARGETS]}::text[]) THEN r.target_id::uuid END AND t.deleted_at IS NULL
     LEFT JOIN game.profiles p ON p.user_id = r.reporter_id AND p.deleted_at IS NULL
     CROSS JOIN LATERAL (
       SELECT count(*)::int AS reports, count(DISTINCT o.reporter_id)::int AS reporters FROM game.reports o

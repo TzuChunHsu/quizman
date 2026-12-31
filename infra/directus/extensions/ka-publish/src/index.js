@@ -223,6 +223,13 @@ const QUESTION_COLUMNS = [
   ...['editorial_quality_score', 'niche_tags'],
 ];
 
+const QUESTION_INDEXES = [
+  ['ka_prompts', 'question'],
+  ['ka_variants', 'question'],
+  ['ka_variants', 'prompt'],
+  ['ka_options', 'variant'],
+];
+
 export default ({ action, filter, init, schedule }, { services, getSchema, env, logger, database }) => {
   const { ItemsService } = services;
 
@@ -252,6 +259,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       setupTables()
         .then(() => (String(env.KA_ACCESS_SETUP ?? 'true') === 'false' ? null : setupAccess()))
         .then(() => syncConfigFields())
+        .then(() => indexQuestions())
         .then(() => shortenQuestions())
         .catch((e) => {
           logger.error(`ka-publish setup failed: ${e?.message ?? e}`);
@@ -1103,6 +1111,16 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       logger.info(`ka-publish navigation ${describeNavigationOp(o)}`);
     }
     logger.info(`ka-publish navigation: ${ops.length} changes applied`);
+  }
+
+  // Directus makes no index for a relation, so opening one question read every prompt, variant and option in the bank
+  async function indexQuestions() {
+    try {
+      for (const [table, column] of QUESTION_INDEXES)
+        await database.raw(`CREATE INDEX IF NOT EXISTS ${table}_${column}_index ON ${table} (${column})`);
+    } catch (e) {
+      logger.warn(`ka-publish question indexes stopped, tried again on the next start: ${e?.message ?? e}`);
+    }
   }
 
   // over-long question prompts get their shorter wording once (src/question-rewrites.js); own failure, never blocks setup
