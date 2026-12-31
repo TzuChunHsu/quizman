@@ -26,6 +26,10 @@ const LISTS = {
     ['question_text', 'reason', 'same_question', 'reported_at', 'status', 'decision'],
     '-reported_at',
   ],
+  ops_player_reports: [
+    ['reported_name', 'reason', 'total_reports', 'reported_at', 'status', 'decision'],
+    '-reported_at',
+  ],
   ops_players: [['id', 'payload'], '-cursor'],
   ops_matches: [['id', 'payload'], '-cursor'],
   ops_purchases: [['id', 'payload'], '-cursor'],

@@ -837,6 +837,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
     <PlayerSheet
       userId={profileOf}
       onClose={() => setProfileOf(null)}
+      context={(end ?? csEnd)?.matchId}
       muted={!!profileOf && muted.has(profileOf)}
       onToggleMute={profileOf && profileOf !== me?.userId ? () => toggleMute(profileOf) : undefined}
     />

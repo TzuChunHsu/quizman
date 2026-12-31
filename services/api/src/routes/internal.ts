@@ -26,6 +26,8 @@ import {
   uuid,
   verifySignedRequest,
 } from '@ka/shared';
+import { randomCode } from '@ka/game-engine';
+import { decidePlayerReport, playerReportDetails } from '../services/player-reports';
 import { decideReport, reportDetails } from '../services/question-reports';
 import { checkDraftCsv } from '@ka/question-bank';
 import { z } from 'zod';
@@ -684,6 +686,22 @@ export function internalRoutes() {
     const d = c.get('deps');
     const req = await body(c, z.strictObject({ ids: z.array(uuid).max(500) }));
     return ok(c, { rows: await reportDetails(d.sql, req.ids) });
+  });
+  // ------------------------------------------------------------ player reports (CMS 玩家檢舉)
+  r.post('/ops/player-reports', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ ids: z.array(uuid).max(500) }));
+    return ok(c, { rows: await playerReportDetails(d.sql, req.ids) });
+  });
+  r.post('/ops/player-reports/:reportId/decide', async (c) => {
+    const d = c.get('deps');
+    const id = uuid.safeParse(c.req.param('reportId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid report id');
+    const req = await body(
+      c,
+      z.strictObject({ decision: z.enum(['RESET_NAME', 'HANDLED', 'NO_ACTION']), staffId: uuid }),
+    );
+    return ok(c, await decidePlayerReport(d.sql, id.data, req, d.now(), () => '玩家' + randomCode(d.rng, 5)));
   });
   r.post('/ops/question-reports/:reportId/decide', async (c) => {
     const d = c.get('deps');

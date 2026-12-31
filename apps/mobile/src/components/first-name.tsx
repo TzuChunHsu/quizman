@@ -94,7 +94,7 @@ export function FirstNamePrompt({
     } catch (e) {
       const api = e instanceof ApiError ? e : undefined;
       if (!shouldRetryRenameIntent(api?.code, api?.status)) attempt.current = null;
-      setErr(api?.code === 'VALIDATION_FAILED' ? '這個名字不能用，換一個試試。' : errorText(e));
+      setErr(errorText(e));
     } finally {
       setBusy(false);
     }

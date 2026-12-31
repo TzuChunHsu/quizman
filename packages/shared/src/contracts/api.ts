@@ -204,7 +204,7 @@ export const ReportReqZ = z
   .strictObject({
     targetType: z.enum(['QUESTION', 'NICKNAME', 'PLAYER_BEHAVIOR', 'ANSWER_ALIAS', 'IMAGE_RIGHTS']),
     targetId: z.string().min(1).max(64),
-    reason: z.enum(['WRONG_ANSWER', 'AMBIGUOUS', 'OUTDATED', 'OFFENSIVE', 'CHEATING', 'RIGHTS', 'OTHER']),
+    reason: z.enum(['WRONG_ANSWER', 'AMBIGUOUS', 'OUTDATED', 'OFFENSIVE', 'HARASSMENT', 'CHEATING', 'RIGHTS', 'OTHER']),
     note: z.string().max(500).optional(),
     contextId: uuid.optional(),
   })
@@ -212,6 +212,8 @@ export const ReportReqZ = z
     path: ['note'],
     message: 'say what is wrong with the question',
   });
+
+export type ReportReq = z.infer<typeof ReportReqZ>;
 
 // ---------- rooms / matchmaking ----------
 export const CreateQuizRoomReqZ = z.strictObject({

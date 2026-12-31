@@ -7,7 +7,17 @@ import { rankedModeLabels } from '../lib/remote-config.logic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { api, ApiError, errorText, newKey } from '../lib/api';
 import { AVATAR_DEFAULT } from '../lib/brand-art';
 import { useOpponentOutfits } from '../lib/cosmetics';
@@ -18,10 +28,12 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 import { nameFont } from '../lib/stage-fit.logic';
 import { tapFeedback } from '../lib/tap';
 import { useDisplay } from '../state/display';
+import { useSession } from '../state/session';
 import { DISPLAY_FONT, font, space } from '../theme';
 import { CosmeticAvatar, PlateFill } from './cosmetics';
 import { Sheet } from './game';
 import { Badge } from './PlayerRecord';
+import { PlayerReport } from './player-report';
 import { RankBadge, LegendCrest } from './rank-badge';
 import { RankPlaceBadge } from './rating-change';
 import { TitlePlate } from './title-plate';
@@ -207,6 +219,7 @@ export function PlayerSheet({
   onClose,
   muted,
   onToggleMute,
+  context,
   children,
 }: {
   userId: string | null;
@@ -214,6 +227,8 @@ export function PlayerSheet({
   /** in a room: silence this player's stickers on this phone only */
   muted?: boolean;
   onToggleMute?: () => void;
+  /** the match both are in, sent with a report */
+  context?: string;
   children?: ReactNode;
 }) {
   const q = usePlayer(userId);
@@ -228,9 +243,39 @@ export function PlayerSheet({
   );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(() => new Set());
+  const meId = useSession((x) => x.me?.userId);
   const close = () => {
     setNotice(null);
+    setReporting(false);
     onClose();
+  };
+  const block = async () => {
+    if (!p) return false;
+    try {
+      await api('/v1/blocks', { method: 'POST', body: { userId: p.userId } });
+      setBlocked((s) => new Set(s).add(p.userId));
+      setNotice(`已封鎖 ${p.nickname}，以後不會再和他同房，他也不能加你好友。`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['player', p.userId] }),
+        qc.invalidateQueries({ queryKey: ['friends'] }),
+        qc.invalidateQueries({ queryKey: ['blocks'] }),
+      ]);
+      return true;
+    } catch (e) {
+      setNotice(errorText(e));
+      return false;
+    }
+  };
+  const askBlock = () => {
+    if (!p) return;
+    const text = `封鎖後不會再和 ${p.nickname} 同房，他也不能加你好友或邀請你。你可以在好友頁解除。`;
+    if (Platform.OS === 'web') return void block();
+    Alert.alert('封鎖玩家', text, [
+      { text: '取消', style: 'cancel' },
+      { text: '封鎖', style: 'destructive', onPress: () => void block() },
+    ]);
   };
   const add = async () => {
     if (!p || busy) return;
@@ -256,7 +301,17 @@ export function PlayerSheet({
   const ranks = p?.ranks.filter((r) => r.games > 0) ?? [];
   const canAdd = p && (p.canRequest || p.relation === 'REQUESTED_YOU');
   return (
-    <Sheet visible={!!userId} onClose={close} title="玩家檔案">
+    <Sheet visible={!!userId} onClose={close} title={reporting && p ? '檢舉玩家' : '玩家檔案'}>
+      {reporting && p ? (
+        <PlayerReport
+          userId={p.userId}
+          nickname={p.nickname}
+          context={context}
+          blocked={blocked.has(p.userId)}
+          onBlock={block}
+          onDone={() => setReporting(false)}
+        />
+      ) : null}
       {q.isLoading ? <ActivityIndicator color={ink.gold} /> : null}
       {q.error ? (
         <>
@@ -264,7 +319,7 @@ export function PlayerSheet({
           <Button label="再試一次" kind="secondary" onPress={() => void q.refetch()} />
         </>
       ) : null}
-      {p ? (
+      {p && !reporting ? (
         <>
           <PlayerBanner
             nickname={p.nickname}
@@ -345,14 +400,22 @@ export function PlayerSheet({
           ) : null}
         </>
       ) : null}
-      {children}
-      {onToggleMute ? (
+      {reporting ? null : children}
+      {onToggleMute && !reporting ? (
         <Button
           label={muted ? '重新顯示他的表情' : '不看他的表情'}
           kind="quiet"
           accessibilityHint="只影響你的畫面"
           onPress={onToggleMute}
         />
+      ) : null}
+      {p && !reporting && p.userId !== meId ? (
+        <View style={styles.safety}>
+          <Button label="檢舉" compact kind="quiet" style={styles.safetyKey} onPress={() => setReporting(true)} />
+          {children || blocked.has(p.userId) ? null : (
+            <Button label="封鎖" compact kind="quiet" style={styles.safetyKey} onPress={askBlock} />
+          )}
+        </View>
       ) : null}
     </Sheet>
   );
@@ -416,6 +479,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lineLabel: { flex: 1, color: ink.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
   lineValue: { color: ink.gold, fontFamily: DISPLAY_FONT, fontSize: font.body },
+  safety: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  safetyKey: { minWidth: 120 },
   stats: { flexDirection: 'row', borderRadius: 8, backgroundColor: ink.panelInset, paddingVertical: 10 },
   stat: { flex: 1, alignItems: 'center' },
   statValue: { color: ink.ink, fontFamily: DISPLAY_FONT, fontSize: font.title, fontVariant: ['tabular-nums'] },

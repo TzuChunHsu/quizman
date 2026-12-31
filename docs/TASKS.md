@@ -403,4 +403,6 @@ T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-r
 | OWN-1230-05 | In review | New 讓我考考你 opening on one timeline; full avatar in the home HUD; 保存 key in the wardrobe; poster names centred; copy fixes |
 | OWN-1230-06 | In review | 取名字: a new player is asked for a name once, on the lobby after the first sign-in, before the other welcome windows           |
 | OWN-1230-07 | In review | Remove art, snapshot documents and styles that nothing refers to any more; the home hint says what the red button does          |
-| OWN-1230-08 | In review | 逛三園 pays as a friend room; 經典十題 3 a right answer; survival never pays less than its answers; two free name changes       |
+| OWN-1230-08 | Done      | 逛三園 pays as a friend room; 經典十題 3 a right answer; survival never pays less than its answers; two free name changes       |
+| OWN-1230-09 | In review | Tabs open with content ready; sheets fade their shade; the storage note on the match log is gone                                |
+| OWN-1230-10 | In review | 檢舉玩家 and 封鎖 on every player page, CMS page 玩家檢舉 with a decision, nickname filter with an Owner word list              |

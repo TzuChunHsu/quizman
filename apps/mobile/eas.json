@@ -2,7 +2,13 @@
   "cli": {
     "appVersionSource": "local"
   },
-  "submit": { "testflight": { "ios": { "ascAppId": "6848822624" } } },
+  "submit": {
+    "testflight": {
+      "ios": {
+        "ascAppId": "6848822624"
+      }
+    }
+  },
   "build": {
     "testflight": {
       "extends": "production",
@@ -21,16 +27,26 @@
     "levelplay-test": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "QUIZMAN_ADMOB_MODE": "off", "QUIZMAN_LEVELPLAY_MODE": "registered-test" }
+      "env": {
+        "QUIZMAN_ADMOB_MODE": "off",
+        "QUIZMAN_LEVELPLAY_MODE": "registered-test"
+      }
     },
     "closed-test": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "QUIZMAN_ADMOB_MODE": "registered-test" }
+      "env": {
+        "QUIZMAN_ADMOB_MODE": "registered-test"
+      }
     },
     "production": {
       "distribution": "store",
-      "env": { "QUIZMAN_STORE_BUILD": "1" },
+      "env": {
+        "QUIZMAN_STORE_BUILD": "1",
+        "IOS_BUNDLE_ID": "org.codegi.quizman",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://quizman.codegi.org/privacy/",
+        "EXPO_PUBLIC_TERMS_URL": "https://quizman.codegi.org/terms/"
+      },
       "environment": "production",
       "autoIncrement": true
     }

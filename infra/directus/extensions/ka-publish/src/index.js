@@ -10,6 +10,7 @@ import { storeProductProblem, storeSkusOf, withStoreProducts } from './store-pro
 import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
+import { PLAYER_DECISIONS, PLAYER_REPORTS_COLLECTION, playerOutcomeText, playerReportRow } from './player-reports.js';
 import { listDefaults, missingListDefaults, MATCH_ROWS_KEPT } from './list-defaults.js';
 import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
 import { BANKS_PER_CALL, batches, findCategories, newestDrafts, survivalReport } from './survival-launch.js';
@@ -2642,6 +2643,45 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     }
   }
 
+  // ---------------------------------------------------------------- player reports (玩家檢舉)
+  filter(`${PLAYER_REPORTS_COLLECTION}.items.update`, async (payload, meta) => {
+    if (payload?.decision === undefined) return payload;
+    const reports = await svc(PLAYER_REPORTS_COLLECTION);
+    for (const id of meta?.keys ?? [])
+      if ((await reports.readOne(id)).status !== 'OPEN') throw refuse('這筆檢舉已經處理過，不能再改結果。');
+    return payload;
+  });
+  action(`${PLAYER_REPORTS_COLLECTION}.items.update`, async ({ keys, payload }, { accountability }) => {
+    if (!PLAYER_DECISIONS.includes(payload?.decision)) return;
+    const reports = await svc(PLAYER_REPORTS_COLLECTION);
+    const staffId = await staffIdOf(accountability);
+    for (const id of keys) {
+      const r = staffId
+        ? await signedFetch(env, 'POST', `/internal/ops/player-reports/${id}/decide`, {
+            decision: payload.decision,
+            staffId,
+          })
+        : { ok: false, error: { message: '這個 CMS 帳號還沒有連結員工編號' } };
+      await reports.updateOne(
+        id,
+        { result: playerOutcomeText(r), ...(r.ok ? { status: r.data.status } : { decision: null }) },
+        { emitEvents: false },
+      );
+    }
+  });
+  async function savePlayerReports(ids) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const r = await signedFetch(env, 'POST', '/internal/ops/player-reports', { ids: ids.slice(i, i + 200) });
+      if (!r.ok) throw new Error(`player reports: ${r.error?.message ?? r.status}`);
+      const reports = await svc(PLAYER_REPORTS_COLLECTION);
+      for (const x of r.data.rows) {
+        const exists = await reports.readOne(x.reportId).catch(() => null);
+        if (exists) await reports.updateOne(x.reportId, playerReportRow(x, false), { emitEvents: false });
+        else await reports.createOne(playerReportRow(x, true), { emitEvents: false });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- ops projection pull (minimal PII, tombstones)
   schedule('*/1 * * * *', () =>
     pullProjection().catch((e) => logger.warn(`ka-publish projection pull skipped: ${e?.message ?? e}`)),
@@ -2690,6 +2730,14 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       .limit(400)
       .pluck('r.id');
     if (open.length) await saveReports(open);
+    const players = await database('ops_reports as r')
+      .leftJoin(`${PLAYER_REPORTS_COLLECTION} as q`, database.raw('q.id::text = r.id'))
+      .whereNull('q.id')
+      .where('r.tombstoned', false)
+      .whereRaw(`r.payload::jsonb ->> 'targetType' in ('NICKNAME', 'PLAYER_BEHAVIOR')`)
+      .limit(400)
+      .pluck('r.id');
+    if (players.length) await savePlayerReports(players);
     // Every row up to `after` is now stored here (or is a kind this projection does not keep). The API deletes rows
     // at or below the acknowledged cursor 14 days later, so acknowledge only after the writes above (DBL-06).
     if (after > 0) {

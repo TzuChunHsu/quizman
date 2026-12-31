@@ -46,6 +46,7 @@ test('sub-tables, managed drafts and tables with a better form of their own are 
     'ka_survival_drafts',
     'ka_variants',
     'ops_purchases',
+    'ops_reports',
   ]);
 });
 

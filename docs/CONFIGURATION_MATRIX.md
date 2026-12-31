@@ -10,7 +10,7 @@ reference the key property; it proves wiring, not correct behaviour for every va
 No key needs an app-store update: the app reads display keys from `/v1/config` at start; everything else is
 server-side. _Applies to_ follows the registry effect.
 
-Summary: 547 keys in 31 groups; 532 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
+Summary: 548 keys in 31 groups; 533 statically read; 15 not read (known gaps). Static reads prove wiring only; behaviour per key is tracked in docs/CONFIG_BEHAVIOUR.md.
 
 | Key | Default | Range | Directus | Approvers | Applies to | Read by | Status |
 |---|---|---|---|---|---|---|---|
@@ -344,6 +344,7 @@ Summary: 547 keys in 31 groups; 532 statically read; 15 not read (known gaps). S
 | `user.nicknameChangeCurrency` | `"gems"` | coins / gems | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.nicknameDiscountPct` | `0` | integer 0…90 | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.freeRenameUntil` | `""` |  | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
+| `user.blockedNameWords` | `[]` | array len 0…500 of string chars 1…20 | ka_config#user | Moderator | next request after activation | server: field-help.ts, profiles.ts | READ |
 | `leaderboard.cacheTtlS` | `30` | integer 15…60 | ka_config#leaderboard | Ops | next request after activation | server: public.ts | READ |
 | `leaderboard.pageSize` | `50` | integer 10…100 | ka_config#leaderboard | Ops | next request after activation | server: public.ts, social.ts | READ |
 | `flags.purchases` | `true` | boolean | ka_config#flags | Owner/Security (2-person) | next request after activation | server: field-help.ts, iap-reconcile.ts, iap-provider.ts, rival-looks.ts | READ |
