@@ -504,7 +504,11 @@ describe('adaptive rivals', () => {
       );
       await f.create().alarm();
       expect(f.room).not.toHaveBeenCalled();
-      vi.mocked(Date.now).mockReturnValue(1016000);
+      // Owner, 2026-12-31: nobody before 30 seconds, somebody by 45
+      vi.mocked(Date.now).mockReturnValue(1029000);
+      await f.create().alarm();
+      expect(f.room).not.toHaveBeenCalled();
+      vi.mocked(Date.now).mockReturnValue(1046000);
       await f.create().alarm();
       expect(f.room).toHaveBeenCalledTimes(1);
       const init = JSON.parse(String(f.room.mock.calls[0]![1]!.body));
@@ -519,7 +523,7 @@ describe('adaptive rivals', () => {
   );
   it.each(['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const)('pairs humans before filling overdue %s seats', async (mode) => {
     const f = scenario('rival-humans' + mode, ['a', 'b'], true, true, mode);
-    vi.mocked(Date.now).mockReturnValue(1020000);
+    vi.mocked(Date.now).mockReturnValue(1050000);
     await f.create().alarm();
     expect(f.room).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(f.room.mock.calls[0]![1]!.body)).rival).toBeUndefined();

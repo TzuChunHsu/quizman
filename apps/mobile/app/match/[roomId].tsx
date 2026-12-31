@@ -38,7 +38,7 @@ import { MatchRecap } from '../../src/components/match-recap';
 import { VersusReview } from '../../src/components/versus-review';
 import { roomSettingsRequest, secondsText } from '../../src/lib/room.logic';
 
-import { rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
+import { rankName, rankMove, signed, type RatingReceipt } from '../../src/lib/ranked-result.logic';
 import type { ReviewStanding } from '../../src/lib/versus-review.logic';
 import {
   MatchEmotes,
@@ -117,6 +117,7 @@ import { LoadingScene } from '../../src/components/loading-scene';
 import { STAGE_DEFAULT } from '../../src/lib/battle-art';
 import { lockBeat } from '../../src/lib/arena-motion.logic';
 import { resultOutcome } from '../../src/lib/battle-stage.logic';
+import { matchFacts } from '../../src/lib/stage.logic';
 import { sceneUri } from '../../src/lib/cosmetic-scenes.logic';
 import { shareInvite } from '../room';
 
@@ -146,7 +147,6 @@ interface EntryQuote {
   resource: string;
 }
 interface Lobby {
-  computerOpponent?: boolean;
   entry?: { required: true; cost: number; status: 'OPEN' | 'CLAIMING' | 'HELD' | 'COMMITTED'; payerId: string | null };
   roomId: string;
   code: string | null;
@@ -594,11 +594,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             setMarks(new Map());
             cue('start');
             setStartsAt(typeof p.startsAt === 'number' ? p.startsAt : null);
-            setLobby((current) =>
-              current
-                ? { ...current, phase: 'COUNTDOWN', computerOpponent: !!p.computerOpponent || current.computerOpponent }
-                : current,
-            );
+            setLobby((current) => (current ? { ...current, phase: 'COUNTDOWN' } : current));
             setErr(null);
             if (p.mode === 'CATEGORY_SURVIVAL') break; // no quiz rules; the CS_UPDATE that follows carries the game
             if (p.mode === 'QUIZ_DUEL') {
@@ -1348,7 +1344,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
         {/* what a ranked player looks for first */}
         {receipt?.rival && (
           <View style={{ gap: 6 }}>
-            <Text style={styles.reason}>{receipt.rated ? '補位賽・排位計分' : '本場未計分'}</Text>
+            {receipt.rated ? null : <Text style={styles.reason}>本場未計分</Text>}
             {frame?.itemId && (
               <Button
                 compact
@@ -1385,6 +1381,23 @@ function MatchScreen({ roomId }: { roomId: string }) {
           <ResultActionRow>
             {done && myRank !== undefined && (
               <ShareScore
+                facts={matchFacts({
+                  tag: duelText ? '極限攻防' : ranked ? '排位競技' : '好友對戰',
+                  ranked,
+                  outcome: outcome ?? null,
+                  rank: myRank,
+                  players: end.standings.length,
+                  marks: own?.marks,
+                  theirs: rival ? { score: String(rival.total), marks: rival.marks } : undefined,
+                  moment: duelText ? null : roundSummary(moments, rules?.questionCount ?? 0)?.highlight,
+                  rating: receipt?.rating
+                    ? {
+                        after: receipt.rating.after.rating,
+                        delta: receipt.rating.after.rating - receipt.rating.before.rating,
+                        tier: rankName(receipt.rating.after.tier, receipt.rating.after.division),
+                      }
+                    : null,
+                })}
                 extra={
                   duelText
                     ? `極限攻防 · ${duelText.score}`
@@ -1436,7 +1449,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
           index === questionCount - 1 &&
           Math.abs(total - (other?.total ?? 0)) < (rules?.baseScore ?? 0) + finalBonus
         }
-        computer={lobby?.computerOpponent}
         streak={streak}
         thresholds={rules?.comboThresholds}
         rank={myRankNow}
@@ -1597,11 +1609,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
           mode={lobby?.settings?.mode === 'QUIZ_DUEL' ? 'TEXT_ENTRY' : lobby?.settings?.answerMode}
           startsAt={startsAt}
           caption={
-            lobby?.computerOpponent
-              ? '電腦補位 · 排位計分'
-              : lobby?.settings?.mode === 'QUIZ_DUEL'
-                ? '極限攻防'
-                : `${ranked ? '排位競技' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
+            lobby?.settings?.mode === 'QUIZ_DUEL'
+              ? '極限攻防'
+              : `${ranked ? '排位競技' : '好友房'}　${modeLabels[lobby?.settings?.answerMode ?? 'MULTIPLE_CHOICE']}`
           }
         />
       </Screen>

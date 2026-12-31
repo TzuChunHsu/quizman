@@ -10,7 +10,9 @@ import {
   classicAnswerPoints,
   initClassicState,
   stageForLevel,
+  tenPay,
   type ClassicState,
+  type TenRules,
 } from './classic';
 import type { JudgedAnswer } from './types';
 
@@ -268,4 +270,57 @@ it('does not award points for ten misses in typed mode', () => {
   }
   expect(s.status).toBe('FINISHED');
   expect(s.score).toBe(0);
+});
+
+describe('經典十題 pay (Owner 2026-12-31): right, fast and accurate', () => {
+  const rules: TenRules = {
+    perCorrect: 3,
+    perFast: 2,
+    accuracy: [
+      { pct: 60, coins: 5 },
+      { pct: 80, coins: 10 },
+      { pct: 100, coins: 20 },
+    ],
+  };
+  const play = (correct: number, fast: number) => {
+    let s = initClassicState(R, 'MULTIPLE_CHOICE', 'TEN');
+    const pay = { answers: 0, speed: 0, accuracy: 0 };
+    for (let i = 0; i < 10; i++) {
+      const limitMs = 20_000;
+      const r = applyClassicAnswer(R, s, {
+        ...ok(),
+        correct: i < correct,
+        limitMs,
+        // the fast share is 40% of the limit
+        elapsedMs: i < fast ? 8_000 : 8_001,
+      });
+      s = r.state;
+      for (const e of r.events)
+        if (e.type === 'LEVEL_CLEARED') {
+          const p = tenPay(rules, e.tenCorrect!, e.tenFast!, e.tenTotal);
+          pay.answers += p.answers;
+          pay.speed += p.speed;
+          pay.accuracy += p.accuracy;
+        }
+    }
+    expect(s.status).toBe('FINISHED');
+    return pay;
+  };
+  it.each([
+    [10, 10, 30, 20, 20],
+    [10, 0, 30, 0, 20],
+    [9, 4, 27, 8, 10],
+    [8, 8, 24, 16, 10],
+    [6, 2, 18, 4, 5],
+    [5, 5, 15, 10, 0],
+    // a fast wrong answer earns nothing
+    [2, 10, 6, 4, 0],
+    [0, 10, 0, 0, 0],
+  ])('%i right, %i fast', (correct, fast, answers, speed, accuracy) => {
+    expect(play(correct, fast)).toEqual({ answers, speed, accuracy });
+  });
+  it('pays the accuracy reward only once the ten questions are over', () => {
+    expect(tenPay(rules, 5, 0).accuracy).toBe(0);
+    expect(tenPay({ ...rules, perFast: 0, accuracy: [] }, 5, 5, 10)).toEqual({ answers: 15, speed: 0, accuracy: 0 });
+  });
 });

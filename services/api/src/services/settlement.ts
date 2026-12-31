@@ -150,7 +150,7 @@ export async function settleMatch(
     const ranked = rankScores(req.players);
     const results: Record<string, unknown>[] = [];
 
-    if (req.rival) results.push(await settleRival(tx, cfg, req, endedAt, rankedConsent));
+    if (req.rival) results.push(await settleRival(tx, cfg, req, endedAt, rankedConsent, now));
     else if (req.kind === 'RANKED') {
       if (req.players.length !== 2) throw new ApiError('VALIDATION_FAILED', 'ranked needs exactly 2 players');
       const [a, b] = [...req.players].sort((x, y) => (x.userId < y.userId ? -1 : 1)) as [

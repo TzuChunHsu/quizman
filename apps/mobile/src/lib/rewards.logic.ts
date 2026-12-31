@@ -66,7 +66,7 @@ export function claimedText(p: RewardPaidView, names: ResourceNames, items?: Ite
 export function claimRefusedText(code: string | undefined, fallback: string): string {
   switch (code) {
     case 'GUEST_NOT_ALLOWED':
-      return '這份獎勵含汪鑽，綁定 Google、Facebook 或 Apple 帳號後就能領。';
+      return '這份獎勵含汪鑽，綁定帳號後就能領。';
     case 'EXPIRED':
       return '這一期已經結束，獎勵不能再領了。';
     case 'FEATURE_UNAVAILABLE':

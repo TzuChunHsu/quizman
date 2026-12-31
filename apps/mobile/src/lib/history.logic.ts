@@ -96,7 +96,7 @@ export function runResult(r: RunRow): string {
 
 export function matchTitle(m: MatchRow | SurvivalHistoryRow, labels: Record<AnswerMode, string>): string {
   if (m.kind === 'CATEGORY_SURVIVAL') return `逛三園・${m.players} 人`;
-  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${m.duel ? '極限攻防' : labels[m.answer_mode]}・${m.rival ? '補位賽' : m.players + ' 人'}`;
+  return `${m.kind === 'RANKED' ? '排位賽' : '好友房'}・${m.duel ? '極限攻防' : labels[m.answer_mode]}${m.kind === 'RANKED' ? '' : `・${m.players} 人`}`;
 }
 
 export function matchResult(m: MatchRow | SurvivalHistoryRow): string {

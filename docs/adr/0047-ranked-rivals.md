@@ -1,5 +1,12 @@
 # ADR 0047 — Opt-in adaptive ranked opponents
 
+> **Changed by the Owner on 2026-12-31.** The checkbox before the queue and the fill-in labels in the match, the result
+> and the history are gone. The app asks for a fill-in opponent on every ranked queue, one appears 30 to 45 seconds after
+> joining in every tier, and both queues are open all day. A fill-in match now pays full coins and XP under the same
+> daily caps, gives medals, and counts for daily progress, statistics and achievements. The app never states that an
+> opponent is a person; the public site has to say that the system can provide the opponent. Sections below that
+> describe consent, labels, reduced rewards or shorter waits are history.
+
 Implementation for T05-01, T05-03, T05-04, T05-05 and T05-07.
 
 ## Matching and consent

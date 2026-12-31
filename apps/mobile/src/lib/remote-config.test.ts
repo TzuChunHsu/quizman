@@ -153,10 +153,10 @@ describe('entry cost per mode (credits.entryCost)', () => {
 });
 
 describe('sign-in presentation (config auth, flags.accountCenter)', () => {
-  it('keeps every button and the every-launch reminder when the config predates it', () => {
+  it('hides Facebook and keeps the every-launch reminder when the config predates it', () => {
     const d = mergeDisplayConfig({});
     expect(d.auth).toEqual({
-      providers: { apple: true, google: true, facebook: true, guest: true },
+      providers: { apple: true, google: true, facebook: false, guest: true },
       linkReminder: { enabled: true, minHoursBetween: 0 },
     });
     expect(d.accountCenterEnabled).toBe(false);
@@ -177,7 +177,9 @@ describe('sign-in presentation (config auth, flags.accountCenter)', () => {
 
   it('never hides every way in and ignores malformed reminder values', () => {
     const a = mergeAuth({ providers: { apple: false, google: false, facebook: false, guest: false } });
-    expect(a.providers).toEqual({ apple: true, google: true, facebook: true, guest: true });
+    expect(a.providers).toEqual({ apple: true, google: true, facebook: false, guest: true });
+    // Facebook comes back only when a publish turns it on
+    expect(mergeAuth({ providers: { facebook: true } }).providers.facebook).toBe(true);
     expect(mergeAuth({ linkReminder: { minHoursBetween: -3 } }).linkReminder.minHoursBetween).toBe(0);
     expect(mergeAuth({ linkReminder: { minHoursBetween: 1.5 } }).linkReminder.minHoursBetween).toBe(0);
   });

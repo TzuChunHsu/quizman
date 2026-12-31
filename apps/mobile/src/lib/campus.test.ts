@@ -48,10 +48,13 @@ describe('xp bar', () => {
 });
 
 describe('ranked opening hours (ranked.schedule)', () => {
-  it('falls back to the v1.5 defaults', () => {
+  it('is open all day unless a release says otherwise (Owner 2026-12-31)', () => {
     const d = mergeDisplayConfig(undefined);
     expect(scheduleText(d.rankedSchedule.MULTIPLE_CHOICE)).toBe('全天開放');
-    expect(scheduleText(d.rankedSchedule.TEXT_ENTRY)).toBe('每日 20:00–23:00（台灣時間）');
+    expect(scheduleText(d.rankedSchedule.TEXT_ENTRY)).toBe('全天開放');
+    expect(scheduleText({ alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] })).toBe(
+      '每日 20:00–23:00（台灣時間）',
+    );
   });
   it('applies a well-formed published schedule and rejects a malformed one', () => {
     const d = mergeDisplayConfig({

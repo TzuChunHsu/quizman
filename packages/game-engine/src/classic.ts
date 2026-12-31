@@ -150,6 +150,13 @@ export interface SegmentState {
   answered: number;
 }
 
+/** 柯基幣 of one 經典十題 game: for right answers, for fast ones, and for the share answered right. */
+export interface TenPay {
+  answers: number;
+  speed: number;
+  accuracy: number;
+}
+
 export interface ClassicState {
   earnedXp?: number;
   /** 柯基幣 this run has paid so far, for its receipt */
@@ -169,6 +176,10 @@ export interface ClassicState {
   lastPoints?: ClassicPoints;
   /** correct answers in the current (unfinished) level; display only, never scored. Optional for stored states. */
   levelCorrect?: number;
+  /** 經典十題: right answers of the current level given within the fast share of the time limit */
+  levelFast?: number;
+  /** 經典十題: what the game has paid so far, by reason, for its receipt */
+  tenPay?: TenPay;
   score: number;
   levelsCleared: number;
   questionsAnswered: number;
@@ -193,7 +204,16 @@ export interface CheckpointBreakdown {
 
 export type ClassicEvent =
   | { type: 'LIFE_LOST'; lives: number }
-  | { type: 'LEVEL_CLEARED'; level: number; levelScore: number; totalScore: number; tenCorrect?: number }
+  | {
+      type: 'LEVEL_CLEARED';
+      level: number;
+      levelScore: number;
+      totalScore: number;
+      /** 經典十題 only: right and fast answers of these five, and of the whole game once it is over */
+      tenCorrect?: number;
+      tenFast?: number;
+      tenTotal?: number;
+    }
   | {
       type: 'CHECKPOINT';
       checkpointIndex: number;
@@ -273,6 +293,28 @@ export function evaluateCheckpoint(
   return { base: rules.base, noDamage, combo, fast, raw: rules.base + noDamage + combo + fast };
 }
 
+/** Questions in one 經典十題 game. */
+export const TEN_QUESTIONS = 10;
+
+export interface TenRules {
+  /** each right answer */
+  perCorrect: number;
+  /** on top, for a right answer within the fast share of its time limit */
+  perFast: number;
+  /** once at the end, for the highest share of right answers reached; percentages rise */
+  accuracy: readonly { pct: number; coins: number }[];
+}
+
+/** What five answers of 經典十題 pay; the last five also carry the reward for the whole game. */
+export function tenPay(rules: TenRules, correct: number, fast: number, total?: number): TenPay {
+  const reached = total === undefined ? [] : rules.accuracy.filter((a) => total * 100 >= a.pct * TEN_QUESTIONS);
+  return {
+    answers: correct * rules.perCorrect,
+    speed: Math.min(fast, correct) * rules.perFast,
+    accuracy: reached.reduce((most, a) => Math.max(most, a.coins), 0),
+  };
+}
+
 /** A question counts as "fast" when received at or before limit × pct (exact integer compare). */
 export function isFastAnswer(elapsedMs: number, limitMs: number, pct: number): boolean {
   return elapsedMs * 100 <= limitMs * pct;
@@ -290,7 +332,13 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
     level: s.level,
     levelScore,
     totalScore: s.score,
-    ...(s.format === 'TEN' ? { tenCorrect: s.levelCorrect ?? 0 } : {}),
+    ...(s.format === 'TEN'
+      ? {
+          tenCorrect: s.levelCorrect ?? 0,
+          tenFast: s.levelFast ?? 0,
+          ...(s.questionsAnswered >= TEN_QUESTIONS ? { tenTotal: s.correctAnswers } : {}),
+        }
+      : {}),
   });
   if (s.levelsCleared % rules.checkpoint.everyLevels === 0) {
     const breakdown = evaluateCheckpoint(
@@ -311,9 +359,10 @@ function clearLevel(rules: ClassicRules, s: ClassicState, events: ClassicEvent[]
   s.indexInLevel = 0;
   s.levelPoints = 0;
   s.levelCorrect = 0;
+  s.levelFast = 0;
   s.pendingLevelClear = false;
   if (
-    (s.format === 'TEN' && s.questionsAnswered >= 10) ||
+    (s.format === 'TEN' && s.questionsAnswered >= TEN_QUESTIONS) ||
     s.level > rules.maxLevel ||
     s.questionsAnswered >= rules.maxQuestions
   ) {
@@ -372,7 +421,7 @@ export function applyClassicAnswer(
     mult = scored ? comboMultiplierTenths(rules.comboTiers, s.streak) : 10;
     if (ans.elapsedMs === undefined || !isFastAnswer(ans.elapsedMs, ans.limitMs, rules.checkpoint.speedFractionPct)) {
       s.segment.allFastCorrect = false;
-    }
+    } else if (s.format === 'TEN') s.levelFast = (s.levelFast ?? 0) + 1;
   } else {
     s.streakBeforeDeath = s.streak;
     s.streak = 0;

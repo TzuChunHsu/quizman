@@ -61,6 +61,110 @@ export function cardCopy(result: CardResult) {
   }
 }
 
+/** What the card adds to the score. Only the player's own name may stand on it, never somebody else's. */
+export interface CardFacts {
+  /** the way of playing, on the tag */
+  tag: string;
+  /** how it went, in one line */
+  headline: string;
+  /** the best moment, under it */
+  moment?: string;
+  /** every answer in order, when there are few enough to draw */
+  marks?: boolean[];
+  /** one against one: the other side's result, without a name */
+  versus?: { score: string; marks?: boolean[] };
+  stats: { label: string; value: string }[];
+}
+
+/** The longest run of right answers. */
+export function bestRun(marks: readonly boolean[]): number {
+  let best = 0;
+  let now = 0;
+  for (const m of marks) best = Math.max(best, (now = m ? now + 1 : 0));
+  return best;
+}
+
+const MAX_MARKS = 30;
+const percent = (right: number, total: number) => `${total > 0 ? Math.round((right * 100) / total) : 0}%`;
+
+export function soloFacts(r: {
+  tag: string;
+  won: boolean;
+  record?: boolean;
+  right: number;
+  total: number;
+  marks?: readonly boolean[];
+  levels?: number;
+  stars?: number;
+  coins?: number;
+}): CardFacts {
+  const whole = !!r.marks && r.marks.length === r.total;
+  const run = whole ? bestRun(r.marks!) : 0;
+  return {
+    tag: r.tag,
+    headline: r.record
+      ? '個人新紀錄！'
+      : r.total > 0 && r.right === r.total
+        ? '全部答對！'
+        : r.won
+          ? '表現亮眼'
+          : '下次會更好',
+    ...(whole && r.total <= MAX_MARKS ? { marks: [...r.marks!] } : {}),
+    stats: [
+      { label: '答對', value: `${r.right} / ${r.total}` },
+      { label: '正確率', value: percent(r.right, r.total) },
+      ...(run > 1 ? [{ label: '最高連對', value: `${run} 題` }] : []),
+      ...(r.levels ? [{ label: '通過關卡', value: `${r.levels} 關` }] : []),
+      ...(r.stars === undefined ? [] : [{ label: '星星', value: `${r.stars} / 3` }]),
+      ...(r.coins ? [{ label: '賺到', value: `${r.coins} 幣` }] : []),
+    ].slice(0, 4),
+  };
+}
+
+export function matchFacts(r: {
+  tag: string;
+  ranked: boolean;
+  outcome: 'win' | 'lose' | 'draw' | null;
+  rank: number;
+  players: number;
+  marks?: readonly boolean[];
+  theirs?: { score: string; marks?: readonly boolean[] };
+  /** the best moment of the match */
+  moment?: string | null;
+  rating?: { after: number; delta: number; tier: string } | null;
+}): CardFacts {
+  const marks = r.marks?.length && r.marks.length <= MAX_MARKS ? [...r.marks] : undefined;
+  const right = marks?.filter(Boolean).length ?? 0;
+  const run = marks ? bestRun(marks) : 0;
+  const result =
+    r.players > 2 ? `第 ${r.rank} 名` : r.outcome === 'win' ? '勝利！' : r.outcome === 'draw' ? '平手' : '惜敗';
+  return {
+    tag: r.tag,
+    headline: result,
+    ...(r.moment ? { moment: r.moment } : {}),
+    ...(marks ? { marks } : {}),
+    ...(r.theirs
+      ? {
+          versus: {
+            score: r.theirs.score,
+            ...(marks && r.theirs.marks?.length === marks.length ? { marks: [...r.theirs.marks] } : {}),
+          },
+        }
+      : {}),
+    stats: [
+      ...(marks ? [{ label: '正確率', value: percent(right, marks.length) }] : []),
+      ...(run > 1 ? [{ label: '最高連對', value: `${run} 題` }] : []),
+      ...(r.rating
+        ? [
+            ...(r.rating.tier ? [{ label: '段位', value: r.rating.tier }] : []),
+            { label: '積分', value: `${r.rating.after} ${r.rating.delta >= 0 ? '+' : ''}${r.rating.delta}` },
+          ]
+        : []),
+      ...(r.players > 2 ? [{ label: '參賽', value: `${r.players} 人` }] : []),
+    ].slice(0, 4),
+  };
+}
+
 interface PlayerCardData {
   nickname: string;
   friendCode: string;
