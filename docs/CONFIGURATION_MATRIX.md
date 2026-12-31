@@ -335,8 +335,8 @@ Summary: 546 keys in 31 groups; 531 statically read; 15 not read (known gaps). S
 | `emotes.perMatchCap` | `12` | integer 0…30 | ka_config#emotes | Ops | rooms created after activation | server: rival.ts, room-core.ts | READ |
 | `emotes.allowedPhases` | `["LOBBY","REVEAL"]` | array len 1…∞ of LOBBY / REVEAL | ka_config#emotes | Ops | rooms created after activation | server: rival.ts, room-core.ts | READ |
 | `emotes.defaultIds` | `["surprised","sweat","clap","respect","cheer","gg"]` | array len 6…6 of surprised / sweat / clap / respect / cheer / gg | ka_config#emotes | Ops | rooms created after activation | server: rival.ts, room-core.ts | READ |
-| `user.nicknameMin` | `2` | integer 1…24 | ka_config#user | Moderator | next request after activation | server+app: nickname.ts, profiles.ts, rename.logic.ts | READ |
-| `user.nicknameMax` | `16` | integer 1…24 | ka_config#user | Moderator | next request after activation | server+app: nickname.ts, profiles.ts, RenameSheet.tsx, rename.logic.ts | READ |
+| `user.nicknameMin` | `2` | integer 1…24 | ka_config#user | Moderator | next request after activation | server+app: nickname.ts, profiles.ts, first-name.tsx, rename.logic.ts | READ |
+| `user.nicknameMax` | `16` | integer 1…24 | ka_config#user | Moderator | next request after activation | server+app: nickname.ts, profiles.ts, RenameSheet.tsx, first-name.tsx +1 | READ |
 | `user.nicknameChangeCooldownMs` | `86400000` | integer 0…2592000000 | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.freeNicknameChanges` | `1` | integer 0…5 | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
 | `user.nicknameChangePrice` | `30` | integer 1…10000 | ka_config#user | Moderator | next request after activation | server: nickname.ts | READ |
