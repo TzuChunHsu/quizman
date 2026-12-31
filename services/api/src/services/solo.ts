@@ -998,7 +998,7 @@ export async function getRun(sql: Sql, ctx: SoloCtx, userId: string, runId: stri
       question,
       settlement: storedSettlement(run),
       last: run.state === 'REVEAL' ? await lastAnswered(tx, cfg, ctx, run) : null,
-      marks: await recentMarks(tx, run.run_id),
+      marks: run.state === 'FINISHED' || run.state === 'CANCELLED' ? [] : await recentMarks(tx, run.run_id),
     };
   });
 }
