@@ -1,0 +1,71 @@
+name: EAS store build
+
+# Started by hand only: Actions > EAS store build > Run workflow. It queues production builds on Expo's servers, so no
+# local toolchain is needed. It never submits to a store and never changes the CMS. Setup: docs/EAS_BUILD.md.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options: [all, android, ios]
+        default: all
+      check_only:
+        description: Only check the settings, without using a build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-store-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Store binaries come from main only.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npx -y npm@11 ci --no-audit --no-fund
+      - run: npm install --global --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+      - name: Check the Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [[ -z "$EXPO_TOKEN" ]]; then
+            echo "::error::Add the repository secret EXPO_TOKEN first (docs/EAS_BUILD.md)."
+            exit 1
+          fi
+          eas whoami
+      # `eas env:exec` is required, not cosmetic. eas-cli evaluates app.config.js once before it downloads the EAS
+      # variables, and the store checks in that file reject the missing values. env:exec provides them from the start.
+      - name: Check the store build settings
+        id: settings
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas env:exec production 'node scripts/check-store-build.mjs' --non-interactive
+      - name: Queue the Android build
+        if: ${{ !cancelled() && steps.settings.outcome == 'success' && !inputs.check_only && inputs.platform != 'ios' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas env:exec production 'eas build --platform android --profile production --non-interactive --no-wait' --non-interactive
+      # Still runs when Android fails, because each platform has its own signing credentials.
+      - name: Queue the iOS build
+        if: ${{ !cancelled() && steps.settings.outcome == 'success' && !inputs.check_only && inputs.platform != 'android' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas env:exec production 'eas build --platform ios --profile production --non-interactive --no-wait' --non-interactive

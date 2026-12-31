@@ -18,7 +18,7 @@
         "UIRequiresFullScreen": true
       },
       "icon": "./assets/brand/icon.png",
-      "buildNumber": "1",
+      "buildNumber": "100",
       "privacyManifests": {
         "NSPrivacyTracking": false,
         "NSPrivacyTrackingDomains": [],
@@ -71,7 +71,7 @@
         "monochromeImage": "./assets/brand/adaptive-icon-monochrome.png",
         "backgroundColor": "#FBF3DC"
       },
-      "versionCode": 1
+      "versionCode": 100
     },
     "plugins": [
       "expo-router",
