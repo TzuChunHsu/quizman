@@ -33,6 +33,8 @@ import {
   volumePercent,
   VOLUME_STEPS,
 } from '../src/lib/settings.logic';
+import { openPushSettings, removeDevice, usePushPermission } from '../src/lib/push';
+import { useLiveOps } from '../src/lib/liveops';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
@@ -45,6 +47,7 @@ const CHANNELS = [
   { id: 'sound', title: '音訊' },
   { id: 'display', title: '畫面' },
   { id: 'account', title: '帳號' },
+  { id: 'push', title: '通知' },
   { id: 'privacy', title: '隱私' },
 ] as const satisfies ReadonlyArray<{ id: string; title: string }>;
 type Channel = (typeof CHANNELS)[number]['id'];
@@ -63,6 +66,8 @@ export default function SettingsScreen() {
   const { settings, patch, saving } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const pushOffered = useLiveOps().data?.push === true;
+  const permission = usePushPermission();
   const version = Constants.expoConfig?.version ?? '—';
   const qc = useQueryClient();
   const [guestSave, setGuestSave] = useState<SavedGuest | null>(null);
@@ -117,7 +122,10 @@ export default function SettingsScreen() {
       <Segmented
         label="設定分類"
         hideLabel
-        options={CHANNELS.map((tab) => ({ value: tab.id, label: tab.title }))}
+        options={CHANNELS.filter((tab) => tab.id !== 'push' || pushOffered).map((tab) => ({
+          value: tab.id,
+          label: tab.title,
+        }))}
         value={channel}
         onChange={(next) => {
           setMsg(null);
@@ -210,8 +218,24 @@ export default function SettingsScreen() {
         </>
       )}
 
+      {channel === 'push' && permission.state !== 'granted' && (
+        <CutPanel cut={14} lip={5} style={styles.panel}>
+          <Body>手機的通知還沒打開，現在收不到朋友的邀請。</Body>
+          <Button
+            label="打開通知"
+            onPress={() => void (permission.state === 'undetermined' ? permission.ask() : openPushSettings())}
+          />
+        </CutPanel>
+      )}
+
       {GROUPS.filter((g) =>
-        g.volume ? channel === 'sound' : g.title === '畫面' ? channel === 'display' : channel === 'privacy',
+        g.volume
+          ? channel === 'sound'
+          : g.title === '畫面'
+            ? channel === 'display'
+            : g.title === '通知'
+              ? channel === 'push' && permission.state === 'granted'
+              : channel === 'privacy',
       ).map((g) => (
         <View key={g.title} style={{ gap: space.sm }}>
           <SectionTitle>{g.volume ? '進階音效與震動' : g.title}</SectionTitle>
@@ -306,7 +330,7 @@ export default function SettingsScreen() {
         <>
           <SectionTitle>帳號操作</SectionTitle>
           <MenuGroup>
-            <MenuRow first label="登出" onPress={() => void supabase.auth.signOut()} />
+            <MenuRow first label="登出" onPress={() => void removeDevice().finally(() => supabase.auth.signOut())} />
             <MenuRow label="刪除帳號" danger onPress={() => setConfirmDelete(true)} />
           </MenuGroup>
         </>

@@ -14,6 +14,7 @@ import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest, signToken
 import { parseOperatingMode } from './services/owner-mode';
 import { createPlayApi, parseServiceAccount } from './services/google/play-api';
 import { createPushVerifier } from './services/google/push-auth';
+import { createExpoPush } from './services/expo-push';
 import { appleRuntime } from './services/apple/runtime';
 import { appleSignInConfig, createAppleSignInClient } from './services/apple/sign-in';
 
@@ -59,6 +60,8 @@ export interface EnvBindings {
   APPLE_SIGNIN_KEY_ID?: string;
   APPLE_SIGNIN_PRIVATE_KEY?: string;
   APPLE_SIGNIN_TOKEN_KEY?: string;
+  /** optional: only when enhanced push security is on for the project at expo.dev (ADR 0049) */
+  EXPO_ACCESS_TOKEN?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
   MEDIA_BUCKET?: R2Like;
   /** public cosmetic art (ADR 0029); commented out in wrangler.toml until the Owner creates the bucket */
@@ -277,6 +280,7 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     realtimePublicUrl: env.REALTIME_PUBLIC_URL ?? 'ws://127.0.0.1:8788',
     inviteBaseUrl: env.INVITE_BASE_URL ?? 'http://127.0.0.1:5173',
     storeEnvironment,
+    push: prod ? createExpoPush(env.EXPO_ACCESS_TOKEN?.trim() || undefined) : null,
     appleVerifier: apple.verifier,
     appleSandboxVerifier: apple.sandboxVerifier,
     appleServerApi: apple.serverApi,

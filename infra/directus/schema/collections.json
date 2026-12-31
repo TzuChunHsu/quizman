@@ -7465,6 +7465,988 @@
     ]
   },
   {
+    "collection": "ka_push_settings",
+    "meta": {
+      "note": "推播總開關。存檔後馬上生效，不用發布。",
+      "singleton": false,
+      "icon": "notifications_active",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_push_settings"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "hidden": true,
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "編號"
+            }
+          ]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "enabled",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "關掉就全部停送，包含排好時間的通知。App 也不會再詢問玩家要不要開通知",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "推播總開關"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "daily_cap",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "1 到 5，建議 1。同一天有好幾則時，優先順序高的先送",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "每人每天最多幾則"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 1
+        }
+      },
+      {
+        "field": "invites_capped",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "關掉的話，好友邀請每次都會送，不受每天上限限制",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "好友邀請也算在上限裡"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": true
+        }
+      },
+      {
+        "field": "quiet_from",
+        "type": "time",
+        "meta": {
+          "required": false,
+          "note": "台灣時間。勿擾時段裡什麼都不送",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "勿擾開始"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "22:00:00"
+        }
+      },
+      {
+        "field": "quiet_to",
+        "type": "time",
+        "meta": {
+          "required": false,
+          "note": "台灣時間",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "勿擾結束"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "09:00:00"
+        }
+      },
+      {
+        "field": "api_report",
+        "type": "text",
+        "meta": {
+          "required": false,
+          "note": "每 5 分鐘更新",
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "目前狀況"
+            }
+          ]
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
+    "collection": "ka_push_notifications",
+    "meta": {
+      "note": "每一則推播通知。存檔後馬上生效，不用發布。文字可以放 {name}＝玩家暱稱；好友邀請另有 {friend}＝邀請的人；賽季倒數另有 {days}＝剩幾天。",
+      "singleton": false,
+      "icon": "notifications",
+      "group": null
+    },
+    "schema": {
+      "name": "ka_push_notifications"
+    },
+    "fields": [
+      {
+        "field": "id",
+        "type": "uuid",
+        "meta": {
+          "required": false,
+          "hidden": true,
+          "special": ["uuid"],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "編號"
+            }
+          ]
+        },
+        "schema": {
+          "is_primary_key": true,
+          "has_auto_increment": false
+        }
+      },
+      {
+        "field": "kind",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "好友邀請：有人邀請時馬上送。每日提醒：每天固定時間。賽季倒數：賽季結束前幾天。自訂：指定時間送一次",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "好友邀請",
+                "value": "FRIEND_INVITE"
+              },
+              {
+                "text": "每日提醒",
+                "value": "DAILY"
+              },
+              {
+                "text": "賽季倒數",
+                "value": "SEASON_END"
+              },
+              {
+                "text": "自訂（送一次）",
+                "value": "CUSTOM"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "好友邀請",
+                "value": "FRIEND_INVITE"
+              },
+              {
+                "text": "每日提醒",
+                "value": "DAILY"
+              },
+              {
+                "text": "賽季倒數",
+                "value": "SEASON_END"
+              },
+              {
+                "text": "自訂（送一次）",
+                "value": "CUSTOM"
+              }
+            ],
+            "format": false
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "種類"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "CUSTOM"
+        }
+      },
+      {
+        "field": "enabled",
+        "type": "boolean",
+        "meta": {
+          "required": false,
+          "note": "關掉就不送這一則",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "啟用"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": false
+        }
+      },
+      {
+        "field": "title",
+        "type": "string",
+        "meta": {
+          "required": true,
+          "note": "最多 40 字，建議 15 字以內",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "標題"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "body",
+        "type": "text",
+        "meta": {
+          "required": true,
+          "note": "最多 120 字，建議 40 字以內，太長手機會截斷",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "內文"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "screen",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "不選就打開首頁",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "任務",
+                "value": "MISSIONS"
+              },
+              {
+                "text": "主題挑戰",
+                "value": "TOPICS"
+              },
+              {
+                "text": "經典模式",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "對戰",
+                "value": "BATTLE"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "造型館",
+                "value": "WARDROBE"
+              },
+              {
+                "text": "排行榜",
+                "value": "LEADERBOARD"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENTS"
+              },
+              {
+                "text": "好友",
+                "value": "FRIENDS"
+              },
+              {
+                "text": "信箱",
+                "value": "MAIL"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "任務",
+                "value": "MISSIONS"
+              },
+              {
+                "text": "主題挑戰",
+                "value": "TOPICS"
+              },
+              {
+                "text": "經典模式",
+                "value": "CLASSIC"
+              },
+              {
+                "text": "對戰",
+                "value": "BATTLE"
+              },
+              {
+                "text": "排位",
+                "value": "RANKED"
+              },
+              {
+                "text": "商店",
+                "value": "SHOP"
+              },
+              {
+                "text": "造型館",
+                "value": "WARDROBE"
+              },
+              {
+                "text": "排行榜",
+                "value": "LEADERBOARD"
+              },
+              {
+                "text": "成就",
+                "value": "ACHIEVEMENTS"
+              },
+              {
+                "text": "好友",
+                "value": "FRIENDS"
+              },
+              {
+                "text": "信箱",
+                "value": "MAIL"
+              },
+              {
+                "text": "兌換碼",
+                "value": "REDEEM"
+              }
+            ],
+            "format": false
+          },
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY", "SEASON_END", "CUSTOM"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "點了打開哪一頁"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "send_time",
+        "type": "time",
+        "meta": {
+          "required": false,
+          "note": "台灣時間，不能在勿擾時段裡",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY", "SEASON_END"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "每天幾點送"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "weekdays",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "都不勾＝每天",
+          "interface": "select-multiple-checkbox",
+          "options": {
+            "choices": [
+              {
+                "text": "一",
+                "value": "1"
+              },
+              {
+                "text": "二",
+                "value": "2"
+              },
+              {
+                "text": "三",
+                "value": "3"
+              },
+              {
+                "text": "四",
+                "value": "4"
+              },
+              {
+                "text": "五",
+                "value": "5"
+              },
+              {
+                "text": "六",
+                "value": "6"
+              },
+              {
+                "text": "日",
+                "value": "7"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "一",
+                "value": "1"
+              },
+              {
+                "text": "二",
+                "value": "2"
+              },
+              {
+                "text": "三",
+                "value": "3"
+              },
+              {
+                "text": "四",
+                "value": "4"
+              },
+              {
+                "text": "五",
+                "value": "5"
+              },
+              {
+                "text": "六",
+                "value": "6"
+              },
+              {
+                "text": "日",
+                "value": "7"
+              }
+            ],
+            "format": false
+          },
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "星期幾送"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "days_before",
+        "type": "json",
+        "meta": {
+          "required": false,
+          "note": "可以勾好幾個",
+          "interface": "select-multiple-checkbox",
+          "options": {
+            "choices": [
+              {
+                "text": "7 天",
+                "value": "7"
+              },
+              {
+                "text": "5 天",
+                "value": "5"
+              },
+              {
+                "text": "3 天",
+                "value": "3"
+              },
+              {
+                "text": "2 天",
+                "value": "2"
+              },
+              {
+                "text": "1 天",
+                "value": "1"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "7 天",
+                "value": "7"
+              },
+              {
+                "text": "5 天",
+                "value": "5"
+              },
+              {
+                "text": "3 天",
+                "value": "3"
+              },
+              {
+                "text": "2 天",
+                "value": "2"
+              },
+              {
+                "text": "1 天",
+                "value": "1"
+              }
+            ],
+            "format": false
+          },
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["SEASON_END"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "賽季結束前幾天送"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "send_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "到時間送一次。想再送一次，改成新的時間就好",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["CUSTOM"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "發送時間"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "starts_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝馬上開始",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "開始日期"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "ends_at",
+        "type": "timestamp",
+        "meta": {
+          "required": false,
+          "note": "留空＝一直送",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "結束日期"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "audience",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "所有玩家（含訪客）",
+                "value": "ALL"
+              },
+              {
+                "text": "已綁定帳號的玩家",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "尚未綁定的訪客",
+                "value": "GUESTS"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "所有玩家（含訪客）",
+                "value": "ALL"
+              },
+              {
+                "text": "已綁定帳號的玩家",
+                "value": "REGISTERED"
+              },
+              {
+                "text": "尚未綁定的訪客",
+                "value": "GUESTS"
+              }
+            ],
+            "format": false
+          },
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY", "SEASON_END", "CUSTOM"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "送給誰"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": "ALL"
+        }
+      },
+      {
+        "field": "platform",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "不選＝iPhone 和 Android 都送",
+          "interface": "select-dropdown",
+          "options": {
+            "choices": [
+              {
+                "text": "iPhone 手機",
+                "value": "ios"
+              },
+              {
+                "text": "Android 手機",
+                "value": "android"
+              }
+            ]
+          },
+          "display": "labels",
+          "display_options": {
+            "choices": [
+              {
+                "text": "iPhone 手機",
+                "value": "ios"
+              },
+              {
+                "text": "Android 手機",
+                "value": "android"
+              }
+            ],
+            "format": false
+          },
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "平台"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "idle_min",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "0＝不管有沒有開。1＝今天還沒開的人才送。7＝一週沒來的人",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY", "SEASON_END", "CUSTOM"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "最少幾天沒開 App"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 0
+        }
+      },
+      {
+        "field": "idle_max",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "留空＝不限。例如填 14，就不打擾兩週以上沒來的人",
+          "hidden": true,
+          "conditions": [
+            {
+              "name": "kind",
+              "rule": {
+                "_and": [
+                  {
+                    "kind": {
+                      "_in": ["DAILY", "SEASON_END", "CUSTOM"]
+                    }
+                  }
+                ]
+              },
+              "hidden": false
+            }
+          ],
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "最多幾天沒開 App"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "priority",
+        "type": "integer",
+        "meta": {
+          "required": false,
+          "note": "0 到 100，同一天撞在一起時數字大的先送",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "優先順序"
+            }
+          ]
+        },
+        "schema": {
+          "default_value": 50
+        }
+      },
+      {
+        "field": "test_code",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "填好友碼後存檔，馬上寄一則到那位玩家的手機。不受總開關、上限和勿擾時段限制，寄完會自動清空",
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "寄測試給"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_test",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "測試結果"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_state",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "狀態"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_next",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "下次發送"
+            }
+          ]
+        },
+        "schema": {}
+      },
+      {
+        "field": "api_report",
+        "type": "string",
+        "meta": {
+          "required": false,
+          "note": "每 5 分鐘更新",
+          "readonly": true,
+          "translations": [
+            {
+              "language": "zh-TW",
+              "translation": "成效"
+            }
+          ]
+        },
+        "schema": {}
+      }
+    ]
+  },
+  {
     "collection": "ka_referral_campaigns",
     "meta": {
       "note": "好友集結大作戰（邀請活動）。草稿存這裡；啟用、暫停、恢復、結束與審核都要在 ops_admin_requests 申請並經核准。獎勵一律透過官方信箱的獎勵信發出，獎勵信的預算就是活動預算。",

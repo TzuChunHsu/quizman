@@ -142,6 +142,9 @@ module.exports = ({ config }) => {
     android: {
       ...config.android,
       package: androidPackage,
+      // Firebase client file for push (ADR 0049): an EAS file variable, never in the repository. Without it Android
+      // builds and runs, but no phone gets a push address.
+      ...(process.env.GOOGLE_SERVICES_JSON && { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }),
       ...(host && {
         intentFilters: config.android.intentFilters.map((filter) => ({
           ...filter,

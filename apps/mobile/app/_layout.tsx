@@ -48,6 +48,7 @@ import { pendingInviteFrom, pendingInviteHref } from '../src/lib/invite.logic';
 import { pendingFriendCodeFrom, pendingFriendCodeHref } from '../src/lib/social.logic';
 import { useRoomInvites } from '../src/state/room-invite';
 import { RoomInviteCard } from '../src/components/room-invite';
+import { PushHost } from '../src/components/push-host';
 import { useMatchTicket, usePendingFriendCode, usePendingInvite } from '../src/state/match';
 
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -525,6 +526,7 @@ export default function RootLayout() {
             <SceneWipe />
           </AppNavigationShell>
           {!updating && !maintenance && <RoomInviteCard />}
+          {!updating && !maintenance && <PushHost />}
           <RewardChest />
           {!updating && !maintenance && <LinkReminder />}
           <StoreRecovery />

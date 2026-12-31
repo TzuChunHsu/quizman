@@ -26,6 +26,8 @@ export interface PlacementStatus {
 }
 
 export interface LiveOps {
+  /** the Owner has push notifications switched on (ADR 0049) */
+  push?: boolean;
   ads: {
     provider: 'none' | 'mock' | 'admob' | 'levelplay';
     placements: PlacementStatus[];

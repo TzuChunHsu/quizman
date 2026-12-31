@@ -53,6 +53,19 @@ import {
   splitPayload,
 } from './redemption.js';
 import {
+  cleanPushPayload,
+  PUSH_BUILT_IN,
+  PUSH_RULES,
+  PUSH_SETTINGS,
+  PUSH_SETTINGS_ID,
+  pushRefusalText,
+  pushRowStamp,
+  pushRuleFromRow,
+  pushSettingsFromRow,
+  pushSettingsReport,
+  pushTestText,
+} from './push.js';
+import {
   cleanReferralPayload,
   REFERRAL_COLLECTION,
   referralDraftFromRow,
@@ -2019,6 +2032,102 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const live = await readAll(REFERRAL_COLLECTION, { api_status: { _in: ['ACTIVE', 'SUSPENDED'] } }).catch(() => []);
     for (const m of live.slice(0, 10)) await syncReferral(m.id).catch(() => null);
   });
+
+  // ---------------------------------------------------------------- 推播通知 push notifications (src/push.js, ADR 0049)
+  // The API holds what is sent; these two tables are its editor. Rows created by setup carry no accountability and are
+  // only drafts of a system that is still switched off: saving the switches sends every row along.
+  async function sendPushRule(row, staffId) {
+    const r = await signedFetch(env, 'POST', '/internal/push/rules', { rule: pushRuleFromRow(row), staffId });
+    if (!r.ok) throw refuse(`「${row.title ?? ''}」${pushRefusalText(r.error)}`);
+  }
+  async function pushEditor(accountability) {
+    const staffId = await staffIdOf(accountability);
+    if (!staffId) throw forbid(unlinkedMessage('編輯推播通知'));
+    return staffId;
+  }
+  async function pushRuleSave(payload, keys, accountability) {
+    if (!accountability) return payload;
+    const clean = cleanPushPayload(payload);
+    const staffId = await pushEditor(accountability);
+    if (!keys.length && !clean.id) clean.id = randomUUID();
+    const rows = await svc(PUSH_RULES);
+    for (const id of keys.length ? keys : [clean.id])
+      await sendPushRule({ ...(keys.length ? await rows.readOne(id) : {}), ...clean, id }, staffId);
+    return clean;
+  }
+  filter(`${PUSH_RULES}.items.create`, (payload, _meta, { accountability }) =>
+    pushRuleSave(payload, [], accountability),
+  );
+  filter(`${PUSH_RULES}.items.update`, (payload, meta, { accountability }) =>
+    pushRuleSave(payload, meta?.keys ?? [], accountability),
+  );
+  filter(`${PUSH_RULES}.items.delete`, async (keys, _meta, { accountability }) => {
+    if (!accountability) return keys;
+    // setup would bring these back at the next start, switched on again
+    if (keys.some((id) => PUSH_BUILT_IN.test(String(id))))
+      throw refuse('內建的三則通知不能刪除，不想送的話把「啟用」關掉就好。');
+    const staffId = await pushEditor(accountability);
+    for (const id of keys) {
+      const r = await signedFetch(env, 'POST', `/internal/push/rules/${id}/delete`, { staffId });
+      if (!r.ok) throw refuse(pushRefusalText(r.error).replace('沒有存檔', '沒有刪除'));
+    }
+    return keys;
+  });
+  filter(`${PUSH_SETTINGS}.items.update`, async (payload, _meta, { accountability }) => {
+    if (!accountability) return payload;
+    const clean = cleanPushPayload(payload);
+    const staffId = await pushEditor(accountability);
+    const current = await (await svc(PUSH_SETTINGS)).readOne(PUSH_SETTINGS_ID);
+    const settings = pushSettingsFromRow({ ...current, ...clean });
+    const save = async () => {
+      const r = await signedFetch(env, 'POST', '/internal/push/settings', { settings, staffId });
+      if (!r.ok) throw refuse(pushRefusalText(r.error));
+    };
+    // off is off before anything else; on only once every notification has reached the API
+    if (!settings.enabled) await save();
+    else {
+      await signedFetch(env, 'POST', '/internal/push/settings', { settings: { ...settings, enabled: false }, staffId });
+      for (const row of await readAll(PUSH_RULES)) await sendPushRule(row, staffId);
+      await save();
+    }
+    return clean;
+  });
+
+  async function syncPush() {
+    const r = await signedFetch(env, 'GET', '/internal/push/report');
+    if (!r.ok) return;
+    await (
+      await svc(PUSH_SETTINGS)
+    ).updateOne(PUSH_SETTINGS_ID, { api_report: pushSettingsReport(r.data) }, { emitEvents: false });
+    const known = new Map(r.data.rules.map((x) => [x.pushId, x]));
+    const rows = await svc(PUSH_RULES);
+    for (const row of await readAll(PUSH_RULES)) {
+      const rule = known.get(row.id) ?? { sent: 0, opened: 0, failed: 0, nextAt: null };
+      const stamp = pushRowStamp(rule, row, r.data.settings);
+      if (Object.entries(stamp).some(([k, v]) => row[k] !== v))
+        await rows.updateOne(row.id, stamp, { emitEvents: false });
+    }
+  }
+  const afterPushSave = async (ids, { accountability }) => {
+    for (const id of ids ?? []) {
+      const rows = await svc(PUSH_RULES);
+      const row = await rows.readOne(id);
+      const code = String(row.test_code ?? '').trim();
+      if (!code) continue;
+      // cleared first, so a slow answer cannot send it twice
+      await rows.updateOne(id, { test_code: null, api_test: '寄送中…' }, { emitEvents: false });
+      const staffId = await staffIdOf(accountability);
+      const r = await signedFetch(env, 'POST', `/internal/push/rules/${id}/test`, { friendCode: code, staffId });
+      await rows.updateOne(id, { api_test: pushTestText(r, code) }, { emitEvents: false });
+    }
+    await syncPush();
+  };
+  action(`${PUSH_RULES}.items.create`, ({ key }, ctx) =>
+    ctx.accountability ? run('push save', afterPushSave([key], ctx)) : undefined,
+  );
+  action(`${PUSH_RULES}.items.update`, ({ keys }, ctx) => run('push save', afterPushSave(keys, ctx)));
+  action(`${PUSH_SETTINGS}.items.update`, () => run('push sync', syncPush()));
+  schedule('*/5 * * * *', () => run('push sync', syncPush()));
 
   // ---------------------------------------------------------------- announcements V2 (src/announcements.js)
   async function announcementSave(payload, keys) {

@@ -7,6 +7,7 @@ import type { AuthVerifier } from './lib/auth';
 import type { AppStoreServerApi } from './services/apple/server-api';
 import type { PlayApi } from './services/google/play-api';
 import type { PushVerifier } from './services/google/push-auth';
+import type { PushSender } from './services/expo-push';
 import type { AppleSignInClient } from './services/apple/sign-in';
 import type { AppleVerifier } from './services/apple/verifier';
 import type { MediaSigner } from './services/content';
@@ -130,5 +131,7 @@ export interface Deps {
    * Apple revocation step.
    */
   appleSignIn?: AppleSignInClient | null;
+  /** Expo push service (ADR 0049); absent (local development, most tests): nothing is ever sent */
+  push?: PushSender | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

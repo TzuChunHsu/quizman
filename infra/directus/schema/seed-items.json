@@ -1,5 +1,5 @@
 {
-  "note": "Rows the CMS creates once when they are missing. Never updated or deleted by setup; editors own them after that. Each is created as a draft, so nothing reaches the game until an editor approves it.",
+  "note": "Rows the CMS creates once when they are missing. Never updated or deleted by setup; editors own them after that. Each is created as a draft, so nothing reaches the game until an editor approves it; the push notifications have no draft state and stay silent until the Owner turns the main switch in ka_push_settings on.",
   "items": [
     {
       "collection": "ka_shop_items",
@@ -4335,6 +4335,64 @@
         "acquisition": ["SHOP"]
       },
       "fill": ["price", "currency", "acquisition", "shop_section", "bundle_items"]
+    },
+    {
+      "collection": "ka_push_settings",
+      "source": "push-notifications",
+      "item": {
+        "id": "push",
+        "enabled": false,
+        "daily_cap": 1,
+        "invites_capped": true,
+        "quiet_from": "22:00:00",
+        "quiet_to": "09:00:00"
+      }
+    },
+    {
+      "collection": "ka_push_notifications",
+      "source": "push-notifications",
+      "item": {
+        "id": "7a3e0073-0000-4a00-8000-000000000001",
+        "kind": "FRIEND_INVITE",
+        "enabled": true,
+        "title": "{friend} 找你對戰！",
+        "body": "房間開好了，就等你上場。",
+        "priority": 90
+      }
+    },
+    {
+      "collection": "ka_push_notifications",
+      "source": "push-notifications",
+      "item": {
+        "id": "7a3e0073-0000-4a00-8000-000000000002",
+        "kind": "DAILY",
+        "enabled": true,
+        "title": "今天的寶箱還沒開",
+        "body": "{name}，解兩個任務就能打開，幾分鐘就夠。",
+        "screen": "MISSIONS",
+        "send_time": "19:30:00",
+        "audience": "ALL",
+        "idle_min": 1,
+        "idle_max": 14,
+        "priority": 50
+      }
+    },
+    {
+      "collection": "ka_push_notifications",
+      "source": "push-notifications",
+      "item": {
+        "id": "7a3e0073-0000-4a00-8000-000000000003",
+        "kind": "SEASON_END",
+        "enabled": true,
+        "title": "賽季剩 {days} 天",
+        "body": "{name}，再拚幾場，段位越高獎勵越大！",
+        "screen": "RANKED",
+        "send_time": "20:00:00",
+        "days_before": ["3", "1"],
+        "audience": "REGISTERED",
+        "idle_min": 0,
+        "priority": 80
+      }
     },
     {
       "collection": "ka_achievements",

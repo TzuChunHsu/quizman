@@ -409,3 +409,15 @@ T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-r
 | OWN-1230-10 | In review | 檢舉玩家 and 封鎖 on every player page, CMS page 玩家檢舉 with a decision, nickname filter with an Owner word list                                                                                                                  |
 | OWN-1230-11 | In review | 402 prompts over 65 characters get a shorter wording once, answers untouched; writing rules for new questions, checked on import                                                                                                    |
 | OWN-1231-01 | In review | Pre-submission review: return to a running match after the app was closed, terms on the sign-in page, no store page while nothing can be bought, restore purchases, privacy manifest data types, update button, tablet topic covers |
+
+## FIN and PUSH — 決勝時刻, one more game and push notifications (Owner request 2026-12-31)
+
+| ID      | Status    | Task                                                                                                                                     |
+| ------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| FIN-01  | In review | 最終題 and 決勝局 called out across the screen before the clock starts, house lights down, heartbeat in the last three seconds           |
+| FIN-02  | In review | 逆轉勝 for a win from behind in 快答 and 極限攻防; a clean sheet or a star won on the last answer in solo games                          |
+| FIN-03  | In review | One line over 再排一場 and 再挑戰: wins to the next tier, the winning streak, the next star                                              |
+| PUSH-01 | In review | Migration 0073, device registration, scheduled sending with receipts ([ADR 0049](adr/0049-push-notifications.md)). Off until switched on |
+| PUSH-02 | In review | CMS 推播通知 and 推播設定: texts, times, audience, limits, test send, results, main switch                                               |
+| PUSH-03 | In review | App: permission asked once after a game, 設定 → 通知, a tap opens the room or page                                                       |
+| PUSH-04 | Open      | Owner: Apple push key, Firebase project, privacy policy and store forms ([steps](PUSH_NOTIFICATIONS.md)), then a test on real phones     |
