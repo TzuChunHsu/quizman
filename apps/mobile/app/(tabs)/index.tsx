@@ -43,6 +43,7 @@ import { profileQueryOptions } from '../../src/lib/profile-query';
 import type { ConditionalValue } from '../../src/lib/request-optimizer';
 import { pollInterval } from '../../src/lib/settings.logic';
 import type { Me } from '../../src/lib/types';
+import { useWarmPages } from '../../src/lib/warm-pages';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { contentColumn, space } from '../../src/theme';
@@ -86,6 +87,7 @@ export default function HomeScreen() {
     refetchInterval: pollInterval(lowData, 5 * 60_000),
   });
   const liveops = useLiveOps();
+  useWarmPages(me.data?.userId, !!home.data && !lowData);
   const updating = useUpdateGate((x) => !!x.gate);
   const maintenance = useService((x) => x.maintenance);
   const blocked = updating || maintenance || !!home.data?.maintenance;

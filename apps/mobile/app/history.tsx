@@ -105,7 +105,6 @@ export default function History() {
       <SectionTitle>
         {tab === 'SOLO' ? '單人紀錄' : `近 ${MATCH_LOG_DAYS} 天${tab === 'SURVIVAL' ? '逛三園' : '對戰'}紀錄`}
       </SectionTitle>
-      {tab === 'SOLO' ? null : <Text style={styles.seasonLine}>紀錄存在這支手機，保留 30 天。</Text>}
       {tab === 'SOLO' && (lowData || (pages.data?.pages.length ?? 0) > 1) && pages.data ? (
         <Button label="更新紀錄" kind="quiet" compact busy={pages.isRefetching} onPress={() => void pages.refetch()} />
       ) : null}

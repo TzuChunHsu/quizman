@@ -5,9 +5,11 @@ import { GOLD_LIP, stageChrome as broadcast } from '../lib/stage-chrome';
  * Game kit (docs/DESIGN_SYSTEM.md): the player HUD (學生證 strip), classroom door plates for mode entries, the
  * player card with its embroidered student number, sports-day VS banner, bottom sheet and dialog. Presentation only.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -562,35 +564,68 @@ export function Sheet({
 }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const reduce = useGameplayReduceMotion();
+  const move = useRef(new Animated.Value(0)).current;
+  const [open, setOpen] = useState(visible);
+  if (visible && !open) setOpen(true);
+  // what the player saw stays on the panel while it leaves, also when the page has already cleared it
+  const last = useRef({ title, children });
+  if (visible) last.current = { title, children };
+  const shown = last.current;
+  useEffect(() => {
+    if (!open) return;
+    // the shade fades where it stands and only the panel moves; the system's own slide drags the shade along
+    const a = Animated.timing(move, {
+      toValue: visible ? 1 : 0,
+      duration: reduce ? 0 : visible ? 260 : 170,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    a.start(({ finished }) => {
+      if (finished && !visible) setOpen(false);
+    });
+    return () => a.stop();
+  }, [move, open, reduce, visible]);
   return (
     <Modal
-      visible={visible}
+      visible={open}
       transparent
-      animationType={reduce ? 'none' : 'slide'}
+      animationType="none"
+      statusBarTranslucent
       onRequestClose={onClose}
       onDismiss={onDismiss}
     >
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
-        <ScrollView
-          style={{ maxHeight: '88%', flexGrow: 0, marginBottom: -30 }}
-          keyboardShouldPersistTaps="handled"
-          accessibilityViewIsModal
+      <Animated.View style={[styles.shade, { opacity: move }]} pointerEvents="none" />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        pointerEvents={visible ? 'auto' : 'none'}
+      >
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="關閉" accessibilityRole="button" />
+        <Animated.View
+          style={{
+            maxHeight: '88%',
+            marginBottom: -30,
+            transform: [{ translateY: move.interpolate({ inputRange: [0, 1], outputRange: [height * 0.88, 0] }) }],
+          }}
         >
-          {/* the lower corner is cut below the edge of the screen */}
-          <CutPanel
-            gold
-            cut={26}
-            lip={0}
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) + 30 + space.md }]}
-          >
-            <Display size={font.title + 2} header style={{ textAlign: 'center' }}>
-              {title}
-            </Display>
-            {children}
-          </CutPanel>
-        </ScrollView>
+          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+            {/* the lower corner is cut below the edge of the screen */}
+            <CutPanel
+              gold
+              cut={26}
+              lip={0}
+              style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) + 30 + space.md }]}
+            >
+              <Display size={font.title + 2} header style={{ textAlign: 'center' }}>
+                {shown.title}
+              </Display>
+              {shown.children}
+            </CutPanel>
+          </ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -789,7 +824,7 @@ const useStyles = makeThemedStyles((palette) =>
     menuValue: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.small },
     tag: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 2 },
     tagText: { fontSize: font.caption, fontFamily: DISPLAY_FONT },
-    scrim: { flex: 1, backgroundColor: palette.scrim },
+    shade: { ...StyleSheet.absoluteFill, backgroundColor: palette.scrim },
     sheet: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.md },
     dialogScrim: { flex: 1, backgroundColor: palette.scrim, justifyContent: 'center', padding: space.xl },
     dialog: { paddingHorizontal: space.xl, paddingVertical: space.lg, gap: space.md },
