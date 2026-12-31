@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalJson, sha256 } from '@ka/shared';
 import { verifyDatabase } from '@ka/db/tooling';
 import { pruneLifecycle, purgeHistory, purgeMatchPlans, purgeSoloRuns } from '../src/jobs/lifecycle';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 import { processDeletions, rolloverSeason } from '../src/jobs/tasks';
 import { resetSchemaCapsCache } from '../src/services/schema-caps';
 import { SECRETS, call, publishSynthetic, setup, signedCall, token, uid, type Harness } from './helpers';
@@ -118,6 +119,7 @@ describe('prepared migration 0036', () => {
     const gone = uid();
     const tok = await token(h, gone);
     await call(h, 'GET', '/v1/me', { token: tok });
+    await h.admin`UPDATE game.profiles SET deleted_at = ${new Date(now - ACCOUNT_RESTORE_MS)} WHERE user_id = ${gone}`;
     await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${gone}, 'PENDING')`;
     await expect(processDeletions(h.api, now)).resolves.toMatchObject({ completed: 1 });
     // a ranked settlement still works and writes the change to match_players only

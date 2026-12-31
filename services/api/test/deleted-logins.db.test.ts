@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { forgetDeletedLogins } from '../src/jobs/tasks';
-import { LOGIN_RETENTION_DAYS } from '../src/services/profiles';
+import { ACCOUNT_RESTORE_DAYS } from '../src/services/profiles';
 import { call, publishSynthetic, setup, token, type Harness } from './helpers';
 
 const DAY = 86_400_000;
@@ -67,10 +67,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('sign-in data of deleted account
       ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;`);
     const [live, fresh, old, waiting, held] = [
       await player(null),
-      await player(LOGIN_RETENTION_DAYS - 0.01),
-      await player(LOGIN_RETENTION_DAYS + 0.01),
-      await player(LOGIN_RETENTION_DAYS + 5, 'PENDING'),
-      await player(LOGIN_RETENTION_DAYS + 5),
+      await player(ACCOUNT_RESTORE_DAYS - 0.01),
+      await player(ACCOUNT_RESTORE_DAYS + 0.01),
+      await player(ACCOUNT_RESTORE_DAYS + 5, 'PENDING'),
+      await player(ACCOUNT_RESTORE_DAYS + 5),
     ];
     await h.admin`INSERT INTO ops.data_holds (subject_type, subject_id, reason, created_by)
                   VALUES ('USER', ${held}, 'dispute', 'test')`;
@@ -96,7 +96,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('sign-in data of deleted account
       new URL('../../../supabase/migrations/0073_deleted_account_logins.sql', import.meta.url),
       'utf8',
     );
-    expect(sql).toContain(`interval '${LOGIN_RETENTION_DAYS} days'`);
+    expect(sql).toContain(`interval '${ACCOUNT_RESTORE_DAYS} days'`);
   });
 
   it('works for a migration role that may delete from auth.users but not grant it, as on Supabase', async () => {
@@ -109,7 +109,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('sign-in data of deleted account
       GRANT CREATE ON SCHEMA cleanup TO ka_test_migrator;`);
     try {
       await h.admin`ALTER FUNCTION cleanup.forget_deleted_logins(integer) OWNER TO ka_test_migrator`;
-      const gone = await player(LOGIN_RETENTION_DAYS + 1);
+      const gone = await player(ACCOUNT_RESTORE_DAYS + 1);
       expect(await forgetDeletedLogins(h.api)).toEqual({ deleted: 1 });
       expect(await rows(gone)).toBe(0);
     } finally {
@@ -119,7 +119,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('sign-in data of deleted account
   });
 
   it('keeps every sign-in when the database has not run 0073 yet', async () => {
-    const gone = await player(LOGIN_RETENTION_DAYS + 1);
+    const gone = await player(ACCOUNT_RESTORE_DAYS + 1);
     await h.admin`ALTER FUNCTION cleanup.forget_deleted_logins(integer) RENAME TO forget_deleted_logins_off`;
     expect(await forgetDeletedLogins(h.api)).toEqual({ deleted: null });
     await h.admin`ALTER FUNCTION cleanup.forget_deleted_logins_off(integer) RENAME TO forget_deleted_logins`;
@@ -135,7 +135,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('sign-in data of deleted account
       code: 'UNAUTHORIZED',
       details: {
         reason: 'ACCOUNT_DELETED',
-        until: new Date(p!.deleted_at.getTime() + LOGIN_RETENTION_DAYS * DAY).toISOString(),
+        until: new Date(p!.deleted_at.getTime() + ACCOUNT_RESTORE_DAYS * DAY).toISOString(),
       },
     });
   });

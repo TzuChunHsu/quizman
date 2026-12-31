@@ -77,4 +77,4 @@ after launch turn it off only for an outage.
   accounts; there is no CAPTCHA (ADR 0035).
 - A stranger who knows the public key can start a sign-up for someone else's address, which reserves it unconfirmed. The
   owner of the address gets in through "switch" with a code, and Supabase drops the stranger's password.
-- The address of a deleted account stays in Supabase Auth for 14 days (ADR 0050, needs migration 0073).
+- The address of a deleted account stays in Supabase Auth for 14 days (ADR 0050).

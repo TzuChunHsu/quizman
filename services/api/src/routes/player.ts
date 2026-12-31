@@ -105,7 +105,9 @@ import {
   meDto,
   patchSettings,
   requestDeletion,
+  restoreAccount,
 } from '../services/profiles';
+import { deletionMail, sendAccountMail } from '../services/account-mail';
 import { renameNickname, renameQuote } from '../services/nickname';
 import {
   equip,
@@ -242,6 +244,8 @@ export function playerRoutes() {
     );
     c.set('user', user);
     if (hot) return next();
+    // the one request of a deleted account that is let through (it checks the account itself)
+    if (c.req.method === 'POST' && path === '/v1/me/restore') return next();
     const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
     // reads and account deletion stay available to suspended players; everything else is blocked
     if (!(c.req.method === 'GET' || path.endsWith('/me/delete') || path.endsWith('/support')))
@@ -296,7 +300,19 @@ export function playerRoutes() {
   r.post('/me/delete', async (c) => {
     const d = c.get('deps');
     await body(c, z.strictObject({ confirm: z.literal('DELETE') }));
-    return ok(c, await d.sql.begin((tx) => requestDeletion(tx, c.get('user').userId, d.now())));
+    const user = c.get('user');
+    const out = await d.sql.begin((tx) => requestDeletion(tx, user.userId, d.now()));
+    // after the commit, and only for the request that did it
+    if (d.mail && user.email && out.restoreUntil)
+      await sendAccountMail(d.mail, deletionMail(user.email, out.restoreUntil, user.providers), d.log);
+    return ok(c, out);
+  });
+
+  /** Takes a deletion back within 14 days, after signing in to the deleted account (ADR 0050). */
+  r.post('/me/restore', async (c) => {
+    const d = c.get('deps');
+    await body(c, z.strictObject({ confirm: z.literal('RESTORE') }));
+    return ok(c, await d.sql.begin((tx) => restoreAccount(tx, c.get('user').userId, d.now())));
   });
 
   /**

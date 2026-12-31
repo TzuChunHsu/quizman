@@ -543,7 +543,7 @@ Summary: 551 keys in 31 groups; 536 statically read; 15 not read (known gaps). S
 | `auth.providers.apple` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, roots.ts, server-api.ts, sign-in.ts +2 | READ |
 | `auth.providers.google` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: announcements.ts, ads.ts, push-auth.ts, config.ts +1 | READ |
 | `auth.providers.facebook` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | app: remote-config.logic.ts | READ |
-| `auth.providers.email` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: local-auth.ts, player.ts, push-auth.ts, settings.tsx +8 | READ |
+| `auth.providers.email` | `false` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: local-auth.ts, auth.ts, player.ts, account-mail.ts +10 | READ |
 | `auth.providers.guest` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: activity.ts, analytics.ts, welcome.tsx, remote-config.logic.ts | READ |
 | `auth.linkReminder.enabled` | `true` | boolean | ka_config#auth | Owner | next /v1/config fetch (app start) | server+app: field-help.ts, rivals.ts, category-bank.ts, classic.ts +22 | READ |
 | `auth.linkReminder.minHoursBetween` | `0` | integer 0…720 | ka_config#auth | Owner | next /v1/config fetch (app start) | app: link-reminder.logic.ts, remote-config.logic.ts, link-reminder.ts | READ |

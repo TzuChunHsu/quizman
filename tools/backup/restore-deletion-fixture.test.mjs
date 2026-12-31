@@ -105,9 +105,10 @@ test(
       assert.deepEqual(await replayRestoreDeletionFixture(sql, journal), { applied: 0, alreadyApplied: 1 });
       const [profile] = await sql`SELECT deleted_at, public_alias, settings, showcase FROM game.profiles`;
       assert.equal(profile.deleted_at.toISOString(), deletedAt);
-      assert.equal(profile.public_alias, 'deleted');
-      assert.deepEqual(profile.settings, {});
-      assert.deepEqual(profile.showcase, []);
+      // like a deletion in the app: the personal data goes when the time to restore the account is over
+      assert.equal(profile.public_alias, 'public');
+      assert.deepEqual(profile.settings, { x: true });
+      assert.deepEqual(profile.showcase, ['award']);
       assert.deepEqual([...(await sql`SELECT status FROM ops.account_deletion_jobs`)], [{ status: 'PENDING' }]);
       assert.deepEqual(
         [...(await sql`SELECT entity, entity_id, op FROM ops.projection_outbox`)],

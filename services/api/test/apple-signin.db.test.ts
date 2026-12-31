@@ -11,6 +11,8 @@ import {
   APPLE_REVOKE_RETRY_MS,
   revokeAppleTokensForDeletedAccounts,
 } from '../src/services/apple-signin-tokens';
+import { processDeletions } from '../src/jobs/tasks';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 
 const CLIENT_ID = 'com.quizman.app';
 const TEAM_ID = 'TEAMID1234';
@@ -186,7 +188,14 @@ describe('revocation on account deletion', () => {
     const del = await call(h, 'POST', '/v1/me/delete', { token: gone.tok, body: { confirm: 'DELETE' } });
     expect(del.status, JSON.stringify(del.body.error)).toBe(200);
 
+    // while the account can still be restored it keeps its token (ADR 0050)
     calls.length = 0;
+    expect(await revokeAppleTokensForDeletedAccounts(h.api, h.deps.appleSignIn!, h.clock.now())).toEqual({
+      revoked: 0,
+      failed: 0,
+    });
+    expect(calls).toHaveLength(0);
+    await processDeletions(h.api, h.clock.now() + ACCOUNT_RESTORE_MS);
     const r = await revokeAppleTokensForDeletedAccounts(h.api, h.deps.appleSignIn!, h.clock.now());
     expect(r).toEqual({ revoked: 1, failed: 0 });
     const revoke = calls.find((c) => c.path === '/auth/revoke')!;
@@ -208,6 +217,7 @@ describe('revocation on account deletion', () => {
     const u = await appleUser();
     expect((await sendCode(u.tok, 'code-fail8888')).status).toBe(200);
     await call(h, 'POST', '/v1/me/delete', { token: u.tok, body: { confirm: 'DELETE' } });
+    await processDeletions(h.api, h.clock.now() + ACCOUNT_RESTORE_MS);
     revokeStatus = 503;
     try {
       let now = h.clock.now();
@@ -235,6 +245,6 @@ describe('revocation on account deletion', () => {
     const [job] = await h.admin<
       { status: string }[]
     >`SELECT status FROM ops.account_deletion_jobs WHERE user_id = ${u.userId}`;
-    expect(job?.status).toBeDefined();
+    expect(job?.status).toBe('COMPLETED');
   });
 });

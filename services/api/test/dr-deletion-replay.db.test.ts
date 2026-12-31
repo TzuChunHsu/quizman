@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, type Sql } from '@ka/db';
 import { migrate } from '@ka/db/tooling';
 import { processDeletions } from '../src/jobs/tasks';
-import { requestDeletion } from '../src/services/profiles';
+import { ACCOUNT_RESTORE_MS, requestDeletion } from '../src/services/profiles';
 import { credit, ensureWallets } from '../src/services/wallet';
 import { ADMIN_URL, setup, uid, withTestMigrationLock, type Harness } from './helpers';
 // @ts-expect-error plain ESM module without types (runs inside the backup container)
@@ -159,7 +159,7 @@ beforeAll(async () => {
     await seedPlayer(h.admin, u, n);
   await seedRewards(h.admin, [after, keeper]);
   await h.api.begin((tx) => requestDeletion(tx, before, h.clock.now()));
-  await processDeletions(h.admin, h.clock.now());
+  await processDeletions(h.admin, h.clock.now() + ACCOUNT_RESTORE_MS);
 }, 120_000);
 
 afterAll(async () => {
@@ -256,13 +256,17 @@ describe('restore plus signed deletion replay does not revive a deleted account'
     expect(await replayRestoreDeletionFixture(target, input)).toEqual({ applied: 1, alreadyApplied: 0 });
     const [late] = await target<{ nickname: string; deleted_at: Date | null }[]>`
       SELECT nickname, deleted_at FROM game.profiles WHERE user_id = ${after}`;
-    expect(late!.nickname).toBe('已刪除玩家');
+    expect(late!.nickname).toBe('late'); // scrubbed below, when the time to restore the account is over
     expect(late!.deleted_at).not.toBeNull();
     expect(
       await target`SELECT op FROM ops.projection_outbox WHERE entity_id = ${after} AND op = 'TOMBSTONE'`,
     ).toHaveLength(1);
 
-    expect((await processDeletions(target, Date.now())).completed).toBe(1);
+    expect((await processDeletions(target, late!.deleted_at!.getTime() + ACCOUNT_RESTORE_MS - 1)).completed).toBe(0);
+    expect((await processDeletions(target, late!.deleted_at!.getTime() + ACCOUNT_RESTORE_MS)).completed).toBe(1);
+    expect(await target`SELECT nickname FROM game.profiles WHERE user_id = ${after}`).toEqual([
+      { nickname: '已刪除玩家' },
+    ]);
     expect(await target`SELECT 1 FROM game.player_long_term_exposures WHERE user_id = ${after}`).toEqual([]);
     expect(await target`SELECT status FROM ops.account_deletion_jobs WHERE user_id = ${after}`).toEqual([
       { status: 'COMPLETED' },

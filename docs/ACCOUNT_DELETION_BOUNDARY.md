@@ -1,7 +1,13 @@
 # Account deletion boundary
 
-A successful account-deletion request writes the tombstone, anonymizes the public profile fields, ends the
-current activity reservation, queues cleanup and enqueues one CMS tombstone in the same Game DB transaction.
+A successful account-deletion request writes the tombstone (`profiles.deleted_at`), ends the current activity
+reservation, queues cleanup and enqueues one CMS tombstone in the same Game DB transaction. The public profile fields
+stay in the row for a restore; every read leaves out a profile with a tombstone.
+
+Restore (ADR 0050): for 14 days `POST /v1/me/restore` takes the deletion back. Cleanup of a registered account waits for
+the end of that time; a guest is cleaned up on the next tick. The restore and the cleanup lock the profile and then the
+job, so only one of them happens. Everything below that "the deletion job" does therefore happens after the 14 days.
+
 Competing deletes do not emit duplicate CMS events. A delayed request cannot restore a deleted player's
 nickname, settings or achievement showcase. A support nickname reset rechecks the tombstone in its write;
 guest account linking and economy initialization cannot seed a wallet after deletion.
@@ -18,8 +24,8 @@ The friend code stays so it is never handed to another player, and granted refer
 evidence.
 
 Sign in with Apple (migration 0061, ADR 0035): when the player signed in with Apple natively, the API kept Apple's
-refresh token sealed with a Worker secret. The scheduled `appleRevocations` step, right after the deletion step,
-revokes it at Apple, clears the sealed token and marks the row `REVOKED`. A failure is retried hourly up to five times
+refresh token sealed with a Worker secret. The scheduled `appleRevocations` step, right after the deletion step
+and only for a completed job, revokes it at Apple, clears the sealed token and marks the row `REVOKED`. A failure is retried hourly up to five times
 and then left `FAILED` for support; the deletion itself never waits for Apple. Players who signed in through the web
 flow, or before migration 0061 and the secrets exist, have no stored token, so nothing is revoked for them.
 

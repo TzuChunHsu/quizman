@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDeletions } from '../src/jobs/tasks';
-import { requestDeletion } from '../src/services/profiles';
+import { ACCOUNT_RESTORE_MS, requestDeletion } from '../src/services/profiles';
 import { clearRunSnapshots, openNextHot } from '../src/services/solo-hot';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
 
@@ -86,7 +86,7 @@ describe('solo hot path', () => {
             intercepted = true;
             return (async () => {
               await h.api.begin((tx) => requestDeletion(tx, u, h.clock.now()));
-              await processDeletions(h.api, h.clock.now());
+              await processDeletions(h.api, h.clock.now() + ACCOUNT_RESTORE_MS);
               return Reflect.apply(target, caller, args);
             })();
           }

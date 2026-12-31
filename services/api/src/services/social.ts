@@ -462,7 +462,8 @@ export async function listRequests(sql: AnySql, cfg: GameConfig, p: ProfileRow, 
 
 export async function listBlocks(sql: AnySql, cfg: GameConfig, p: ProfileRow) {
   const rows = await sql<{ blocked_user_id: string; nickname: string; created_at: Date }[]>`
-    SELECT b.blocked_user_id, coalesce(pr.nickname, '已刪除玩家') AS nickname, b.created_at
+    SELECT b.blocked_user_id, CASE WHEN pr.user_id IS NOT NULL AND pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname,
+           b.created_at
     FROM game.blocks b LEFT JOIN game.profiles pr ON pr.user_id = b.blocked_user_id
     WHERE b.user_id = ${p.user_id} ORDER BY b.created_at DESC LIMIT ${cfg.social.pageSize * 4}`;
   return {

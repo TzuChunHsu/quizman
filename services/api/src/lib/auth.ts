@@ -10,7 +10,7 @@ export interface AuthUser {
   userId: string;
   isGuest: boolean;
   sessionId: string | null;
-  email?: string; // never logged or stored in CMS projections
+  email?: string; // the account's address; only used to write to the player, never logged or stored
   /** sign-in providers on the account (app_metadata.providers, set by Supabase Auth), e.g. ['apple', 'google'] */
   providers?: string[];
 }
@@ -29,7 +29,9 @@ function toUser(p: JWTPayload): AuthUser | null {
   const providers = Array.isArray(meta?.providers)
     ? meta.providers.filter((x): x is string => typeof x === 'string').slice(0, 10)
     : undefined;
-  return { userId: p.sub, isGuest: p.is_anonymous === true, sessionId, ...(providers ? { providers } : {}) };
+  const isGuest = p.is_anonymous === true;
+  const email = !isGuest && typeof p.email === 'string' && p.email.includes('@') ? p.email : undefined;
+  return { userId: p.sub, isGuest, sessionId, ...(email ? { email } : {}), ...(providers ? { providers } : {}) };
 }
 
 export function requireSession(user: AuthUser): string {

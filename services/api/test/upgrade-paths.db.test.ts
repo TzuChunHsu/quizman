@@ -14,6 +14,7 @@ import { buildBundle, listMigrations, migrate, MIGRATIONS_DIR, verifyDatabase } 
 import { connect, type Sql } from '@ka/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resetSchemaCapsCache } from '../src/services/schema-caps';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 
 import { processDeletions, rolloverSeason } from '../src/jobs/tasks';
 import { clearConfigCache } from '../src/services/config-provider';
@@ -213,6 +214,7 @@ describe('migration upgrade paths', () => {
     await adm`INSERT INTO game.ratings (season_id, answer_mode, user_id, rating, games)
       VALUES (${season!.season_id}, 'MULTIPLE_CHOICE', ${rival}, 1500, 30)`;
     expect((await rolloverSeason(g.api, season!.ends_at.getTime() + 60_000)).action).toBe('rolled');
+    await adm`UPDATE game.profiles SET deleted_at = ${new Date(g.clock.now() - ACCOUNT_RESTORE_MS)} WHERE user_id = ${rival}`;
     await adm`INSERT INTO ops.account_deletion_jobs (user_id, status, requested_at) VALUES (${rival}, 'PENDING', now())`;
     expect(await processDeletions(g.api, g.clock.now())).toEqual({ completed: 1 });
   });

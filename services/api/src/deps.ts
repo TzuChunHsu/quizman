@@ -1,3 +1,4 @@
+import type { MailBinding } from './services/account-mail';
 import type { LevelPlayApp } from './services/levelplay';
 import type { CategoryBankSource } from './services/category-banks';
 import type { OperatingMode } from './services/owner-mode';
@@ -130,5 +131,7 @@ export interface Deps {
    * Apple revocation step.
    */
   appleSignIn?: AppleSignInClient | null;
+  /** mail to a player about the account (ADR 0050); null = no mail goes out */
+  mail?: MailBinding | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 }

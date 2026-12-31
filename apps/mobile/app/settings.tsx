@@ -18,7 +18,8 @@ import { stageChrome as ink } from '../src/lib/stage-chrome';
 import { SectionTitle } from '../src/components/campus';
 import { Dialog, MenuGroup, MenuRow, Segmented, SwitchRow } from '../src/components/game';
 import { AccountCenter } from '../src/components/AccountCenter';
-import { DELETE_ACCOUNT } from '../src/lib/deleted-account.logic';
+import { DELETE_ACCOUNT, deletedAccountText } from '../src/lib/deleted-account.logic';
+import { useDeletedAccount } from '../src/state/deleted-account';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
 import { TransientNotice, Body, Button, Screen } from '../src/components/ui';
 import { EXISTING_ACCOUNT, type SavedGuest } from '../src/lib/account-link.logic';
@@ -102,8 +103,16 @@ export default function SettingsScreen() {
   const deleteAccount = async () => {
     setDeleting(true);
     try {
-      await api('/v1/me/delete', { method: 'POST', body: { confirm: 'DELETE' } });
+      const { restoreUntil } = await api<{ restoreUntil: string | null }>('/v1/me/delete', {
+        method: 'POST',
+        body: { confirm: 'DELETE' },
+      });
       setConfirmDelete(false);
+      if (restoreUntil)
+        useDeletedAccount.getState().setNote({
+          kind: 'info',
+          text: deletedAccountText({ until: Date.parse(restoreUntil), restorable: true }),
+        });
       await supabase.auth.signOut();
     } catch (e) {
       setConfirmDelete(false);
@@ -321,8 +330,9 @@ export default function SettingsScreen() {
       <Text style={styles.version}>版本 {version}</Text>
 
       <Dialog visible={confirmDelete} title="刪除帳號？" onClose={() => setConfirmDelete(false)}>
-        <Body>{DELETE_ACCOUNT.body}</Body>
-        {me && !me.isGuest ? <Body>{DELETE_ACCOUNT.login}</Body> : null}
+        {DELETE_ACCOUNT[me && !me.isGuest ? 'linked' : 'guest'].map((line) => (
+          <Body key={line}>{line}</Body>
+        ))}
         <Button label="確認刪除" kind="danger" busy={deleting} onPress={() => void deleteAccount()} />
         <Button label="先不要" kind="quiet" onPress={() => setConfirmDelete(false)} />
       </Dialog>

@@ -111,7 +111,7 @@ export default function Welcome() {
     inFlight.current = true;
     setBusy(k);
     setErr(null);
-    deleted.set(null);
+    deleted.setNote(null);
     try {
       await fn();
     } catch (e) {
@@ -194,7 +194,7 @@ export default function Welcome() {
       <StageMark />
       <View style={styles.stageGap} />
       <View style={styles.actions} onLayout={(e) => setBelow(Math.round(e.nativeEvent.layout.height))}>
-        {err || deleted.text ? <Banner kind="error" text={err ?? deleted.text!} /> : null}
+        {err ? <Banner kind="error" text={err} /> : deleted.note ? <Banner {...deleted.note} /> : null}
         <TrialEntry />
         {providers.length || buttons.email ? <Text style={styles.lead}>登入，換手機也能接著玩</Text> : null}
         {providers.map((p) =>
@@ -225,7 +225,7 @@ export default function Welcome() {
             label="使用 Email 登入"
             onPress={() => {
               setErr(null);
-              deleted.set(null);
+              deleted.setNote(null);
               setByEmail(true);
             }}
             disabled={busy !== null}

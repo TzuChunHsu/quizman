@@ -12,6 +12,11 @@ notifies the CMS projection outbox. The same verified journal can be replayed wi
 chronologically incompatible fixture identities cause rollback of the entire replay, rather than silently
 discarding intent. No financial or Auth tables are modified.
 
+A player can restore an account for 14 days (ADR 0050). The replay sets the deletion with its original time, so that
+time keeps running and the cleanup job scrubs the account when it is over. Restoring an account removes its deletion
+job, so a journal exported afterwards does not list it: replay the newest journal, never one that is older than such a
+restore.
+
 The fixture does not delete Supabase Auth users, drain app cleanup, revoke existing sockets or verify live journal
 coverage. Do not promote a restored target using this result. Before use outside synthetic testing, approve source
 key custody and checkpoint ownership, authorize target-only Auth credentials, retain journal evidence for the

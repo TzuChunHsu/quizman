@@ -6,10 +6,15 @@ The code is ready and the button is hidden. Follow the activation steps in
 [ADR 0049](adr/0049-email-code-sign-in.md): Cloudflare Email Sending for `mail.codegi.org`, SMTP, templates and limits in
 Supabase, a test on a phone, then publish `auth.providers.email`.
 
-## Sign-in data of deleted accounts (ADR 0050, 2026-12-31)
+## Restoring a deleted account and the mail about it (ADR 0050, 2026-12-31)
 
-Apply migration 0073 to the hosted game database before the app build that announces the 14 days reaches players. It adds one
-function and changes no row. Check afterwards: `ops.job_runs` shows `deletedLogins` with `deleted` as a number, not null.
+1. ~~**Migration 0073**~~ Done: applied to the hosted game database on 2026-12-31 (docs/DEPLOYMENT_GATES.md).
+2. **Header picture:** put `account-mail.jpg` on the website under `public/assets/mail/` before the API is deployed.
+3. **Cloudflare plan:** the mail reaches players only on the Workers Paid plan. The binding is in `services/api/wrangler.toml`.
+4. **Apple Developer** → Sign in with Apple for Email Communication: register `noreply@mail.codegi.org`, or players who
+   hide their address get neither this mail nor a code.
+5. **Test:** delete a test account on a phone, read the mail, sign in again and restore. Then check that `ops.job_runs`
+   shows `deletedLogins` with `deleted` as a number, not null.
 
 ## 極限攻防 and CMS V2 (ADR 0036, 2026-12-18)
 

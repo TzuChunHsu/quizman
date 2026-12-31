@@ -13,6 +13,7 @@ import {
   activitySeries,
   runActivityJob,
 } from '../src/services/activity';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 import { processDeletions } from '../src/jobs/tasks';
 import { publishSynthetic, SECRETS, setup, signedCall, type Harness } from './helpers';
 
@@ -134,10 +135,11 @@ describe('active players', () => {
     h.clock.t = at;
   });
 
-  it('account deletion removes the player rows at once', async () => {
+  it('the cleanup of a deleted account removes the player rows', async () => {
     const p = await player();
     await run(p, h.clock.t - 60_000);
     await job(h.clock.t);
+    await h.admin`UPDATE game.profiles SET deleted_at = ${new Date(h.clock.t - ACCOUNT_RESTORE_MS)} WHERE user_id = ${p}`;
     await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${p}, 'PENDING')`;
     await processDeletions(h.deps.sql, h.clock.t);
     const left = await h.admin`SELECT 1 FROM analytics.player_activity_days WHERE user_id = ${p}`;
