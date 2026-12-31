@@ -343,13 +343,14 @@ authorizes the hosted migration). Design: [docs/SOCIAL_SYSTEM.md](SOCIAL_SYSTEM.
 Owner request: verify each proposal, adopt what is worthwhile, skip the rest with a reason. Evidence and verdicts:
 [docs/RELEASE_COMPLETION_MATRIX.md](RELEASE_COMPLETION_MATRIX.md).
 
-| ID     | Task                                                                | Status                                                                 |
-| ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| REL-01 | Release completion matrix with evidence columns, no percentages     | Done                                                                   |
-| REL-02 | Read-only audit of the hosted game database against repository 0055 | Done: identical apart from CR line endings in three functions          |
-| REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)    | Done. The Owner creates the user and token by hand                     |
-| REL-04 | Google Play native billing                                          | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
-| REL-05 | Seeded 600 ms fairness re-run                                       | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
+| ID     | Task                                                                               | Status                                                                 |
+| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| REL-01 | Release completion matrix with evidence columns, no percentages                    | Done                                                                   |
+| REL-02 | Read-only audit of the hosted game database against repository 0055                | Done: identical apart from CR line endings in three functions          |
+| REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)                   | Done. The Owner creates the user and token by hand                     |
+| REL-04 | Google Play native billing                                                         | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
+| REL-05 | Seeded 600 ms fairness re-run                                                      | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
+| REL-06 | Manual GitHub Actions workflow for EAS store builds ([EAS_BUILD.md](EAS_BUILD.md)) | In review. Needs the Owner secret EXPO_TOKEN                           |
 
 ## AIQ — AI questions live (Owner decision 2026-12-19)
 
