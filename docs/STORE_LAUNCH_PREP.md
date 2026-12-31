@@ -25,10 +25,12 @@
 
 ## 2. OWNER ACTION REQUIRED
 
+目前的進度與順序看 [OWNER_ACTION_REQUIRED.md](OWNER_ACTION_REQUIRED.md)。
+
 | 項目                                                                                                                                | 為什麼需要 Owner                                                           | 影響                                                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 正式 Bundle ID／Package 名稱（目前是 `com.example.knowledgearena`）                                                                 | 一經上架無法更改，屬於 Owner 的品牌決定                                    | 必須在第一次建置上傳前決定                                                                                          |
-| 邀請網域（目前 `invite.example.com`）                                                                                               | 需要 Owner 的網域與 DNS                                                    | 決定後改 `app.json` 的 associatedDomains 與 intentFilters，並在網域放 apple-app-site-association 與 assetlinks.json |
+| ~~正式 Bundle ID／Package 名稱~~ 已定為 `org.codegi.quizman`                                                                        | 一經上架無法更改，屬於 Owner 的品牌決定                                    | 必須在第一次建置上傳前決定                                                                                          |
+| 邀請網域（目前是 `quizman-invite` 的 workers.dev 網址）                                                                             | 需要 Owner 的網域與 DNS                                                    | 決定後改 `app.json` 的 associatedDomains 與 intentFilters，並在網域放 apple-app-site-association 與 assetlinks.json |
 | Apple Developer Program、Google Play Console 帳號                                                                                   | 本人身分驗證與年費（Apple USD 99／年，Google 一次 USD 25，以官方頁面為準） | 不做就不能上架                                                                                                      |
 | 隱私權政策與服務條款全文、公開網址                                                                                                  | 法律文件須由 Owner 決定並負責                                              | 兩家商店都要求隱私權政策網址                                                                                        |
 | App Store「隱私營養標籤」、Google Play「資料安全」表單                                                                              | 須由開發者本人在主控台聲明                                                 | 依本文件第 3 節的資料清單填寫                                                                                       |
