@@ -159,3 +159,10 @@ export function nextPlaysTier(d: LiveOps['dailyPlays']) {
   if (!d) return null;
   return d.tiers.find((t) => t.reached && !t.claimed) ?? d.tiers.find((t) => !t.reached) ?? null;
 }
+
+/** The live-ops status with one 今日寶箱 opened, as the server's next answer will show it. */
+export function withClaimedTier(l: LiveOps, plays: number): LiveOps {
+  if (!l.dailyPlays) return l;
+  const tiers = l.dailyPlays.tiers.map((t) => (t.plays === plays ? { ...t, claimed: true } : t));
+  return { ...l, dailyPlays: { ...l.dailyPlays, tiers } };
+}

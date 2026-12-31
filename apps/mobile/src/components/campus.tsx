@@ -5,29 +5,15 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Image as ExpoImage } from 'expo-image';
-import {
-  AccessibilityInfo,
-  Animated,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ImageStyle,
-  type StyleProp,
-} from 'react-native';
-import { stageChrome as broadcast } from '../lib/stage-chrome';
+import { Animated, StyleSheet, Text, View, type ImageStyle, type StyleProp } from 'react-native';
 import { CORGI_POSE, type CorgiPose } from '../lib/brand-art';
 
-import { useSession } from '../state/session';
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../theme';
 import { Icon } from './icons';
 import { LeanBar, LeanChip } from './block';
 import { Button, Display } from './ui';
 import { useGameplayReduceMotion } from './play-feedback';
 import { TopicProgressRunner } from './topic-progress';
-
-const mascot = require('../../assets/brand/mascot-256.png');
 
 /** Section heading, straight on the stage. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
@@ -38,94 +24,6 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
         {children}
       </Display>
       {right}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------- 開考 overlay
-
-/**
- * 「讓我考考你！」 speech bubble shown once when a run opens its first question (§19.5; the Owner's 2026-12-11 brand
- * line replaces the old 「開考！」 stamp). Tap anywhere to skip; auto-dismisses.
- * Never delays the server deadline: it is drawn over the screen while the first question is still closed.
- */
-export function ExamStartOverlay({ visible, onDone }: { visible: boolean; onDone: () => void }) {
-  const s = useStyles();
-  const scale = useRef(new Animated.Value(1.6)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  const appReduce = useSession((x) => !!x.settings.reduceMotion || !!x.settings.lowPowerMode);
-  const done = useRef(onDone);
-  done.current = onDone;
-  const fired = useRef(false);
-  const finish = useRef(() => {
-    if (fired.current) return;
-    fired.current = true;
-    done.current();
-  }).current;
-  useEffect(() => {
-    if (!visible) return;
-    fired.current = false;
-    scale.setValue(1.6);
-    opacity.setValue(0);
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((systemReduce) => {
-        if (cancelled) return;
-        AccessibilityInfo.announceForAccessibility?.('讓我考考你！');
-        const reduce = systemReduce || appReduce;
-        if (reduce) {
-          scale.setValue(1);
-          opacity.setValue(1);
-        } else
-          Animated.parallel([
-            Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }),
-            Animated.timing(opacity, { toValue: 1, duration: 120, useNativeDriver: true }),
-          ]).start();
-        timer = setTimeout(finish, reduce ? 700 : 1100);
-      });
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [visible, finish, scale, opacity, appReduce]);
-  if (!visible) return null;
-  return (
-    <Pressable
-      style={s.overlay}
-      onPress={finish}
-      accessibilityRole="button"
-      accessibilityLabel="讓我考考你！點一下略過"
-      accessibilityViewIsModal
-    >
-      <Animated.View style={{ transform: [{ scale }], opacity, alignItems: 'center', gap: space.md }}>
-        <SpeechBubble text="讓我考考你！" size={font.hero + 4} />
-        <Image source={mascot} style={s.overlayMascot} />
-      </Animated.View>
-      <Text style={s.overlayHint}>點一下略過</Text>
-    </Pressable>
-  );
-}
-
-// ---------------------------------------------------------------- speech bubble
-
-/**
- * The 「讓我考考你！」 speech bubble: the brand's one loud typographic moment (welcome, the first question of a
- * run). White bubble, thick navy outline, a tail pointing down-left at the corgi. Friendly challenge, never a taunt.
- */
-export function SpeechBubble({ text, size = font.hero }: { text: string; size?: number }) {
-  const palette = usePalette();
-  const s = useStyles();
-  return (
-    <View style={s.bubbleWrap} accessibilityRole="header" accessibilityLabel={text}>
-      <View style={s.bubble}>
-        <Display size={size} color={palette.navy} style={{ letterSpacing: 1 }}>
-          {text}
-        </Display>
-      </View>
-      <View style={s.bubbleTail} />
-      <View style={s.bubbleTailFill} />
     </View>
   );
 }
@@ -332,74 +230,12 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    boardFrame: {},
-    lightStrip: { height: 3, backgroundColor: broadcast.gold, opacity: 0.85 },
-    board: {
-      backgroundColor: palette.board,
-      borderRadius: radius.md,
-      padding: space.lg,
-      gap: space.sm,
-      overflow: 'hidden',
-    },
-    boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-    boardSub: { color: palette.boardText, opacity: 0.85 },
-    chalkText: { color: palette.boardText },
-    sheet: {
-      borderBottomWidth: 5,
-      borderBottomColor: '#0B2169',
-      backgroundColor: palette.plaster,
-      borderRadius: radius.md,
-      overflow: 'hidden',
-    },
     sectionRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       marginTop: space.sm,
     },
-    overlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(8, 18, 74,0.94)',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.lg,
-    },
-    bubbleWrap: { alignItems: 'center', paddingBottom: 14 },
-    bubble: {
-      backgroundColor: palette.plaster,
-      borderWidth: 4,
-      borderColor: palette.navy,
-      borderRadius: radius.sheet,
-      paddingHorizontal: space.xl,
-      paddingVertical: space.md,
-      transform: [{ rotate: '-2deg' }],
-    },
-    bubbleTail: {
-      position: 'absolute',
-      bottom: 2,
-      left: '32%',
-      width: 26,
-      height: 26,
-      backgroundColor: palette.plaster,
-      borderColor: palette.navy,
-      borderRightWidth: 4,
-      transform: [{ rotate: '40deg' }],
-    },
-    bubbleTailFill: {
-      position: 'absolute',
-      bottom: 16,
-      left: '31%',
-      width: 34,
-      height: 10,
-      backgroundColor: palette.plaster,
-      transform: [{ rotate: '-2deg' }],
-    },
-    overlayMascot: { width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: palette.white },
-    overlayHint: { fontFamily: DISPLAY_FONT, color: palette.white, opacity: 0.85, fontSize: font.small },
     lives: { flexDirection: 'row', gap: 2 },
     state: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
     stateText: {

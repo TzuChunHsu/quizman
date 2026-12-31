@@ -64,6 +64,7 @@ import {
 import { history, rankedSummary } from '../services/history';
 import { classicRank, rankedRank } from '../services/leaderboards';
 import {
+  changeRoomSettings,
   createRoom,
   joinRoom,
   leaveQueue,
@@ -498,7 +499,14 @@ export function playerRoutes() {
  AND r.user_id=mp.user_id WHERE m.match_id=mp.match_id) AS streak FROM game.match_players mp
  LEFT JOIN LATERAL (SELECT p FROM ops.settlement_inbox i CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p WHERE i.match_id=mp.match_id AND p->>'userId'=mp.user_id::text LIMIT 1) x ON true
  WHERE mp.match_id=${matchId} AND mp.user_id=${c.get('user').userId}`;
-    if (!receipt) return ok(c, { receipt: null });
+    if (!receipt) {
+      // 逛三園 keeps no match row: its receipt is only in the settlement
+      const [game] = await d.sql`
+        SELECT (p->>'coins')::int AS coins, (p->>'xp')::int AS xp FROM ops.settlement_inbox i
+        CROSS JOIN LATERAL jsonb_array_elements(i.result->'players') p
+        WHERE i.match_id = ${matchId} AND i.result->>'mode' = 'CATEGORY_SURVIVAL' AND p->>'userId' = ${c.get('user').userId}`;
+      return ok(c, { receipt: game ?? null });
+    }
     const { bonus, ratingParts, ratingBefore, ratingAfter, streak, rival, rated, opponentRating, ...paid } = receipt;
     if (rival) Object.assign(paid, { rival, rated, opponentRating });
     if (ratingAfter === null || ratingAfter === undefined)
@@ -1551,6 +1559,26 @@ export function playerRoutes() {
         req,
       ),
       201,
+    );
+  });
+
+  r.put('/rooms/:roomId/settings', async (c) => {
+    const req = await body(c, CreateRoomReqZ);
+    const d = c.get('deps');
+    const now = d.now();
+    const userId = c.get('user').userId;
+    await rateLimit(d.sql, userId, 'room.settings', 30, 600_000, now);
+    const active = await loadActiveConfig(d.sql, now, { fresh: true });
+    return ok(
+      c,
+      await changeRoomSettings(
+        d.sql,
+        { now, realtime: d.realtime, categoryBanks: d.categoryBanks },
+        active,
+        userId,
+        idParam(c, 'roomId'),
+        req,
+      ),
     );
   });
 

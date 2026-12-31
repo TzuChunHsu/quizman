@@ -1,7 +1,7 @@
 /**
  * 衣櫃 (V7 §10–§12). Opens from the avatar on the home HUD, the student ID and 編輯個人資料. Laid out like a game's
  * dressing room: the stage stays put at the top, the categories are one swipeable row, and only the shelf scrolls. Tap
- * an item to try it on; the stage changes at once and nothing is sent until 穿上. Items not owned yet can be tried on
+ * an item to try it on; the stage changes at once and nothing is sent until 保存. Items not owned yet can be tried on
  * too and link to the 造型館; the wardrobe itself never sells. Presets save the current look by item id, and the
  * server checks ownership again whenever one is applied. What I own is shown first; what I do not is one tab away.
  */
@@ -36,7 +36,7 @@ import { artworkForPreview, sourceText } from '../src/lib/shop-sections.logic';
 import { tapFeedback } from '../src/lib/tap';
 import { PET_STILL_CORGI } from '../src/lib/tug-pets';
 import { useSession } from '../src/state/session';
-import { DISPLAY_FONT } from '../src/theme';
+import { DISPLAY_FONT, space } from '../src/theme';
 
 /** what other players notice first comes first */
 const TAB_ORDER = Object.keys(SLOT_LABEL);
@@ -225,7 +225,7 @@ export default function WardrobeScreen() {
                   ? `一次換 ${count} 件`
                   : worn
                     ? '穿著中'
-                    : '點「穿上」就換好'}
+                    : '按「保存」就換好'}
             </Text>
           </View>
           {lockedSelection?.price ? (
@@ -243,8 +243,8 @@ export default function WardrobeScreen() {
           ) : null}
           {canApply || !lockedSelection ? (
             <Button
-              label={canApply ? '穿上' : '穿著中'}
-              compact
+              label="保存"
+              style={styles.save}
               busy={busy === 'apply'}
               disabled={!canApply || !!busy}
               accessibilityHint={toBuy.length ? '只會換上已經擁有的造型' : undefined}
@@ -473,7 +473,21 @@ const FittingTile = memo(function FittingTile({
 
 const styles = StyleSheet.create({
   mid: { alignSelf: 'center' },
-  dock: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // a solid shelf over the arena; its foot stays clear of the gold tab that rises out of the bar below
+  dock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: -space.lg,
+    marginVertical: -space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: 12,
+    paddingBottom: 26,
+    backgroundColor: '#0B1B5E',
+    borderTopWidth: 3,
+    borderTopColor: '#4A78EC',
+  },
+  save: { minWidth: 128, alignSelf: 'center' },
   dockName: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 22, lineHeight: 30 },
   dockNote: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 21 },
   tools: { flexDirection: 'row', gap: 8, paddingHorizontal: SHORT ? 0 : 14, paddingTop: SHORT ? 0 : 10 },

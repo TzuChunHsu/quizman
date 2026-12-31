@@ -1,4 +1,4 @@
-import { showPrize } from '../src/components/RewardChest';
+import { openPrize } from '../src/components/RewardChest';
 /**
  * All achievements (NEW-PROF-06): categories, locked / in progress / unlocked, hidden ones masked by the server, and
  * the profile showcase. Only unlocked achievements can be picked; the server checks again (PUT /v1/me/showcase).
@@ -152,17 +152,22 @@ export default function AchievementsScreen() {
     keys.current.set(a.id, key);
     setClaiming(a.id);
     setMsg(null);
+    const chest = openPrize();
     try {
       const r = await api<RewardPaidView>(`/v1/me/achievements/${encodeURIComponent(a.id)}/claim`, {
         method: 'POST',
         idempotencyKey: key,
       });
-      if (useSession.getState().me?.userId !== userId) return;
+      if (useSession.getState().me?.userId !== userId) return chest.drop();
       announce(`achievement:${a.id}`, r);
-      if (!r.alreadyClaimed) showPrize(claimedText(r, names, itemNames), r);
-      else setMsg({ kind: 'success', text: '已領取。' });
+      if (!r.alreadyClaimed) chest.show(claimedText(r, names, itemNames), r);
+      else {
+        chest.drop();
+        setMsg({ kind: 'success', text: '已領取。' });
+      }
       await refreshAfterClaim([a.id], r.items.granted.length > 0);
     } catch (e) {
+      chest.drop();
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({
@@ -185,13 +190,14 @@ export default function AchievementsScreen() {
     keys.current.set('*', key);
     setClaiming('*');
     setMsg(null);
+    const chest = openPrize();
     try {
       const r = await api<{
         claimed: (RewardPaidView & { awardId: string })[];
         waiting: string[];
         unavailable?: string[];
       }>('/v1/me/achievements/claim-all', { method: 'POST', idempotencyKey: key });
-      if (useSession.getState().me?.userId !== userId) return;
+      if (useSession.getState().me?.userId !== userId) return chest.drop();
       keys.current.delete('*'); // the next "全部領取" is a new request
       for (const c of r.claimed) announce(`achievement:${c.awardId}`, c);
       const paid = r.claimed.filter((c) => !c.alreadyClaimed);
@@ -212,7 +218,8 @@ export default function AchievementsScreen() {
 
       const retry = r.unavailable?.length ? `${r.unavailable.length} 份造型尚未開放，保留到下次領取。` : '';
       const waiting = retry + (r.waiting.length ? `有 ${r.waiting.length} 份含汪鑽的獎勵，綁定帳號後就能領。` : '');
-      if (paid.length) showPrize([claimedText(total, names, itemNames), waiting].filter(Boolean).join('\n'), total);
+      if (paid.length) chest.show([claimedText(total, names, itemNames), waiting].filter(Boolean).join('\n'), total);
+      else chest.drop();
       if (!paid.length || waiting)
         setMsg({ kind: 'success', text: waiting || (r.claimed.length ? '這些獎勵已領取。' : '沒有可以領的獎勵。') });
       await refreshAfterClaim(
@@ -220,6 +227,7 @@ export default function AchievementsScreen() {
         total.items.granted.length > 0,
       );
     } catch (e) {
+      chest.drop();
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
         void qc.invalidateQueries({ queryKey: ['me', 'achievements'] });
       setMsg({

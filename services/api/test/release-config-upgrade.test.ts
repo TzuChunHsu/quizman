@@ -73,6 +73,15 @@ describe('reading a release published by an earlier version', () => {
     expect(validateConfig(readableReleaseConfig(original)).pvp.mc).toEqual(RANKED_MC_RULES);
   });
 
+  it('gives the second free name to a release published before it, and keeps a later choice of one', () => {
+    const before = structuredClone(DEFAULT_CONFIG) as Loose;
+    before.user.freeNicknameChanges = 1;
+    const later = structuredClone(before);
+    delete before.rewards.tenExtraCoinsPerCorrect;
+    expect(validateConfig(readableReleaseConfig(before)).user.freeNicknameChanges).toBe(2);
+    expect(validateConfig(readableReleaseConfig(later)).user.freeNicknameChanges).toBe(1);
+  });
+
   it('still refuses a wrong value', () => {
     const c = olderRelease();
     c.rewards.rankedLoss = 'many';

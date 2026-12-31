@@ -210,7 +210,8 @@ export function simulateOperations(
       n.topic = solo - n.classic;
       if (board.some((m) => m.metric === 'typedCorrect')) typedShare = Math.max(typedShare, 0.6);
     }
-    const games = n.classic + n.topic + n.ranked + n.rooms;
+    const rooms = n.rooms + n.survival; // 逛三園 is a friend-room game
+    const games = n.classic + n.topic + n.ranked + rooms;
     // ranked coins from the configured win/draw/loss rewards and the daily cap
     let rankedCoins = 0;
     let rankedWins = 0;
@@ -252,14 +253,14 @@ export function simulateOperations(
         n.topic * cfg.xp.topicCompletion +
         rankedWins * cfg.xp.rankedWin +
         (n.ranked - rankedWins) * cfg.xp.rankedLoss +
-        n.rooms * cfg.xp.friendMatch,
+        rooms * cfg.xp.friendMatch,
     );
     // half of a player's rooms are won
     coins['friend rooms']! += Math.min(
-      (n.rooms * (cfg.rewards.friendWin + cfg.rewards.friendMatch)) / 2,
+      (rooms * (cfg.rewards.friendWin + cfg.rewards.friendMatch)) / 2,
       cfg.rewards.friendDailyCap,
     );
-    for (const t of cfg.rewards.dailyPlays.tiers) if (games + n.survival >= t.plays) coins['daily plays']! += t.coins;
+    for (const t of cfg.rewards.dailyPlays.tiers) if (games >= t.plays) coins['daily plays']! += t.coins;
     const ads = cfg.shop.ads.placements;
     const freeCoinAds = Math.min(around(rand, p.freeCoinAds), ads.shopFreeCoins.perDay);
     const gemAds = Math.min(around(rand, p.dailyGemAds), ads.shopDailyGems.perDay);
@@ -267,9 +268,10 @@ export function simulateOperations(
     coins['rewarded ads']! +=
       freeCoinAds * ads.shopFreeCoins.coins + doubleAds * Math.min(60, ads.resultCoinsDouble.maxBonus);
     gems['daily gem ad']! += gemAds * ads.shopDailyGems.gems;
-    const correct = Math.round((games + n.survival) * p.correctPerGame);
+    const correct = Math.round(games * p.correctPerGame);
     coins['right answers']! += Math.round(
-      (n.classic * p.tenShare + n.topic) * p.correctPerGame * cfg.rewards.tenCoinsPerCorrect,
+      (n.classic * p.tenShare + n.topic) * p.correctPerGame * cfg.rewards.tenCoinsPerCorrect +
+        n.classic * p.tenShare * p.correctPerGame * cfg.rewards.tenExtraCoinsPerCorrect,
     );
     const stars = Math.round(n.topic * p.starsPerTopic);
     const revives = Math.min(around(rand, p.freeRevives), ads.reviveClassic.perDay);

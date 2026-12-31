@@ -221,16 +221,12 @@ export function Button({
         <>
           <LeanFace tone={tone} pressed={pressed && !off} depth={depth} round={hero ? 11 : 9} />
           <View style={[styles.keyRow, pressed && !off && { transform: [{ translateY: depth - 2 }] }]}>
-            {busy ? (
-              <ActivityIndicator color={TONE[tone].text} />
-            ) : (
-              <>
-                <Text style={[styles.keyText, f, { color: TONE[tone].text }]} numberOfLines={2}>
-                  {label}
-                </Text>
-                {detail ? <View style={styles.detail}>{detail}</View> : null}
-              </>
-            )}
+            {/* the label keeps its place under the spinner, so a key never changes size while it works */}
+            <Text style={[styles.keyText, f, { color: TONE[tone].text }, busy && { opacity: 0 }]} numberOfLines={2}>
+              {label}
+            </Text>
+            {detail ? <View style={[styles.detail, busy && { opacity: 0 }]}>{detail}</View> : null}
+            {busy ? <ActivityIndicator color={TONE[tone].text} style={StyleSheet.absoluteFill} /> : null}
           </View>
         </>
       )}

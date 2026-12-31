@@ -1,6 +1,6 @@
 # Paid nickname changes: release gate
 
-The rename sheet never chooses a price or enables paid changes locally. Both the quote and confirmation obtain the active, signed configuration from the Game API. The source defaults are one free change, 30 gems, no discount, a 24-hour paid-change cooldown, and `flags.paidRename=false`. The displayed cost may therefore differ on a published release. Guests can use their free allowance but need to link an account before spending gems.
+The rename sheet never chooses a price or enables paid changes locally. Both the quote and confirmation obtain the active, signed configuration from the Game API. The source defaults are two free changes, 30 gems, no discount, a 24-hour paid-change cooldown, and `flags.paidRename=false`. The displayed cost may therefore differ on a published release. Guests can use their free allowance but need to link an account before spending gems.
 
 ## Owner activation checklist
 

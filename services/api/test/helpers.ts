@@ -127,6 +127,10 @@ function harnessFor(
         const member = realtimeMembers.get(roomId)?.has(userId) ?? false;
         return { member, answerMode: member ? 'MULTIPLE_CHOICE' : null };
       },
+      changeRoomSettings: async (i) => {
+        realtimeCalls.push(i);
+        return { previous: null };
+      },
       leaveRoom: async ({ roomId, userId }) => {
         realtimeMembers.get(roomId)?.delete(userId);
         return { phase: 'LOBBY' };

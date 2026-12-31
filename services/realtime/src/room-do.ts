@@ -187,6 +187,20 @@ export class RoomDO implements DurableObject {
       if (wasMember) for (const ws of this.ctx.getWebSockets(userId)) ws.close(1000, 'left');
       return Response.json({ phase: this.data!.state.phase, member: wasMember });
     }
+    if (url.pathname === '/settings' && req.method === 'POST') {
+      const { userId, settings } = (await req.json()) as { userId: string; settings: core.RoomSettings };
+      const data = await this.load();
+      if (!data || this.accountBlocked(data, userId))
+        return Response.json({ code: 'ROOM_NOT_FOUND', message: 'room not found' }, { status: 409 });
+      const previous = data.state.settings;
+      try {
+        await this.apply((_cfg, s) => core.changeSettings(s, userId, settings));
+      } catch (e) {
+        if (!(e instanceof core.RoomError)) throw e;
+        return Response.json({ code: e.code, message: e.message }, { status: 409 });
+      }
+      return Response.json({ previous });
+    }
     if (url.pathname === '/abort' && req.method === 'POST') {
       const data = await this.load();
       if (data) await this.apply((_cfg, s) => core.abortUnstarted(s, Date.now()));

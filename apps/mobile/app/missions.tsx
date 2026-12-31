@@ -1,7 +1,7 @@
 import { useClaimGate } from '../src/lib/use-claim-gate';
 import { refreshGrant } from '../src/lib/reward-refresh';
 import { CutPanel, LeanBar } from '../src/components/block';
-import { showPrize } from '../src/components/RewardChest';
+import { openPrize } from '../src/components/RewardChest';
 /**
  * 任務 (operations-ready §3): today's three missions, this week's three, their chests, and last period's rewards
  * still waiting. The server deals the boards, counts progress and pays; each claim carries one idempotency key kept
@@ -83,6 +83,7 @@ export default function MissionsScreen() {
     keys.current.set(slot, key);
     if (!begin(slot)) return;
     setMsg(null);
+    const chest = openPrize();
     try {
       const r = await api<RewardPaidView & { times?: number }>(path, {
         method: 'POST',
@@ -97,11 +98,14 @@ export default function MissionsScreen() {
       }
       keys.current.delete(slot);
       const times = r.times ?? 1;
-      if (!r.alreadyClaimed)
-        showPrize(claimedText(r, names), r, times > 1 ? '手氣爆發！' : undefined, undefined, { times });
-      else setMsg({ kind: 'success', text: '已領取。' });
+      if (!r.alreadyClaimed) chest.show(claimedText(r, names), r, times > 1 ? '手氣爆發！' : undefined, { times });
+      else {
+        chest.drop();
+        setMsg({ kind: 'success', text: '已領取。' });
+      }
       await refreshGrant(qc, 'missions', !!r.items?.granted.length);
     } catch (e) {
+      chest.drop();
       if (
         e instanceof ApiError &&
         ['INVALID_STATE', 'GUEST_NOT_ALLOWED', 'VALIDATION_FAILED', 'FEATURE_UNAVAILABLE'].includes(e.code)

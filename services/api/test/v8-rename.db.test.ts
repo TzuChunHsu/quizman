@@ -74,7 +74,7 @@ describe('rename rules from the back office', () => {
 });
 
 describe('owner-enabled gems rename', () => {
-  it('quotes the configured default gems price and debits it once after the free change', async () => {
+  it('quotes the configured default gems price and debits it once after the two free changes', async () => {
     await publishSynthetic(
       h,
       {
@@ -85,7 +85,8 @@ describe('owner-enabled gems rename', () => {
       'r-v8-rn-2',
     );
     const p = await player();
-    expect(await quote(p.tok)).toMatchObject({ enabled: true, free: true, freeLeft: 1 });
+    expect(await quote(p.tok)).toMatchObject({ enabled: true, free: true, freeLeft: 2 });
+    expect((await rename(p.tok, '候場玩家')).body.data).toMatchObject({ kind: 'FREE', charged: 0 });
     expect((await rename(p.tok, '登台玩家')).body.data).toMatchObject({ kind: 'FREE', charged: 0 });
     expect(await quote(p.tok)).toMatchObject({
       free: false,

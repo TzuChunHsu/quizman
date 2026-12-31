@@ -156,16 +156,14 @@ describe('ranked progress (§15)', () => {
 });
 
 describe('paid nickname change (§9)', () => {
-  it('first change is free, later ones need the shown price and charge it once', async () => {
+  it('the first two changes are free, later ones need the shown price and charge it once', async () => {
     const p = await player({ coins: 10_000 });
     const q0 = await call(h, 'GET', '/v1/me/nickname/quote', { token: p.tok });
     expect(q0.body.data).toMatchObject({ enabled: true, free: true });
-    const first = await call(h, 'POST', '/v1/me/nickname', {
-      token: p.tok,
-      body: { nickname: '阿柯一號' },
-      idem: idemKey(),
-    });
-    expect(first.body.data, JSON.stringify(first.body.error)).toMatchObject({ kind: 'FREE', charged: 0 });
+    for (const nickname of ['阿柯零號', '阿柯一號']) {
+      const free = await call(h, 'POST', '/v1/me/nickname', { token: p.tok, body: { nickname }, idem: idemKey() });
+      expect(free.body.data, JSON.stringify(free.body.error)).toMatchObject({ kind: 'FREE', charged: 0 });
+    }
 
     const q = (await call(h, 'GET', '/v1/me/nickname/quote', { token: p.tok })).body.data;
     expect(q.free).toBe(false);
@@ -196,7 +194,8 @@ describe('paid nickname change (§9)', () => {
 
   it('guests cannot pay for a change', async () => {
     const p = await player({ guest: true });
-    await call(h, 'POST', '/v1/me/nickname', { token: p.tok, body: { nickname: '訪客一' }, idem: idemKey() });
+    for (const nickname of ['訪客零', '訪客一'])
+      await call(h, 'POST', '/v1/me/nickname', { token: p.tok, body: { nickname }, idem: idemKey() });
     const q = (await call(h, 'GET', '/v1/me/nickname/quote', { token: p.tok })).body.data;
     const r = await call(h, 'POST', '/v1/me/nickname', {
       token: p.tok,

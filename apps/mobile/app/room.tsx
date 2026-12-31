@@ -13,6 +13,7 @@ import { Pressable, Share, StyleSheet, Text, TextInput, useWindowDimensions, Vie
 import { Chip, SectionTitle } from '../src/components/campus';
 import { Segmented } from '../src/components/game';
 import { Banner, Body, Button, Screen } from '../src/components/ui';
+import { useHideAppTabs } from '../src/components/app-navigation-shell';
 import { activeRunOf, api, errorText } from '../src/lib/api';
 import {
   isRoomCode,
@@ -41,12 +42,23 @@ import { tapFeedback } from '../src/lib/tap';
 import type { AnswerMode } from '../src/lib/types';
 import { quizDuelRuleLines } from '../src/lib/remote-config.logic';
 import { useDisplay } from '../src/state/display';
+import { useRoomEdit } from '../src/state/room-edit';
 import { useMatchTicket } from '../src/state/match';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../src/theme';
 
 const MAX_TOPICS = 10;
 
 export default function Room() {
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const room = useRoomEdit((s) => s.room);
+  // 更改設定 of an open room: the same form, filled in with what the room has now
+  const editing = edit && room?.roomId === edit ? room : null;
+  return <RoomForm key={edit ?? 'new'} editing={editing} />;
+}
+
+function RoomForm({ editing }: { editing: NonNullable<ReturnType<typeof useRoomEdit.getState>['room']> | null }) {
+  const now = editing?.settings;
+  useHideAppTabs(!!editing);
   const palette = usePalette();
   const styles = useStyles();
   const labels = useDisplay((x) => x.display.ui.answerModeLabels);
@@ -74,7 +86,10 @@ export default function Room() {
   const cs = modes.length ? catalog.data : null;
   const quizDuel = useDisplay((x) => x.display.quizDuel);
   const { game: requested } = useLocalSearchParams<{ game?: string }>();
-  const [pickedGame, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL' | null>(null);
+  const [pickedGame, setGame] = useState<'QUIZ' | 'SURVIVAL' | 'DUEL' | null>(
+    !now ? null : now.mode === 'CATEGORY_SURVIVAL' ? 'SURVIVAL' : now.mode === 'QUIZ_DUEL' ? 'DUEL' : 'QUIZ',
+  );
+  const quizNow = !!now && now.mode !== 'CATEGORY_SURVIVAL' && now.mode !== 'QUIZ_DUEL';
   const game =
     pickedGame === 'SURVIVAL' && !cs
       ? 'QUIZ'
@@ -83,10 +98,12 @@ export default function Room() {
   const survival = game === 'SURVIVAL' && !!cs;
   // 極限攻防: a 1-on-1 typed duel on chess clocks, shown when the release turns on quizDuel.friendRooms
   const duelRoom = game === 'DUEL' && quizDuel.friendRooms;
-  const [pickedCategory, setCategoryId] = useState('random');
+  const [pickedCategory, setCategoryId] = useState(now?.survival?.categoryId ?? 'random');
   const categoryId = cs?.categories.some((c) => c.id === pickedCategory) ? pickedCategory : 'random';
   const [csQuery, setCsQuery] = useState('');
-  const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(null);
+  const [pickedMode, setValidationMode] = useState<CsValidationMode | null>(
+    (now?.survival?.validationMode as CsValidationMode | undefined) ?? null,
+  );
   // the creator's pick, else the server's default for this release; a mode switched off since falls back to strict
   const validationMode: CsValidationMode =
     pickedMode && modes.includes(pickedMode)
@@ -94,11 +111,11 @@ export default function Room() {
       : cs?.defaultValidationMode && modes.includes(cs.defaultValidationMode)
         ? cs.defaultValidationMode
         : (modes[0] ?? 'SYSTEM_STRICT');
-  const [customTitle, setCustomTitle] = useState('');
+  const [customTitle, setCustomTitle] = useState(now?.survival?.customCategory?.title ?? '');
   const custom = validationMode === 'CUSTOM_CATEGORY' && !!cs?.customEnabled;
-  const [outcome, setOutcome] = useState<CsOutcome>('LAST_SURVIVOR');
-  const [turnSeconds, setTurnSeconds] = useState<number | null>(null);
-  const [csPlayers, setCsPlayers] = useState(4);
+  const [outcome, setOutcome] = useState<CsOutcome>(now?.survival?.outcome ?? 'LAST_SURVIVOR');
+  const [turnSeconds, setTurnSeconds] = useState<number | null>(now?.survival?.turnSeconds ?? null);
+  const [csPlayers, setCsPlayers] = useState(now?.maxPlayers ?? 4);
   const csShown = pickerCategories(cs?.categories ?? [], csQuery, categoryId);
   const csCategory =
     custom || !cs
@@ -107,25 +124,28 @@ export default function Room() {
   const csSeats = survivalSeatSteps(opts.maxPlayers, csCategory);
   const csSize = csSeats.includes(csPlayers) ? csPlayers : csSeats[csSeats.length - 1]!;
   const csTurn = turnSeconds && cs?.turnSecondsOptions.includes(turnSeconds) ? turnSeconds : cs?.defaultTurnSeconds;
-  const [mode, setMode] = useState<AnswerMode>('MULTIPLE_CHOICE');
-  const [bonus, setBonus] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<AnswerMode>((!quizNow ? undefined : now?.answerMode) ?? 'MULTIPLE_CHOICE');
+  const [bonus, setBonus] = useState<boolean | null>((quizNow ? now?.comboClimax : null) ?? null);
   const enabledBonus = bonus ?? opts.comboClimaxDefault;
-  const [finalBonus, setFinalBonus] = useState<boolean | null>(null);
+  const [finalBonus, setFinalBonus] = useState<boolean | null>((quizNow ? now?.finalBonusEnabled : null) ?? null);
   const enabledFinalBonus = finalBonus ?? opts.finalBonusDefault ?? opts.comboClimaxDefault;
   const scoring = useDisplay((x) => x.display.scoring?.[mode]);
   const [topicQuery, setTopicQuery] = useState('');
-  const [pickedIds, setTopicIds] = useState<string[]>([]);
+  const [pickedIds, setTopicIds] = useState<string[]>(now?.topicIds ?? []);
   const eligible = roomTopics(topics.data?.topics ?? [], duelRoom ? 'DUEL' : mode);
   // 極限攻防 has its own question bank (topics tagged duel); until it is published the room cannot open
   const duelWaiting = duelRoom && !topics.isLoading && !topics.error && !eligible.length;
   const found = searchRoomTopics(eligible, topicQuery).filter((t) => !pickedIds.includes(t.topicId));
   const topicIds = pickedIds.filter((id) => eligible.some((t) => t.topicId === id));
   const [count, setCount] = useState<10 | 15 | 20 | 30>(
-    opts.allowedQuestionCounts.includes(10) ? 10 : (opts.allowedQuestionCounts[0] ?? 10),
+    opts.allowedQuestionCounts.find((n) => quizNow && n === now?.questionCount) ??
+      (opts.allowedQuestionCounts.includes(10) ? 10 : (opts.allowedQuestionCounts[0] ?? 10)),
   );
-  const [timeMs, setTimeMs] = useState<number>(opts.defaultTimeMs.MULTIPLE_CHOICE);
+  const [timeMs, setTimeMs] = useState<number>((quizNow ? now?.timeLimitMs : undefined) ?? opts.defaultTimeMs[mode]);
   const seats = playerSteps(opts.maxPlayers);
-  const [maxPlayers, setMaxPlayers] = useState<number>(seats.includes(8) ? 8 : (seats[seats.length - 1] ?? 2));
+  const [maxPlayers, setMaxPlayers] = useState<number>(
+    seats.find((n) => quizNow && n === now?.maxPlayers) ?? (seats.includes(8) ? 8 : (seats[seats.length - 1] ?? 2)),
+  );
   const [code, setCode] = useState('');
   const [resume, setResume] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -135,6 +155,47 @@ export default function Room() {
   const pickMode = (m: AnswerMode) => {
     setMode(m);
     setTimeMs(opts.defaultTimeMs[m]); // times differ per mode; a mode switch resets to that mode's default
+  };
+
+  const request = () =>
+    duelRoom
+      ? { mode: 'QUIZ_DUEL', topicIds }
+      : survival && csTurn
+        ? survivalRoomRequest({
+            categoryId: custom ? 'custom' : categoryId,
+            outcome,
+            turnSeconds: csTurn,
+            maxPlayers: csSize,
+            validationMode,
+            ...(custom ? { customCategory: { title: customTitle.trim() } } : {}),
+          })
+        : {
+            answerMode: mode,
+            topicIds,
+            difficulty: 'MIXED',
+            ...(enabledBonus === undefined ? {} : { comboClimax: enabledBonus }),
+            ...(enabledFinalBonus === undefined ? {} : { finalBonusEnabled: enabledFinalBonus }),
+            questionCount: count,
+            timeLimitMs: timeMs,
+            maxPlayers,
+          };
+  /** the seats the chosen game would have; everyone already in the room must still fit */
+  const seatsPicked = duelRoom ? 2 : survival ? csSize : maxPlayers;
+  const tooSmall = !!editing && seatsPicked < editing.players;
+  const saveSettings = async () => {
+    if (pending.current || !editing) return;
+    pending.current = true;
+    setErr(null);
+    setBusy('create');
+    try {
+      await api(`/v1/rooms/${editing.roomId}/settings`, { method: 'PUT', body: request(), replaySafe: true });
+      router.back(); // the room shows the new settings to everyone by itself
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      pending.current = false;
+      setBusy(null);
+    }
   };
 
   const create = async () => {
@@ -147,27 +208,7 @@ export default function Room() {
         '/v1/rooms',
         {
           method: 'POST',
-          body: duelRoom
-            ? { mode: 'QUIZ_DUEL', topicIds }
-            : survival && csTurn
-              ? survivalRoomRequest({
-                  categoryId: custom ? 'custom' : categoryId,
-                  outcome,
-                  turnSeconds: csTurn,
-                  maxPlayers: csSize,
-                  validationMode,
-                  ...(custom ? { customCategory: { title: customTitle.trim() } } : {}),
-                })
-              : {
-                  answerMode: mode,
-                  topicIds,
-                  difficulty: 'MIXED',
-                  ...(enabledBonus === undefined ? {} : { comboClimax: enabledBonus }),
-                  ...(enabledFinalBonus === undefined ? {} : { finalBonusEnabled: enabledFinalBonus }),
-                  questionCount: count,
-                  timeLimitMs: timeMs,
-                  maxPlayers,
-                },
+          body: request(),
         },
       );
       setTicket({
@@ -216,7 +257,7 @@ export default function Room() {
     );
   return (
     <Screen
-      title="好友房"
+      title={editing ? '更改房間設定' : '好友房'}
       onClose={() => (router.canGoBack() ? router.back() : router.replace('/battle'))}
       footer={
         <View style={{ gap: 8 }}>
@@ -230,55 +271,64 @@ export default function Room() {
           ) : null}
           <Button
             label={
-              survival
-                ? '開逛三園房'
-                : duelWaiting
-                  ? '題庫準備中'
-                  : topicIds.length === 0
-                    ? '先選至少一個主題'
-                    : duelRoom
-                      ? '開極限攻防房'
-                      : '開房'
+              tooSmall
+                ? `房裡有 ${editing!.players} 人，人數上限不夠`
+                : editing && (survival || topicIds.length > 0)
+                  ? '保存設定'
+                  : survival
+                    ? '開逛三園房'
+                    : duelWaiting
+                      ? '題庫準備中'
+                      : topicIds.length === 0
+                        ? '先選至少一個主題'
+                        : duelRoom
+                          ? '開極限攻防房'
+                          : '開房'
             }
             busy={busy === 'create'}
             disabled={
               busy !== null ||
+              tooSmall ||
               (survival ? (custom ? !customTitle.trim() : !cs?.categories.length) : topicIds.length === 0)
             }
-            onPress={() => void create()}
+            onPress={() => void (editing ? saveSettings() : create())}
           />
         </View>
       }
     >
-      <SectionTitle>有房號？直接進去</SectionTitle>
-      <View style={styles.join}>
-        <TextInput
-          value={code}
-          onChangeText={(t) => setCode(normalizeRoomCode(t))}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          autoComplete="off"
-          maxLength={32}
-          placeholder="6 碼房號"
-          placeholderTextColor={palette.inkSoft}
-          accessibilityLabel="房號，6 碼英文和數字"
-          returnKeyType="go"
-          onSubmitEditing={() => isRoomCode(code) && void join()}
-          style={[styles.code, code ? styles.codeFilled : null]}
-        />
-        <View style={{ width: 104 }}>
-          <Button
-            label="加入"
-            kind="secondary"
-            compact
-            busy={busy === 'join'}
-            onPress={() => void join()}
-            disabled={busy !== null || !isRoomCode(code)}
-          />
-        </View>
-      </View>
+      {editing ? null : (
+        <>
+          <SectionTitle>有房號？直接進去</SectionTitle>
+          <View style={styles.join}>
+            <TextInput
+              value={code}
+              onChangeText={(t) => setCode(normalizeRoomCode(t))}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoComplete="off"
+              maxLength={32}
+              placeholder="6 碼房號"
+              placeholderTextColor={palette.inkSoft}
+              accessibilityLabel="房號，6 碼英文和數字"
+              returnKeyType="go"
+              onSubmitEditing={() => isRoomCode(code) && void join()}
+              style={[styles.code, code ? styles.codeFilled : null]}
+            />
+            <View style={{ width: 104 }}>
+              <Button
+                label="加入"
+                kind="secondary"
+                compact
+                busy={busy === 'join'}
+                onPress={() => void join()}
+                disabled={busy !== null || !isRoomCode(code)}
+              />
+            </View>
+          </View>
 
-      <SectionTitle>開新房間</SectionTitle>
+          <SectionTitle>開新房間</SectionTitle>
+        </>
+      )}
       {cs || quizDuel.friendRooms ? (
         <Segmented
           label="玩法"

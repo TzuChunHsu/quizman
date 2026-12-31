@@ -70,7 +70,18 @@ interface PrizeLook {
   /** let the page under it finish counting first */
   waitMs?: number;
 }
-type Prize = PrizeLook & { at: number; text: string; paid: Paid; title: string; user?: string; done?: () => void };
+type Prize = PrizeLook & {
+  id: number;
+  /** the server has not answered yet: the chest shakes and stays shut */
+  waiting?: boolean;
+  at: number;
+  text: string;
+  paid: Paid;
+  title: string;
+  user?: string;
+  done?: () => void;
+};
+let lastId = 0;
 const usePrizes = create<{ queue: Prize[] }>(() => ({ queue: [] }));
 
 /** iOS drops a second native modal while the first is still sliding away, so a prize waits for that. */
@@ -87,9 +98,26 @@ export function showPrize(
   usePrizes.setState((s) => ({
     queue: [
       ...s.queue,
-      { ...look, text, paid, title, user, done, at: Date.now() + Math.max(SETTLE_MS, look.waitMs ?? 0) },
+      { ...look, id: ++lastId, text, paid, title, user, done, at: Date.now() + Math.max(SETTLE_MS, look.waitMs ?? 0) },
     ],
   }));
+}
+
+/**
+ * Opens the dialog on the tap, with a chest that shakes until the server's receipt is here. The wait for the server is
+ * the drum roll, and what the chest holds is still only what the server paid. Every claim must end in `show` or `drop`.
+ */
+export function openPrize(title = '打開中…') {
+  const id = ++lastId;
+  const user = useSession.getState().me?.userId;
+  usePrizes.setState((s) => ({ queue: [...s.queue, { id, waiting: true, text: '', paid: {}, title, user, at: 0 }] }));
+  return {
+    show: (text: string, paid: Paid, shownTitle = '獎勵已入帳', look: PrizeLook = {}) =>
+      usePrizes.setState((s) => ({
+        queue: s.queue.map((p) => (p.id === id ? { ...p, ...look, waiting: false, text, paid, title: shownTitle } : p)),
+      })),
+    drop: () => usePrizes.setState((s) => ({ queue: s.queue.filter((p) => p.id !== id) })),
+  };
 }
 
 /** Whether a reward dialog is open or about to open; other celebrations wait for it. */
@@ -165,7 +193,7 @@ export function RewardChest() {
   const user = useSession((s) => s.me?.userId);
   const prize = usePrizes((s) => s.queue[0]);
   const names = useDisplay((s) => s.display.resources.displayNames);
-  const [ready, setReady] = useState<Prize | null>(null);
+  const [ready, setReady] = useState<number | null>(null);
   const [opened, setOpened] = useState(false);
   const reduce = useGameplayReduceMotion();
   const scale = useRef(new Animated.Value(1)).current;
@@ -177,12 +205,27 @@ export function RewardChest() {
       return;
     }
     setOpened(false);
-    const timers = [setTimeout(() => setReady(prize), Math.max(0, prize.at - Date.now()))];
-    return () => timers.forEach(clearTimeout);
-  }, [prize, user]);
-  const shown = !!ready && ready === prize;
+    const timer = setTimeout(() => setReady(prize.id), Math.max(0, prize.at - Date.now()));
+    return () => clearTimeout(timer);
+    // the receipt changes the prize, not which prize it is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prize?.id, prize?.at, user]);
+  const shown = !!prize && ready === prize.id;
+  const waiting = !!prize?.waiting;
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || !waiting || reduce) return;
+    const rattle = Animated.loop(
+      Animated.sequence(
+        [0.97, 1.03, 0.98, 1.02, 1].map((toValue) =>
+          Animated.timing(scale, { toValue, duration: 85, useNativeDriver: true, isInteraction: false }),
+        ),
+      ),
+    );
+    rattle.start();
+    return () => rattle.stop();
+  }, [shown, waiting, reduce, scale]);
+  useEffect(() => {
+    if (!shown || waiting) return;
     if (reduce) {
       setOpened(true);
       return;
@@ -208,9 +251,11 @@ export function RewardChest() {
       rays.stop();
       scale.setValue(1);
     };
-  }, [shown, reduce, scale, spin]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, waiting, reduce, scale, spin]);
   if (!prize || !shown || prize.user !== user) return null;
   const close = () => {
+    if (prize.waiting) return;
     setReady(null);
     usePrizes.setState((s) => ({ queue: s.queue.slice(1).map((p) => ({ ...p, at: Date.now() + SETTLE_MS })) }));
     if (prize.done) setTimeout(prize.done, SETTLE_MS);
@@ -262,7 +307,7 @@ export function RewardChest() {
                 <Image source={art} contentFit="contain" style={{ width: size, height: size }} accessible={false} />
               </Animated.View>
             </View>
-            {opened ? (
+            {opened && !waiting ? (
               <View style={{ alignSelf: 'stretch', gap: 7 }} accessibilityLiveRegion="polite">
                 {rows.map((r, i) => (
                   <RewardRow
@@ -277,7 +322,12 @@ export function RewardChest() {
             {caption ? <Text style={styles.caption}>{caption}</Text> : null}
             {prize.note ? <Text style={styles.note}>{prize.note}</Text> : null}
           </ScrollView>
-          <Button label={rows.length ? '收下' : '知道了'} kind={quiet ? 'secondary' : 'primary'} onPress={close} />
+          <Button
+            label={rows.length || waiting ? '收下' : '知道了'}
+            kind={quiet ? 'secondary' : 'primary'}
+            disabled={waiting}
+            onPress={close}
+          />
         </CutPanel>
       </View>
     </Modal>

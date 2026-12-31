@@ -35,6 +35,12 @@ export interface RealtimeClient {
     roomId: string;
     userId: string;
   }): Promise<{ member: boolean; answerMode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY' | null }>;
+  /** The host's new settings for an open lobby; `refused` names the room's reason (not the host, too many players). */
+  changeRoomSettings(input: {
+    roomId: string;
+    userId: string;
+    settings: unknown;
+  }): Promise<{ previous: unknown } | { refused: { code: string; message: string } }>;
   leaveRoom(input: { roomId: string; userId: string; lockId: string }): Promise<{ phase: string | null }>;
   revokeAccount?(notice: RealtimeAccountRevocation): Promise<unknown>;
   /** Signed round trip API -> realtime -> API, for GET /health/realtime. Returns a fixed word, never a detail. */

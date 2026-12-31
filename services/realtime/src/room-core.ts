@@ -800,6 +800,23 @@ export function setReady(s0: RoomState, userId: string, ready: boolean): Step {
 }
 
 /**
+ * The host changes what the room will play while everyone stays in the lobby (Owner request 2026-12-30). The API has
+ * validated the settings against the room's release. Everyone else says 準備 again: they agreed to other settings.
+ */
+export function changeSettings(s0: RoomState, userId: string, settings: RoomSettings): Step {
+  if (s0.kind !== 'ROOM' || s0.phase !== 'LOBBY') throw new RoomError('INVALID_STATE', 'not in lobby');
+  const host = s0.players[userId];
+  if (s0.hostId !== userId || !host || host.left) throw new RoomError('FORBIDDEN', 'only the host can change settings');
+  const s = structuredClone(s0);
+  const present = Object.values(s.players).filter((p) => !p.left);
+  if (present.length > settings.maxPlayers)
+    throw new RoomError('INVALID_STATE', 'too many players in the room for these settings');
+  s.settings = settings;
+  for (const p of present) if (p.userId !== userId) p.ready = false;
+  return step(s, [{ to: 'all', type: 'LOBBY', payload: lobbyView(s) }]);
+}
+
+/**
  * A player consents to cover the whole room's entry (Owner policy P3). The DO generated reservationId; the API takes
  * the entry against the player's quote and answers with entryReserved or entryRejected. Never claimed for anyone.
  */
