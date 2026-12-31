@@ -33,6 +33,15 @@ export interface ProfileRow {
   created_at: Date;
 }
 
+/** The sign-in data of a deleted account goes this long after the deletion; migration 0073 holds the same age. */
+export const LOGIN_RETENTION_DAYS = 14;
+
+/** `until`: from then on the same sign-in method starts a new account. */
+function accountDeleted(deletedAt: Date): ApiError {
+  const until = new Date(deletedAt.getTime() + LOGIN_RETENTION_DAYS * 86_400_000).toISOString();
+  return new ApiError('UNAUTHORIZED', 'account deleted', { reason: 'ACCOUNT_DELETED', until });
+}
+
 /** Create or upgrade the caller's profile. Returns the current row. Throws BANNED / UNAUTHORIZED for blocked accounts. */
 export async function ensureProfile(
   sql: Sql,
@@ -43,7 +52,7 @@ export async function ensureProfile(
 ): Promise<ProfileRow> {
   const [existing] = await sql<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
   if (existing && !existing.deleted_at && (existing.is_guest === user.isGuest || !existing.is_guest)) return existing;
-  if (existing?.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  if (existing?.deleted_at) throw accountDeleted(existing.deleted_at);
   return sql.begin(async (tx) => {
     const suffix = randomCode(rng, 5);
     const [row] = await tx<ProfileRow[]>`
@@ -64,7 +73,7 @@ export async function ensureProfile(
 }
 
 export function assertActive(p: ProfileRow, now: number) {
-  if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  if (p.deleted_at) throw accountDeleted(p.deleted_at);
   if (p.banned_until && p.banned_until.getTime() > now)
     throw new ApiError('BANNED', 'account suspended', { until: p.banned_until.toISOString() });
 }

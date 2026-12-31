@@ -40,6 +40,8 @@ import { useService } from '../src/state/service';
 import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
+import { deletedAccountText } from '../src/lib/deleted-account.logic';
+import { useDeletedAccount } from '../src/state/deleted-account';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { AppNavigationShell } from '../src/components/app-navigation-shell';
 import { stageChrome as stage } from '../src/lib/stage-chrome';
@@ -233,7 +235,12 @@ function AuthGate() {
             .then((me) => {
               if (!disposed && requestGeneration === generation) setMe(me);
             })
-            .catch(() => undefined);
+            .catch((e: unknown) => {
+              const deleted = deletedAccountText(e);
+              if (!deleted || disposed || requestGeneration !== generation) return;
+              useDeletedAccount.getState().set(deleted);
+              void supabase.auth.signOut({ scope: 'local' });
+            });
         }, 0);
       }
     });

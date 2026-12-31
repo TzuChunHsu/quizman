@@ -17,6 +17,7 @@ import { Banner, Button, Screen } from '../src/components/ui';
 import type { Provider } from '../src/lib/account-link.logic';
 import { linkProviders } from '../src/lib/link-reminder.logic';
 import { errorText } from '../src/lib/api';
+import { useDeletedAccount } from '../src/state/deleted-account';
 import { useDisplay } from '../src/state/display';
 import { legalLinks } from '../src/lib/contact.logic';
 import { APP_CONFIG } from '../src/lib/config';
@@ -89,6 +90,7 @@ export default function Welcome() {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const deleted = useDeletedAccount();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // config `auth.providers`: which buttons show; display only, Supabase Auth decides which providers work
@@ -109,6 +111,7 @@ export default function Welcome() {
     inFlight.current = true;
     setBusy(k);
     setErr(null);
+    deleted.set(null);
     try {
       await fn();
     } catch (e) {
@@ -191,7 +194,7 @@ export default function Welcome() {
       <StageMark />
       <View style={styles.stageGap} />
       <View style={styles.actions} onLayout={(e) => setBelow(Math.round(e.nativeEvent.layout.height))}>
-        {err && <Banner kind="error" text={err} />}
+        {err || deleted.text ? <Banner kind="error" text={err ?? deleted.text!} /> : null}
         <TrialEntry />
         {providers.length || buttons.email ? <Text style={styles.lead}>登入，換手機也能接著玩</Text> : null}
         {providers.map((p) =>
@@ -222,6 +225,7 @@ export default function Welcome() {
             label="使用 Email 登入"
             onPress={() => {
               setErr(null);
+              deleted.set(null);
               setByEmail(true);
             }}
             disabled={busy !== null}

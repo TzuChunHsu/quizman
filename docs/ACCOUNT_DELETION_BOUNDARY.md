@@ -23,9 +23,13 @@ revokes it at Apple, clears the sealed token and marks the row `REVOKED`. A fail
 and then left `FAILED` for support; the deletion itself never waits for Apple. Players who signed in through the web
 flow, or before migration 0061 and the secrets exist, have no stored token, so nothing is revoked for them.
 
+Sign-in data (migration 0073, ADR 0050): 14 days after the deletion the scheduled `deletedLogins` step removes the
+Supabase Auth user with its email address, providers and sessions, through `cleanup.forget_deleted_logins`. A player
+under an open hold keeps it until the hold is released. Without the migration nothing is removed.
+
 ## Remaining acceptance gates
 
-- The Game API tombstone is not Supabase Auth token/session revocation. No provider admin credential or live
+- During those 14 days the Game API tombstone is not Supabase Auth token/session revocation. No provider admin credential or live
   session was used. A production provider action needs an approved, project-scoped mechanism and a durable retry
   and acknowledgment path. Existing Realtime sockets need separate explicit disconnect testing.
 - Restore rehearsal on the real schema (`services/api/test/dr-deletion-replay.db.test.ts`): the production backup

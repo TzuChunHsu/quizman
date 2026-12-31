@@ -4,8 +4,12 @@
 
 The code is ready and the button is hidden. Follow the activation steps in
 [ADR 0049](adr/0049-email-code-sign-in.md): Cloudflare Email Sending for `mail.codegi.org`, SMTP, templates and limits in
-Supabase, a test on a phone, then publish `auth.providers.email`. Supply an icon for the email button (transparent PNG or
-SVG, square, at least 72 px); an @ stands in for it.
+Supabase, a test on a phone, then publish `auth.providers.email`.
+
+## Sign-in data of deleted accounts (ADR 0050, 2026-12-31)
+
+Apply migration 0073 to the hosted game database before the app build that announces the 14 days reaches players. It adds one
+function and changes no row. Check afterwards: `ops.job_runs` shows `deletedLogins` with `deleted` as a number, not null.
 
 ## 極限攻防 and CMS V2 (ADR 0036, 2026-12-18)
 

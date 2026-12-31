@@ -1,12 +1,12 @@
 /**
  * A sign-in or link button in the provider's own colours with its mark; every place that names a provider uses it.
- * Email has no mark of its own: it stands on the stage colours with an @ until the Owner supplies one.
+ * Email belongs to no provider: it stands on the stage colours with an envelope.
  */
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { SignInMethod } from '../lib/account-link.logic';
 import { tapFeedback } from '../lib/tap';
-import { PROVIDER_COLORS, PROVIDER_MARKS } from '../lib/provider-marks';
+import { EMAIL_MARK, PROVIDER_COLORS, PROVIDER_MARKS } from '../lib/provider-marks';
 import { stageChrome } from '../lib/stage-chrome';
 
 export const PROVIDER_BUTTON = { height: 50, radius: 14 } as const;
@@ -52,9 +52,9 @@ export function ProviderButton({
         {busy ? (
           <ActivityIndicator color={color.text} />
         ) : !mark ? (
-          <Text style={[s.at, { color: color.text }]} allowFontScaling={false}>
-            @
-          </Text>
+          <Svg width={26} height={16.25} viewBox={EMAIL_MARK.viewBox}>
+            <Path d={EMAIL_MARK.lines} fill="none" stroke={color.text} strokeWidth={3.4} strokeLinejoin="round" />
+          </Svg>
         ) : (
           <Svg width={22} height={22} viewBox={mark.viewBox}>
             {mark.paths.map((p) => (
@@ -91,5 +91,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   label: { fontSize: 17, fontWeight: '600' },
-  at: { fontSize: 22, lineHeight: 26, fontWeight: '600' },
 });

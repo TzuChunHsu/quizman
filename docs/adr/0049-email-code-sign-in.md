@@ -33,6 +33,8 @@ only add password storage, token rotation and recovery to look after.
    project members, two mails an hour. Another SMTP provider can replace it without a change in the app.
 7. **One template for three mails**, `supabase/templates/email-code.html`. It holds the code and no link, so a mail
    scanner that opens links cannot use the code up.
+   Its header picture is loaded from `https://quizman.codegi.org/assets/mail/code-mail.jpg` (the quizmanWeb repository);
+   the mail stays complete without it.
 
 ## Activation (Owner)
 
@@ -75,6 +77,4 @@ after launch turn it off only for an outage.
   accounts; there is no CAPTCHA (ADR 0035).
 - A stranger who knows the public key can start a sign-up for someone else's address, which reserves it unconfirmed. The
   owner of the address gets in through "switch" with a code, and Supabase drops the stranger's password.
-- Account deletion in the app does not remove the Supabase user, so the address stays there
-  ([ACCOUNT_DELETION_BOUNDARY.md](../ACCOUNT_DELETION_BOUNDARY.md)). The gap already exists for provider addresses and has
-  to be closed before the store submission.
+- The address of a deleted account stays in Supabase Auth for 14 days (ADR 0050, needs migration 0073).

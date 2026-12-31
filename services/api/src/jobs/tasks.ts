@@ -393,6 +393,22 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
   return { completed: jobs.length };
 }
 
+/** Accounts whose sign-in data one run may delete. */
+const LOGIN_PURGE_BATCH = 500;
+
+/**
+ * The Supabase Auth users of accounts deleted 14 days ago (Owner 2026-12-31, ADR 0050), only through the cleanup function
+ * of migration 0073, which finds them itself. Null while the database has not run 0073: the sign-in data then stays.
+ */
+export async function forgetDeletedLogins(sql: Sql): Promise<{ deleted: number | null }> {
+  const [has] = await sql<
+    { ok: boolean }[]
+  >`SELECT to_regprocedure('cleanup.forget_deleted_logins(integer)') IS NOT NULL AS ok`;
+  if (!has?.ok) return { deleted: null };
+  const [r] = await sql<{ n: number }[]>`SELECT cleanup.forget_deleted_logins(${LOGIN_PURGE_BATCH}) AS n`;
+  return { deleted: r!.n };
+}
+
 /** Once a day at 03:10 Asia/Taipei (19:10 UTC), after the day has settled. */
 export const reconcileDue = (now: number) => {
   const d = new Date(now);
@@ -422,6 +438,7 @@ const EVERY = {
   activity: 15 * MINUTE,
   economyFold: 15 * MINUTE,
   ledgerPurge: 60 * MINUTE,
+  deletedLogins: 60 * MINUTE,
   analyticsDetailPurge: 60 * MINUTE,
 } as const;
 
@@ -595,6 +612,8 @@ export async function runScheduled(
     ['economyFold', () => runEconomyFoldJob(sql, now)],
     // after the fold: a row leaves the ledgers only once the daily totals have counted it (migration 0069)
     ['ledgerPurge', () => purgeLedgers(sql)],
+    // sign-in data of accounts deleted 14 days ago (migration 0073)
+    ['deletedLogins', () => forgetDeletedLogins(sql)],
     // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
     ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
     ...(reconcileDue(now)

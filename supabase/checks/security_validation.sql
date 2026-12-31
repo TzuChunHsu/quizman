@@ -361,7 +361,8 @@ checks AS (
 
   UNION ALL
   -- the only SECURITY DEFINER functions: the explicitly named cleanup functions, owned by ka_cleanup, search_path fixed, callable
-  -- by the API only
+  -- by the API only. 0073 stays with the migration role, the owner of the schema: Supabase does not let that role pass on
+  -- its right to delete from auth.users
   SELECT 'cleanup.functions_locked',
          to_regnamespace('cleanup') IS NULL OR (
            SELECT count(*) = 2
@@ -374,12 +375,19 @@ checks AS (
                           THEN 2 ELSE 0 END
                    + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations WHERE name='0069_ledger_retention.sql')
                           THEN 1 ELSE 0 END
+                   + CASE WHEN EXISTS (SELECT 1 FROM public.schema_migrations
+                                       WHERE name='0073_deleted_account_logins.sql')
+                          THEN 1 ELSE 0 END
                  AND bool_and(p.oid::regprocedure::text IN ('cleanup.purge_solo_runs(uuid[])',
                               'cleanup.purge_matches(uuid[])','cleanup.purge_ad_sessions(integer)',
                               'cleanup.forget_deleted_supply(uuid[])','cleanup.purge_solo_runs_v3(uuid[])',
-                              'cleanup.purge_matches_v3(uuid[])','cleanup.purge_ledgers(integer)')
+                              'cleanup.purge_matches_v3(uuid[])','cleanup.purge_ledgers(integer)',
+                              'cleanup.forget_deleted_logins(integer)')
                               AND has_function_privilege('ka_api', p.oid, 'EXECUTE')
-                              AND p.prosecdef AND p.proowner = to_regrole('ka_cleanup')
+                              AND p.prosecdef
+                              AND p.proowner = CASE WHEN p.proname = 'forget_deleted_logins'
+                                THEN (SELECT n.nspowner FROM pg_namespace n WHERE n.oid = p.pronamespace)
+                                ELSE to_regrole('ka_cleanup') END
                                             AND p.proconfig @> ARRAY['search_path=pg_catalog, pg_temp']
                                             AND NOT has_function_privilege('public', p.oid, 'EXECUTE'))
            FROM pg_proc p WHERE p.pronamespace = to_regnamespace('cleanup')),
