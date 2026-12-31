@@ -78,7 +78,7 @@ import type { Voter } from '../../src/components/battle-question';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
 import { climaxTenthsAt, finalBonusAt, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
-import { api, errorText, newKey, serverClock } from '../../src/lib/api';
+import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
 import type { PlayerLooks } from '../../src/lib/cosmetics.logic';
 import { battleMusic, cue, resultMusic } from '../../src/lib/feedback';
@@ -1063,17 +1063,22 @@ function MatchScreen({ roomId }: { roomId: string }) {
     setErr(null);
     try {
       type NextRoom = { roomId: string; code?: string; inviteUrl?: string; ws: { url: string; ticket: string } };
+      let sameRoom = true;
+      const open = (body: object) => api<NextRoom>('/v1/rooms', { method: 'POST', body });
       const room =
         isHost && config
-          ? await api<NextRoom>('/v1/rooms', {
-              method: 'POST',
-              body: { previousRoomId: roomId, settings: roomSettingsRequest(config) },
+          ? await open({ previousRoomId: roomId, settings: roomSettingsRequest(config) }).catch((e: unknown) => {
+              // the old code is gone (a long game or a long break): the group still goes on, with a new code
+              if (!(e instanceof ApiError) || e.code !== 'ROOM_NOT_FOUND') throw e;
+              sameRoom = false;
+              return open(roomSettingsRequest(config));
             })
           : await api<NextRoom>('/v1/rooms/join', {
               method: 'POST',
               body: { code: nextCode, expectedRoomId: nextRoomId.current },
             });
-      if (isHost && room.code) sock.current?.send('ROOM_NEXT', { code: room.code, roomId: room.roomId });
+      if (isHost && room.code)
+        sock.current?.send('ROOM_NEXT', { code: room.code, ...(sameRoom ? { roomId: room.roomId } : {}) });
       const old = sock.current;
       setTimeout(() => old?.close(), 400); // let the announcement leave before the socket closes
       setTicket({

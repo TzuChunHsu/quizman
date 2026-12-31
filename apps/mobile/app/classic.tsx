@@ -39,6 +39,7 @@ export default function Classic() {
   const [quote, setQuote] = useState<EntryQuote | null>(null);
   const reward = quote?.rules?.classic;
   const box = quote?.rules?.checkpoint;
+  const [showRewards, setShowRewards] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [resumeId, setResumeId] = useState<string | null>(null);
@@ -170,63 +171,69 @@ export default function Classic() {
             <Body style={{ textAlign: 'center' }}>
               {ten ? '經典十題' : '生存挑戰'}・{d.ui.answerModeLabels[mode]}
             </Body>
-            <ScrollView style={{ maxHeight: 180 }} contentContainerStyle={{ gap: 6 }}>
-              {reward && box && (
-                <>
-                  {ten ? (
+            {ten && reward ? (
+              <Body small style={{ textAlign: 'center' }}>
+                答對一題 {reward.tenRate} {names.coins}，全對 {10 * reward.tenRate} {names.coins}
+              </Body>
+            ) : null}
+            {!ten && box ? (
+              <Button
+                label={showRewards ? '收起獎勵' : '看獎勵和機率'}
+                kind="quiet"
+                compact
+                onPress={() => setShowRewards((v) => !v)}
+              />
+            ) : null}
+            {!ten && showRewards ? (
+              <ScrollView style={{ maxHeight: 180 }} contentContainerStyle={{ gap: 6 }}>
+                {reward && box && (
+                  <>
                     <Body small>
-                      每答對一題得 {reward.tenRate} 柯基幣，十題全對共 {10 * reward.tenRate} 幣。每 {reward.questions}{' '}
-                      題答對至少 3 題得 {reward.levelXp} 經驗，未滿按答對比例無條件進位。
+                      每 {box.everyLevels} 關開一次寶箱。
+                      {box.bonuses ? `每關得 ${reward.levelXp} 經驗，寶箱基本 ${box.base} 幣。` : ''}
                     </Body>
-                  ) : (
-                    <>
-                      <Body small>
-                        每 {box.everyLevels} 關開一次寶箱。
-                        {box.bonuses ? `每關得 ${reward.levelXp} 經驗，寶箱基本 ${box.base} 幣。` : ''}
-                      </Body>
-                      {box.bonuses && (
-                        <>
-                          <Body small>
-                            這段無傷 +{box.bonuses[0]} 幣、連對 {reward.combo} 題 +{box.bonuses[1]}{' '}
-                            幣、全對且每題都在時限 {reward.fastPct}% 內完成 +{box.bonuses[2]} 幣。三項可累加。
-                          </Body>
-                          <Body small>
-                            每天最多 {box.dailyChests} 箱，寶箱共限 {box.dailyCoins} 幣。結算時若本局不足答對題數 ×{' '}
-                            {reward.perCorrect} 幣，會補到這個金額。
-                          </Body>
-                        </>
-                      )}
-                      {reward.stages?.map((s) => (
-                        <Body small key={s.from}>
-                          第 {s.from} 關起，每關 {s.coins} 幣、{s.xp} 經驗
-                        </Body>
-                      ))}
-                      {reward.bonus && (
+                    {box.bonuses && (
+                      <>
                         <Body small>
-                          連對 5／10／15 題加成 {reward.bonus.slice(0, 3).join('%／')}%，無傷 +{reward.bonus[3]}%，快速
-                          +{reward.bonus[4]}%。每日各箱倍率 {box.dailyPercent?.map((n) => n + '%').join('、') || '100%'}
-                          ，之後 100%。集滿補償依稀有度為 {reward.duplicate?.join('／')} 幣。
+                          這段無傷 +{box.bonuses[0]} 幣、連對 {reward.combo} 題 +{box.bonuses[1]} 幣、全對且每題都在時限{' '}
+                          {reward.fastPct}% 內完成 +{box.bonuses[2]} 幣。三項可累加。
                         </Body>
-                      )}
-                    </>
-                  )}
-                  <Body small>每日經驗上限 {reward.xpCap}。</Body>
-                </>
-              )}
-              {!ten && quote.rules?.checkpoint?.tiers ? (
-                <>
-                  <Body small>
-                    每關都有柯基幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
-                  </Body>
-                  {quote.rules.checkpoint.tiers.map((t) => (
-                    <Body small key={t.from}>
-                      第 {Math.ceil(t.from / box!.everyLevels) * box!.everyLevels} 關起・{t.name} {t.base} 幣＋
-                      {t.rates.map((n) => n / 100 + '%').join('／')}
+                        <Body small>
+                          每天最多 {box.dailyChests} 箱，寶箱共限 {box.dailyCoins} 幣。結算時若本局不足答對題數 ×{' '}
+                          {reward.perCorrect} 幣，會補到這個金額。
+                        </Body>
+                      </>
+                    )}
+                    {reward.stages?.map((s) => (
+                      <Body small key={s.from}>
+                        第 {s.from} 關起，每關 {s.coins} 幣、{s.xp} 經驗
+                      </Body>
+                    ))}
+                    {reward.bonus && (
+                      <Body small>
+                        連對 5／10／15 題加成 {reward.bonus.slice(0, 3).join('%／')}%，無傷 +{reward.bonus[3]}%，快速 +
+                        {reward.bonus[4]}%。每日各箱倍率 {box.dailyPercent?.map((n) => n + '%').join('、') || '100%'}
+                        ，之後 100%。集滿補償依稀有度為 {reward.duplicate?.join('／')} 幣。
+                      </Body>
+                    )}
+                    <Body small>每日經驗上限 {reward.xpCap}。</Body>
+                  </>
+                )}
+                {quote.rules?.checkpoint?.tiers ? (
+                  <>
+                    <Body small>
+                      每關都有柯基幣，每箱獨立抽取一件外觀或未中。以下依序為普通、稀有、史詩機率。已集滿該稀有度時改發金幣。
                     </Body>
-                  ))}
-                </>
-              ) : null}
-            </ScrollView>
+                    {quote.rules.checkpoint.tiers.map((t) => (
+                      <Body small key={t.from}>
+                        第 {Math.ceil(t.from / box!.everyLevels) * box!.everyLevels} 關起・{t.name} {t.base} 幣＋
+                        {t.rates.map((n) => n / 100 + '%').join('／')}
+                      </Body>
+                    ))}
+                  </>
+                ) : null}
+              </ScrollView>
+            ) : null}
             <CostLine
               kind="play_credit"
               label={names.play_credit}
