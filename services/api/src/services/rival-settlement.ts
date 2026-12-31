@@ -1,8 +1,11 @@
 import type { TxSql } from '@ka/db';
 import { ratingChange, outcomeFor, type MatchOutcome } from '@ka/game-engine';
-import { ApiError, rivalEnabled, type GameConfig, type SettlementReq } from '@ka/shared';
+import { ApiError, dayKey, rivalEnabled, type GameConfig, type SettlementReq } from '@ka/shared';
 
+import { countPlay } from './club';
+import { rankedGrant } from './ranked-track';
 import { awardMatchCoins, grantXp } from './rewards';
+import { recordStats } from './stats';
 
 // Called inside the existing inbox transaction after completing the activity lock.
 // Both kinds of ranked matches use the same locked player history.
@@ -33,6 +36,7 @@ export async function settleRival(
   req: SettlementReq,
   endedAt: number,
   rankedConsent: boolean,
+  now: number,
 ) {
   const rules = cfg.matchmaking.rivals;
   const bot = req.players.find((p) => p.userId === req.rival?.userId);
@@ -93,8 +97,40 @@ export async function settleRival(
       await grantXp(tx, cfg, me.userId, Math.floor((cfg.xp[key] * rules.xpPct) / 100), endedAt, 'match:' + req.matchId)
     ).granted;
   }
+  // A fill-in match is an ordinary ranked match for the player: the same daily progress, medals and statistics
+  // (Owner, 2026-12-31). The daily coin cap above holds for both kinds together.
+  if (rated && !me.abandoned) await countPlay(tx, cfg, me.userId, endedAt);
+  const bonus =
+    rated && outcome && played && cfg.rewards.rankedChests
+      ? await rankedGrant(
+          tx,
+          cfg.rewards.rankedChests,
+          me.userId,
+          req.rival.userId,
+          dayKey(endedAt, cfg.global.rewardTimezone),
+          req.matchId,
+          outcome,
+        )
+      : null;
   await tx`INSERT INTO game.match_players(match_id,user_id,total,correct,rank,outcome,abandoned,valid_for_reward,coins_awarded,xp_awarded,rating_before,rating_after,rating_delta)
  VALUES (${req.matchId},${me.userId},${me.total},${me.correct},${outcome === 'LOSS' ? 2 : 1},${outcome},${me.abandoned},${played && rated},${coins},${xp},${before},${before + delta},${delta})`;
+  const awardsUnlocked =
+    rated && outcome
+      ? await recordStats(
+          tx,
+          {
+            userId: me.userId,
+            eventKey: `match:${req.matchId}:${me.userId}`,
+            mode: 'RANKED',
+            answerMode: req.answerMode,
+            questions: me.abandoned ? Math.min(me.correct, req.questionCount) : req.questionCount,
+            correct: me.correct,
+            outcome,
+          },
+          now,
+          cfg,
+        )
+      : [];
   return {
     userId: me.userId,
     rival: true,
@@ -106,6 +142,8 @@ export async function settleRival(
     delta,
     ratingParts: change?.parts ?? [],
     coins,
+    ...(bonus ? { bonus } : {}),
     xp,
+    ...(awardsUnlocked.length ? { awardsUnlocked } : {}),
   };
 }

@@ -88,6 +88,7 @@ export async function publicQuestion(
     promptType: v.promptType,
     ...(v.promptText ? { promptText: v.promptText } : {}),
     ...(v.instructionKey ? { instructionKey: v.instructionKey } : {}),
+    ...(v.category ? { category: v.category } : {}),
     ...(v.media && media
       ? {
           media: {

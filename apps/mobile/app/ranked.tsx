@@ -49,8 +49,7 @@ export default function Ranked() {
   const params = useLocalSearchParams<{ mode?: string; start?: string; requeue?: string }>();
   const [mode, setMode] = useState<AnswerMode>(params.mode === 'TEXT_ENTRY' ? 'TEXT_ENTRY' : 'MULTIPLE_CHOICE');
   const rivals = useDisplay((x) => x.display.rivals);
-  const [allowRival, setAllowRival] = useState(false);
-  const ai = rivals?.ranked && rivals[mode] ? rivals : undefined;
+  const fill = !!rivals?.ranked && rivals[mode];
   const caption = `排位競技　${labels[mode]}`;
   const intentMode = rankedAutoEntry(params.start, params.requeue, params.mode);
   const [autoResolved, setAutoResolved] = useState(false);
@@ -118,7 +117,7 @@ export default function Ranked() {
       setSearching(true);
       setInfo(`積分 ${t.rating}，配對成功會自動進場`);
       const s = new MatchSocket(
-        ai && allowRival ? t.ws.url + '?rivals=ranked' : t.ws.url,
+        fill ? t.ws.url + '?rivals=ranked' : t.ws.url,
         t.ws.ticket,
         (m: ServerEnvelope) => {
           const p = m.payload as Record<string, unknown>;
@@ -170,7 +169,9 @@ export default function Ranked() {
       await api('/v1/matchmaking', { method: 'DELETE' });
       sock.current?.close();
       sock.current = null;
-      setSearching(false);
+      // the home page already asked which way to play, so leaving the queue goes back there
+      if (params.start === '1' && router.canGoBack()) router.back();
+      else setSearching(false);
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -205,10 +206,8 @@ export default function Ranked() {
   useEffect(() => {
     if (!autoPending || autoConsumed.current || autoState === 'checking') return;
     consumeAuto();
-    if (autoState === 'join') {
-      if (!ai) void join();
-    } else setErr('此擂台目前無法配對，請查看開放時間或選另一種作答方式。');
-    // When rivals are available, let players choose the queue terms before entering.
+    if (autoState === 'join') void join();
+    else setErr('此擂台目前無法配對，請查看開放時間或選另一種作答方式。');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPending, autoState]);
   if (searching || preparing)
@@ -225,7 +224,14 @@ export default function Ranked() {
         {searching ? (
           <Button label="取消配對" kind="secondary" onPress={cancel} busy={busy} />
         ) : busy ? null : (
-          <Button label="取消" kind="secondary" onPress={consumeAuto} />
+          <Button
+            label="取消"
+            kind="secondary"
+            onPress={() => {
+              consumeAuto();
+              if (params.start === '1' && router.canGoBack()) router.back();
+            }}
+          />
         )}
       </QueueStage>
     );
@@ -300,18 +306,6 @@ export default function Ranked() {
             style={{ alignSelf: 'center' }}
           />
         </View>
-        {ai && (
-          <View style={{ gap: 6 }}>
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: allowRival }}
-              onPress={() => setAllowRival((v) => !v)}
-              style={{ paddingVertical: 10 }}
-            >
-              <Text style={styles.timeText}>{allowRival ? '☑' : '☐'} 找不到真人時，接受電腦補位（一樣計分）</Text>
-            </Pressable>
-          </View>
-        )}
         <SeasonRewardClaim />
         <View style={{ gap: 8 }}>
           <Track />

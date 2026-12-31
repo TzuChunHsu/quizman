@@ -5,7 +5,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArenaTile } from '../../src/components/arena-stage';
 import { useHideAppTabs } from '../../src/components/app-navigation-shell';
 import { ErrorView } from '../../src/components/campus';
@@ -30,7 +31,7 @@ import { api, errorText, fetchHomeRepresentation, markAnnouncementRead, serverCl
 import { xpFraction } from '../../src/lib/campus.logic';
 import { formatDuration } from '../../src/lib/clock.logic';
 import { useCosmeticEquipment } from '../../src/lib/cosmetics';
-import { compactCount, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
+import { compactCount, fitHome, modeEntries, taipeiBoardDate } from '../../src/lib/home.logic';
 import { useService } from '../../src/state/service';
 import { useUpdateGate } from '../../src/state/update-gate';
 import { clubReady } from '../../src/lib/liveops.logic';
@@ -47,6 +48,9 @@ import { useWarmPages } from '../../src/lib/warm-pages';
 import { useDisplay } from '../../src/state/display';
 import { useSession } from '../../src/state/session';
 import { contentColumn, space } from '../../src/theme';
+
+/** The parts of the page with a height of their own, as they were last measured, so a return to the page never jumps. */
+const measured = { page: 0, width: 0, hud: 0, foot: 0 };
 
 interface Home {
   cards: string[];
@@ -95,6 +99,15 @@ export default function HomeScreen() {
   const [chooseRank, setChooseRank] = useState(false);
   const rankAfterLowSparks = useRef(false);
 
+  const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [size, setSize] = useState({ ...measured });
+  const note = (part: Partial<typeof measured>) => {
+    const now = { ...measured, ...part };
+    if ((Object.keys(now) as (keyof typeof measured)[]).every((k) => Math.abs(now[k] - measured[k]) < 1)) return;
+    Object.assign(measured, now);
+    setSize(now);
+  };
   const [lowSparks, setLowSparks] = useState(false);
   const [askingReferral, setAskingReferral] = useState(false);
   // the player whose name is settled; the other windows wait for that
@@ -158,6 +171,11 @@ export default function HomeScreen() {
         .then(() => queryClient.invalidateQueries({ queryKey: ['announcements'] }))
         .catch(() => null); // still closed for this session; the next launch asks again
   };
+  const posters = modeEntries(home.data?.cards).filter((e) => e.key !== 'room' || d.roomsEnabled);
+  const width = Math.min(size.width || screen.width, contentColumn.maxWidth);
+  const page = size.page || screen.height - insets.bottom - 62;
+  const fixed = (size.hud || insets.top + 128) + (size.foot || 114) + space.xl + space.sm + space.md;
+  const fit = fitHome(width, page - fixed, posters.length);
   const noCredits = !!c && c.free + c.reserve < d.entryCost.CLASSIC;
   const start = () => (noCredits ? setLowSparks(true) : router.push('/classic'));
 
@@ -180,61 +198,73 @@ export default function HomeScreen() {
           />
         ))}
       </Sheet>
-      <ScrollView contentContainerStyle={[styles.page, contentColumn]} showsVerticalScrollIndicator={false}>
-        <PlayerHud
-          nickname={m.nickname}
-          outfit={outfit.data}
-          level={m.xp.level}
-          xpFraction={xpFraction(m.xp.intoLevel, m.xp.toNext)}
-          xpLabel={xpLabel}
-          resources={resources}
-          onPressPlayer={() => router.push('/profile')}
-          onPressAvatar={() => router.push('/wardrobe')}
-          trailing={
-            <View style={styles.hudButtons}>
-              {missions.data?.enabled ? (
+      <ScrollView
+        contentContainerStyle={[styles.page, contentColumn]}
+        showsVerticalScrollIndicator={false}
+        // the page fits; it only moves when large text or an extra line needs more room
+        alwaysBounceVertical={false}
+        onLayout={(e) => note({ page: e.nativeEvent.layout.height, width: e.nativeEvent.layout.width })}
+      >
+        <View onLayout={(e) => note({ hud: e.nativeEvent.layout.height })}>
+          <PlayerHud
+            nickname={m.nickname}
+            outfit={outfit.data}
+            level={m.xp.level}
+            xpFraction={xpFraction(m.xp.intoLevel, m.xp.toNext)}
+            xpLabel={xpLabel}
+            resources={resources}
+            onPressPlayer={() => router.push('/profile')}
+            onPressAvatar={() => router.push('/wardrobe')}
+            trailing={
+              <View style={styles.hudButtons}>
+                {missions.data?.enabled ? (
+                  <HudIconButton
+                    label="任務"
+                    icon="mission"
+                    badge={missionsBadge(rewards)}
+                    onPress={() => router.push('/missions')}
+                  />
+                ) : null}
                 <HudIconButton
-                  label="任務"
-                  icon="mission"
-                  badge={missionsBadge(rewards)}
-                  onPress={() => router.push('/missions')}
+                  label="官方信箱"
+                  icon="mail"
+                  badge={badgeText(mailCount.data)}
+                  onPress={() => router.push('/mail')}
                 />
-              ) : null}
-              <HudIconButton
-                label="官方信箱"
-                icon="mail"
-                badge={badgeText(mailCount.data)}
-                onPress={() => router.push('/mail')}
-              />
+              </View>
+            }
+          />
+          {/* the missions icon counts this one too; it needs a line of its own only while missions are off */}
+          {!blocked &&
+          missions.data?.enabled === false &&
+          !m.isGuest &&
+          currentUser === m.userId &&
+          clubReady(liveops.data?.clubPass) ? (
+            <View style={{ paddingHorizontal: space.lg }}>
+              <Strip text="月卡福利待領取 ›" tone="gold" onPress={() => router.push('/store')} />
             </View>
-          }
-        />
-        {/* the missions icon counts this one too; it needs a line of its own only while missions are off */}
-        {!blocked &&
-        missions.data?.enabled === false &&
-        !m.isGuest &&
-        currentUser === m.userId &&
-        clubReady(liveops.data?.clubPass) ? (
-          <View style={{ paddingHorizontal: space.lg }}>
-            <Strip text="月卡福利待領取 ›" tone="gold" onPress={() => router.push('/store')} />
-          </View>
-        ) : null}
-        <HomeBand cost={d.entryCost.CLASSIC} costLabel={names.play_credit} hint onStart={start} />
-        <View style={styles.posters}>
-          {modeEntries(home.data?.cards)
-            .filter((e) => e.key !== 'room' || d.roomsEnabled)
-            .map((e) => (
-              <ModePoster
-                key={e.key}
-                entry={e}
-                note={
-                  e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption
-                }
-                onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.navigate(e.href))}
-              />
-            ))}
+          ) : null}
         </View>
-        <View style={styles.foot}>
+        <HomeBand
+          width={width}
+          height={fit.band}
+          cost={d.entryCost.CLASSIC}
+          costLabel={names.play_credit}
+          hint
+          onStart={start}
+        />
+        <View style={[styles.posters, { gap: fit.gap }]}>
+          {posters.map((e) => (
+            <ModePoster
+              key={e.key}
+              entry={e}
+              width={fit.poster}
+              note={e.key !== 'topics' && d.entryCost[e.key === 'room' ? 'ROOM' : 'RANKED'] === 0 ? '免費' : e.caption}
+              onPress={() => (e.key === 'ranked' ? setChooseRank(true) : router.navigate(e.href))}
+            />
+          ))}
+        </View>
+        <View style={styles.foot} onLayout={(e) => note({ foot: e.nativeEvent.layout.height })}>
           {home.data?.maintenance ? <Strip tone="red" text="系統維護中，部分功能暫停；已開始的對局不受影響" /> : null}
           {home.data?.maintenance ? null : c && noCredits ? (
             <Strip
@@ -318,9 +348,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  // on a tall phone the pieces spread out; on a short one the page scrolls
+  // on a tall phone the pieces spread out
   page: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: space.md },
   hudButtons: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  posters: { flexDirection: 'row', gap: 11, paddingHorizontal: 28, marginTop: space.xl },
+  posters: { flexDirection: 'row', justifyContent: 'center', marginTop: space.xl },
   foot: { paddingHorizontal: space.lg, gap: 6, marginTop: space.sm },
 });

@@ -13,6 +13,7 @@ import { useMatchTicket } from '../state/match';
 import { cueChannels } from './remote-config.logic';
 import { volumeFraction } from './settings.logic';
 import { LruPool, retirePlayer } from './audio-pool.logic';
+import { loadQuickSounds, playQuickSound } from './quick-sound';
 import { audioScene, musicAllowed, trimForTrack, type BattlePhase } from './music-scenes.logic';
 
 const effects = {
@@ -101,6 +102,14 @@ const players = new LruPool<Cue, AudioPlayer>(SFX_POOL_SIZE, PINNED_CUES, create
 function player(c: Cue) {
   return players.get(c);
 }
+/** Keys are pressed faster than one player can wind back, so the click has a second one to take turns with. */
+let spareTap: AudioPlayer | null = null;
+function freeTap(): AudioPlayer {
+  const main = player('ui_tap');
+  if (rewound.has(main)) return main;
+  spareTap ??= createEffect('ui_tap');
+  return spareTap;
+}
 const music = {
   lobby: require('../../assets/audio/bgm_lobby.m4a'),
   stage: require('../../assets/audio/bgm_stage.m4a'),
@@ -123,15 +132,23 @@ export function useGameAudio() {
   const musicPlayer = useRef<AudioPlayer | null>(null);
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: false, shouldPlayInBackground: false }).catch(() => undefined);
-    warmCues([...PINNED_CUES, 'ui_tap', 'gift_open', 'coin_claim']);
+    const first: Cue[] = ['ui_tap', ...PINNED_CUES, 'gift_open', 'coin_claim'];
+    warmCues(first);
+    // the click of a key comes first, then what a match needs, then everything else
+    void loadQuickSounds([...first.map((c) => effects[c]), ...Object.values(effects)]);
     const sub = AppState.addEventListener('change', (state) => {
       setActive(state === 'active');
       // nothing plays in the background, so free every non-core player until the app comes back
-      if (state === 'background') players.releaseUnpinned();
+      if (state !== 'background') return;
+      players.releaseUnpinned();
+      if (spareTap) retirePlayer(spareTap);
+      spareTap = null;
     });
     return () => {
       sub.remove();
       players.clear();
+      if (spareTap) retirePlayer(spareTap);
+      spareTap = null;
     };
   }, []);
   useEffect(() => {
@@ -206,10 +223,12 @@ export function cue(c: Cue) {
   );
   try {
     if (ch.sound && AppState.currentState === 'active' && (!ids || ids.includes(assetNames[c] ?? c))) {
-      const p = player(c);
+      const volume = volumeFraction(settings, 'sfx');
+      if (playQuickSound(effects[c], volume)) return haptic(c, ch.haptic);
+      const p = c === 'ui_tap' ? freeTap() : player(c);
       const request = Symbol();
       playRequest.set(p, request);
-      p.volume = volumeFraction(settings, 'sfx');
+      p.volume = volume;
       if (rewound.delete(p)) {
         startedAt.set(p, Date.now());
         p.play();
@@ -217,7 +236,12 @@ export function cue(c: Cue) {
         void p
           .seekTo(0)
           .then(() => {
-            if (playRequest.get(p) !== request || players.peek(c) !== p || AppState.currentState !== 'active') return;
+            if (
+              playRequest.get(p) !== request ||
+              (c !== 'ui_tap' && players.peek(c) !== p) ||
+              AppState.currentState !== 'active'
+            )
+              return;
             rewound.delete(p);
             startedAt.set(p, Date.now());
             p.play();
@@ -227,8 +251,12 @@ export function cue(c: Cue) {
   } catch {
     /* ignore */
   }
+  haptic(c, ch.haptic);
+}
+
+function haptic(c: Cue, on: boolean) {
   if (
-    ch.haptic &&
+    on &&
     AppState.currentState === 'active' &&
     [
       'correct',

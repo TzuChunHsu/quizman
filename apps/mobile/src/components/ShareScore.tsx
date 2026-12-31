@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, PixelRatio, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import { cardCopy, type CardResult } from '../lib/stage.logic';
+import { cardCopy, type CardFacts, type CardResult } from '../lib/stage.logic';
+import { useSession } from '../state/session';
 import { shareBackdrop } from '../lib/cosmetic-scenes.logic';
 import { CosmeticAvatar } from './cosmetics';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
@@ -17,21 +18,115 @@ import { stageChrome as ink } from '../lib/stage-chrome';
 
 const emptyLayers = { mascot: false, logo: false, arena: false, avatar: false, frame: false, theme: false };
 
-export function ShareScore({ result, extra, title }: { result: CardResult; extra?: string; title?: string }) {
+export function ShareScore({
+  result,
+  facts,
+  extra,
+  title,
+}: {
+  result: CardResult;
+  facts?: CardFacts;
+  extra?: string;
+  title?: string;
+}) {
   const base = cardCopy(result);
+  const nickname = useSession((x) => x.me?.nickname);
   const outfit = useCosmeticEquipment().data;
   return (
     <StageShare
       copy={{ ...base, title: title ?? base.title, detail: [base.detail, extra].filter(Boolean).join('\n') }}
+      facts={facts}
+      nickname={nickname}
       outfit={outfit}
     />
+  );
+}
+
+/** Every answer as a small leaning tile, like the bar above the questions. */
+function Marks({ marks }: { marks: boolean[] }) {
+  return (
+    <View style={s.marks}>
+      {marks.map((ok, i) => (
+        <View key={i} style={[s.mark, { backgroundColor: ok ? '#27B36A' : '#E2485A' }]} />
+      ))}
+    </View>
+  );
+}
+
+/** The result with what stands behind it: both scores, every answer and up to four numbers. */
+function FactsPanel({ copy, facts }: { copy: ReturnType<typeof cardCopy>; facts: CardFacts }) {
+  const side = (label: string, score: string, marks: boolean[] | undefined, mine: boolean) => (
+    <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
+      <Text allowFontScaling={false} style={s.sideName}>
+        {label}
+      </Text>
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={[s.sideScore, score.length > 4 && { fontSize: 29 }, !mine && { color: '#CFDBFF' }]}
+      >
+        {score}
+      </Text>
+      {marks ? <Marks marks={marks} /> : null}
+    </View>
+  );
+  return (
+    <View style={s.facts}>
+      <CutShape size={{ w: 280, h: 292 }} tone="panel" gold cut={22} lip={7} />
+      <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.headline}>
+        {facts.headline}
+      </Text>
+      {facts.moment ? (
+        <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.moment}>
+          {facts.moment}
+        </Text>
+      ) : null}
+      {facts.versus ? (
+        <View style={s.versus}>
+          {side('我', copy.value, facts.marks, true)}
+          <Text allowFontScaling={false} style={s.vs}>
+            VS
+          </Text>
+          {side('對手', facts.versus.score, facts.versus.marks, false)}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text allowFontScaling={false} style={s.bigScore}>
+              {copy.value}
+            </Text>
+            <Text allowFontScaling={false} style={s.unit}>
+              {copy.unit}
+            </Text>
+          </View>
+          {facts.marks ? <Marks marks={facts.marks} /> : null}
+        </>
+      )}
+      <View style={s.stats}>
+        {facts.stats.map((f) => (
+          <View key={f.label} style={s.stat}>
+            <Text allowFontScaling={false} style={s.statLabel}>
+              {f.label}
+            </Text>
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.statValue}>
+              {f.value}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 export function StageShare({
   copy,
   profile = false,
   outfit,
+  facts,
+  nickname,
 }: {
+  facts?: CardFacts;
+  nickname?: string;
   copy: ReturnType<typeof cardCopy>;
   profile?: boolean;
   outfit?: EquipmentArt;
@@ -73,7 +168,16 @@ export function StageShare({
   );
   const message = profile
     ? [copy.title, copy.value, copy.unit, copy.detail].join('\n')
-    : `考考你｜${copy.title}\n${copy.value} ${copy.unit} · ${copy.detail}\n換你挑戰！`;
+    : facts
+      ? [
+          `考考你｜${facts.tag}　${facts.headline}`,
+          facts.versus
+            ? `${copy.value} : ${facts.versus.score}${facts.moment ? `　${facts.moment}` : ''}`
+            : `${copy.value} ${copy.unit}`,
+          facts.stats.map((f) => `${f.label} ${f.value}`).join(' · '),
+          '換你挑戰！',
+        ].join('\n')
+      : `考考你｜${copy.title}\n${copy.value} ${copy.unit} · ${copy.detail}\n換你挑戰！`;
   const share = async () => {
     if (sharing.current) return;
     sharing.current = true;
@@ -164,44 +268,53 @@ export function StageShare({
                 fadeDuration={0}
                 accessibilityLabel="考考你"
               />
-              <LeanTag tone="gold" size={14} text={profile ? '玩家名片' : '對局回顧'} />
+              <LeanTag tone="gold" size={14} text={profile ? '玩家名片' : (facts?.tag ?? '對局回顧')} />
             </View>
-            <View style={s.hero}>
+            <View style={facts ? s.heroSmall : s.hero}>
               <CosmeticAvatar
                 outfit={portrait}
-                size={122}
+                size={facts ? 84 : 122}
                 fallback={mascot}
                 onAvatarSettled={() => settled('avatar')}
                 onFrameSettled={() => settled('frame')}
               />
+              {facts && nickname ? (
+                <Text allowFontScaling={false} numberOfLines={2} style={s.name}>
+                  {nickname}
+                </Text>
+              ) : null}
             </View>
-            <View style={s.paper}>
-              <CutShape size={{ w: 280, h: 224 }} tone="panel" gold cut={22} lip={7} />
-              <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
-                {copy.title}
-              </Text>
-              <Text
-                allowFontScaling={false}
-                adjustsFontSizeToFit
-                numberOfLines={1}
-                style={[s.value, profile && s.profileValue]}
-              >
-                {copy.value}
-              </Text>
-              <Text allowFontScaling={false} style={s.unit}>
-                {copy.unit}
-              </Text>
-              <View style={s.line} />
-              <Text
-                allowFontScaling={false}
-                style={s.detail}
-                numberOfLines={profile ? 5 : 3}
-                adjustsFontSizeToFit
-                minimumFontScale={0.65}
-              >
-                {copy.detail}
-              </Text>
-            </View>
+            {facts ? (
+              <FactsPanel copy={copy} facts={facts} />
+            ) : (
+              <View style={s.paper}>
+                <CutShape size={{ w: 280, h: 224 }} tone="panel" gold cut={22} lip={7} />
+                <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={s.title}>
+                  {copy.title}
+                </Text>
+                <Text
+                  allowFontScaling={false}
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                  style={[s.value, profile && s.profileValue]}
+                >
+                  {copy.value}
+                </Text>
+                <Text allowFontScaling={false} style={s.unit}>
+                  {copy.unit}
+                </Text>
+                <View style={s.line} />
+                <Text
+                  allowFontScaling={false}
+                  style={s.detail}
+                  numberOfLines={profile ? 5 : 3}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  {copy.detail}
+                </Text>
+              </View>
+            )}
             <View style={s.callPanel}>
               <CutShape size={{ w: 280, h: 50 }} tone="gold" cut={12} lip={5} />
               <Text allowFontScaling={false} style={s.call}>
@@ -270,7 +383,39 @@ const s = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: DISPLAY_FONT,
   },
-  mascot: { width: 164, height: 150 },
+  mascot: { width: '100%', height: '100%' },
+  heroSmall: { width: 280, height: 92, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  name: { flex: 1, fontSize: 25, lineHeight: 32, color: '#FFFFFF', fontFamily: DISPLAY_FONT },
+  facts: {
+    width: 280,
+    height: 292,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 20,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headline: { fontSize: 22, lineHeight: 30, color: '#FFE27A', fontFamily: DISPLAY_FONT },
+  moment: { fontSize: 15, lineHeight: 20, color: '#FFFFFF', fontFamily: DISPLAY_FONT },
+  bigScore: { fontSize: 58, lineHeight: 68, color: ink.gold, fontFamily: DISPLAY_FONT, letterSpacing: -1 },
+  versus: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' },
+  vs: { fontSize: 18, color: '#FFFFFF', fontFamily: DISPLAY_FONT },
+  sideName: { fontSize: 14, color: '#CFDBFF', fontFamily: DISPLAY_FONT },
+  sideScore: { fontSize: 36, lineHeight: 44, color: ink.gold, fontFamily: DISPLAY_FONT },
+  marks: { flexDirection: 'row', gap: 2, alignSelf: 'stretch', height: 11 },
+  mark: { flex: 1, borderRadius: 2, transform: [{ skewX: '-9deg' }] },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignSelf: 'stretch' },
+  stat: {
+    width: 121,
+    flexGrow: 1,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    alignItems: 'center',
+    backgroundColor: '#0B1B5E',
+  },
+  statLabel: { fontSize: 13, lineHeight: 18, color: '#CFDBFF', fontFamily: DISPLAY_FONT },
+  statValue: { fontSize: 19, lineHeight: 26, color: '#FFFFFF', fontFamily: DISPLAY_FONT },
   callPanel: { width: 280, height: 50, alignItems: 'center', justifyContent: 'center', paddingBottom: 5 },
   call: { fontSize: 16, color: '#4A2300', fontFamily: DISPLAY_FONT },
 });

@@ -1185,7 +1185,7 @@
       "highRisk": true,
       "kind": "boolean",
       "default": true,
-      "help": "僅限同意補位的玩家。先找真人，等候期滿後才可遇到 AI。關閉不影響進行中的對局。"
+      "help": "先找真人，等候期滿才由系統安排對手。關閉後只等真人，不影響進行中的對局。"
     },
     {
       "key": "matchmaking.rivals.mcEnabled",
@@ -1211,32 +1211,32 @@
       "kind": "json",
       "default": [
         [
-          8,
-          12
-        ],
-        [
-          10,
-          15
-        ],
-        [
-          12,
-          18
-        ],
-        [
-          15,
-          22
-        ],
-        [
-          20,
-          30
-        ],
-        [
-          25,
-          35
+          30,
+          45
         ],
         [
           30,
-          40
+          45
+        ],
+        [
+          30,
+          45
+        ],
+        [
+          30,
+          45
+        ],
+        [
+          30,
+          45
+        ],
+        [
+          30,
+          45
+        ],
+        [
+          30,
+          45
         ]
       ],
       "help": "青銅到宗師各一組最短、最長等待秒數。"
@@ -1501,8 +1501,8 @@
       "highRisk": true,
       "kind": "integer",
       "min": 0,
-      "max": 60,
-      "default": 60
+      "max": 100,
+      "default": 100
     },
     {
       "key": "matchmaking.rivals.xpPct",
@@ -1511,8 +1511,8 @@
       "highRisk": true,
       "kind": "integer",
       "min": 0,
-      "max": 80,
-      "default": 80
+      "max": 100,
+      "default": 100
     },
     {
       "key": "matchmaking.rangeStart",
@@ -1629,7 +1629,7 @@
       "groupLabel": "排位（時段／抽題權重）",
       "highRisk": true,
       "kind": "boolean",
-      "default": false
+      "default": true
     },
     {
       "key": "ranked.schedule.TEXT_ENTRY.windows",
@@ -1637,12 +1637,7 @@
       "groupLabel": "排位（時段／抽題權重）",
       "highRisk": true,
       "kind": "json",
-      "default": [
-        {
-          "start": "20:00",
-          "end": "23:00"
-        }
-      ]
+      "default": []
     },
     {
       "key": "ranked.categoryWeights",
@@ -2364,6 +2359,39 @@
       "max": 100,
       "default": 1,
       "help": "經典十題每答對一題再多發多少柯基幣，加在上一項之上。填 0 就和主題挑戰一樣。"
+    },
+    {
+      "key": "rewards.tenFastCoins",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 50,
+      "default": 2,
+      "help": "經典十題答對而且答得快，每題再多發多少柯基幣。「快」和寶箱用同一個標準：在時限的百分之幾內作答。填 0 就不發。"
+    },
+    {
+      "key": "rewards.tenAccuracy",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "json",
+      "default": [
+        {
+          "pct": 60,
+          "coins": 5
+        },
+        {
+          "pct": 80,
+          "coins": 10
+        },
+        {
+          "pct": 100,
+          "coins": 20
+        }
+      ],
+      "help": "經典十題打完後，依正確率再發一次柯基幣，只發達到的最高一級。格式是 [{\"pct\": 正確率, \"coins\": 柯基幣}]，由低到高排列。"
     },
     {
       "key": "rewards.season.minGames",
