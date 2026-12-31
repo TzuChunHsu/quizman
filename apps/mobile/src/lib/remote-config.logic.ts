@@ -116,7 +116,7 @@ export const FALLBACK_DISPLAY: DisplayConfig = {
   presentation: { audioDefault: true, hapticsDefault: true, feverTiers: [3, 5] },
   rankedSchedule: {
     MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
-    TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+    TEXT_ENTRY: { alwaysOpen: true, windows: [] },
   },
   room: {
     maxPlayers: 12,

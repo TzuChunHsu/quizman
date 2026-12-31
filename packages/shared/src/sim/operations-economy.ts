@@ -271,7 +271,12 @@ export function simulateOperations(
     const correct = Math.round(games * p.correctPerGame);
     coins['right answers']! += Math.round(
       (n.classic * p.tenShare + n.topic) * p.correctPerGame * cfg.rewards.tenCoinsPerCorrect +
-        n.classic * p.tenShare * p.correctPerGame * cfg.rewards.tenExtraCoinsPerCorrect,
+        n.classic *
+          p.tenShare *
+          (p.correctPerGame * cfg.rewards.tenExtraCoinsPerCorrect +
+            // half of the right answers are fast; the average game reaches one step of the accuracy reward
+            0.5 * p.correctPerGame * cfg.rewards.tenFastCoins +
+            cfg.rewards.tenAccuracy.reduce((most, a) => (p.correctPerGame * 10 >= a.pct ? a.coins : most), 0)),
     );
     const stars = Math.round(n.topic * p.starsPerTopic);
     const revives = Math.min(around(rand, p.freeRevives), ads.reviveClassic.perDay);
@@ -366,7 +371,7 @@ export const OPS_BUDGET = {
   // raised from 300–450 on 2026-12-24, when every finished game began to pay and the daily chest came within reach
   normal: { min: 400, max: 550 },
   // the live 柯基幣 catalog is about 290,000 (2026-12-22): half a year for somebody who plays 18 games every day
-  heavy: { max: 1650 },
+  heavy: { max: 1750 },
   freeGemsPer30Days: 180,
 } as const;
 

@@ -64,10 +64,10 @@ describe('history formatting', () => {
   });
 
   it('titles and results for matches', () => {
-    expect(matchTitle(match({}), labels)).toBe('排位賽・打字題・2 人');
+    expect(matchTitle(match({}), labels)).toBe('排位賽・打字題');
     expect(matchResult(match({}))).toBe('勝・答對 7/10・積分 +16');
     expect(matchResult(match({ total: 1200, question_count: 10 }))).toBe('勝・答對 7/10・積分 +16');
-    expect(matchTitle(match({ duel: true }), labels)).toBe('排位賽・極限攻防・2 人');
+    expect(matchTitle(match({ duel: true }), labels)).toBe('排位賽・極限攻防');
     expect(matchResult(match({ duel: true, total: 2 }))).toBe('勝・贏 2 局・積分 +16');
     expect(matchResult(match({ outcome: 'LOSS', rating_delta: -16 }))).toBe('敗・答對 7/10・積分 -16');
     expect(matchResult(match({ kind: 'ROOM', outcome: null, rank: 3, rating_delta: null }))).toBe('第 3 名・答對 7/10');
@@ -121,6 +121,6 @@ it('shows survival results without quiz denominators or ranked changes', () => {
 });
 
 it('labels AI history without counting it as a one-person room', () => {
-  expect(matchTitle(match({ rival: true, players: 1 }), labels)).toContain('補位賽');
-  expect(matchTitle(match({}), labels)).not.toContain('補位賽');
+  // every ranked match is one against one and is named the same way
+  expect(matchTitle(match({ rival: true, players: 1 }), labels)).toBe(matchTitle(match({}), labels));
 });

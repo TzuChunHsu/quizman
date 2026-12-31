@@ -50,8 +50,8 @@ export const RivalRulesSchema = z.strictObject({
   dailyRated: z.int().min(0).max(5),
   seasonGain: z.int().min(0).max(100),
   eloPct: z.int().min(0).max(50),
-  coinPct: z.int().min(0).max(60),
-  xpPct: z.int().min(0).max(80),
+  coinPct: pct,
+  xpPct: pct,
 });
 export type RivalRules = z.infer<typeof RivalRulesSchema>;
 export const DEFAULT_RIVALS: RivalRules = {
@@ -59,14 +59,15 @@ export const DEFAULT_RIVALS: RivalRules = {
   enabled: true,
   mcEnabled: true,
   duelEnabled: true,
+  // Owner, 2026-12-31: 30 to 45 seconds in every tier
   waitSeconds: [
-    [8, 12],
-    [10, 15],
-    [12, 18],
-    [15, 22],
-    [20, 30],
-    [25, 35],
-    [30, 40],
+    [30, 45],
+    [30, 45],
+    [30, 45],
+    [30, 45],
+    [30, 45],
+    [30, 45],
+    [30, 45],
   ],
   maxGap: 120,
   formPct: 6,
@@ -74,8 +75,8 @@ export const DEFAULT_RIVALS: RivalRules = {
   dailyRated: 0,
   seasonGain: 100,
   eloPct: 50,
-  coinPct: 60,
-  xpPct: 80,
+  coinPct: 100,
+  xpPct: 100,
   curve: [
     [600, 55, 33, 25, 6500, 3500, 650, 25],
     [700, 60, 37, 27, 6200, 3330, 620, 28],

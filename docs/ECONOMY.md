@@ -24,16 +24,17 @@ play-credit ledger as one `REGEN` row.
 
 ## Rewards and daily caps (Asia/Taipei day key)
 
-| Source                                    | Amount                                                                  | Daily cap                                          |
-| ----------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
-| Classic checkpoint chest (every 3 levels) | 60 + 30 no-damage + 30 combo + 30 fast                                  | 3 chests / 300 coins                               |
-| Right answers (經典十題, cleared topics)  | 2 coins each                                                            | none, a game costs 1 靈感                          |
-| Topic first clear / first 3-star          | 10/15/25 and 30/45/75 coins                                             | once per topic × difficulty                        |
-| First 3-star play credit                  | +1 credit                                                               | 2 / day                                            |
-| Ranked win / draw / loss                  | 60 / 40 / 20 coins                                                      | 600 coins; ≤ 2 rewarded games vs the same opponent |
-| Friend room (valid match)                 | 10 coins                                                                | 50 coins                                           |
-| XP                                        | classic level 10, topic 20 (+10 first 3-star), ranked 30/20/15, room 10 | 500 XP                                             |
-| Level milestone (every 5 levels)          | 100 coins                                                               | once per level                                     |
+| Source                                    | Amount                                                                                                      | Daily cap                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Classic checkpoint chest (every 3 levels) | 60 + 30 no-damage + 30 combo + 30 fast                                                                      | 3 chests / 300 coins                               |
+| Right answers (finished topics)           | 2 coins each                                                                                                | none, a game costs 1 靈感                          |
+| 經典十題                                  | 3 per right answer, +2 when fast (first 40% of the time), and once 5/10/20 for 60/80/100% right; at most 70 | none, a game costs 1 靈感                          |
+| Topic first clear / first 3-star          | 10/15/25 and 30/45/75 coins                                                                                 | once per topic × difficulty                        |
+| First 3-star play credit                  | +1 credit                                                                                                   | 2 / day                                            |
+| Ranked win / draw / loss                  | 60 / 40 / 20 coins                                                                                          | 600 coins; ≤ 2 rewarded games vs the same opponent |
+| Friend room (valid match)                 | 10 coins                                                                                                    | 50 coins                                           |
+| XP                                        | classic level 10, topic 20 (+10 first 3-star), ranked 30/20/15, room 10                                     | 500 XP                                             |
+| Level milestone (every 5 levels)          | 100 coins                                                                                                   | once per level                                     |
 
 Official mail ([OFFICIAL_MAIL.md](OFFICIAL_MAIL.md)) can carry 柯基幣 (≤ 5000) and 靈感 (≤ 20) per player, never
 汪鑽. It is published only through the `mail_publish` admin action (1–2 approvals by amount and audience) and

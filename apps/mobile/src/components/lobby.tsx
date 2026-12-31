@@ -2,8 +2,8 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { ModeEntry } from '../lib/home.logic';
+import { Animated, Easing, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { bandShape, type ModeEntry } from '../lib/home.logic';
 import { tapFeedback } from '../lib/tap';
 import { DISPLAY_FONT } from '../theme';
 import { useGameplayReduceMotion } from './play-feedback';
@@ -119,8 +119,13 @@ export function HomeBand({
   cost,
   costLabel,
   hint,
+  width,
+  height,
   onStart,
 }: {
+  /** the room the page has for it; the pieces move closer together as it gets lower */
+  width: number;
+  height: number;
   cost: number;
   costLabel: string;
   hint: boolean;
@@ -128,8 +133,7 @@ export function HomeBand({
 }) {
   const reduce = useGameplayReduceMotion();
   const live = useIsFocused() && !reduce;
-  // a short phone keeps the three doors on the first page
-  const low = useWindowDimensions().height < 700;
+  const at = bandShape(width, height);
   const land = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   const hit = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   const strike = useCallback(() => {
@@ -180,12 +184,12 @@ export function HomeBand({
         strike();
       }}
       onPress={onStart}
-      style={[s.block, low && s.blockLow]}
+      style={{ width, height }}
     >
       <Animated.View
         style={[
-          s.mark,
-          low && s.markLow,
+          s.piece,
+          at.mark,
           {
             opacity: land.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: 'clamp' }),
             transform: [
@@ -197,11 +201,11 @@ export function HomeBand({
       >
         <Image source={MARK} style={StyleSheet.absoluteFill} contentFit="contain" transition={0} accessible={false} />
       </Animated.View>
-      <Image source={BAND} style={[s.band, low && s.bandLow]} contentFit="fill" transition={0} accessible={false} />
+      <Image source={BAND} style={[s.piece, at.band]} contentFit="fill" transition={0} accessible={false} />
       <Animated.View
         style={[
-          s.corgi,
-          low && s.corgiLow,
+          s.piece,
+          at.corgi,
           { transform: [{ translateY: land.interpolate({ inputRange: [0, 1], outputRange: [-22, 0] }) }] },
         ]}
       >
@@ -209,8 +213,8 @@ export function HomeBand({
         <BuzzerCorgi hit={hit} />
       </Animated.View>
       {hint ? (
-        <View style={[s.hint, low && s.hintLow]} pointerEvents="none">
-          <Text allowFontScaling={false} numberOfLines={2} style={[s.hintText, low && s.hintTextLow]}>
+        <View style={[s.hint, at.low && s.hintLow]} pointerEvents="none">
+          <Text allowFontScaling={false} numberOfLines={2} style={[s.hintText, at.low && s.hintTextLow]}>
             <Text style={s.hintMode}>開始經典闖關</Text>
           </Text>
         </View>
@@ -220,17 +224,32 @@ export function HomeBand({
 }
 
 /** One way to play, as a leaning poster. Its name stands on the poster's own colour band. */
-export function ModePoster({ entry, note, onPress }: { entry: ModeEntry; note: string; onPress: () => void }) {
+export function ModePoster({
+  entry,
+  note,
+  width,
+  onPress,
+}: {
+  entry: ModeEntry;
+  note: string;
+  width: number;
+  onPress: () => void;
+}) {
+  const size: ViewStyle = { width };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${entry.title}，${note}`}
       onPressIn={tapFeedback}
       onPress={onPress}
-      style={({ pressed }) => [s.poster, pressed && { transform: [{ translateY: 4 }] }]}
+      style={({ pressed }) => [s.poster, size, pressed && { transform: [{ translateY: 4 }] }]}
     >
       <Image source={POSTER[entry.key]} style={s.posterArt} contentFit="fill" transition={0} accessible={false} />
-      <Text allowFontScaling={false} numberOfLines={1} style={s.posterName}>
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        style={[s.posterName, width < 104 && { fontSize: width * 0.19, lineHeight: width * 0.25 }]}
+      >
         {entry.title}
       </Text>
     </Pressable>
@@ -238,16 +257,7 @@ export function ModePoster({ entry, note, onPress }: { entry: ModeEntry; note: s
 }
 
 const s = StyleSheet.create({
-  // 390 x 358 pt on the usual phone; every piece keeps its place in shares of it
-  block: { width: '100%', aspectRatio: 390 / 358 },
-  // the picture has a wide empty margin, so its box is larger than the letters
-  mark: { position: 'absolute', left: '8.7%', top: '-2.6%', width: '82.6%', aspectRatio: 3 },
-  band: { position: 'absolute', left: 0, width: '100%', bottom: '6%', aspectRatio: 390 / 226 },
-  corgi: { position: 'absolute', left: '15%', width: '70%', bottom: '1.6%', aspectRatio: 1 },
-  blockLow: { aspectRatio: 390 / 296 },
-  markLow: { left: '20%', top: '-1%', width: '60%' },
-  bandLow: { bottom: '3%' },
-  corgiLow: { left: '19%', width: '58%', bottom: '0%' },
+  piece: { position: 'absolute' },
   // both are centred on the red dome, which stands at 76 % and 73 % of the picture
   flash: { position: 'absolute', left: '34%', top: '31%', width: '84%', height: '84%' },
   ring: {
@@ -277,7 +287,7 @@ const s = StyleSheet.create({
   hintTextLow: { fontSize: 14, lineHeight: 20 },
   hintMode: { color: '#FFE27A' },
   // the picture is wider than its place in the row, because it leans over its neighbours
-  poster: { flex: 1, aspectRatio: 104 / 185 },
+  poster: { aspectRatio: 104 / 185 },
   posterArt: { position: 'absolute', top: 0, bottom: 0, left: '-14.4%', width: '128.8%' },
   posterName: {
     position: 'absolute',

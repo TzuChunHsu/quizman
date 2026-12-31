@@ -20,12 +20,15 @@ import {
   topicChest,
   revivePrice,
   stageForLevel,
+  tenPay,
   type AnswerMode,
   type ClassicEvent,
   type ClassicFinishReason,
   type ClassicState,
   type Difficulty,
   type Rng,
+  type TenPay,
+  type TenRules,
 } from '@ka/game-engine';
 import { ApiError, dayKey, type AnswerSubmission, type GameConfig } from '@ka/shared';
 import { newId } from '../lib/ids';
@@ -383,6 +386,7 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
     }
     out.score = s.score;
     out.pure = pure;
+    if (s.tenPay) out.tenPay = s.tenPay;
     if (s.earnedXp) out.xp = s.earnedXp;
     if (s.earnedItems?.length) out.items = s.earnedItems;
   } else {
@@ -554,10 +558,24 @@ function recordClassicReceipt(state: ClassicState, events: Record<string, unknow
   for (const e of events) {
     if (typeof e.awarded === 'number' && e.awarded > 0) state.earnedCoins = (state.earnedCoins ?? 0) + e.awarded;
     if (e.type === 'LEVEL_CLEARED' && typeof e.xp === 'number') state.earnedXp = (state.earnedXp ?? 0) + e.xp;
+    const pay = e.tenPay as TenPay | undefined;
+    if (pay) {
+      const before = state.tenPay ?? { answers: 0, speed: 0, accuracy: 0 };
+      state.tenPay = {
+        answers: before.answers + pay.answers,
+        speed: before.speed + pay.speed,
+        accuracy: before.accuracy + pay.accuracy,
+      };
+    }
     const item = (e.chest as { drop?: { name?: string } } | undefined)?.drop?.name;
     if (item) state.earnedItems = [...(state.earnedItems ?? []), item];
   }
 }
+const tenRules = (cfg: GameConfig): TenRules => ({
+  perCorrect: cfg.rewards.tenCoinsPerCorrect + cfg.rewards.tenExtraCoinsPerCorrect,
+  perFast: cfg.rewards.tenFastCoins,
+  accuracy: cfg.rewards.tenAccuracy,
+});
 async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, events: ClassicEvent[], now: number) {
   const rewards: Record<string, unknown>[] = [];
   for (const e of events) {
@@ -565,12 +583,13 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
       const stage = cfg.rewards.classicV2 ? stageIncome(e.level, cfg.rewards.classicV2) : null;
       // 經典十題: every right answer pays, and three of five earn the whole XP. No half of a game is worth nothing.
       const ten = e.tenCorrect;
+      const pay = ten === undefined ? null : tenPay(tenRules(cfg), ten, e.tenFast ?? 0, e.tenTotal);
       const levelXp = stage?.xp ?? cfg.xp.classicLevel;
       const income =
-        ten === undefined
+        ten === undefined || !pay
           ? stage
           : {
-              coins: ten * (cfg.rewards.tenCoinsPerCorrect + cfg.rewards.tenExtraCoinsPerCorrect),
+              coins: pay.answers + pay.speed + pay.accuracy,
               xp: ten >= 3 ? levelXp : Math.ceil((levelXp * ten) / cfg.classic.questionsPerLevel),
             };
       if (income && income.coins > 0)
@@ -594,6 +613,7 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
         level: e.level,
         levelScore: e.levelScore,
         ...(ten === undefined ? {} : { tenCorrect: ten }),
+        ...(pay ? { tenPay: pay } : {}),
         ...(income ? { awarded: income.coins } : {}),
         xp: xp.granted,
         ...(xp.leveledUp ? { levelUp: xp.level } : {}),
@@ -821,7 +841,8 @@ export async function entryQuote(
         ? {
             classic: {
               perCorrect: cfg.rewards.tenCoinsPerCorrect,
-              tenRate: cfg.rewards.tenCoinsPerCorrect + cfg.rewards.tenExtraCoinsPerCorrect,
+              tenRate: tenRules(cfg).perCorrect,
+              ten: tenRules(cfg),
               levelXp: cfg.rewards.classicV2?.levelXp[0] ?? cfg.xp.classicLevel,
               questions: cfg.classic.questionsPerLevel,
               combo: cfg.classic.checkpoint.comboTarget,

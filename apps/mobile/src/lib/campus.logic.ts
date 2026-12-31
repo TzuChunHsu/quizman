@@ -45,6 +45,12 @@ export const CATEGORY_LABELS: Record<string, string> = {
   technology: '科技',
 };
 
+/** What stands beside the question number: its subject, and for a typed question the kind of answer it wants. */
+export function questionKind(q: { category?: string; categoryLabel?: string }): string {
+  const subject = q.category && Object.hasOwn(CATEGORY_LABELS, q.category) ? CATEGORY_LABELS[q.category]! : '';
+  return [subject, q.categoryLabel === subject ? '' : q.categoryLabel].filter(Boolean).join('・');
+}
+
 /** XP bar fill 0–1 from the server's level projection (toNext = XP this level needs; null at max level). */
 export function xpFraction(intoLevel: number, toNext: number | null): number {
   if (toNext === null) return 1;

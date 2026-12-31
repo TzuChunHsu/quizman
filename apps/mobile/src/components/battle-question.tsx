@@ -16,6 +16,7 @@ import {
   PROMPT_SIDE,
   type PromptFit,
 } from '../lib/stage-fit.logic';
+import { questionKind } from '../lib/campus.logic';
 import { answerCategory, reactionLine } from '../lib/feedback-copy.logic';
 import type { PublicQuestion } from '../lib/types';
 import { useDisplay } from '../state/display';
@@ -63,6 +64,7 @@ export function QuestionBoard({
   onSkip?: () => void;
 }) {
   const judged = graded === true || graded === false;
+  const kind = questionKind(q);
   const deck = useDisplay((x) => x.display.copy);
   const feverFrom = useDisplay((x) => x.display.presentation.feverTiers[1]);
   const verdict =
@@ -102,13 +104,7 @@ export function QuestionBoard({
             </Text>
           )}
         </Pop>
-        {q.categoryLabel ? (
-          <Text style={[s.category, q.media && s.onPicture]} allowFontScaling={false} numberOfLines={1}>
-            {q.categoryLabel}
-          </Text>
-        ) : (
-          <View style={{ flex: 1 }} />
-        )}
+        <View style={s.kind}>{kind ? <LeanTag text={kind} tone="purple" size={15} /> : null}</View>
         {streak ? <LeanTag text={`連對 ${streak} 題`} tone="gold" size={15} /> : null}
         {onSkip ? (
           <Pressable
@@ -299,7 +295,7 @@ const s = StyleSheet.create({
     gap: 9,
   },
   position: { color: '#FFD24A', fontFamily: DISPLAY_FONT, fontSize: 16, lineHeight: 24 },
-  category: { flex: 1, color: '#CEDAFF', fontFamily: DISPLAY_FONT, fontSize: 15, lineHeight: 24 },
+  kind: { flex: 1, minWidth: 0, flexDirection: 'row' },
   imageCorner: { backgroundColor: '#071637CF', paddingHorizontal: 6, borderRadius: 6 },
   onPicture: { textShadowColor: '#081652', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   key: { flex: 1, paddingBottom: OPTION_LIP },

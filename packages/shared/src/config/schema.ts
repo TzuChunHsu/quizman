@@ -291,6 +291,12 @@ export const SeasonRewardSchema = z.strictObject({
   GRANDMASTER: SeasonPrize,
   LEGEND: SeasonPrize,
 });
+/** 經典十題: below 100 for a whole perfect game, so a 靈感 bought with 100 coins never pays for itself. */
+const DEFAULT_TEN_ACCURACY = [
+  { pct: 60, coins: 5 },
+  { pct: 80, coins: 10 },
+  { pct: 100, coins: 20 },
+] as const;
 const SEASON_FRAME = 'frame-ranked-season';
 const SEASON_PLATE = 'nameplate-ranked-season';
 export const DEFAULT_SEASON_REWARDS: z.infer<typeof SeasonRewardSchema> = {
@@ -376,6 +382,16 @@ export const RewardsSchema = z
     tenCoinsPerCorrect: int(0, 100).default(2),
     /** 經典十題 only, on top: it costs 1 靈感 and has no chest or star reward to earn it back */
     tenExtraCoinsPerCorrect: int(0, 100).default(1),
+    /** 經典十題: on top for a right answer within classic.checkpoint.speedFractionPct of its time limit */
+    tenFastCoins: int(0, 50).default(2),
+    /** 經典十題: once at the end, the highest share of right answers reached */
+    tenAccuracy: z
+      .array(z.strictObject({ pct: int(10, 100), coins: int(0, 200) }))
+      .max(5)
+      .refine((rows) => rows.every((r, i) => !i || (r.pct > rows[i - 1]!.pct && r.coins >= rows[i - 1]!.coins)), {
+        message: 'tenAccuracy: percentages rise and coins never fall',
+      })
+      .default([...DEFAULT_TEN_ACCURACY]),
     /** season-end reward by the highest tier of the season; paid once per player, in the better of the two modes */
     season: SeasonRewardSchema.default(DEFAULT_SEASON_REWARDS),
     /** first place in a friend room; everyone else gets friendMatch */
@@ -1370,7 +1386,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     scoringVersion: 'launch-v1',
     schedule: {
       MULTIPLE_CHOICE: { alwaysOpen: true, windows: [] },
-      TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] },
+      // Owner, 2026-12-31: 極限攻防 is open all day too
+      TEXT_ENTRY: { alwaysOpen: true, windows: [] },
     },
     categoryWeights: { ...RANKED_CATEGORY_WEIGHTS },
     difficultyWeights: { ...RANKED_DIFFICULTY_WEIGHTS },
@@ -1397,6 +1414,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     friendMatch: 5,
     tenCoinsPerCorrect: 2,
     tenExtraCoinsPerCorrect: 1,
+    tenFastCoins: 2,
+    tenAccuracy: [...DEFAULT_TEN_ACCURACY],
     season: DEFAULT_SEASON_REWARDS,
     friendWin: 20,
     friendDailyCap: 60,

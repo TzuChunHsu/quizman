@@ -19,6 +19,8 @@ export interface PublicQuestion {
   instructionKey?: string;
   media?: { url: string; width: number; height: number; alt: string };
   options?: { id: string; text: string }[];
+  /** the question's subject (life, sports …), and for typed questions what kind of answer it wants */
+  category?: string;
   categoryLabel?: string;
   lengthHint?: { kind: 'range' | 'exact'; min?: number; max?: number };
   opensAt: string | number;
