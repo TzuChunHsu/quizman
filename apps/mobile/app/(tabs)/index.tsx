@@ -15,6 +15,7 @@ import { LevelUpMoment } from '../../src/components/level-up';
 import { DailyChest, LowSparksSheet, SupplyPopup } from '../../src/components/liveops';
 import { LoadingScene } from '../../src/components/loading-scene';
 import { HomeBand, ModePoster } from '../../src/components/lobby';
+import { FirstNamePrompt } from '../../src/components/first-name';
 import { ReferralPrompt } from '../../src/components/referral-entry';
 import { Body, Button, Floor, TransientNotice } from '../../src/components/ui';
 import {
@@ -94,6 +95,8 @@ export default function HomeScreen() {
 
   const [lowSparks, setLowSparks] = useState(false);
   const [askingReferral, setAskingReferral] = useState(false);
+  // the player whose name is settled; the other windows wait for that
+  const [named, setNamed] = useState<string | null>(null);
   // urgent notices closed in this app session; the server's read mark keeps them closed after that
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -141,7 +144,8 @@ export default function HomeScreen() {
   const notice = boardNotice(home.data?.announcements);
   // an unread urgent notice, else the once-per-player login popup (operations-ready §7)
   const urgent = launchNotice(home.data?.announcements, dismissed);
-  const allowPrompt = focused && !blocked && !!home.data && !urgent && !lowSparks && !chooseRank;
+  const allowName = focused && !blocked && !!home.data && !urgent && !lowSparks && !chooseRank;
+  const allowPrompt = allowName && named === m.userId;
   const urgentDestination = urgent ? noticeDestination(urgent) : null;
   const closeUrgent = () => {
     if (!urgent) return;
@@ -280,6 +284,7 @@ export default function HomeScreen() {
         )}
         <Button label="知道了" kind="secondary" onPress={closeUrgent} />
       </Dialog>
+      <FirstNamePrompt key={`name:${m.userId}`} me={m} allowed={allowName} onSettled={() => setNamed(m.userId)} />
       <ReferralPrompt key={`referral:${m.userId}`} allowed={allowPrompt} onOpenChange={setAskingReferral} />
       <SupplyPopup
         key={m.userId}
