@@ -367,9 +367,8 @@ async function settle(tx: TxSql, cfg: GameConfig, run: RunRow, now: number): Pro
       out.duplicateCoins = sum!.duplicates;
     } else {
       let coins = s.earnedCoins ?? 0;
-      // 生存挑戰 that ended before its first chest pays for the right answers instead
-      const early = s.format !== 'TEN' && s.levelsCleared < cfg.classic.checkpoint.everyLevels;
-      const pay = early ? s.correctAnswers * cfg.rewards.tenCoinsPerCorrect : 0;
+      // 生存挑戰 never pays less than its right answers do: before the first chest, and once today's chests are used up
+      const pay = s.format === 'TEN' ? 0 : Math.max(0, s.correctAnswers * cfg.rewards.tenCoinsPerCorrect - coins);
       if (pay > 0) {
         await credit(tx, run.user_id, 'coins', pay, {
           sourceType: 'CLASSIC_LEVEL',
@@ -571,7 +570,7 @@ async function applyClassicEvents(tx: TxSql, cfg: GameConfig, run: RunRow, event
         ten === undefined
           ? stage
           : {
-              coins: ten * cfg.rewards.tenCoinsPerCorrect,
+              coins: ten * (cfg.rewards.tenCoinsPerCorrect + cfg.rewards.tenExtraCoinsPerCorrect),
               xp: ten >= 3 ? levelXp : Math.ceil((levelXp * ten) / cfg.classic.questionsPerLevel),
             };
       if (income && income.coins > 0)

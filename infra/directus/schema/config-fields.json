@@ -2352,7 +2352,18 @@
       "min": 0,
       "max": 100,
       "default": 2,
-      "help": "單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰，還有沒撐到第一個寶箱的生存挑戰。填 0 就不發。"
+      "help": "單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰。生存挑戰的寶箱給得比這少時，會補到這個數。填 0 就不發。"
+    },
+    {
+      "key": "rewards.tenExtraCoinsPerCorrect",
+      "group": "rewards",
+      "groupLabel": "獎勵與日上限",
+      "highRisk": true,
+      "kind": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 1,
+      "help": "經典十題每答對一題再多發多少柯基幣，加在上一項之上。填 0 就和主題挑戰一樣。"
     },
     {
       "key": "rewards.season.minGames",
@@ -3757,7 +3768,7 @@
       "kind": "integer",
       "min": 0,
       "max": 5,
-      "default": 1
+      "default": 2
     },
     {
       "key": "user.nicknameChangePrice",

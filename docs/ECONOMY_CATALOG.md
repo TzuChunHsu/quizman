@@ -115,7 +115,24 @@ Playing the game against the live config showed three faults that the model had 
 | normal | 515          | 214               | 48 of 84 days | 3.4 of 12 weeks |
 | heavy  | 1,599        | 533               | every day     | every week      |
 
-A new player who plays every day has 605 柯基幣 after the first day (two common items), 1,759 after three and 4,622
+### Fourth pass (2026-12-30, Owner: balance the modes)
+
+1. **逛三園 paid nothing**, although it is one of the friend-room games. It now pays what a friend room pays (20 for a sole
+   first place, 5 for the others, 10 XP) under the same limits (60 柯基幣 a day, the same pair twice a day), and counts
+   toward 今日進度. A player takes part once one of their answers was accepted.
+2. **經典十題 pays 3 柯基幣 a right answer** (`tenExtraCoinsPerCorrect`), at most 30. It costs 1 靈感 and, unlike a topic or
+   a survival run, has no star or chest reward on top.
+3. **A 生存挑戰 never pays less than its right answers do** (2 each). After the three daily chests, clearing three levels
+   paid nothing while losing earlier paid something.
+
+The model does not count the third change: it only raises runs after the daily chests are used up.
+
+| Player | 柯基幣 a day | Free 汪鑽 a month | Daily chest   | Weekly chest    |
+| ------ | ------------ | ----------------- | ------------- | --------------- |
+| normal | 524          | 215               | 48 of 84 days | 3.4 of 12 weeks |
+| heavy  | 1,637        | 533               | every day     | every week      |
+
+A new player who plays every day had (third pass) 605 柯基幣 after the first day (two common items), 1,759 after three and 4,622
 after seven.
 
 ## Free 汪鑽
@@ -130,13 +147,13 @@ catalog still lasts about six months.
 
 ## Rewards for playing
 
-| Source                  | Amount (default config)                                                                                          |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Every solo game         | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`): 經典十題, a cleared topic, 生存挑戰 without a chest  |
-| Ranked and friend match | a win pays more than a draw and a draw more than a loss (`rewards.rankedWin/Draw/Loss`, `friendWin/friendMatch`) |
-| Levels                  | 40 柯基幣 a level; every fifth level 200 柯基幣 and 10 汪鑽 (`xp.levelCoins`, `xp.milestone*`)                   |
-| Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                            |
-| Ranked season           | by the highest tier reached, see below                                                                           |
+| Source                  | Amount (default config)                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Every solo game         | 2 柯基幣 per correct answer (`rewards.tenCoinsPerCorrect`), 3 in 經典十題 (`+ tenExtraCoinsPerCorrect`); a survival run pays its chests or this, whichever is more |
+| Ranked and friend match | a win pays more than a draw and a draw more than a loss (`rewards.rankedWin/Draw/Loss`, `friendWin/friendMatch`); 逛三園 pays as a friend match                    |
+| Levels                  | 40 柯基幣 a level; every fifth level 200 柯基幣 and 10 汪鑽 (`xp.levelCoins`, `xp.milestone*`)                                                                     |
+| Weekly ranked chests    | bronze, silver, gold, then a repeating chest (`rewards.rankedChests`)                                                                                              |
+| Ranked season           | by the highest tier reached, see below                                                                                                                             |
 
 ### Level rewards (`xp`)
 

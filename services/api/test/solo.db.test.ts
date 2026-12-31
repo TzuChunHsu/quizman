@@ -301,7 +301,7 @@ describe('solo classic', () => {
     ]);
   });
 
-  it('經典十題 pays for every right answer at both halves, and a weak half still earns some XP', async () => {
+  it('經典十題 pays three 柯基幣 for every right answer at both halves, and a weak half still earns some XP', async () => {
     const tok = await token(h, uid());
     let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }, 'TEN');
     const seen: { awarded?: number; xp?: number }[] = [];
@@ -315,12 +315,12 @@ describe('solo classic', () => {
     }
     expect(run.state).toBe('FINISHED');
     expect(seen).toMatchObject([
-      { tenCorrect: 2, awarded: 4, xp: 4 },
-      { tenCorrect: 4, awarded: 8, xp: 10 },
+      { tenCorrect: 2, awarded: 6, xp: 4 },
+      { tenCorrect: 4, awarded: 12, xp: 10 },
     ]);
-    expect(settlement).toMatchObject({ classicCoins: 12, xp: 14 });
+    expect(settlement).toMatchObject({ classicCoins: 18, xp: 14 });
     const me = await call(h, 'GET', '/v1/me', { token: tok });
-    expect(me.body.data.wallet.coins).toBe(12);
+    expect(me.body.data.wallet.coins).toBe(18);
     const reload = await call(h, 'GET', `/v1/solo/runs/${run.runId}`, { token: tok });
     expect(reload.body.data.settlement).toEqual(settlement);
   });
@@ -339,6 +339,22 @@ describe('solo classic', () => {
     await end();
     const me = await call(h, 'GET', '/v1/me', { token: tok });
     expect(me.body.data.wallet.coins).toBe(6);
+  });
+
+  it('a survival run still pays for its right answers once the daily chests are used up', async () => {
+    const user = uid();
+    const tok = await token(h, user);
+    let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }, 'SURVIVAL');
+    await h.admin`INSERT INTO economy.daily_counters (user_id, day_key, counter, value)
+      VALUES (${user}, ${dayKey(h.clock.now(), 'Asia/Taipei')}, 'chests', ${DEFAULT_CONFIG.rewards.dailyChests})`;
+    for (let i = 0; i < 15; i++) run = (await answer(tok, run, true)).result.run;
+    const end = await call(h, 'POST', `/v1/solo/runs/${run.runId}/finish`, {
+      token: tok,
+      body: { expectedRevision: run.revision },
+      idem: idemKey('fin'),
+    });
+    expect(end.body.data.settlement).toMatchObject({ classicCoins: 30 });
+    expect((await call(h, 'GET', '/v1/me', { token: tok })).body.data.wallet.coins).toBe(30);
   });
 
   // guests and formal Classic (Owner policy C, 2026-12-11): test/guest-policy.db.test.ts

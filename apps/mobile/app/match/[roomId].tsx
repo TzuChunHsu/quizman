@@ -265,7 +265,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const [cs, setCs] = useState<CsView | null>(null);
   const [csNotice, setCsNotice] = useState<string | null>(null);
   const [csTicker, setCsTicker] = useState<string[]>([]);
-  const [csEnd, setCsEnd] = useState<{ status: string; standings: CsStanding[] } | null>(null);
+  const [csEnd, setCsEnd] = useState<{ status: string; matchId?: string; standings: CsStanding[] } | null>(null);
   // 極限攻防 (Quiz Duel): the server's public duel view, both players' questions, a short ticker, the final view
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [duelQuestions, setDuelQuestions] = useState<Record<string, PublicQuestion>>({});
@@ -451,7 +451,11 @@ function MatchScreen({ roomId }: { roomId: string }) {
       }
       if (result.mode === 'CATEGORY_SURVIVAL') {
         resultMusic(true);
-        setCsEnd({ status, standings: parseStandings(result.standings) });
+        setCsEnd({
+          status,
+          matchId: typeof result.matchId === 'string' ? result.matchId : undefined,
+          standings: parseStandings(result.standings),
+        });
       } else if (Array.isArray(result.standings)) {
         setEnd({
           status,
@@ -872,32 +876,32 @@ function MatchScreen({ roomId }: { roomId: string }) {
     battleMusic(fighting && !cs ? (finalStretch ? 'final' : 'fight') : null);
   }, [cs, fighting, finalStretch]);
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
-  // the room reports a finished 逛三園 to the API by itself, a moment after the players see the result
-  const survivalDone = csEnd?.status === 'COMPLETED';
-  useEffect(() => {
-    if (!survivalDone) return;
-    const timer = setTimeout(() => void qc.invalidateQueries({ queryKey: ['missions'] }), 1500);
-    return () => clearTimeout(timer);
-  }, [survivalDone, qc]);
+  // both kinds of game are settled by the server, a moment after the players see the result
+  const settled = end ?? csEnd;
+  const csMine = csEnd?.standings.find((s) => s.userId === me?.userId);
+  const csTied = !!csEnd && csEnd.standings.length > 1 && csEnd.standings.every((s) => s.rank === csMine?.rank);
+  const mood = (csEnd ? csTied : allTied) ? 'draw' : (csEnd ? csMine?.won : myRank === 1) ? 'win' : 'lose';
   const [receiptPending, setReceiptPending] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   useEffect(() => {
     const uid = me?.userId;
-    if (!uid || end?.status !== 'COMPLETED' || chestShown.current) return;
+    if (!uid || settled?.status !== 'COMPLETED' || chestShown.current) return;
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function read(attempt: number) {
       let paid: Receipt | null = null;
       try {
-        if (end?.matchId)
+        if (settled?.matchId)
           paid = (
-            await api<{ receipt: typeof receipt }>(`/v1/me/matches/${end.matchId}/rewards`, { signal: abort.signal })
+            await api<{ receipt: typeof receipt }>(`/v1/me/matches/${settled.matchId}/rewards`, {
+              signal: abort.signal,
+            })
           ).receipt;
       } catch {
         /* Settlement may still be processing. Never infer a payout from rank. */
       }
       if (abort.signal.aborted || useSession.getState().me?.userId !== uid || chestShown.current) return;
-      if (!paid && end?.matchId && attempt < 4) {
+      if (!paid && settled?.matchId && attempt < 4) {
         timer = setTimeout(() => void read(attempt + 1), 350 * 2 ** attempt);
         return;
       }
@@ -912,7 +916,6 @@ function MatchScreen({ roomId }: { roomId: string }) {
       // the game moved the missions and today's chest
       void qc.invalidateQueries({ queryKey: ['missions'] });
       void qc.invalidateQueries({ queryKey: ['liveops'] });
-      const mood = allTied ? 'draw' : myRank === 1 ? 'win' : 'lose';
       const chest = bonus?.chest;
       // a match over the daily limits pays nothing: the result page is enough, an empty prize window is not
       if (!paid) {
@@ -941,7 +944,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       abort.abort();
       clearTimeout(timer);
     };
-  }, [allTied, end, me?.userId, myRank, qc, lobby?.kind, ticket?.kind]);
+  }, [settled, me?.userId, mood, qc, lobby?.kind, ticket?.kind]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = (lobby?.kind ?? ticket?.kind) === 'RANKED';
   useEffect(() => {
@@ -1067,6 +1070,21 @@ function MatchScreen({ roomId }: { roomId: string }) {
   const csCategories = csCatalog.data?.categories ?? [];
   const csLobbyCategories = csCategories;
 
+  const receiptWait = receiptPending ? (
+    <Banner
+      text="尚未取得結算結果，稍後可到對局紀錄查看。"
+      action={{ label: '對局紀錄', onPress: () => router.push('/history') }}
+    />
+  ) : null;
+  const earned =
+    receipt && (receipt.coins || receipt.bonus || receipt.xp) ? (
+      <View style={styles.earned}>
+        {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
+        {receipt.bonus?.gems ? <Earned kind="gems" value={receipt.bonus.gems} /> : null}
+        {receipt.xp ? <Text style={styles.earnedText}>經驗 +{receipt.xp}</Text> : null}
+        {receipt.bonus ? <Text style={styles.earnedText}>勳章 +{receipt.bonus.medals}</Text> : null}
+      </View>
+    ) : null;
   if (csEnd) {
     const mine = csEnd.standings.find((s) => s.userId === me?.userId);
     const done = csEnd.status === 'COMPLETED';
@@ -1115,6 +1133,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           />
         )}
         {survivalRecord ? <Text style={styles.record}>你的新紀錄：{mine?.accepted ?? 0} 個！</Text> : null}
+        {done ? receiptWait : null}
+        {earned}
         {done ? <TodayChest /> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
@@ -1262,12 +1282,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             )}
           </View>
         )}
-        {done && receiptPending && (
-          <Banner
-            text="尚未取得結算結果，稍後可到對局紀錄查看。"
-            action={{ label: '對局紀錄', onPress: () => router.push('/history') }}
-          />
-        )}
+        {done ? receiptWait : null}
         {ranked && done && receipt?.rating && (!receipt.rival || receipt.rated) ? (
           <RatingChange rating={receipt.rating} />
         ) : null}
@@ -1285,14 +1300,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
           </>
         ) : null}
         {duelText?.reason ? <Text style={styles.reason}>{duelText.reason}</Text> : null}
-        {receipt && (receipt.coins || receipt.bonus || receipt.xp) ? (
-          <View style={styles.earned}>
-            {receipt.coins ? <Earned kind="coins" value={receipt.coins} /> : null}
-            {receipt.bonus?.gems ? <Earned kind="gems" value={receipt.bonus.gems} /> : null}
-            {receipt.xp ? <Text style={styles.earnedText}>經驗 +{receipt.xp}</Text> : null}
-            {receipt.bonus ? <Text style={styles.earnedText}>勳章 +{receipt.bonus.medals}</Text> : null}
-          </View>
-        ) : null}
+        {earned}
         {done ? <TodayChest /> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>

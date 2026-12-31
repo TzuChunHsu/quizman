@@ -41,6 +41,7 @@ export function readableReleaseConfig(raw: unknown): unknown {
     flags?: Record<string, unknown>;
     pvp?: { mc?: Record<string, unknown>; text?: Record<string, unknown> };
     room?: Record<string, unknown>;
+    rewards?: Record<string, unknown>;
     ranked?: Record<string, unknown>;
     shop?: {
       clubPass?: Record<string, unknown>;
@@ -67,6 +68,10 @@ export function readableReleaseConfig(raw: unknown): unknown {
   }
   if (c.room && !Object.hasOwn(c.room, 'finalBonusDefault')) delete merged.room.finalBonusDefault;
   if (c.ranked && !Object.hasOwn(c.ranked, 'scoringVersion')) delete merged.ranked.scoringVersion;
+  // Owner, 2026-12-30: two free names, because the first-login name uses one. A release published before then holds the
+  // old default; every later one holds tenExtraCoinsPerCorrect and is read as it is written.
+  if (c.rewards && !Object.hasOwn(c.rewards, 'tenExtraCoinsPerCorrect') && merged.user.freeNicknameChanges === 1)
+    merged.user = { ...merged.user, freeNicknameChanges: DEFAULT_CONFIG.user.freeNicknameChanges };
   // Published versioned releases already carry a deliberate policy, including overrides.
   if (merged.ranked.scoringVersion !== undefined) return merged;
   // Upgrade only the previous shipped defaults for the unversioned launch snapshot.

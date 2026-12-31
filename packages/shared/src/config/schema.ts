@@ -372,8 +372,10 @@ export const RewardsSchema = z
       })
       .optional(),
     friendMatch: int(0, 1000),
-    /** every right answer in 經典十題 and a topic, and in a survival run that ended before its first chest */
+    /** every right answer in 經典十題 and a topic, and the least a survival run pays for one */
     tenCoinsPerCorrect: int(0, 100).default(2),
+    /** 經典十題 only, on top: it costs 1 靈感 and has no chest or star reward to earn it back */
+    tenExtraCoinsPerCorrect: int(0, 100).default(1),
     /** season-end reward by the highest tier of the season; paid once per player, in the better of the two modes */
     season: SeasonRewardSchema.default(DEFAULT_SEASON_REWARDS),
     /** first place in a friend room; everyone else gets friendMatch */
@@ -1386,6 +1388,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
     friendMatch: 5,
     tenCoinsPerCorrect: 2,
+    tenExtraCoinsPerCorrect: 1,
     season: DEFAULT_SEASON_REWARDS,
     friendWin: 20,
     friendDailyCap: 60,
@@ -1490,7 +1493,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     nicknameMin: 2,
     nicknameMax: 16,
     nicknameChangeCooldownMs: 86_400_000,
-    freeNicknameChanges: 1,
+    freeNicknameChanges: 2,
     nicknameChangePrice: 30,
     nicknameChangeCurrency: 'gems',
     nicknameDiscountPct: 0,

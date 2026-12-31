@@ -16,7 +16,8 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'matchmaking.rivals.waitSeconds': '青銅到宗師各一組最短、最長等待秒數。',
   'rewards.classicV2': '經典大眾題庫、寶箱與重玩獎勵。機率單位為萬分之一，普通、稀有、史詩依序排列。移除覆寫即停用。',
   'rewards.tenCoinsPerCorrect':
-    '單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰，還有沒撐到第一個寶箱的生存挑戰。填 0 就不發。',
+    '單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰。生存挑戰的寶箱給得比這少時，會補到這個數。填 0 就不發。',
+  'rewards.tenExtraCoinsPerCorrect': '經典十題每答對一題再多發多少柯基幣，加在上一項之上。填 0 就和主題挑戰一樣。',
   'missions.chestNeeds': '做完幾個任務就能開寶箱，每日和每週一樣。剩下的任務還是有自己的獎勵。',
   'missions.dailyChestLuck':
     '每日寶箱的手氣：times 是柯基幣變幾倍，pct 是機率（百分比）。遊戲裡會把機率寫給玩家看。清空就沒有加倍。',

@@ -12,11 +12,11 @@ import { completeMatchLocks } from './activity-lock';
 import { rankedGrant } from './ranked-track';
 import { countPlay } from './club';
 import { releaseConfig } from './content';
-import { addCounter, readCounter } from './counters';
 import { awardMatchCoins, grantXp } from './rewards';
 
 import { credit, ensureWallets } from './wallet';
 import { newId } from '../lib/ids';
+import { payRoomPlayers } from './room-rewards';
 import { recordStats } from './stats';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from './exposure-v2';
 import { membershipRelease } from './bank-membership';
@@ -315,45 +315,17 @@ export async function settleMatch(
       // and at least one other account with valid submissions; per-pair daily limit (plan §03.1 有效獎勵).
       const completed = req.status === 'COMPLETED';
       const minValid = Math.ceil((req.questionCount * cfg.pvp.validAnswerRatioPct) / 100);
-      const registered = new Set(
-        (
-          await tx<
-            { user_id: string }[]
-          >`SELECT user_id FROM game.profiles WHERE user_id = ANY(${req.players.map((p) => p.userId)}::uuid[]) AND NOT is_guest AND deleted_at IS NULL`
-        ).map((r) => r.user_id),
-      );
-      const valid = req.players.filter(
-        (p) => completed && !p.abandoned && registered.has(p.userId) && p.validSubmissions >= minValid,
-      );
-      const dk = dayKey(endedAt, cfg.global.rewardTimezone);
-      // a shared first place is a draw: nobody takes the win bonus
-      const tiedFirst = ranked.filter((x) => x.rank === 1).length > 1;
-      for (const p of req.players) {
-        const rank = ranked.find((x) => x.userId === p.userId)!.rank;
-        let coins = 0;
-        let xpGranted = 0;
-        const others = valid.filter((o) => o.userId !== p.userId);
-        const isValid = valid.includes(p) && others.length > 0;
-        if (isValid) {
-          let pairOk = false;
-          for (const o of others) {
-            const pairKey = `room_pair:${[p.userId, o.userId].sort().join(':')}`;
-            if ((await readCounter(tx, p.userId, dk, pairKey)) < cfg.pvp.rematchRewardLimit) pairOk = true;
-          }
-          if (pairOk) {
-            coins = await awardMatchCoins(tx, cfg, {
-              userId: p.userId,
-              matchId: req.matchId,
-              amount: rank === 1 && !tiedFirst ? cfg.rewards.friendWin : cfg.rewards.friendMatch,
-              counter: 'friend_coins',
-              cap: cfg.rewards.friendDailyCap,
-              endedAt,
-            });
-            xpGranted = (await grantXp(tx, cfg, p.userId, cfg.xp.friendMatch, endedAt, `match:${req.matchId}`)).granted;
-            for (const o of others)
-              await addCounter(tx, p.userId, dk, `room_pair:${[p.userId, o.userId].sort().join(':')}`, 1);
-          }
-        }
+      const paid = await payRoomPlayers(tx, cfg, {
+        matchId: req.matchId,
+        endedAt,
+        players: req.players.map((p) => ({
+          userId: p.userId,
+          rank: ranked.find((x) => x.userId === p.userId)!.rank,
+          tookPart: completed && !p.abandoned && p.validSubmissions >= minValid,
+        })),
+      });
+      for (const [i, p] of req.players.entries()) {
+        const { rank, coins, xp: xpGranted, validForReward: isValid } = paid[i]!;
         await tx`INSERT INTO game.match_players (match_id, user_id, total, correct, rank, outcome, abandoned, valid_for_reward, coins_awarded, xp_awarded)
                  VALUES (${req.matchId}, ${p.userId}, ${p.total}, ${p.correct}, ${rank}, NULL, ${p.abandoned}, ${isValid}, ${coins}, ${xpGranted})`;
         // Owner D5 (2026-12-12): a friend room counts toward 今日進度 only when it is a valid match for this player

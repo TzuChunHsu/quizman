@@ -206,16 +206,20 @@ describe('achievement rewards', () => {
   });
 });
 
-it('does not restore a consumed free rename when paid renames are disabled', async () => {
+it('gives two free renames, one right after the other, and no more when paid renames are disabled', async () => {
   const p = await player();
   const path = '/v1/me/nickname';
   const first = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '首次改名' } });
   expect(first.status).toBe(200);
+  const left = await call(h, 'GET', path + '/quote', { token: p.tok });
+  expect(left.body.data).toMatchObject({ enabled: false, free: true, freeLeft: 1, affordable: true });
+  const second = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '再次改名' } });
+  expect(second.body.data, JSON.stringify(second.body.error)).toMatchObject({ kind: 'FREE', charged: 0 });
   await h.admin`UPDATE game.profiles SET nickname_changed_at=now() - interval '60 days' WHERE user_id=${p.userId}`;
   const q = await call(h, 'GET', path + '/quote', { token: p.tok });
   expect(q.body.data).toMatchObject({ enabled: false, free: false, freeLeft: 0, affordable: false });
-  const second = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '再次改名' } });
-  expect(second.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+  const third = await call(h, 'POST', path, { token: p.tok, idem: idemKey(), body: { nickname: '三次改名' } });
+  expect(third.body.error?.code).toBe('FEATURE_UNAVAILABLE');
 });
 
 describe('missions', () => {
