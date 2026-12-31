@@ -28,7 +28,8 @@ Requests default to off. Start in a separate test environment. Keep production s
    /webhooks/levelplay-ssv?app=[APP_KEY]&uid=[USER_ID]&event=[EVENT_ID]&amount=[REWARDS]&placement=[PLACEMENT_NAME]
    ```
 
-   Verify the signed request includes exactly one `timestamp` (Unix seconds or milliseconds) and `signature`.
+   Verify the signed request includes exactly one `timestamp` (UTC `YYYYMMDDHHmm`, Unix seconds or milliseconds) and `signature`.
+   Sign the original timestamp text. Compare minute precision against the session start as a full UTC minute.
    Real views must also include the SDK's `dynamicUserId` (32 lowercase hex characters). Never hardcode it.
    Disable URL query logging and caching. Test with user ID `00000000000000000000000000000000`, count 1,
    the app key and placement reviveClassic, without a dynamic ID. Expect HTTP 200 and `<event>:OK`.
