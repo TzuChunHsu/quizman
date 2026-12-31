@@ -17,7 +17,7 @@ import { activeRunOf, api, errorText, newKey } from '../src/lib/api';
 import { profileQueryOptions } from '../src/lib/profile-query';
 import { useLiveOps } from '../src/lib/liveops';
 import type { StatsView } from '../src/lib/record.logic';
-import { createRun, entryQuote, type EntryQuote } from '../src/lib/solo';
+import { createRun, entryQuote, type EntryQuote, type TenPayRules } from '../src/lib/solo';
 import type { AnswerMode, Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
@@ -171,11 +171,7 @@ export default function Classic() {
             <Body style={{ textAlign: 'center' }}>
               {ten ? '經典十題' : '生存挑戰'}・{d.ui.answerModeLabels[mode]}
             </Body>
-            {ten && reward ? (
-              <Body small style={{ textAlign: 'center' }}>
-                答對一題 {reward.tenRate} {names.coins}，全對 {10 * reward.tenRate} {names.coins}
-              </Body>
-            ) : null}
+            {ten && reward?.ten ? <TenRewards ten={reward.ten} coin={names.coins} fastPct={reward.fastPct} /> : null}
             {!ten && box ? (
               <Button
                 label={showRewards ? '收起獎勵' : box.tiers ? '看獎勵和機率' : '看獎勵'}
@@ -260,6 +256,50 @@ export default function Classic() {
     </Screen>
   );
 }
+
+/** What 經典十題 pays, before a 靈感 is spent: three rows of numbers and the most one game can earn. */
+function TenRewards({ ten, coin, fastPct }: { ten: TenPayRules; coin: string; fastPct: number }) {
+  const best = ten.accuracy.at(-1)?.coins ?? 0;
+  const rows = [
+    ['每題答對', `+${ten.perCorrect}`],
+    ...(ten.perFast ? [['快答再加', `+${ten.perFast}`]] : []),
+    ...(best
+      ? [
+          [
+            `答對 ${ten.accuracy.map((a) => a.pct / 10).join('／')} 題`,
+            ten.accuracy.map((a) => `+${a.coins}`).join('／'),
+          ],
+        ]
+      : []),
+  ];
+  return (
+    <View style={{ gap: 4 }}>
+      {rows.map(([label, value]) => (
+        <View key={label} style={rewardRow.row}>
+          <Text style={rewardRow.label}>{label}</Text>
+          <ResourceIcon kind="coins" size={20} />
+          <Text style={rewardRow.value}>{value}</Text>
+        </View>
+      ))}
+      <Body small style={{ textAlign: 'center' }}>
+        在前 {fastPct}% 的時間內答對就是快答。最多 {10 * (ten.perCorrect + ten.perFast) + best} {coin}
+      </Body>
+    </View>
+  );
+}
+const rewardRow = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: '#0B1B5E',
+  },
+  label: { flex: 1, color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 24 },
+  value: { minWidth: 36, textAlign: 'right', color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 26 },
+});
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({

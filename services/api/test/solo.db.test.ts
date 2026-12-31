@@ -38,13 +38,14 @@ async function start(tok: string, body: Record<string, unknown>, format?: 'TEN' 
   return r.body.data.run;
 }
 
-async function answer(tok: string, run: { runId: string; revision: number }, correct: boolean) {
+async function answer(tok: string, run: { runId: string; revision: number }, correct: boolean, thinkMs = 0) {
   const n = await call(h, 'POST', `/v1/solo/runs/${run.runId}/next`, {
     token: tok,
     body: { expectedRevision: run.revision },
   });
   expect(n.status, JSON.stringify(n.body.error)).toBe(200);
   const q = n.body.data.question;
+  h.clock.t += thinkMs;
   const sub =
     q.answerMode === 'MULTIPLE_CHOICE'
       ? { answerMode: 'MULTIPLE_CHOICE', optionId: correct ? 'a' : 'b' }
@@ -302,26 +303,33 @@ describe('solo classic', () => {
     ]);
   });
 
-  it('經典十題 pays three 柯基幣 for every right answer at both halves, and a weak half still earns some XP', async () => {
+  it('經典十題 pays for right, fast and accurate answers, and a weak half still earns some XP', async () => {
     const tok = await token(h, uid());
     let run = await start(tok, { mode: 'CLASSIC', answerMode: 'MULTIPLE_CHOICE' }, 'TEN');
     const seen: { awarded?: number; xp?: number }[] = [];
     let settlement: Record<string, unknown> | null = null;
     // two of five, then four of five
-    for (const right of [true, true, false, false, false, true, true, true, true, false]) {
-      const { result } = await answer(tok, run, right);
+    for (const [i, right] of [true, true, false, false, false, true, true, true, true, false].entries()) {
+      // the first two right answers come late, after more than 40% of the time
+      const { question, result } = await answer(tok, run, right, i < 2 ? 12_000 : 0);
+      expect(typeof question.category).toBe('string');
       run = result.run;
       seen.push(...result.events.filter((e: { type: string }) => e.type === 'LEVEL_CLEARED'));
       settlement = result.settlement ?? settlement;
     }
     expect(run.state).toBe('FINISHED');
     expect(seen).toMatchObject([
-      { tenCorrect: 2, awarded: 6, xp: 4 },
-      { tenCorrect: 4, awarded: 12, xp: 10 },
+      { tenCorrect: 2, tenPay: { answers: 6, speed: 0, accuracy: 0 }, awarded: 6, xp: 4 },
+      // six of ten right: the first step of the accuracy reward
+      { tenCorrect: 4, tenPay: { answers: 12, speed: 8, accuracy: 5 }, awarded: 25, xp: 10 },
     ]);
-    expect(settlement).toMatchObject({ classicCoins: 18, xp: 14 });
+    expect(settlement).toMatchObject({
+      classicCoins: 31,
+      tenPay: { answers: 18, speed: 8, accuracy: 5 },
+      xp: 14,
+    });
     const me = await call(h, 'GET', '/v1/me', { token: tok });
-    expect(me.body.data.wallet.coins).toBe(18);
+    expect(me.body.data.wallet.coins).toBe(31);
     const reload = await call(h, 'GET', `/v1/solo/runs/${run.runId}`, { token: tok });
     expect(reload.body.data.settlement).toEqual(settlement);
   });

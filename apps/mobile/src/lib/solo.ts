@@ -2,11 +2,17 @@
 import { api, newKey } from './api';
 import type { AnswerMode, Difficulty, RunDto } from './types';
 
+export interface TenPayRules {
+  perCorrect: number;
+  perFast: number;
+  accuracy: { pct: number; coins: number }[];
+}
+
 export interface EntryQuote {
   rules?: {
     classic?: {
       perCorrect: number;
-      tenRate: number;
+      ten?: TenPayRules;
       levelXp: number;
       questions: number;
       combo: number;

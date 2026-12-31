@@ -228,7 +228,7 @@ async function playerFigures(sql: AnySql, now: number): Promise<Kpi[]> {
     FROM game.profiles WHERE deleted_at IS NULL`;
   const out: Kpi[] = [
     kpi('players', 1, 'players.registered', '已綁定帳號的玩家', p!.registered, '人', 'EXACT', '不含已刪除帳號'),
-    kpi('players', 2, 'players.guests', '訪客玩家', p!.guests, '人', 'EXACT', '尚未綁定 Google／Apple／Facebook'),
+    kpi('players', 2, 'players.guests', '訪客玩家', p!.guests, '人', 'EXACT', '尚未綁定帳號'),
     kpi('players', 3, 'players.new_today', '今日新玩家', p!.new_today, '人', 'EXACT', `台北時間 ${today}`),
     kpi('players', 4, 'players.new_7d', '近 7 天新玩家', p!.new_7d, '人', 'EXACT', ''),
     kpi('players', 5, 'players.new_30d', '近 30 天新玩家', p!.new_30d, '人', 'EXACT', ''),

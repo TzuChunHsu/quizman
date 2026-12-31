@@ -121,6 +121,32 @@ it('counts ranked wins beyond historical daily, seasonal and tier caps without d
   const hist = await call(h, 'GET', '/v1/me/history?type=MATCH&mode=RANKED', { token: await token(h, u) });
   expect(hist.body.data.matches[0].rival).toBe(true);
 });
+it('pays, counts and gives medals like any ranked match (Owner 2026-12-31)', async () => {
+  const u = uid();
+  const auth = { token: await token(h, u) };
+  const wins = [];
+  for (let i = 0; i < 4; i++) wins.push(await play(u));
+  const { rankedWin } = DEFAULT_CONFIG.rewards;
+  expect(wins[0]).toMatchObject({
+    coins: rankedWin,
+    xp: DEFAULT_CONFIG.xp.rankedWin,
+    bonus: { medals: 3, first: true },
+  });
+  // every opponent is a new one, so the limit of three medals games a day against the same player does not apply
+  expect(wins[3]).toMatchObject({ bonus: { medals: 3, first: false, chest: 'bronze' } });
+  const track = await call(h, 'GET', '/v1/me/ranked-track', auth);
+  expect(track.body.data.track).toMatchObject({ weekly: 12, won: true });
+  const lost = await play(u, false, releaseId, false, 4000);
+  expect(lost).toMatchObject({ outcome: 'LOSS', bonus: { medals: 1 } });
+  const left = await play(u, true);
+  expect(left).toMatchObject({ coins: 0, xp: 0 });
+  expect(left.bonus).toBeUndefined();
+  const stats = await call(h, 'GET', '/v1/me/stats', auth);
+  expect(stats.body.data.scopes.find((s: { scope: string }) => s.scope === 'RANKED')).toMatchObject({
+    games: 6,
+    wins: 4,
+  });
+});
 describe('standard ranked scoring', () => {
   const practice = 'rival-practice';
   beforeAll(async () => {

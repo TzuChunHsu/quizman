@@ -20,6 +20,8 @@ export interface VariantContent {
   promptType: 'TEXT' | 'IMAGE' | 'IMAGE_TEXT';
   promptText: string | null;
   instructionKey: string | null;
+  /** the question's subject (life, sports …) */
+  category: string | null;
   categoryLabel: string | null;
   lengthHintKind: 'none' | 'range' | 'exact' | null;
   lengthMin: number | null;
@@ -70,6 +72,7 @@ function remember(v: VariantContent) {
 
 interface Row {
   variant_id: string;
+  category: string | null;
   answer_mode: VariantContent['answerMode'];
   canonical_answer: string | null;
   normalization_profile: string | null;
@@ -99,7 +102,7 @@ export const VARIANT_SELECT = (sql: AnySql) => sql`
            av.length_hint_kind, av.length_min, av.length_max,
            pv.prompt_type, pv.prompt_text, pv.instruction_key,
            mv.object_key, mv.width, mv.height, mv.alt, mv.media_version_id,
-           qv.explanation, qv.source_text, qv.source_url,
+           qv.primary_category AS category, qv.explanation, qv.source_text, qv.source_url,
            COALESCE((SELECT json_agg(json_build_object('id', o.option_id, 'text', o.text, 'correct', o.is_correct) ORDER BY o.option_id)
                      FROM content.variant_options o WHERE o.variant_id = av.variant_id), '[]'::json) AS options,
            COALESCE((SELECT array_agg(a.value ORDER BY a.value) FROM content.answer_aliases a WHERE a.variant_id = av.variant_id), '{}') AS aliases,
@@ -153,6 +156,7 @@ function decodeRow(r: Row): VariantContent {
     promptType: r.prompt_type,
     promptText: r.prompt_text,
     instructionKey: r.instruction_key,
+    category: r.category ?? null,
     categoryLabel: r.category_label,
     lengthHintKind: r.length_hint_kind,
     lengthMin: r.length_min,

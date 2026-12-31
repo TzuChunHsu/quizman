@@ -36,6 +36,8 @@ const QuestionBase = z.object({
   promptText: z.string().optional(),
   media: MediaZ.optional(),
   instructionKey: z.string().optional(),
+  /** the subject shown with the question (life, sports …) */
+  category: z.string().optional(),
   categoryLabel: z.string().optional(),
   lengthHint: z
     .object({

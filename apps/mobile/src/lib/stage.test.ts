@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { countdownCue, stageTime, cardCopy, playerCardCopy, sameBeat, stageBeat } from './stage.logic';
+import {
+  bestRun,
+  countdownCue,
+  stageTime,
+  cardCopy,
+  matchFacts,
+  playerCardCopy,
+  sameBeat,
+  soloFacts,
+  stageBeat,
+} from './stage.logic';
 describe('battle stage', () => {
   it('clamps network skew, expiry and fractional seconds', () => {
     expect(stageTime(15000, 10500)).toEqual({ fraction: 1, max: 11, seconds: 11, urgent: false });
@@ -70,4 +80,47 @@ it('shares the friend code with permitted stats and never hides them behind rank
     detail: 'Lv.20 · 黃金 · 12 勝 3 敗\n答對 215 題 · 最高連對 0\n已解鎖 7 個成就',
   });
   expect(playerCardCopy([], profile)).toEqual({ title: '玩家名片', value: 'ABCD-EFGH', unit: '好友碼', detail: '' });
+});
+
+describe('what the share card says beside the score', () => {
+  const marks = [true, true, true, false, true, false, false, true, true, true];
+  it('tells a solo game by its answers', () => {
+    const f = soloFacts({ tag: '經典十題', won: true, right: 7, total: 10, marks, coins: 34 });
+    expect(f).toEqual({
+      tag: '經典十題',
+      headline: '表現亮眼',
+      marks,
+      stats: [
+        { label: '答對', value: '7 / 10' },
+        { label: '正確率', value: '70%' },
+        { label: '最高連對', value: '3 題' },
+        { label: '賺到', value: '34 幣' },
+      ],
+    });
+    expect(soloFacts({ tag: 'x', won: true, right: 10, total: 10 }).headline).toBe('全部答對！');
+    // a reopened result does not know every answer: no half bar
+    expect(soloFacts({ tag: 'x', won: false, right: 3, total: 10, marks: [true] }).marks).toBeUndefined();
+    expect(soloFacts({ tag: 'x', won: false, right: 0, total: 0 }).stats[1]!.value).toBe('0%');
+  });
+  it('puts both sides on a match card, and never the name of the other', () => {
+    const f = matchFacts({
+      tag: '排位競技',
+      ranked: true,
+      outcome: 'win',
+      rank: 1,
+      players: 2,
+      marks,
+      theirs: { score: '4100', marks: marks.map((m) => !m) },
+      moment: '第 9 題反超，領先 200 分',
+      rating: { after: 1018, delta: 18, tier: '銀牌 II' },
+    });
+    expect(f).toMatchObject({ headline: '勝利！', moment: '第 9 題反超，領先 200 分' });
+    expect(f.versus).toEqual({ score: '4100', marks: marks.map((m) => !m) });
+    expect(f.stats.map((x) => x.value)).toEqual(['70%', '3 題', '銀牌 II', '1018 +18']);
+    const room = matchFacts({ tag: '好友對戰', ranked: false, outcome: null, rank: 2, players: 5 });
+    expect(room).toEqual({ tag: '好友對戰', headline: '第 2 名', stats: [{ label: '參賽', value: '5 人' }] });
+  });
+  it('counts the longest run', () => {
+    expect([bestRun([]), bestRun([false]), bestRun(marks)]).toEqual([0, 0, 3]);
+  });
 });

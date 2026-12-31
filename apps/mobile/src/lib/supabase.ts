@@ -79,6 +79,17 @@ async function runOAuth(provider: Provider, linking: boolean): Promise<LinkOutco
   return out;
 }
 
+/**
+ * The system can close the app while the browser is open. The next start then arrives on the OAuth redirect with no
+ * flow waiting for it, so the code is exchanged here. The PKCE verifier saved on this device is needed: a used or a
+ * foreign code changes nothing and the current session stays.
+ */
+export function finishInterruptedSignIn(url: string): void {
+  const out = linkOutcome(parseAuthCallback(url));
+  if (out.kind !== 'linked') return;
+  void exclusive.run(() => supabase.auth.exchangeCodeForSession(out.code)).catch(() => undefined);
+}
+
 let onAppleCode: ((code: string) => void) | null = null;
 
 /**

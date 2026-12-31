@@ -10,7 +10,7 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'room.finalBonusDefault': '好友房尾題加分預設開關，房主可與連對獨立設定。',
   'ranked.scoringVersion': 'launch-v1 使用對戰計分欄位的設定，fairness-v1 保留已發布舊規則。僅能在賽季切換時變更版本。',
 
-  'matchmaking.rivals.enabled': '僅限同意補位的玩家。先找真人，等候期滿後才可遇到 AI。關閉不影響進行中的對局。',
+  'matchmaking.rivals.enabled': '先找真人，等候期滿才由系統安排對手。關閉後只等真人，不影響進行中的對局。',
   'matchmaking.rivals.curve':
     '每列依序為積分、簡單／普通／困難正確率（%）、選擇題反應、回想、每字輸入（毫秒）、不確定時跳過率（%）。積分由低到高排列。',
   'matchmaking.rivals.waitSeconds': '青銅到宗師各一組最短、最長等待秒數。',
@@ -18,6 +18,10 @@ export const CONFIG_FIELD_HELP: Readonly<Record<string, string>> = {
   'rewards.tenCoinsPerCorrect':
     '單人遊戲每答對一題發多少柯基幣：經典十題、主題挑戰。生存挑戰的寶箱給得比這少時，會補到這個數。填 0 就不發。',
   'rewards.tenExtraCoinsPerCorrect': '經典十題每答對一題再多發多少柯基幣，加在上一項之上。填 0 就和主題挑戰一樣。',
+  'rewards.tenFastCoins':
+    '經典十題答對而且答得快，每題再多發多少柯基幣。「快」和寶箱用同一個標準：在時限的百分之幾內作答。填 0 就不發。',
+  'rewards.tenAccuracy':
+    '經典十題打完後，依正確率再發一次柯基幣，只發達到的最高一級。格式是 [{"pct": 正確率, "coins": 柯基幣}]，由低到高排列。',
   'user.blockedNameWords':
     '暱稱禁用詞，格式是 ["詞一", "詞二"]。髒話、冒充官方和聯絡方式已經內建，這裡只放另外要擋的詞。',
   'missions.chestNeeds': '做完幾個任務就能開寶箱，每日和每週一樣。剩下的任務還是有自己的獎勵。',

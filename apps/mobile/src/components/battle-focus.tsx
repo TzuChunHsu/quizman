@@ -30,7 +30,6 @@ export function RoundBand({
   showCount,
   round,
   thresholds,
-  computer,
 }: {
   index: number;
   count: number;
@@ -51,7 +50,6 @@ export function RoundBand({
   showCount: boolean;
   round?: RoundMoment;
   thresholds?: number[];
-  computer?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const reduce = useGameplayReduceMotion();
@@ -83,13 +81,11 @@ export function RoundBand({
         ? '下題 ' + roundBonusLabel(next, nextFinalBonus, baseScore)
         : hot
           ? (last ? '最終題 ' : '加分題 ') + roundBonusLabel(tenths, finalBonus, baseScore)
-          : computer
-            ? '電腦補位 · 計分'
-            : players > 2
-              ? '你 ' + total.toLocaleString('zh-TW') + ' 分'
-              : round?.mine.speedBonus
-                ? '搶快 +' + round.mine.speedBonus
-                : '第 ' + (index + 1) + ' / ' + count + ' 題';
+          : players > 2
+            ? '你 ' + total.toLocaleString('zh-TW') + ' 分'
+            : round?.mine.speedBonus
+              ? '搶快 +' + round.mine.speedBonus
+              : '第 ' + (index + 1) + ' / ' + count + ' 題';
   const info =
     notice ??
     (compact

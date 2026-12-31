@@ -528,13 +528,19 @@ describe('ranked', () => {
   });
 
   it('queue closes outside the schedule window', async () => {
-    // default TEXT schedule is 20:00–23:00 Taipei; publish a release with the default schedule
+    // both queues are open all day by default; this release opens the typed one 20:00–23:00 Taipei only
     await publishSynthetic(
       h,
       {
         releaseId: 'r-mp-2',
         seq: 2,
-        config: { pool: { minPerTierFloor: 10, minPerTierFactor: 3 }, ranked: { minUniquePerMode: 100 } },
+        config: {
+          pool: { minPerTierFloor: 10, minPerTierFactor: 3 },
+          ranked: {
+            minUniquePerMode: 100,
+            schedule: { TEXT_ENTRY: { alwaysOpen: false, windows: [{ start: '20:00', end: '23:00' }] } },
+          },
+        },
         // typed ranked is 極限攻防, which draws image questions only
         imagePrompts: true,
         duelTopics: true,

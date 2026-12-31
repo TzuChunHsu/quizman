@@ -85,7 +85,7 @@ const REASONS: Record<string, string> = {
 export function socialErrorText(code: string, details: unknown, fallback: string): string {
   const reason = (details as { reason?: unknown } | null | undefined)?.reason;
   if (typeof reason === 'string' && REASONS[reason]) return REASONS[reason]!;
-  if (code === 'GUEST_NOT_ALLOWED') return '綁定 Google、Facebook 或 Apple 帳號後才能加好友。';
+  if (code === 'GUEST_NOT_ALLOWED') return '綁定帳號後才能加好友。';
   if (code === 'RATE_LIMITED') return '操作太頻繁了，請稍後再試。';
   if (code === 'FEATURE_UNAVAILABLE' || code === 'FEATURE_DISABLED') return '好友功能還沒開放，請稍後再來。';
   if (code === 'EXPIRED') return '這則申請已經過期了。';

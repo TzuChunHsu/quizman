@@ -31,6 +31,7 @@ import { SCORE_ARRIVES_MS, ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
 import { FinaleCall, FinaleFinish, FinaleLights } from '../../src/components/finale';
 import { soloFinish } from '../../src/lib/finale.logic';
+import { soloFacts } from '../../src/lib/stage.logic';
 import { MatchProgress } from '../../src/components/match';
 import { QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../../src/components/stage-hud';
@@ -86,6 +87,8 @@ interface Settlement {
   items?: string[];
   chestTier?: number;
   classicCoins?: number;
+  /** 經典十題: what the coins are for */
+  tenPay?: { answers: number; speed: number; accuracy: number };
   duplicateCoins?: number;
   repeatCoins?: number;
   secondCoins?: number;
@@ -647,7 +650,15 @@ function RunScreen({ runId }: { runId: string }) {
     });
   if (settlement?.duplicateCoins)
     rewards.push({ label: '重複外觀補償', value: `+${settlement.duplicateCoins} ${names.coins}`, resource: 'coins' });
-  if (totalClassic > 0 && run.mode === 'CLASSIC')
+  const tenPay = settlement?.tenPay;
+  if (tenPay) {
+    for (const [label, coins] of [
+      ['答對', tenPay.answers],
+      ['快答', tenPay.speed],
+      ['正確率', tenPay.accuracy],
+    ] as const)
+      if (coins > 0) rewards.push({ label, value: `+${coins} ${names.coins}`, resource: 'coins' });
+  } else if (totalClassic > 0 && run.mode === 'CLASSIC')
     rewards.push({
       // the survival game pays with chests; everything else pays for right answers
       label: ten || checkpointCoins === 0 ? '答對獎勵' : '關卡寶箱',
@@ -1008,6 +1019,17 @@ function RunScreen({ runId }: { runId: string }) {
                 <ResultActionRow>
                   <ResultAction label="回到大廳" onPress={() => router.dismissTo('/')} />
                   <ShareScore
+                    facts={soloFacts({
+                      tag: run.topic ? '主題挑戰' : ten ? '經典十題' : '生存挑戰',
+                      won,
+                      record: settlement?.personalBest,
+                      right: run.topic?.correct ?? run.correct,
+                      total: run.topic?.questionCount ?? (ten ? 10 : run.questionIndex),
+                      marks: [...marked].sort(([a], [b]) => a - b).map(([, right]) => right),
+                      levels: ten ? undefined : run.classic?.levelsCleared,
+                      stars: run.topic ? (run.topic.stars ?? 0) : undefined,
+                      coins: totalClassic + (settlement?.repeatCoins ?? 0),
+                    })}
                     extra={`答對 ${run.correct} / ${ten ? 10 : run.questionIndex} 題　·　${run.questionIndex ? Math.round((run.correct * 100) / (ten ? 10 : run.questionIndex)) : 0}%`}
                     title={run.classic ? (run.classic.format === 'TEN' ? '經典十題' : '生存挑戰') : undefined}
                     result={

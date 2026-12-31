@@ -28,7 +28,7 @@
 > ・逛三園：一個主題輪流接答案，看誰先想不到
 > ・造型館：用玩遊戲賺到的柯基幣換頭像框和角色造型
 >
-> 不登入也能玩。要保留進度到別支手機、打排位或儲值，再綁定 Apple、Google 或 Facebook 帳號。
+> 不登入也能玩。要保留進度到別支手機、打排位或儲值，再綁定 Apple 或 Google 帳號。
 
 「每天都有新題」只在持續發布新題目時使用，否則把簡短說明的最後一句改成「隨時來一局」。
 
@@ -63,7 +63,7 @@
 ## 審核備註（App Review notes，英文）
 
 > The app can be played without an account: tap the play button on the sign-in screen. Ranked play and purchases need a
-> linked Apple, Google or Facebook account. Players can report and block each other from any player page. Account
+> linked Apple or Google account. Players can report and block each other from any player page. Account
 > deletion: Settings → Account → Delete account. The microphone is used only after the player taps the voice button to answer; no
 > audio is stored.
 
