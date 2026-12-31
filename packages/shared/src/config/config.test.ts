@@ -77,13 +77,16 @@ describe('config contract (T01-12)', () => {
     expect(DEFAULT_CONFIG.flags.accountCenter).toBe(false);
     expect(publicConfig(DEFAULT_CONFIG, 'v').auth).toEqual(DEFAULT_CONFIG.auth);
     expect(() =>
-      resolveConfig({ auth: { providers: { apple: false, google: false, facebook: false, guest: false } } } as never),
+      resolveConfig({
+        auth: { providers: { apple: false, google: false, facebook: false, email: false, guest: false } },
+      } as never),
     ).toThrow();
     expect(() => resolveConfig({ auth: { linkReminder: { minHoursBetween: 721 } } } as never)).toThrow();
     expect(resolveConfig({ auth: { providers: { facebook: false } } } as never).auth.providers).toEqual({
       apple: true,
       google: true,
       facebook: false,
+      email: false,
       guest: true,
     });
   });

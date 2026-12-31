@@ -55,6 +55,13 @@ export const PROVIDER_MARKS: Record<Provider, ProviderMark> = {
   },
 };
 
+/** The email button's envelope, in lines the colour of its label; drawn for this app from the Owner's sketch (MARK-02). */
+export const EMAIL_MARK = {
+  viewBox: '0 0 48 30',
+  lines:
+    'M4 2H44A2 2 0 0 1 46 4V26A2 2 0 0 1 44 28H4A2 2 0 0 1 2 26V4A2 2 0 0 1 4 2ZM3 3L24 19L45 3M3 27L17 13.7M45 27L31 13.7',
+};
+
 /** Button colours per provider: white for Apple (our stage is dark) and Google, Facebook's own blue. */
 export const PROVIDER_COLORS: Record<Provider, { face: string; pressed: string; edge: string; text: string }> = {
   apple: { face: '#FFFFFF', pressed: '#E6E6E6', edge: '#FFFFFF', text: '#000000' },

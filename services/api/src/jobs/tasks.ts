@@ -35,6 +35,7 @@ import { erasePush, prunePush, runPush } from '../services/push';
 import type { PushSender } from '../services/expo-push';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
+import { ACCOUNT_RESTORE_MS } from '../services/profiles';
 import { seasonRewardsPresent, supportRequestsPresent } from '../services/schema-caps';
 import {
   APPLE_REVOKE_MAX_ATTEMPTS,
@@ -364,13 +365,26 @@ async function rolloverOnce(sql: Sql, now: number) {
   });
 }
 
-/** Account deletion: anonymise remaining PII; financial/ledger rows keep only the pseudonymous id (legal retention). */
+/** SQL over job j and profile p: the time to restore the account is over (a guest has none). */
+const deletionDue = (sql: Sql, now: number) =>
+  sql`j.status = 'PENDING' AND (p.deleted_at <= ${new Date(now - ACCOUNT_RESTORE_MS)} OR p.is_guest)`;
+
+/**
+ * Account deletion, once the account can no longer be restored: anonymise the personal data; financial/ledger rows keep
+ * only the pseudonymous id (legal retention).
+ */
 export async function processDeletions(sql: Sql, now: number, limit = 50) {
-  const jobs = await sql<
-    { user_id: string }[]
-  >`SELECT user_id FROM ops.account_deletion_jobs WHERE status = 'PENDING' ORDER BY requested_at LIMIT ${limit}`;
+  const jobs = await sql<{ user_id: string }[]>`
+    SELECT j.user_id FROM ops.account_deletion_jobs j JOIN game.profiles p USING (user_id)
+    WHERE ${deletionDue(sql, now)} ORDER BY p.deleted_at LIMIT ${limit}`;
+  let completed = 0;
   for (const j of jobs) {
     await sql.begin(async (tx) => {
+      // the profile first, like restoreAccount
+      await tx`SELECT 1 FROM game.profiles WHERE user_id = ${j.user_id} FOR UPDATE`;
+      const [still] = await tx`
+        SELECT 1 FROM ops.account_deletion_jobs WHERE user_id = ${j.user_id} AND status = 'PENDING' FOR UPDATE`;
+      if (!still) return;
       await tx`UPDATE game.profiles SET nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}' WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.question_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
@@ -391,9 +405,26 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await tx`UPDATE game.solo_answers SET private_text = NULL
                WHERE private_text IS NOT NULL AND run_id IN (SELECT run_id FROM game.solo_runs WHERE user_id = ${j.user_id})`;
       await tx`UPDATE ops.account_deletion_jobs SET status = 'COMPLETED', completed_at = ${new Date(now)} WHERE user_id = ${j.user_id}`;
+      completed++;
     });
   }
-  return { completed: jobs.length };
+  return { completed };
+}
+
+/** Accounts whose sign-in data one run may delete. */
+const LOGIN_PURGE_BATCH = 500;
+
+/**
+ * The Supabase Auth users of accounts deleted 14 days ago (Owner 2026-12-31, ADR 0050), only through the cleanup function
+ * of migration 0073, which finds them itself. Null while the database has not run 0073: the sign-in data then stays.
+ */
+export async function forgetDeletedLogins(sql: Sql): Promise<{ deleted: number | null }> {
+  const [has] = await sql<
+    { ok: boolean }[]
+  >`SELECT to_regprocedure('cleanup.forget_deleted_logins(integer)') IS NOT NULL AS ok`;
+  if (!has?.ok) return { deleted: null };
+  const [r] = await sql<{ n: number }[]>`SELECT cleanup.forget_deleted_logins(${LOGIN_PURGE_BATCH}) AS n`;
+  return { deleted: r!.n };
 }
 
 /** Once a day at 03:10 Asia/Taipei (19:10 UTC), after the day has settled. */
@@ -425,6 +456,7 @@ const EVERY = {
   activity: 15 * MINUTE,
   economyFold: 15 * MINUTE,
   ledgerPurge: 60 * MINUTE,
+  deletedLogins: 60 * MINUTE,
   analyticsDetailPurge: 60 * MINUTE,
 } as const;
 
@@ -455,9 +487,10 @@ async function plan(sql: Sql, now: number): Promise<(name: string) => boolean> {
         OR EXISTS (SELECT 1 FROM game.rooms WHERE status <> 'CLOSED' AND expires_at <= ${at}) AS "expire",
       NOT EXISTS (SELECT 1 FROM game.seasons WHERE status = 'ACTIVE' AND ends_at > ${at}) AS "season",
       EXISTS (SELECT 1 FROM ops.account_deletion_realtime_outbox WHERE retry_at <= ${at} AND attempts < ${MAX_ATTEMPTS}) AS "realtimeDeletions",
-      EXISTS (SELECT 1 FROM ops.account_deletion_jobs WHERE status = 'PENDING') AS "deletions",
+      EXISTS (SELECT 1 FROM ops.account_deletion_jobs j JOIN game.profiles p USING (user_id)
+              WHERE ${deletionDue(sql, now)}) AS "deletions",
       EXISTS (SELECT 1 FROM ops.apple_signin_tokens t JOIN ops.account_deletion_jobs j ON j.user_id = t.user_id
-              WHERE t.token_sealed IS NOT NULL AND t.revoke_attempts < ${APPLE_REVOKE_MAX_ATTEMPTS}
+              WHERE j.status = 'COMPLETED' AND t.token_sealed IS NOT NULL AND t.revoke_attempts < ${APPLE_REVOKE_MAX_ATTEMPTS}
                 AND (t.last_attempt_at IS NULL OR t.last_attempt_at < ${new Date(now - APPLE_REVOKE_RETRY_MS)})) AS "appleRevocations",
       EXISTS (SELECT 1 FROM game.leaderboard_rank_snapshots
               WHERE requested_at >= ${new Date(now - RANK_SNAPSHOT_ACTIVE_MS)}
@@ -607,6 +640,8 @@ export async function runScheduled(
     ['economyFold', () => runEconomyFoldJob(sql, now)],
     // after the fold: a row leaves the ledgers only once the daily totals have counted it (migration 0069)
     ['ledgerPurge', () => purgeLedgers(sql)],
+    // sign-in data of accounts deleted 14 days ago (migration 0073)
+    ['deletedLogins', () => forgetDeletedLogins(sql)],
     // per-question detail is aggregated by day and deleted after 30 days (DBL-09)
     ['analyticsDetailPurge', () => purgeTopicAnswers(sql, now)],
     ...(reconcileDue(now)

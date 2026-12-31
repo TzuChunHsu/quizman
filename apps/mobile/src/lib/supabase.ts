@@ -1,8 +1,9 @@
 /**
  * Supabase Auth only (no table access from the app — game data goes through the API).
- * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google/Facebook
- * on the SAME user id, so progress is preserved (plan §04.1). Sign-in, link and switch are separate flows and only one
- * runs at a time (docs/AUTH_VERIFICATION.md); Apple is native on iOS (apple-auth.ts), Google and Facebook use PKCE.
+ * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google/Facebook or an
+ * email address on the SAME user id, so progress is preserved (plan §04.1). Sign-in, link and switch are separate flows
+ * and only one runs at a time (docs/AUTH_VERIFICATION.md); Apple is native on iOS (apple-auth.ts), Google and Facebook
+ * use PKCE, email uses a 6-digit code (email-auth.ts).
  */
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
@@ -11,6 +12,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { APP_CONFIG } from './config';
 import { nativeAppleAvailable, requestAppleCredential } from './apple-auth';
+import { createEmailAuth, type EmailRequest, type EmailTicket } from './email-auth';
 import { accountIdentities, canUnlink, createExclusive, isIdentityExists, type IdentityRow } from './auth-flow.logic';
 import {
   linkOutcome,
@@ -171,9 +173,10 @@ export async function unlinkProvider(identityId: string): Promise<void> {
     if (error) throw error;
     const all = data?.identities ?? [];
     const rows = accountIdentities(all);
-    if (!canUnlink(rows)) throw new Error('至少要保留一種登入方式。');
+    const row = rows.find((r) => r.identityId === identityId);
     const target = all.find((i) => i.identity_id === identityId);
-    if (!target) throw new Error('找不到這個登入方式，請重新整理後再試。');
+    if (!row || !target) throw new Error('找不到這個登入方式，請重新整理後再試。');
+    if (!canUnlink(rows, row)) throw new Error('至少要保留一種登入方式。');
     const { error: unErr } = await supabase.auth.unlinkIdentity(target);
     if (unErr) throw unErr;
     // the access token still lists the removed provider until it is refreshed
@@ -188,37 +191,85 @@ export async function savedGuest(): Promise<SavedGuest | null> {
 }
 
 /**
- * Guest rule 4: after the player confirmed, sign in to the provider's existing account. Nothing is merged and nothing
- * is deleted. The guest session is not signed out (that would revoke it); its refresh token is kept in SecureStore so
- * returnToSavedGuest can bring the guest progress back on this device. Returns false if the player cancelled, in
- * which case the guest stays signed in and nothing is saved.
+ * Guest rule 4: after the player confirmed, sign in to the provider's existing account. Returns false if the player
+ * cancelled, in which case the guest stays signed in and nothing is saved.
  */
 export async function switchToExistingAccount(provider: Provider): Promise<boolean> {
-  return exclusive.run(() => switchToExisting(provider));
+  return exclusive.run(() =>
+    keepingGuest(async () => {
+      const out = await runProvider(provider, false);
+      if (out.kind === 'error') throw new Error(out.message);
+      return out.kind === 'linked';
+    }),
+  );
 }
 
-async function switchToExisting(provider: Provider): Promise<boolean> {
+/**
+ * Runs a sign-in to another account from a guest. Nothing is merged and nothing is deleted. The guest session is not
+ * signed out (that would revoke it); its refresh token is kept in SecureStore so returnToSavedGuest can bring the guest
+ * progress back on this device. A sign-in that fails or is cancelled leaves what was saved before.
+ */
+async function keepingGuest(signIn: () => Promise<boolean>): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   const s = data.session;
   if (!s?.user.is_anonymous) throw new Error('只有訪客可以切換到既有帳號。');
+  const before = await secureStorage.getItem(SAVED_GUEST_KEY);
+  const restore = () =>
+    before === null ? secureStorage.removeItem(SAVED_GUEST_KEY) : secureStorage.setItem(SAVED_GUEST_KEY, before);
   // a token refresh between saving and signing in would leave a used refresh token behind
   await supabase.auth.stopAutoRefresh();
   try {
     const saved: SavedGuest = { userId: s.user.id, refreshToken: s.refresh_token, savedAt: Date.now() };
     await secureStorage.setItem(SAVED_GUEST_KEY, JSON.stringify(saved));
-    const out = await runProvider(provider, false);
-    if (out.kind === 'error') throw new Error(out.message);
-    if (out.kind !== 'linked') {
-      await secureStorage.removeItem(SAVED_GUEST_KEY);
-      return false;
-    }
-    return true;
+    const done = await signIn();
+    if (!done) await restore();
+    return done;
   } catch (e) {
-    await secureStorage.removeItem(SAVED_GUEST_KEY);
+    await restore();
     throw e;
   } finally {
     await supabase.auth.startAutoRefresh();
   }
+}
+
+const emailAuth = createEmailAuth(
+  supabase.auth,
+  () =>
+    createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseKey, {
+      auth: {
+        storageKey: 'quizman.emailDraft',
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    }).auth,
+);
+
+/**
+ * Sends a code to an email address (ADR 0051). `signIn`: to the account of this address or a new one; a guest who
+ * reaches the welcome screen binds instead, as with the providers. `link`: binds it to the guest signed in now.
+ * `switch`: guest rule 4, after the player confirmed.
+ */
+export type EmailPurpose = 'signIn' | 'link' | 'switch';
+export async function requestEmailCode(purpose: EmailPurpose, email: string): Promise<EmailRequest> {
+  return exclusive.run(async () => {
+    const guest = (await currentSession())?.user.is_anonymous === true;
+    // adding an address to a registered account needs a code from its old address too, which this flow does not ask for
+    if (purpose !== 'signIn' && !guest) throw new Error('only a guest binds or switches by email');
+    if (purpose === 'switch') return emailAuth.requestSwitch(email);
+    return guest ? emailAuth.requestLink(email) : emailAuth.requestSignIn(email);
+  });
+}
+
+/** Checks the code and finishes what requestEmailCode started. A wrong code changes nothing. */
+export async function confirmEmailCode(purpose: EmailPurpose, ticket: EmailTicket, code: string): Promise<void> {
+  return exclusive.run(async () => {
+    if (purpose !== 'switch') return emailAuth.confirm(ticket, code);
+    await keepingGuest(async () => {
+      await emailAuth.confirm(ticket, code);
+      return true;
+    });
+  });
 }
 
 /** Switch this device back to the guest progress saved by switchToExistingAccount. False if it can no longer be used. */

@@ -152,7 +152,7 @@ async function owner(tx: AnySql, staffId: string) {
   if (!s) throw new ApiError('FORBIDDEN', 'only the Owner manages notifications');
 }
 async function needPush(sql: AnySql) {
-  if (!(await pushPresent(sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'migration 0073 has not been applied');
+  if (!(await pushPresent(sql))) throw new ApiError('FEATURE_UNAVAILABLE', 'migration 0074 has not been applied');
 }
 const audit = (tx: TxSql, staffId: string, action: string, target: string, detail: unknown) => tx`
   INSERT INTO ops.audit_log (actor, actor_role, action, target, detail)
@@ -495,7 +495,7 @@ async function readReceipts(sql: Sql, sender: PushSender, now: number) {
 }
 
 export async function runPush(sql: Sql, sender: PushSender, now: number, hasTime: () => boolean = () => true) {
-  if (!(await pushPresent(sql))) return { skipped: 'migration 0073' };
+  if (!(await pushPresent(sql))) return { skipped: 'migration 0074' };
   const settings = await readSettings(sql);
   const result = { sent: 0, failed: 0, receipts: 0, refused: null as string | null };
   // receipts are read even while everything is switched off

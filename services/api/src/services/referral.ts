@@ -128,7 +128,7 @@ export async function bindInviter(tx: TxSql, cfg: GameConfig, p: ProfileRow, cod
   // serialise binds by this invitee (two devices confirming at once)
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`referral:${p.user_id}`}, 0))`;
   const [existing] = await tx<{ inviter_id: string; code: string; nickname: string }[]>`
-    SELECT b.inviter_id, f.code, pr.nickname FROM game.referral_bindings b
+    SELECT b.inviter_id, f.code, CASE WHEN pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname FROM game.referral_bindings b
     JOIN game.friend_codes f ON f.user_id = b.inviter_id JOIN game.profiles pr ON pr.user_id = b.inviter_id
     WHERE b.invitee_id = ${p.user_id}`;
   if (existing) {
@@ -303,7 +303,8 @@ export async function referralStatus(sql: Sql, cfg: GameConfig, p: ProfileRow, n
   const readBinding = async () =>
     (
       await sql<{ nickname: string; status: string; bound_at: Date }[]>`
-      SELECT pr.nickname, b.status, b.bound_at FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.inviter_id
+      SELECT CASE WHEN pr.deleted_at IS NULL THEN pr.nickname ELSE '已刪除玩家' END AS nickname, b.status, b.bound_at
+      FROM game.referral_bindings b JOIN game.profiles pr ON pr.user_id = b.inviter_id
       WHERE b.invitee_id = ${p.user_id}`
     )[0];
   let binding = await readBinding();

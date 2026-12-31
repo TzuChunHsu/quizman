@@ -5,6 +5,7 @@
 import { DEFAULT_CONFIG, dayKey } from '@ka/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processDeletions, pruneEphemeral, TYPED_ANSWER_RETENTION_DAYS } from '../src/jobs/tasks';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 import { TEST_CONFIG_LAYER } from '../src/dev/synthetic';
 import { awardCheckpoint } from '../src/services/rewards';
 import { call, idemKey, publishSynthetic, setup, token, uid, type Harness } from './helpers';
@@ -557,7 +558,8 @@ describe('typed answer retention (KI-SEC-04)', () => {
     const goneTok = await token(h, goneUser);
     const r2 = await start(goneTok, { mode: 'TOPIC', answerMode: 'TEXT_ENTRY', topicId, difficulty: 'EASY' });
     await answer(goneTok, r2, false);
-    await h.admin`UPDATE game.profiles SET showcase = ARRAY['first_exam'] WHERE user_id = ${goneUser}`;
+    await h.admin`UPDATE game.profiles SET showcase = ARRAY['first_exam'], deleted_at = ${new Date(now - ACCOUNT_RESTORE_MS)}
+                  WHERE user_id = ${goneUser}`;
     await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${goneUser}, 'PENDING')`;
     await processDeletions(h.api, now);
     expect((await typed(goneUser))[0]!.private_text).toBeNull();

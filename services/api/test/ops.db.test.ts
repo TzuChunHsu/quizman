@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@ka/shared';
 import { processDeletions } from '../src/jobs/tasks';
 import { recordFactExposuresTx } from '../src/services/exposure-v2';
-import { requestDeletion } from '../src/services/profiles';
+import { ACCOUNT_RESTORE_MS, requestDeletion } from '../src/services/profiles';
 import { syntheticPublishBody } from '../src/dev/synthetic';
 import { clearConfigCache } from '../src/services/config-provider';
 import { SECRETS, call, idemKey, setup, signedCall, token, uid, type Harness } from './helpers';
@@ -271,7 +271,7 @@ it('erases deleted player exposure and refuses delayed bitmap writes without tou
   const [deleted, active] = players as [string, string];
   expect(await h.admin`SELECT user_id FROM game.player_long_term_exposures WHERE user_id = ${deleted}`).toHaveLength(1);
   await h.api.begin((tx) => requestDeletion(tx, deleted, h.clock.now()));
-  expect((await processDeletions(h.api, h.clock.now())).completed).toBeGreaterThan(0);
+  expect((await processDeletions(h.api, h.clock.now() + ACCOUNT_RESTORE_MS)).completed).toBeGreaterThan(0);
   expect(await h.admin`SELECT user_id FROM game.question_exposures WHERE user_id = ANY(${players}::uuid[])`).toEqual([
     { user_id: active },
   ]);

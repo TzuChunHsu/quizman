@@ -9,6 +9,7 @@
  */
 import type { AnySql, Sql } from '@ka/db';
 import { dayKey } from '@ka/shared';
+import { ACCOUNT_RESTORE_DAYS } from './profiles';
 import { supportRequestsPresent } from './schema-caps';
 
 const DAY = 86_400_000;
@@ -574,11 +575,13 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
       'health',
       2,
       'health.deletions_pending',
-      '等待中的帳號刪除',
+      '停用中、等待刪除的帳號',
       del!.pending,
       '件',
       'EXACT',
-      del!.oldest ? `最早一件於 ${del!.oldest.toISOString().slice(0, 16)} UTC 提出` : '沒有等待中的刪除',
+      del!.oldest
+        ? `最早一件於 ${del!.oldest.toISOString().slice(0, 16)} UTC 提出；滿 ${ACCOUNT_RESTORE_DAYS} 天後刪除`
+        : '沒有等待中的刪除',
     ),
   );
   const [rt] = await sql<{ queued: number; oldest: Date | null }[]>`

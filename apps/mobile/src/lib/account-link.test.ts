@@ -25,6 +25,10 @@ describe('linking a guest to an OAuth account (Owner guest rule 4, 2026-12-11)',
     expect(
       linkOutcome(parseAuthCallback('x://cb?error_description=Identity+is+already+linked+to+another+user')),
     ).toEqual({ kind: 'identity_exists' });
+    // a provider account whose email address is already on an account bound by email code
+    expect(linkOutcome(parseAuthCallback('x://cb?error_code=email_exists&error_description=taken'))).toEqual({
+      kind: 'identity_exists',
+    });
     expect(linkOutcome(parseAuthCallback('x://cb?code=c1'))).toEqual({ kind: 'linked', code: 'c1' });
     expect(linkOutcome(parseAuthCallback('x://cb?error_code=bad_oauth_state'))).toEqual({
       kind: 'error',
@@ -50,5 +54,6 @@ describe('linking a guest to an OAuth account (Owner guest rule 4, 2026-12-11)',
     expect(EXISTING_ACCOUNT.body).toContain('不會刪除');
     expect(EXISTING_ACCOUNT.confirmBody).toContain('保存在這台裝置上');
     expect(EXISTING_ACCOUNT.title('google')).toBe('這個 Google 帳號已經有自己的進度');
+    expect(EXISTING_ACCOUNT.title('email')).toBe('這個 Email 已經有自己的進度');
   });
 });

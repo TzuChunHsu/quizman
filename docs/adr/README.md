@@ -54,3 +54,5 @@ is _accepted_ until the Owner signs it. All ADRs below are **proposed**.
 | [0046](0046-picture-bank-and-large-releases.md)    | Picture bank from Google Drive, releases sent in parts                | accepted (Owner 2026-12-25)                             |
 | [0048](0048-levelplay-rewards.md)                  | LevelPlay for opt-in rewarded ads, AdMob later                        | selected (Owner 2026-12-28), activation pending         |
 | [0049](0049-push-notifications.md)                 | Push notifications through Expo, managed in the CMS                   | proposed (Owner request 2026-12-31), activation pending |
+| [0050](0050-sign-in-data-of-deleted-accounts.md)   | A deleted account can be restored for 14 days, then everything goes   | accepted (Owner 2026-12-31), migration 0073             |
+| [0051](0051-email-code-sign-in.md)                 | Email sign-in and binding with a 6-digit code                         | accepted (Owner 2026-12-31), activation pending         |

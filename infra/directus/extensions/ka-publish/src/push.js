@@ -93,7 +93,7 @@ const FIELD = {
 export function pushRefusalText(error) {
   if (error?.details?.reason === 'QUIET_HOURS')
     return '沒有存檔：發送時間在勿擾時段裡，請改時間，或先調整推播設定的勿擾時段。';
-  if (error?.code === 'FEATURE_UNAVAILABLE') return '沒有存檔：遊戲資料庫還沒更新（0073），推播還不能用。';
+  if (error?.code === 'FEATURE_UNAVAILABLE') return '沒有存檔：遊戲資料庫還沒更新（0074），推播還不能用。';
   if (error?.code === 'FORBIDDEN') return '沒有存檔：只有營運者可以管理推播。';
   const issues = Array.isArray(error?.details?.issues) ? error.details.issues : [];
   const word = issues.map((i) => /unknown word (\{[^}]*\})/.exec(String(i.message))?.[1]).find(Boolean);

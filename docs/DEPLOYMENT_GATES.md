@@ -177,6 +177,18 @@ The Supabase migration used the 0062 block from the generated bundle at aca72eb.
 
 Readback verified all 60 repository checksums, the JSONB and text column types, the release foreign key, the award identity check and the new counter check. Both affected tables retain forced RLS. No existing awards were modified. Roll back application code if necessary and leave the additive columns and expanded counter constraint in place.
 
+### Hosted apply record (2026-12-31, 0073)
+
+Owner approval in chat on 2026-12-31. Rehearsed first on a local database at 0072 (`security_validation.sql` passed), then
+applied through the Supabase connector: the file and its `public.schema_migrations` row in one transaction.
+
+| Step          | Result                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Ledger before | 70 rows, through 0072                                                                                                 |
+| Apply         | 0073: one function, no row changed; two players and two Auth users before and after, no deletion job                  |
+| Ledger after  | 71 rows; the checksums of 0069 to 0073 equal the repo files                                                           |
+| Function      | body equal to a local database at 0073; owner `postgres`; `ka_api` may execute it, `anon` and `authenticated` may not |
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no

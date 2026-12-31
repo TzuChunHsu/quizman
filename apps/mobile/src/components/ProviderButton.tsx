@@ -1,11 +1,22 @@
-/** A sign-in or link button in the provider's own colours with its mark; every place that names a provider uses it. */
+/**
+ * A sign-in or link button in the provider's own colours with its mark; every place that names a provider uses it.
+ * Email belongs to no provider: it stands on the stage colours with an envelope.
+ */
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import type { Provider } from '../lib/account-link.logic';
+import type { SignInMethod } from '../lib/account-link.logic';
 import { tapFeedback } from '../lib/tap';
-import { PROVIDER_COLORS, PROVIDER_MARKS } from '../lib/provider-marks';
+import { EMAIL_MARK, PROVIDER_COLORS, PROVIDER_MARKS } from '../lib/provider-marks';
+import { stageChrome } from '../lib/stage-chrome';
 
 export const PROVIDER_BUTTON = { height: 50, radius: 14 } as const;
+
+const EMAIL_COLORS = {
+  face: stageChrome.panelInset,
+  pressed: stageChrome.deep,
+  edge: stageChrome.seam,
+  text: stageChrome.ink,
+};
 
 export function ProviderButton({
   provider,
@@ -14,14 +25,14 @@ export function ProviderButton({
   disabled,
   busy,
 }: {
-  provider: Provider;
+  provider: SignInMethod;
   label: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
 }) {
-  const color = PROVIDER_COLORS[provider];
-  const mark = PROVIDER_MARKS[provider];
+  const color = provider === 'email' ? EMAIL_COLORS : PROVIDER_COLORS[provider];
+  const mark = provider === 'email' ? null : PROVIDER_MARKS[provider];
   const off = !!disabled || !!busy;
   return (
     <Pressable
@@ -40,6 +51,10 @@ export function ProviderButton({
       <View style={s.mark}>
         {busy ? (
           <ActivityIndicator color={color.text} />
+        ) : !mark ? (
+          <Svg width={26} height={16.25} viewBox={EMAIL_MARK.viewBox}>
+            <Path d={EMAIL_MARK.lines} fill="none" stroke={color.text} strokeWidth={3.4} strokeLinejoin="round" />
+          </Svg>
         ) : (
           <Svg width={22} height={22} viewBox={mark.viewBox}>
             {mark.paths.map((p) => (

@@ -11,6 +11,7 @@ import type { Sql, TxSql } from '@ka/db';
 import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
 import { ApiError, dayKey, type GameConfig } from '@ka/shared';
 import { nameProblem } from '../lib/nickname-filter';
+import { rateLimit } from '../lib/ratelimit';
 import type { AuthUser } from '../lib/auth';
 import { forceEndLock, lockRows } from './activity-lock';
 import { claimPending, creditsFrom, ensureCreditState, policyFrom, type CreditFacts } from './credits';
@@ -33,6 +34,29 @@ export interface ProfileRow {
   created_at: Date;
 }
 
+/**
+ * A deleted account can be restored this long (Owner 2026-12-31, ADR 0050). Then its data is scrubbed (processDeletions)
+ * and its sign-in data goes; migration 0073 holds the same age.
+ */
+export const ACCOUNT_RESTORE_DAYS = 14;
+export const ACCOUNT_RESTORE_MS = ACCOUNT_RESTORE_DAYS * 86_400_000;
+const RESTORES_PER_DAY = 5;
+
+/** A guest has no way to sign in again, so a guest's data does not wait. */
+function restorable(p: { is_guest: boolean; deleted_at: Date }, now: number): boolean {
+  return !p.is_guest && now < p.deleted_at.getTime() + ACCOUNT_RESTORE_MS;
+}
+
+/** `until`: the end of the time to restore; after it the same sign-in method starts a new account. */
+function accountDeleted(p: { is_guest: boolean; deleted_at: Date }, now: number): ApiError {
+  return new ApiError('UNAUTHORIZED', 'account deleted', {
+    reason: 'ACCOUNT_DELETED',
+    until: new Date(p.deleted_at.getTime() + ACCOUNT_RESTORE_MS).toISOString(),
+    restorable: restorable(p, now),
+  });
+}
+const isDeleted = (p: ProfileRow): p is ProfileRow & { deleted_at: Date } => p.deleted_at !== null;
+
 /** Create or upgrade the caller's profile. Returns the current row. Throws BANNED / UNAUTHORIZED for blocked accounts. */
 export async function ensureProfile(
   sql: Sql,
@@ -43,7 +67,7 @@ export async function ensureProfile(
 ): Promise<ProfileRow> {
   const [existing] = await sql<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
   if (existing && !existing.deleted_at && (existing.is_guest === user.isGuest || !existing.is_guest)) return existing;
-  if (existing?.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  if (existing && isDeleted(existing)) throw accountDeleted(existing, now);
   return sql.begin(async (tx) => {
     const suffix = randomCode(rng, 5);
     const [row] = await tx<ProfileRow[]>`
@@ -64,7 +88,7 @@ export async function ensureProfile(
 }
 
 export function assertActive(p: ProfileRow, now: number) {
-  if (p.deleted_at) throw new ApiError('UNAUTHORIZED', 'account deleted');
+  if (isDeleted(p)) throw accountDeleted(p, now);
   if (p.banned_until && p.banned_until.getTime() > now)
     throw new ApiError('BANNED', 'account suspended', { until: p.banned_until.toISOString() });
 }
@@ -229,19 +253,42 @@ export async function meDto(sql: Sql, cfg: GameConfig, p: ProfileRow, now: numbe
   };
 }
 
-/** Account deletion (plan §10, App Store 5.1.1(v)): immediate soft-delete + async job anonymises PII; ledgers keep pseudonymous ids. */
+/**
+ * Account deletion (plan §10, App Store 5.1.1(v)): the account is off at once; a job anonymises its personal data when it
+ * can no longer be restored. Ledgers keep pseudonymous ids.
+ */
 export async function requestDeletion(tx: TxSql, userId: string, now: number) {
-  const [deleted] = await tx`
-    UPDATE game.profiles
-    SET deleted_at = ${new Date(now)}, nickname = '已刪除玩家', public_alias = 'deleted',
-        settings = '{}'::jsonb, showcase = '{}'
-    WHERE user_id = ${userId} AND deleted_at IS NULL
-    RETURNING user_id`;
-  if (!deleted) return { status: 'PENDING' as const };
+  // nickname, settings and showcase stay in the row for a restore; every page leaves out a profile with deleted_at
+  const [deleted] = await tx<{ is_guest: boolean }[]>`
+    UPDATE game.profiles SET deleted_at = ${new Date(now)} WHERE user_id = ${userId} AND deleted_at IS NULL RETURNING is_guest`;
+  if (!deleted) return { status: 'PENDING' as const, restoreUntil: null };
   await tx`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${userId}, 'PENDING') ON CONFLICT DO NOTHING`;
   const [locked] = await lockRows(tx, [userId]);
   await recordRealtimeDeletion(tx, locked, now);
   await forceEndLock(tx, userId, 'account deleted', 'player', now);
   await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op) VALUES ('player', ${userId}, 'TOMBSTONE')`;
-  return { status: 'PENDING' as const };
+  return {
+    status: 'PENDING' as const,
+    restoreUntil: deleted.is_guest ? null : new Date(now + ACCOUNT_RESTORE_MS).toISOString(),
+  };
+}
+
+/**
+ * Takes a deletion back within ACCOUNT_RESTORE_DAYS. Locks the profile before the job, like processDeletions, so the
+ * scrub and the restore never both happen.
+ */
+export async function restoreAccount(tx: TxSql, userId: string, now: number) {
+  const [p] = await tx<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${userId} FOR UPDATE`;
+  if (!p) throw new ApiError('NOT_FOUND', 'no such account');
+  if (!isDeleted(p)) return { restored: true as const }; // a repeated request
+  // every deletion sends a mail, so this also bounds the mail one account can cause
+  await rateLimit(tx, userId, 'account.restore', RESTORES_PER_DAY, 86_400_000, now);
+  const gone = restorable(p, now)
+    ? await tx`DELETE FROM ops.account_deletion_jobs WHERE user_id = ${userId} AND status = 'PENDING' RETURNING user_id`
+    : [];
+  if (!gone.length) throw accountDeleted(p, now);
+  await tx`UPDATE game.profiles SET deleted_at = NULL WHERE user_id = ${userId}`;
+  await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op, payload)
+           VALUES ('player', ${userId}, 'UPSERT', ${tx.json({ nickname: p.nickname })})`;
+  return { restored: true as const };
 }

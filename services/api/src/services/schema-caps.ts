@@ -24,7 +24,7 @@ export async function seasonRewardsPresent(sql: AnySql): Promise<boolean> {
   return (seasonRewardsHere = !!row?.ok);
 }
 
-/** Push notifications arrive with migration 0073. Until then the app is told they are off and nothing is sent. */
+/** Push notifications arrive with migration 0074. Until then the app is told they are off and nothing is sent. */
 let pushHere = false;
 export async function pushPresent(sql: AnySql): Promise<boolean> {
   if (pushHere) return true;

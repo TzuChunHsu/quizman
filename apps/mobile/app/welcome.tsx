@@ -1,6 +1,6 @@
 /**
  * Welcome (first launch): the stage door art, the provider buttons in their own colours (Apple first, iOS only) and
- * 馬上開玩 at the bottom (Owner, 2026-12-22). Guests play right away (Owner decision 2026-12-11); linking Google, Facebook or Apple keeps progress across phones and is required before buying.
+ * 馬上開玩 at the bottom (Owner, 2026-12-22). Guests play right away (Owner decision 2026-12-11); linking an account keeps progress across phones and is required before buying.
  * No code is asked for here; 推薦邀請碼 is offered once in the lobby after a new player has signed in.
  */
 import { CutPanel } from '../src/components/block';
@@ -11,11 +11,13 @@ import { Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-nati
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { StageMark } from '../src/components/StageMark';
+import { EmailCodeForm } from '../src/components/EmailCodeForm';
 import { PROVIDER_BUTTON, ProviderButton } from '../src/components/ProviderButton';
 import { Banner, Button, Screen } from '../src/components/ui';
 import type { Provider } from '../src/lib/account-link.logic';
 import { linkProviders } from '../src/lib/link-reminder.logic';
 import { errorText } from '../src/lib/api';
+import { useDeletedAccount } from '../src/state/deleted-account';
 import { useDisplay } from '../src/state/display';
 import { legalLinks } from '../src/lib/contact.logic';
 import { APP_CONFIG } from '../src/lib/config';
@@ -88,12 +90,14 @@ export default function Welcome() {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const deleted = useDeletedAccount();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // config `auth.providers`: which buttons show; display only, Supabase Auth decides which providers work
   const buttons = useDisplay((x) => x.display.auth.providers);
   // the buttons' height: the art ends where they begin, on every screen size
   const [below, setBelow] = useState(330);
+  const [byEmail, setByEmail] = useState(false);
   const [nativeApple, setNativeApple] = useState(false);
   useEffect(() => {
     let live = true;
@@ -107,6 +111,7 @@ export default function Welcome() {
     inFlight.current = true;
     setBusy(k);
     setErr(null);
+    deleted.setNote(null);
     try {
       await fn();
     } catch (e) {
@@ -164,14 +169,34 @@ export default function Welcome() {
   }
   const signIn = (provider: Provider) => run(provider, () => signInWithProvider(provider));
   const providers = linkProviders(Platform.OS, buttons);
+  if (byEmail)
+    return (
+      <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop below={below} />}>
+        <StageMark />
+        <View style={styles.stageGap} />
+        <View style={styles.actions} onLayout={(e) => setBelow(Math.round(e.nativeEvent.layout.height))}>
+          <EmailCodeForm
+            purpose="signIn"
+            // the signed-in session opens the lobby by itself
+            onDone={() => undefined}
+            onExists={() => {
+              setErr('這個 Email 已經綁在另一個考考你帳號上。');
+              setByEmail(false);
+            }}
+            onBack={() => setByEmail(false)}
+          />
+          <LegalLine />
+        </View>
+      </Screen>
+    );
   return (
     <Screen edges={['top', 'bottom']} backdrop={<WelcomeBackdrop below={below} />}>
       <StageMark />
       <View style={styles.stageGap} />
       <View style={styles.actions} onLayout={(e) => setBelow(Math.round(e.nativeEvent.layout.height))}>
-        {err && <Banner kind="error" text={err} />}
+        {err ? <Banner kind="error" text={err} /> : deleted.note ? <Banner {...deleted.note} /> : null}
         <TrialEntry />
-        {providers.length ? <Text style={styles.lead}>登入，換手機也能接著玩</Text> : null}
+        {providers.length || buttons.email ? <Text style={styles.lead}>登入，換手機也能接著玩</Text> : null}
         {providers.map((p) =>
           p === 'apple' && nativeApple ? (
             // Apple's own button (Human Interface Guidelines); the native sheet asks for Face ID or the passcode
@@ -194,7 +219,19 @@ export default function Welcome() {
             />
           ),
         )}
-        {buttons.guest && providers.length ? (
+        {buttons.email ? (
+          <ProviderButton
+            provider="email"
+            label="使用 Email 登入"
+            onPress={() => {
+              setErr(null);
+              deleted.setNote(null);
+              setByEmail(true);
+            }}
+            disabled={busy !== null}
+          />
+        ) : null}
+        {buttons.guest && (providers.length || buttons.email) ? (
           <View style={styles.or} accessible={false}>
             <View style={styles.rule} />
             <Text style={styles.orText}>或</Text>

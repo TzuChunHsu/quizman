@@ -55,7 +55,22 @@ describe('Supabase ES256 access tokens', () => {
 
   it('accepts a linked (Google/Apple/Facebook) account as a full player', async () => {
     const user = await verifier().verify(await supabaseToken({ is_anonymous: false, email: 'p@example.com' }));
-    expect(user).toEqual({ userId: USER, isGuest: false, sessionId: SESSION });
+    expect(user).toEqual({ userId: USER, isGuest: false, sessionId: SESSION, email: 'p@example.com' });
+  });
+
+  it('accepts an account bound by email code as a full player (ADR 0051)', async () => {
+    const token = await supabaseToken({
+      is_anonymous: false,
+      email: 'p@example.com',
+      app_metadata: { provider: 'email', providers: ['email'] },
+    });
+    expect(await verifier().verify(token)).toEqual({
+      userId: USER,
+      isGuest: false,
+      sessionId: SESSION,
+      email: 'p@example.com',
+      providers: ['email'],
+    });
   });
 
   it('rejects tokens from another project, expired tokens and foreign keys', async () => {

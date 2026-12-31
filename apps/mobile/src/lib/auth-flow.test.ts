@@ -22,6 +22,8 @@ describe('auth flow helpers (docs/AUTH_VERIFICATION.md)', () => {
   it('recognises an identity that belongs to another account', () => {
     expect(isIdentityExists({ code: 'identity_already_exists' })).toBe(true);
     expect(isIdentityExists({ message: 'Identity is already linked to another user' })).toBe(true);
+    // the provider's email address is on an account bound by email code
+    expect(isIdentityExists({ code: 'email_exists' })).toBe(true);
     expect(isIdentityExists({ code: 'invalid_credentials', message: 'Invalid nonce' })).toBe(false);
   });
 
@@ -51,15 +53,25 @@ describe('auth flow helpers (docs/AUTH_VERIFICATION.md)', () => {
         created_at: '2026-12-01',
         identity_data: { email: 'x@privaterelay.appleid.com' },
       },
-      { identity_id: 'e', provider: 'email' },
+      { identity_id: 'p', provider: 'phone' },
     ]);
     expect(rows).toEqual([
       { identityId: 'a', provider: 'apple', email: 'x@privaterelay.appleid.com', linkedAt: '2026-12-01' },
     ]);
-    expect(canUnlink(rows)).toBe(false);
+    expect(canUnlink(rows, rows[0]!)).toBe(false);
     const two = [...rows, { identityId: 'g', provider: 'google' as const, email: null, linkedAt: null }];
-    expect(canUnlink(two)).toBe(true);
+    expect(canUnlink(two, two[0]!)).toBe(true);
     expect(addableProviders(['apple', 'google', 'facebook'], two)).toEqual(['facebook']);
+  });
+
+  it('counts an email address as a sign-in method that stays', () => {
+    const rows = accountIdentities([
+      { identity_id: 'e', provider: 'email', identity_data: { email: 'dana@example.com' } },
+      { identity_id: 'g', provider: 'google', identity_data: { email: 'dana@example.com' } },
+    ]);
+    expect(rows.map((r) => r.provider)).toEqual(['email', 'google']);
+    expect(canUnlink(rows, rows[0]!)).toBe(false);
+    expect(canUnlink(rows, rows[1]!)).toBe(true);
   });
 
   it('masks emails on screen', () => {

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runScheduled } from '../src/jobs/tasks';
 import { createExpoPush, PushRefused, type PushMessage, type PushSender } from '../src/services/expo-push';
 import { CLAIM, forgetPushOffered, MAX_DEVICES, prunePush, runPush } from '../src/services/push';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 import { call, publishSynthetic, SECRETS, setup, signedCall, token, uid, type Harness } from './helpers';
 
 let h: Harness;
@@ -343,7 +344,7 @@ describe('phones', () => {
       (await call(h, 'PUT', '/v1/me/push/device', { token: b.t, body: { token: 'nonsense', platform: 'ios' } })).status,
     ).toBe(400);
 
-    await h.admin`UPDATE game.profiles SET deleted_at = now() WHERE user_id = ${b.id}`;
+    await h.admin`UPDATE game.profiles SET deleted_at = ${new Date(h.clock.t - ACCOUNT_RESTORE_MS)} WHERE user_id = ${b.id}`;
     await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${b.id}, 'PENDING') ON CONFLICT DO NOTHING`;
     await runScheduled(h.api, h.clock.t, () => undefined, { push: fake });
     expect(await mine(b.id)).toBe(0);

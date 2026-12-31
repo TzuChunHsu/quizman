@@ -15,6 +15,7 @@ import { buildBundle, listMigrations, migrate, MIGRATIONS_DIR, verifyDatabase } 
 import { connect, type Sql } from '@ka/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resetSchemaCapsCache } from '../src/services/schema-caps';
+import { ACCOUNT_RESTORE_MS } from '../src/services/profiles';
 
 import { processDeletions, rolloverSeason } from '../src/jobs/tasks';
 import { clearConfigCache } from '../src/services/config-provider';
@@ -207,13 +208,13 @@ describe('migration upgrade paths', () => {
       const r = await call(g, 'GET', path, { token: tok });
       expect(r.status, `${path} ${JSON.stringify(r.body.error)}`).toBe(200);
     }
-    // push notifications (0073): off, refused politely, and the scheduled step does nothing
+    // push notifications (0074): off, refused politely, and the scheduled step does nothing
     expect((await call(g, 'GET', '/v1/liveops', { token: tok })).body.data.push).toBe(false);
     const device = { token: 'ExponentPushToken[floor-phone]', platform: 'ios' };
     const refused = await call(g, 'PUT', '/v1/me/push/device', { token: tok, body: device });
     expect(refused.body.error?.code).toBe('FEATURE_UNAVAILABLE');
     expect(await runPush(g.api, { send: async () => [], receipts: async () => new Map() }, g.clock.now())).toEqual({
-      skipped: 'migration 0073',
+      skipped: 'migration 0074',
     });
     // a season still ends, and an account is still deleted, without the season rewards table
     await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${rival}, 'rival', 'rival')`;
@@ -222,6 +223,7 @@ describe('migration upgrade paths', () => {
     await adm`INSERT INTO game.ratings (season_id, answer_mode, user_id, rating, games)
       VALUES (${season!.season_id}, 'MULTIPLE_CHOICE', ${rival}, 1500, 30)`;
     expect((await rolloverSeason(g.api, season!.ends_at.getTime() + 60_000)).action).toBe('rolled');
+    await adm`UPDATE game.profiles SET deleted_at = ${new Date(g.clock.now() - ACCOUNT_RESTORE_MS)} WHERE user_id = ${rival}`;
     await adm`INSERT INTO ops.account_deletion_jobs (user_id, status, requested_at) VALUES (${rival}, 'PENDING', now())`;
     expect(await processDeletions(g.api, g.clock.now())).toEqual({ completed: 1 });
   });

@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { errorText } from '../lib/api';
-import { PROVIDER_NAME, type Provider } from '../lib/account-link.logic';
+import { METHOD_NAME, type Provider } from '../lib/account-link.logic';
 import { ACCOUNT_CENTER, addableProviders, canUnlink, maskEmail, type IdentityRow } from '../lib/auth-flow.logic';
 import { linkProviders } from '../lib/link-reminder.logic';
 import { linkProvider, listIdentities, unlinkProvider } from '../lib/supabase';
@@ -58,22 +58,21 @@ export function AccountCenter() {
     guard(p, async () => {
       const r = await linkProvider(p);
       if (r === 'linked') {
-        setMsg({ kind: 'success', text: ACCOUNT_CENTER.linked(PROVIDER_NAME[p]) });
+        setMsg({ kind: 'success', text: ACCOUNT_CENTER.linked(METHOD_NAME[p]) });
         await qc.invalidateQueries({ queryKey: ['me'] });
         await refresh();
-      } else if (r === 'identity_exists') setMsg({ kind: 'error', text: ACCOUNT_CENTER.exists(PROVIDER_NAME[p]) });
+      } else if (r === 'identity_exists') setMsg({ kind: 'error', text: ACCOUNT_CENTER.exists(METHOD_NAME[p]) });
     });
 
   const remove = (row: IdentityRow) =>
     guard('unlink', async () => {
       setConfirm(null);
       await unlinkProvider(row.identityId);
-      setMsg({ kind: 'success', text: ACCOUNT_CENTER.unlinked(PROVIDER_NAME[row.provider]) });
+      setMsg({ kind: 'success', text: ACCOUNT_CENTER.unlinked(METHOD_NAME[row.provider]) });
       await refresh();
     });
 
   const linked = rows ?? [];
-  const removable = canUnlink(linked);
   const addable = rows ? addableProviders(linkProviders(Platform.OS, buttons), linked) : [];
 
   return (
@@ -84,10 +83,10 @@ export function AccountCenter() {
       {linked.map((r) => (
         <View key={r.identityId || r.provider} style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{PROVIDER_NAME[r.provider]}</Text>
+            <Text style={styles.name}>{METHOD_NAME[r.provider]}</Text>
             {maskEmail(r.email) ? <Text style={styles.detail}>{maskEmail(r.email)}</Text> : null}
           </View>
-          {removable ? (
+          {canUnlink(linked, r) ? (
             <Button
               compact
               kind="quiet"
@@ -98,13 +97,13 @@ export function AccountCenter() {
           ) : null}
         </View>
       ))}
-      {rows && !removable && linked.length === 1 ? <Text style={styles.detail}>{ACCOUNT_CENTER.keepOne}</Text> : null}
+      {rows && linked.length === 1 ? <Text style={styles.detail}>{ACCOUNT_CENTER.keepOne}</Text> : null}
       {addable.length > 0 && <Text style={styles.header}>{ACCOUNT_CENTER.addHeader}</Text>}
       {addable.map((p) => (
         <Button
           key={p}
           kind="secondary"
-          label={ACCOUNT_CENTER.add(PROVIDER_NAME[p])}
+          label={ACCOUNT_CENTER.add(METHOD_NAME[p])}
           disabled={busy !== null}
           busy={busy === p}
           onPress={() => void add(p)}
@@ -112,7 +111,7 @@ export function AccountCenter() {
       ))}
       <Dialog
         visible={confirm !== null}
-        title={confirm ? ACCOUNT_CENTER.unlinkTitle(PROVIDER_NAME[confirm.provider]) : ''}
+        title={confirm ? ACCOUNT_CENTER.unlinkTitle(METHOD_NAME[confirm.provider]) : ''}
         onClose={() => setConfirm(null)}
       >
         <Body>{ACCOUNT_CENTER.unlinkBody}</Body>

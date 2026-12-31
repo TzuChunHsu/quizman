@@ -1,7 +1,6 @@
 # QuizMan 整合驗收清單
 
-> Historical handoff for PRs #13 and #14. Do not use its migration floor or merge instructions for PR #52.
-> The current approved-work boundary and owner gates are in [Owner Action Required](OWNER_ACTION_REQUIRED.md).
+> 最新的待做清單在 [OWNER_ACTION_REQUIRED.md](OWNER_ACTION_REQUIRED.md)。這份是 2026-12-12 的逐項步驟，留作細節參考；第 5、7、10、14 項已完成。
 
 2026-12-12 · 已合併 [PR #13](https://github.com/TzuChunHsu/quizman/pull/13)（到 `a151a97`）· 草稿 [PR #14](https://github.com/TzuChunHsu/quizman/pull/14) · [本機測試與證據](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/INTEGRATION_PROGRESS.md)
 
@@ -71,6 +70,8 @@
 
 ### 5. 在測試庫試跑遷移 0027–0038
 
+**已完成（2026-12-31 核對）**：正式資料庫已到 0073。
+
 - **步驟**：做完 1、2 之後，在 SQL Editor 先查 `SELECT name, applied_at FROM public.schema_migrations ORDER BY name DESC LIMIT 6;`，再貼整份 `supabase/bundle/apply_migrations.sql`（只會套用還沒套用的），接著貼 `supabase/checks/security_validation.sql`。
 - **預期結果**：最新一筆是 `0038_retention_v3_history_cleanup`；安全檢查每一列都是 `true`。0038 只新增兩個清理函式，套用時不刪任何資料；新的保存期限要等第 17 項打開旗標才生效。
 - **驗證**：之後幾天查 `ops.job_runs`，各清理工作的 `consecutive_failures` 是 0。
@@ -89,6 +90,8 @@
 - **費用**：免費方案內的規則與通知不收費；不要升級方案。
 
 ### 7. 決定 Bundle ID、邀請網域、隱私與條款網址
+
+**已完成（2026-12-31 核對）**：`org.codegi.quizman` 與官網的隱私、條款網址；邀請網域還沒決定。
 
 - **步驟**：決定正式 Bundle ID／Package 名稱（目前是佔位的 `com.example.knowledgearena`）、邀請網域（目前 `invite.example.com`），準備隱私權政策與服務條款並放到公開網址。把 Bundle ID 與網域告訴我，我會改進設定；隱私與條款網址填進 EAS 環境變數 `EXPO_PUBLIC_PRIVACY_URL`、`EXPO_PUBLIC_TERMS_URL`。
 - **預期結果**：App 設定頁出現「條款與隱私」兩個連結並能打開。
@@ -113,6 +116,8 @@
 - **費用**：免費（Apple 需已有 Developer 帳號）。
 
 ### 10. 核准 `frame-geo-neon-corgi` 素材與權利
+
+**已完成（2026-12-31 核對）**：CMS 狀態是 approved。
 
 - **步驟**：在 CMS 打開這個頭框草稿，確認圖片你有權使用，然後發佈。
 - **預期結果**：首儲包出現在商店頁。發佈前首儲包會自動隱藏，這是刻意的保護。
@@ -146,6 +151,8 @@
 - **費用**：免費。
 
 ### 14. 合併與部署（已改由整合任務處理）
+
+**已完成（2026-12-31 核對）**：合併 main 後自動部署。
 
 - **現況**：依你 2026-12-12 的指示，驗證通過的工作由整合任務直接合併 main，每次合併後確認 GitHub 檢查與四個 Workers Builds（api、cms、realtime、invite）都成功，並記在 [FINAL_COMPLETION_TRACKER.md](FINAL_COMPLETION_TRACKER.md) 的合併紀錄。你不需要再按合併。
 - **你可以做的**：想確認時，到 Cloudflare → Workers & Pages → 各 Worker → Deployments 看目前上線的 commit 是否和合併紀錄一致。

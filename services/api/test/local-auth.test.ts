@@ -44,6 +44,7 @@ describe('development password authentication', () => {
     expect(await verify.verify(signedIn.access_token)).toEqual({
       userId: account.id,
       isGuest: false,
+      email: account.email,
       sessionId: claims.session_id,
     });
     expect(claims.exp! - claims.iat!).toBeLessThanOrEqual(900);

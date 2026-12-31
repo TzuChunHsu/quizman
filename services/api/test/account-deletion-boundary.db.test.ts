@@ -4,6 +4,7 @@ import { processDeletions } from '../src/jobs/tasks';
 import { deliverRealtimeDeletions } from '../src/services/deletion-realtime-outbox';
 import { requestAction } from '../src/services/admin';
 import {
+  ACCOUNT_RESTORE_MS,
   ensureGuestEconomy,
   ensureProfile,
   patchSettings,
@@ -34,7 +35,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     throw new Error('the profile mutation did not wait behind the tombstone transaction');
   }
 
-  it('scrubs the public profile at acknowledgment and queues exactly one tombstone under concurrent requests', async () => {
+  it('turns the account off at acknowledgment and queues exactly one tombstone under concurrent requests', async () => {
     const user = uid();
     await h.admin`INSERT INTO game.profiles (user_id, nickname, public_alias, showcase, settings)
       VALUES (${user}, 'fixture name', 'fixture alias', ARRAY['right_100'], '{"compact":true}'::jsonb)`;
@@ -42,11 +43,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     await Promise.all([ask(), ask()]);
     const [profile] = await h.admin`SELECT nickname, public_alias, showcase, settings, deleted_at
       FROM game.profiles WHERE user_id = ${user}`;
+    // the data stays for a restore (ADR 0050); no page shows a profile with deleted_at
     expect(profile).toMatchObject({
-      nickname: '已刪除玩家',
-      public_alias: 'deleted',
-      showcase: [],
-      settings: {},
+      nickname: 'fixture name',
+      public_alias: 'fixture alias',
+      showcase: ['right_100'],
+      settings: { compact: true },
       deleted_at: new Date(h.clock.now()),
     });
     expect(await h.admin`SELECT op FROM ops.projection_outbox WHERE entity_id = ${user}`).toEqual([
@@ -125,7 +127,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
       deleting = h.api.begin((apiTx) => requestDeletion(apiTx, user, h.clock.now()));
       await awaitBlockedWrite('%FROM game.activity_reservations%FOR UPDATE%');
     });
-    await expect(deleting).resolves.toEqual({ status: 'PENDING' });
+    await expect(deleting).resolves.toMatchObject({ status: 'PENDING' });
     expect(
       await h.admin`SELECT lock_id, target_kind, target_ref FROM ops.account_deletion_realtime_outbox
       WHERE user_id = ${user} ORDER BY target_kind`,
@@ -239,7 +241,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     await h.admin`INSERT INTO game.player_awards (user_id, award_id, kind, definition_version, unlocked_at)
       VALUES (${user}, 'topic_mastery_1', 'ACHIEVEMENT', 1, now())`;
     await h.api.begin((tx) => requestDeletion(tx, user, h.clock.now()));
-    await processDeletions(h.api, h.clock.now());
+    await processDeletions(h.api, h.clock.now() + ACCOUNT_RESTORE_MS);
     for (const mutate of [
       () =>
         h.api.begin((tx) =>
@@ -318,7 +320,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('account deletion write boundary
     });
     await expect(reset).resolves.toMatchObject({ code: 'NOT_FOUND' });
     const [profile] = await h.admin`SELECT nickname FROM game.profiles WHERE user_id = ${user}`;
-    expect(profile?.nickname).toBe('已刪除玩家');
+    expect(profile?.nickname).toBe('old nickname');
     expect(
       await h.admin`SELECT 1 FROM ops.audit_log WHERE target = ${user} AND action LIKE '%nickname_reset'`,
     ).toHaveLength(0);

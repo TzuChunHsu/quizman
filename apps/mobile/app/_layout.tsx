@@ -40,6 +40,9 @@ import { useService } from '../src/state/service';
 import { Icon } from '../src/components/icons';
 import { useLinkReminder } from '../src/state/link-reminder';
 import { LinkAccountButtons } from '../src/components/LinkAccountButtons';
+import { RestoreAccount } from '../src/components/RestoreAccount';
+import { deletedAccount, deletedAccountText } from '../src/lib/deleted-account.logic';
+import { useDeletedAccount } from '../src/state/deleted-account';
 import { LINK_REMINDER, showLinkReminder } from '../src/lib/link-reminder.logic';
 import { AppNavigationShell } from '../src/components/app-navigation-shell';
 import { stageChrome as stage } from '../src/lib/stage-chrome';
@@ -220,6 +223,7 @@ function AuthGate() {
         void queryClient.cancelQueries(privateQueries);
         queryClient.removeQueries(privateQueries);
         setMe(null);
+        useDeletedAccount.getState().setOffer(null);
         // a room ticket belongs to the account that joined; a pending invite is kept for whoever signs in next
         presenceQuietUntil = 0;
         useRoomInvites.getState().reset();
@@ -234,7 +238,13 @@ function AuthGate() {
             .then((me) => {
               if (!disposed && requestGeneration === generation) setMe(me);
             })
-            .catch(() => undefined);
+            .catch((e: unknown) => {
+              const deleted = deletedAccount(e);
+              if (!deleted || disposed || requestGeneration !== generation) return;
+              if (deleted.restorable) return useDeletedAccount.getState().setOffer(deleted);
+              useDeletedAccount.getState().setNote({ kind: 'error', text: deletedAccountText(deleted) });
+              void supabase.auth.signOut({ scope: 'local' });
+            });
         }, 0);
       }
     });
@@ -529,6 +539,7 @@ export default function RootLayout() {
           {!updating && !maintenance && <PushHost />}
           <RewardChest />
           {!updating && !maintenance && <LinkReminder />}
+          {!updating && !maintenance && <RestoreAccount />}
           <StoreRecovery />
           <OfflineStrip />
           {!updating && <MaintenanceScreen />}

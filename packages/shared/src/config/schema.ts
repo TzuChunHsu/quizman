@@ -1075,8 +1075,14 @@ export const MissionsSchema = z.strictObject({
 export const AuthSchema = z.strictObject({
   /** sign-in buttons on the welcome screen (Apple shows on iOS only); at least one must stay visible */
   providers: z
-    .strictObject({ apple: z.boolean(), google: z.boolean(), facebook: z.boolean(), guest: z.boolean() })
-    .refine((p) => p.apple || p.google || p.facebook || p.guest, { message: 'at least one sign-in button' }),
+    .strictObject({
+      apple: z.boolean(),
+      google: z.boolean(),
+      facebook: z.boolean(),
+      email: z.boolean(),
+      guest: z.boolean(),
+    })
+    .refine((p) => Object.values(p).some(Boolean), { message: 'at least one sign-in button' }),
   /**
    * The bind reminder for guests (Owner rule 2026-12-11: every launch). minHoursBetween 0 shows it on every launch;
    * a larger value waits that long after the player last closed it on this device.
@@ -1690,8 +1696,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     seed: 1,
   },
   auth: {
-    // Facebook stays hidden until Meta business verification is done (Owner, 2026-12-31)
-    providers: { apple: true, google: true, facebook: false, guest: true },
+    // Facebook stays hidden until Meta business verification is done (Owner, 2026-12-31); email until its mail sender is
+    // set up (ADR 0051)
+    providers: { apple: true, google: true, facebook: false, email: false, guest: true },
     linkReminder: { enabled: true, minHoursBetween: 0 },
   },
   quizDuel: {

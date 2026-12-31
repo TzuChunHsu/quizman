@@ -5358,6 +5358,14 @@
       "default": false
     },
     {
+      "key": "auth.providers.email",
+      "group": "auth",
+      "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",
+      "highRisk": false,
+      "kind": "boolean",
+      "default": false
+    },
+    {
       "key": "auth.providers.guest",
       "group": "auth",
       "groupLabel": "登入方式顯示與綁定提醒（只影響畫面，不是安全邊界）",

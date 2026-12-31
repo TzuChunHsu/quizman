@@ -62,15 +62,17 @@ describe('ad sessions (90 days)', () => {
 });
 
 describe('每週補給 progress of deleted accounts', () => {
-  it('is forgotten for deleted accounts only', async () => {
-    const [live, gone] = [await profile(), await profile(true)];
-    await h.admin`INSERT INTO economy.supply_progress (user_id, cycle, claimed_days) VALUES (${live}, 1, 3), (${gone}, 2, 5)`;
+  it('is forgotten only for accounts whose deletion is complete', async () => {
+    const [live, gone, waiting] = [await profile(), await profile(true), await profile(true)];
+    await h.admin`INSERT INTO ops.account_deletion_jobs (user_id, status) VALUES (${gone}, 'COMPLETED'), (${waiting}, 'PENDING')`;
+    await h.admin`INSERT INTO economy.supply_progress (user_id, cycle, claimed_days)
+                  VALUES (${live}, 1, 3), (${gone}, 2, 5), (${waiting}, 1, 4)`;
     // the cleanup function refuses a live account even when named
     expect(await count(h.api`SELECT cleanup.forget_deleted_supply(${[live]}::uuid[]) AS n`)).toBe(0);
     const r = await pruneLifecycle(h.api, Date.now());
     expect(r).toMatchObject({ deletedSupply: 1 });
     const left = await h.admin<{ user_id: string }[]>`
-      SELECT user_id FROM economy.supply_progress WHERE user_id IN (${live}, ${gone})`;
-    expect(left.map((x) => x.user_id)).toEqual([live]);
+      SELECT user_id FROM economy.supply_progress WHERE user_id IN (${live}, ${gone}, ${waiting})`;
+    expect(new Set(left.map((x) => x.user_id))).toEqual(new Set([live, waiting]));
   });
 });

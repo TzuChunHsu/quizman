@@ -25,10 +25,12 @@
 
 ## 2. OWNER ACTION REQUIRED
 
+目前的進度與順序看 [OWNER_ACTION_REQUIRED.md](OWNER_ACTION_REQUIRED.md)。
+
 | 項目                                                                                                                                | 為什麼需要 Owner                                                           | 影響                                                                                                                |
 | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 正式 Bundle ID／Package 名稱（目前是 `com.example.knowledgearena`）                                                                 | 一經上架無法更改，屬於 Owner 的品牌決定                                    | 必須在第一次建置上傳前決定                                                                                          |
-| 邀請網域（目前 `invite.example.com`）                                                                                               | 需要 Owner 的網域與 DNS                                                    | 決定後改 `app.json` 的 associatedDomains 與 intentFilters，並在網域放 apple-app-site-association 與 assetlinks.json |
+| ~~正式 Bundle ID／Package 名稱~~ 已定為 `org.codegi.quizman`                                                                        | 一經上架無法更改，屬於 Owner 的品牌決定                                    | 必須在第一次建置上傳前決定                                                                                          |
+| 邀請網域（目前是 `quizman-invite` 的 workers.dev 網址）                                                                             | 需要 Owner 的網域與 DNS                                                    | 決定後改 `app.json` 的 associatedDomains 與 intentFilters，並在網域放 apple-app-site-association 與 assetlinks.json |
 | Apple Developer Program、Google Play Console 帳號                                                                                   | 本人身分驗證與年費（Apple USD 99／年，Google 一次 USD 25，以官方頁面為準） | 不做就不能上架                                                                                                      |
 | 隱私權政策與服務條款全文、公開網址                                                                                                  | 法律文件須由 Owner 決定並負責                                              | 兩家商店都要求隱私權政策網址                                                                                        |
 | App Store「隱私營養標籤」、Google Play「資料安全」表單                                                                              | 須由開發者本人在主控台聲明                                                 | 依本文件第 3 節的資料清單填寫                                                                                       |
@@ -45,7 +47,8 @@
 - 遊戲紀錄：最近 20 局單人與 20 場對戰（不超過 30 天）、作答明細 7 天（`DATA_RETENTION_POLICY.md`）。
 - 購買：商店交易 ID、商品、金額與退款狀態（財務紀錄，去識別化後保留）。付款資料由 Apple／Google 處理，App 與伺服器都拿不到。
 - 廣告：Google Mobile Ads SDK 會依 UMP 同意結果處理裝置資料；只請求非個人化廣告。廣告 session 紀錄 90 天後刪除（0034）。
+- Email：玩家用 Email 登入或綁定時輸入的地址，由 Supabase Auth 保存，驗證碼信經 Cloudflare 寄出（ADR 0051，`auth.providers.email` 開啟後才適用）。Google／Apple 登入時，對方提供的 Email 也由 Supabase Auth 保存。
 - 客服：玩家主動寄信時的 Email（不在 App 內收集）。
 - 語音輸入（極限攻防，ADR 0037）：玩家按下「語音」時才用麥克風，由系統語音辨識（iOS 為 Apple、Android 為裝置的語音服務）轉成文字填進答案欄。App 不錄音、不保存或上傳聲音；隱私表單需依 Apple／Google 對語音辨識的處理方式填寫，並在隱私權政策說明。
 - 分析：題目統計彙總，不含個人識別。
-- 刪除：玩家可在 App 內刪除帳號；備份最多保留 6 個月（`DISASTER_RECOVERY.md`），隱私權政策需寫明。
+- 刪除：玩家可在 App 內刪除帳號；帳號立即停用並寄信通知，14 天內用同一個方式登入可以恢復，14 天後清除遊戲資料與 Supabase 的登入資料（Email、綁定的登入方式、登入狀態）（ADR 0050）；訪客帳號立即清除；備份最多保留 6 個月（`DISASTER_RECOVERY.md`），隱私權政策需寫明。

@@ -98,8 +98,7 @@ export async function replayRestoreDeletionFixture(sql, input) {
       if (profile.deleted_at && profile.deleted_at.getTime() <= Date.parse(deletedAt) && job) continue;
       await tx`
         UPDATE game.profiles
-        SET deleted_at = least(deleted_at, ${deletedAt}::timestamptz),
-            nickname = '已刪除玩家', public_alias = 'deleted', settings = '{}'::jsonb, showcase = '{}'
+        SET deleted_at = least(deleted_at, ${deletedAt}::timestamptz)
         WHERE user_id = ${userId}`;
       await tx`
         INSERT INTO ops.account_deletion_jobs (user_id, requested_at, status)

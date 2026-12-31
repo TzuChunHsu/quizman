@@ -41,7 +41,7 @@ export async function storeAppleAuthorizationCode(
 }
 
 /**
- * Scheduler step: revokes at Apple the tokens of accounts whose deletion was requested. One network call per row,
+ * Scheduler step: revokes at Apple the tokens of accounts whose deletion is complete (a restored account keeps its own). One network call per row,
  * outside any transaction; a failure is counted and retried after APPLE_REVOKE_RETRY_MS, up to
  * APPLE_REVOKE_MAX_ATTEMPTS. Never touches the deletion job itself.
  */
@@ -55,7 +55,7 @@ export async function revokeAppleTokensForDeletedAccounts(
     SELECT t.user_id, t.token_sealed, t.client_id
     FROM ops.apple_signin_tokens t
     JOIN ops.account_deletion_jobs j ON j.user_id = t.user_id
-    WHERE t.token_sealed IS NOT NULL
+    WHERE j.status = 'COMPLETED' AND t.token_sealed IS NOT NULL
       AND t.revoke_attempts < ${APPLE_REVOKE_MAX_ATTEMPTS}
       AND (t.last_attempt_at IS NULL OR t.last_attempt_at < ${new Date(now - APPLE_REVOKE_RETRY_MS)})
     ORDER BY t.last_attempt_at NULLS FIRST

@@ -1,132 +1,65 @@
-# Owner Action Required
+# Owner Action Required 目前的待做清單
 
-## 極限攻防 and CMS V2 (ADR 0036, 2026-12-18)
+更新：2026-12-31。這是唯一一份最新的 Owner 待做清單。線上狀態是當天查正式資料庫與 CMS 的結果；商店後台、金鑰與備份從 repo 看不到，標成「請確認」。
+做完一項就在這裡劃掉。詳細步驟在每項後面的文件。
 
-Merged with `flags.quizDuel` on by default; the hosted game changes only when you publish a new release.
+## A. 現在就能做
 
-1. **Check the draft numbers** in the CMS bookmark 「極限攻防設定」 (group `quizDuel`): 60 s per player, −2 s wrong,
-   −4 s skip, 3 wrong answers replace the question, best of three (legs=3, 30 s decider, 2000 ms coin flip), difficulty 50/40/10, 60 planned questions.
-2. **Question bank:** the duel needs enough approved, ranked-eligible TEXT_ENTRY questions (at least 20 per match
-   after fallback). The ranked readiness check reports a shortage.
-3. **Build the app** with this change before publishing a release that keeps the flag on; older builds cannot show the
-   duel.
-4. **Restart the CMS** once so the setup adds the question relations and access migration 0017 adds the bookmarks.
-5. **Cosmetic assets:** upload the art (`tools/cosmetics/import.mjs` with your CMS token); the bookmark
-   「還沒接上素材的商品」 lists the shop items still without an asset version.
+1. **在 CMS 發布一次新版本**（https://cms.codegi.org）。線上還是 2026-12-27 那版。發布後才會生效：極限攻防全天開放、排位 30–45 秒補對手、
+   Facebook 按鈕隱藏、402 題的新文字，以及 6 則已核准但還沒上線的公告（目前線上是 0 則）。
+2. **驗證碼信件**（[ADR 0051](adr/0051-email-code-sign-in.md)「Activation」）。網域、SMTP、6 位數與 600 秒都設好了。還沒確認的：
+   - 把 `supabase/templates/email-code.html` 貼到 Supabase 的三個範本，標題 `考考你驗證碼：{{ .Token }}`。
+   - 每小時寄信上限建議 100。
+   - 用 Users → Send magic link 寄一封給自己，看有沒有收到、圖片有沒有出現。
+   - 用新的測試版 App 試過 Email 登入後，才在 CMS 把 `auth.providers.email` 打開並發布。
+3. **Android 手機實測**。需要用最新的 main 重新建一個測試版，12-31 建的那個沒有決勝時刻、推播、Email 登入和恢復帳號。要測：登入與綁定、排位、
+   好友房、斷線重連、語音、音效有沒有跟上，以及刪除帳號 → 收信 → 再登入恢復（[DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md)）。
+4. **確認 `hello@codegi.org` 能收信也能回信**。刪除通知信、商店和官網都用這個地址。
+5. **每日備份，並真的還原一次**（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)、[OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 1、2 項）。
+   Supabase 免費方案沒有可下載的備份，所以真正的玩家進來前一定要完成。
+6. **Google Play**：確認 Play Console 帳號的類型與建立日期。2023-11-13 之後建立的個人帳號，要先有 12 人連續封閉測試 14 天才能正式上架，建議先找約 15 人。
 
-## Login system (ADR 0035, 2026-12-18)
+## B. 等 Apple 客服回信後
 
-The code is merged and dark. To use it, in this order:
+1. **登記寄信地址**：Apple Developer → Sign in with Apple for Email Communication，加入 `noreply@mail.codegi.org`。沒登記的話，選擇隱藏信箱的玩家收不到驗證碼和刪除通知信。
+2. **iOS 簽署憑證**：在 Expo 建第一張憑證，之後才能在雲端建 iPhone 版（[EAS_BUILD.md](EAS_BUILD.md)）。
+3. **Apple 登入**：App ID 開啟 Sign in with Apple、建立 `.p8` 金鑰、Supabase 開啟 Apple、API Worker 設定 `APPLE_*`（[ADR 0035](adr/0035-native-apple-sign-in.md)）。
+   在 iPhone 測過後，再決定要不要開 `flags.accountCenter`。
+4. **iPhone 推播金鑰**（[PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md)）。
 
-1. **Expo:** connect the GitHub repository in Expo (base directory `apps/mobile`) and tell us the Expo organisation
-   slug if you want `expo.owner` set. The project id `da7e3a08-e716-4b11-8da2-222bad017d1a` and slug `quizman` are now
-   in `app.json`.
-2. **EAS environment variables:** `IOS_BUNDLE_ID` (planned `org.codegi.quizman`), `ANDROID_PACKAGE` once Play Console
-   confirms it, and `INVITE_HOST`.
-3. **Apple Developer:** enable Sign in with Apple on the App ID, and create a Sign in with Apple key (`.p8`).
-4. **Supabase → Authentication → Providers → Apple:** enable it and add the bundle id to the client ids; turn on
-   "Allow manual linking" (needed to bind a guest with `linkIdentity`).
-5. **API Worker:** vars `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID` and `APPLE_SIGNIN_KEY_ID`; secrets
-   `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents) and `APPLE_SIGNIN_TOKEN_KEY` (base64 of 32 random bytes).
-6. ~~**Authorize migration 0061**~~ Done: applied to the hosted game database on 2026-12-18 (docs/DEPLOYMENT_GATES.md).
-7. **Build and test** on an iPhone (`docs/AUTH_VERIFICATION.md`, Owner device checklist), then turn on
-   `flags.accountCenter` in a release. The `auth` settings group in the CMS can hide sign-in buttons or space out the
-   bind reminder; it only changes the screen.
+## C. 需要你決定
 
-## V8: the fewest steps that need the Owner (2026-12-17)
+1. **第一版要不要開儲值。** 線上的購買開關是開的，但兩家商店的金鑰都還沒設，商品對照表也是空的，所以現在買不了。
+   要開：依 [STORE_PURCHASE_SETUP.md](STORE_PURCHASE_SETUP.md) 建 13 個商品並設定金鑰。不開：發布前把 `shop.iap.enabled` 關掉（不要關 `flags.purchases`，那會連造型館一起關）。
+2. **邀請連結的正式網域**。現在是 `quizman-invite…workers.dev`。
+3. **廣告**：AdMob 沒過。LevelPlay 已接好（[ADR 0048](adr/0048-levelplay-rewards.md)），要在手機上驗過才把 `none` 改成 `levelplay`。第一版沒有廣告也能上架。
+4. **repo 要不要改成私人。** `TzuChunHsu/quizman` 目前是公開的（KI-SEC-03）。
+5. **推播要不要在第一版開。** 要開就先套用 migration 0074，再依 [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md) 設定。
 
-Everything else in the V8 request is done in the repository (`docs/V7_TRACEABILITY.md`, V8 section). Migrations
-0041–0055 (0045 is not part of the bundle) are applied to the hosted game database `quizman-staging` and verified
-(`docs/DEPLOYMENT_GATES.md`, hosted apply record), so the V8 features are available to the deployed API. What is left:
+## D. 送審前
 
-1. **Decide the paid switches** when you are ready: the rename price and `flags.paidRename`, then `flags.customRedeem`
-   (section 6 below). Both stay off until you publish a release that turns them on.
-2. **Check the CMS once after the next CMS deploy.** Log in and open `/license` (expect `"status":"active"`, not
-   Core: the CMS now has 36 collections and Core stops at 25) and the boot report; the dashboards and the operating-mode
-   history then appear in the CMS. The licence key itself was set on 2026-12-11.
-3. **Turn on Supabase backups before real players arrive.** The project is on the free plan, which keeps no
-   downloadable backups. Either set up the db-migrate environment below (its encrypted backup runs before every
-   migration) together with the daily backup Worker, or move the project to a plan with daily backups.
-4. **For future migrations only:** create the GitHub environment `game-database` with the secret
-   `MIGRATOR_DATABASE_URL` and the variable `BACKUP_PUBLIC_KEY`, and allow Actions to create pull requests, as
-   described in `docs/DEPLOYMENT_GATES.md` section 2. Migrations 0056–0060 were applied to the hosted game database on 2026-12-18
-   (`docs/DEPLOYMENT_GATES.md`, hosted apply records); `flags.friends`, `flags.referrals`, `flags.missions` and
-   `flags.achievementRewards` stay off.
-   `flags.opponentCosmetics` (other players see your avatar, frame, nameplate, title and sticker pack in rooms) also
-   stays off; switch it on in the CMS after checking a two-device room on the current app build.
+1. **隱私權政策與使用條款更新**（quizmanWeb）：Email 登入與寄信、刪除後 14 天內可恢復、推播裝置識別碼（有開推播才需要）。
+   條款現在寫「刪除後無法復原」，和新的做法不同。codegi.org 的刪除說明也要一起改。
+2. **商店資料**：截圖（iPhone、iPad、Android）、Google Play 主題圖、說明文字、分級（普遍級）、隱私與資料安全表單、
+   Google 登入畫面的品牌驗證（[STORE_LAUNCH_PREP.md](STORE_LAUNCH_PREP.md)）。
+3. **換成正式環境**：四個 Worker 目前都是 `closed-test`（[PRODUCTION_PROMOTION.md](PRODUCTION_PROMOTION.md)）。由開發端準備，Owner 核准部署。
+4. **上架用建置與送審**：從 main 建正式版，由 Owner 送審。
 
-5. **Run the Apple online self-test once (IAP-01).** In the CMS, open 「Apple 購買驗證自檢」, create an item with
-   `online` on and save. The item then shows `PASSED` or the failure category, the report and the wall time. Then open
-   Cloudflare dashboard → Workers → `quizman-api` → Logs or Metrics and read the CPU time of the
-   `/internal/iap/apple-selftest` requests: the first one after a deploy is the cold run, a second run within a few
-   minutes is the warm one. The route allows 6 runs per 10 minutes. This cannot be run from the repository's
-   automation, because it needs the CMS signing secret.
+## E. 上架後或有空再做
 
-6. **Store purchases (ADR 0040).** Both stores are verified by the API; top-ups stay closed on a platform until its keys
-   are set. Steps and phone tests: [STORE_PURCHASE_SETUP.md](STORE_PURCHASE_SETUP.md).
+- 恢復 Facebook 登入：Meta 商家驗證通過後，在 CMS 打開 `auth.providers.facebook`。
+- Cloudflare 速率限制與用量通知（[SECURITY_AUDIT.md](SECURITY_AUDIT.md) §7）。額度和 Songla 共用。
+- 新的保存期限 `flags.retentionV3`：備份與還原（A5）完成後才能開。
+- 刪除舊表 `game.rating_history`、`ops.support_requests`（0036）：依 [OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 13 項。
+- 付費改名、自訂兌換碼活動：兌換碼已開，但還沒有任何活動（[REDEMPTION.md](REDEMPTION.md)）。
+- 素材測試桶 `quizman-cosmetics-test` 與還原演練（[COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12）。
+- 災難還原後的刪除紀錄：誰保管簽章金鑰、多久匯出一次（[ACCOUNT_DELETION_BOUNDARY.md](ACCOUNT_DELETION_BOUNDARY.md)）。
+- GitHub 環境 `game-database`，讓之後的 migration 能用 `db-migrate.yml` 套用（[DEPLOYMENT_GATES.md](DEPLOYMENT_GATES.md) §2）。
 
-Physical-device and store acceptance (section 4) are still open, so the project is not Production Ready yet.
+## 已完成（2026-12-31 核對）
 
-## Cosmetic asset management (ASSET, 2026-12-17)
-
-The code is in the repository behind `flags.cosmeticAssets` (off), so nothing changes for players until these steps
-are done. Details and order: [COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12.
-
-1. Done 2026-12-17: ADR 0029 accepted; retiring (§10.3) and art changes on owned items (§10.4) signed off; ASSET-17
-   approved.
-2. Cloudflare: done for `env.main` per the Owner's commit `2926469` (bucket `quizman-cosmetics`, domain
-   `quizman-cdn.codegi.org`, purge token secret, `CF_ZONE_ID`, `COSMETIC_BUCKET` binding). Still open: confirm the Cache
-   Rule on `quizman-cdn.codegi.org`, and create `quizman-cosmetics-test` before the restore drill and the `env.test`
-   binding.
-3. Done 2026-12-18: migration 0056 is applied to the hosted game database.
-4. Render the 22 raster masters the import tool lists (titles, answer effects, victory animations), run the import,
-   approve the rights records, then turn on `flags.cosmeticAssets`.
-5. Create `quizman-cosmetics-test` and run the cosmetic restore drill. Removing `art/output/` (the rest of ASSET-17)
-   follows it.
-6. Sign off each further cosmetic type as it is enabled ([COSMETIC_TYPE_ENABLEMENT.md](COSMETIC_TYPE_ENABLEMENT.md));
-   `title` is the first.
-
-## Earlier releases (V5)
-
-The project remains in development; the current commit and CI determine implementation and verification status. The items below require project owner credentials, cloud dashboards, or physical devices.
-
-## 1. Verify the Release Revision
-
-The V5 foundations are on GitHub `main`; draft PR #52 contains additional V5 and V6 work. Check all five jobs on the exact proposed revision, and verify that previous Worker versions will remain available for rollback. Do not treat a prior green SHA as current evidence. Passing CI is not evidence that the running Workers or hosted database are on that revision.
-
-## 2. Verify the Hosted Migration and Recovery Gates
-
-- Check the hosted migration ledger and compare it with the checked-in migration bundle. Do not assume staging and production are at the same revision.
-- Verify paired backups and an isolated restore before applying the approved migrations in staging. Follow [Disaster Recovery](DISASTER_RECOVERY.md) and [Production Promotion](PRODUCTION_PROMOTION.md).
-- From a verified Game floor of 0040, the ordered bundle applies 0041 (participant-only seven-day Category Survival history), 0042 (empty optional ordinal catalog), 0043 (unused exposure timestamp index removal with a lock timeout), 0044 (private realtime deletion outbox), then 0046 (only the API can clear equipment; no inventory or ledger deletion), 0047 (private announcement read receipts), 0048 (custom redemption tables; additive, unused while `flags.customRedeem` is off), 0049 (announcement categories, targeting and the emergency withdrawal list; additive, every default keeps V1 behaviour) and 0050 (reward mailbox cohort audience, campaign budgets and claim-history index; additive, unused until a draft sets them) and 0051 (active-player days and the daily DAU/WAU/MAU aggregate plus the `solo_runs_started` index; additive, filled by the scheduled job from the first tick after it is applied). Keep 0045 out: the prepared receipt copy is synthetic-only. Validate the Game API and workers against the upgraded target before authorizing any feature rollout.
-- Verify the CMS project separately. Confirm canonical collections and fields, then confirm the CMS access ledger through 0008 (the start-up log line `ka-publish access rules: native` means the Grant licence holds the 45 permission rules; `hook` means the hook enforces them) and add the `COHORT` choice to `ka_mail_campaigns.audience` once before turning on publication or sync. Game migrations do not fix CMS schema drift.
-
-- Account deletion after a restore: the rehearsal `dr-deletion-replay.db.test.ts` proves that a backup restored on its own brings back an account deleted after the backup started, and that a signed deletion journal plus the scheduled deletion job remove it again. Before relying on this for a real restore, decide who holds the Ed25519 journal signing key, where signed journals are stored independently of both databases, how often they are exported (`tools/backup/deletion-journal.mjs`, read-only) and how long they are kept (at least as long as any selectable backup). Supabase Auth user deletion and session revocation need an approved, project-scoped credential and are not automated.
-
-## 3. Private R2 Category Bank & Worker Secrets
-
-- Follow [Private Category Banks](PRIVATE_CATEGORY_BANKS.md) to export reviewed banks and configure the dedicated private API binding and manifest digest in staging. Do not point that binding at the public/signed media bucket.
-- Verify the existing Worker bindings and the category listing, pinning and old-version candidate replay in staging before enabling the associated flags.
-- To publish approved community answers: download the hand-off in Directus, run `merge-candidates`, read its report, export with the prior manifest, upload only the new objects, then switch the digest. The code never uploads or switches anything by itself.
-- The Category Survival Moderation app module ships with the CMS Worker's extension files. After an authorized deploy, add it to Settings → Project Settings → Module Bar in the hosted Directus; only an active Owner can use it.
-
-## 4. Physical Device & Store Verification
-
-- Build and test the Expo 58 development client on physical iOS and Android devices (Traditional Chinese and applicable multilingual answer keyboards, IME composition in Category Survival V2, background/foreground reconnect, and the selected home theme on cold restart).
-- Commission and approve final artwork for the 12 `DRAFT` themes before flipping any theme from `DRAFT` to `PUBLISHED`.
-
-## 5. Staged Flag Rollout
-
-Keep all ten V5 flags `false` during initial deployment. Only after separate authorization, exercise approved flags one domain at a time in staging while monitoring API latency, Durable Object alarm retries, and PostgreSQL storage. Do not activate deferred flags or receipt deletion. [Isolated acceptance](V5_IMPLEMENTATION_TRACKER.md#isolated-flag-acceptance) describes what each flag actually tests.
-
-## 6. Custom Redemption Codes (keep off until authorized)
-
-Redemption is implemented and off. Before any activation: authorize migration 0048 on the hosted database, set a new
-`REDEMPTION_HMAC_KEYS` Workers secret (`openssl rand -hex 32` per key version; never reuse another secret), decide
-whether a client-asserted platform is acceptable or a server-verifiable signal is required first, confirm the region,
-and separately authorize a release with `flags.customRedeem: true`. On a CMS that already exists, add the four
-`redeem_*` choices to `ops_admin_requests.action` once. Full list: [Redemption](REDEMPTION.md#activation-gate-owner-action-required).
-
-## 7. Separate Merge from Production Deployment
-
-GitHub CI has no production credentials or deploy job. Cloudflare Workers Builds is a separate trigger and its dashboard settings must be verified independently. With the four code-defined main environments at `closed-test`, Workers Builds can run `wrangler deploy --env main` on a push to its configured production branch. Merging the draft is not safe as an independent action while that auto-deployment is enabled. Before a merge-only authorization, the owner must verify an approved no-auto-deploy arrangement for every target. Do not change release stage merely to suppress a deployment: it affects runtime and store policy. After an independently authorized merge, verify the new main SHA and GitHub CI; deploy that exact revision only after the separate database, rollback and deployment approvals.
+- Migration 套用到 0073；程式合併到 main 後四個 Worker 自動部署。
+- Cloudflare Workers Paid（Owner 確認）；`mail.codegi.org` 可寄信；兩張信件圖片都在官網。
+- Bundle ID 與 Android 套件名稱 `org.codegi.quizman`；隱私與條款網址；Expo Token 與雲端建置（Android 成功）。
+- 檢舉玩家、暱稱過濾、公告草稿、首儲包頭框 `frame-geo-neon-corgi` 已核准。
+- 好友、邀請、任務、成就獎勵、兌換碼、造型素材的開關都已在線上打開。

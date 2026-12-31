@@ -3,6 +3,8 @@
  * Buying needs a linked account, and an unlinked guest loses everything with the device, so the app
  * reminds a guest to link once on every launch. Pure, unit-tested in link-reminder.test.ts.
  */
+import type { Provider } from './account-link.logic';
+
 export const LINK_REMINDER = {
   title: '綁定帳號，保住你的進度',
   body: '你目前是訪客。換手機、刪除 App 或清除資料後，訪客的進度、收藏和紀錄都會消失，也無法找回。綁定帳號就能保留，之後也才能儲值、用汪鑽和參加排位。',
@@ -33,16 +35,18 @@ export function showLinkReminder(
 }
 
 /** Sign-in buttons the published config shows (config `auth.providers`); display only, never a security boundary. */
-export type ProviderButtons = { apple: boolean; google: boolean; facebook: boolean; guest: boolean };
-/** Same defaults as the shared config: Facebook stays hidden until the Owner publishes it on (2026-12-31). */
-export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = { apple: true, google: true, facebook: false, guest: true };
+export type ProviderButtons = { apple: boolean; google: boolean; facebook: boolean; email: boolean; guest: boolean };
+/** Same defaults as the shared config: Facebook (2026-12-31) and email (ADR 0051) wait until the Owner publishes them on. */
+export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = {
+  apple: true,
+  google: true,
+  facebook: false,
+  email: false,
+  guest: true,
+};
 
 /** Apple sign-in is offered on iOS only, like on the welcome screen; hidden providers are left out. */
-export function linkProviders(
-  os: string,
-  buttons: ProviderButtons = DEFAULT_PROVIDER_BUTTONS,
-): ('apple' | 'google' | 'facebook')[] {
-  const all: ('apple' | 'google' | 'facebook')[] =
-    os === 'ios' ? ['apple', 'google', 'facebook'] : ['google', 'facebook'];
+export function linkProviders(os: string, buttons: ProviderButtons = DEFAULT_PROVIDER_BUTTONS): Provider[] {
+  const all: Provider[] = os === 'ios' ? ['apple', 'google', 'facebook'] : ['google', 'facebook'];
   return all.filter((p) => buttons[p]);
 }

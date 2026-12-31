@@ -6,7 +6,7 @@ Decision record: [ADR 0049](adr/0049-push-notifications.md). Code: `packages/sha
 
 ## Before it can be switched on (Owner)
 
-1. Apply migration 0073 (`db-migrate.yml`). Until then the CMS refuses to save and the app never asks.
+1. Apply migration 0074 (`db-migrate.yml`). Until then the CMS refuses to save and the app never asks.
 2. iOS: create a push key for the app, once: `cd apps/mobile && npx eas-cli credentials --platform ios`, choose the
    production profile, then _Push Notifications_. The same step renews the provisioning profile. Afterwards add
    `QUIZMAN_IOS_PUSH=1` as a plain-text EAS variable (production). Until then builds leave the push entitlement out,

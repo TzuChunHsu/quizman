@@ -489,7 +489,8 @@ export async function pruneDeletedSupply(sql: Sql): Promise<number | null> {
     const ids = (
       await sql<{ user_id: string }[]>`
         SELECT s.user_id FROM economy.supply_progress s JOIN game.profiles p USING (user_id)
-        WHERE p.deleted_at IS NOT NULL LIMIT 1000`
+        JOIN ops.account_deletion_jobs j USING (user_id)
+        WHERE p.deleted_at IS NOT NULL AND j.status = 'COMPLETED' LIMIT 1000`
     ).map((r) => r.user_id);
     if (!ids.length) break;
     deletedSupply += (await sql<{ n: number }[]>`SELECT cleanup.forget_deleted_supply(${ids}::uuid[]) AS n`)[0]?.n ?? 0;

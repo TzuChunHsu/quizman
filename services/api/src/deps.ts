@@ -1,3 +1,4 @@
+import type { MailBinding } from './services/account-mail';
 import type { LevelPlayApp } from './services/levelplay';
 import type { CategoryBankSource } from './services/category-banks';
 import type { OperatingMode } from './services/owner-mode';
@@ -131,6 +132,8 @@ export interface Deps {
    * Apple revocation step.
    */
   appleSignIn?: AppleSignInClient | null;
+  /** mail to a player about the account (ADR 0050); null = no mail goes out */
+  mail?: MailBinding | null;
   /** Expo push service (ADR 0049); absent (local development, most tests): nothing is ever sent */
   push?: PushSender | null;
   log: (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;

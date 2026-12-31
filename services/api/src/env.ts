@@ -9,6 +9,7 @@ import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient, RedemptionKeys } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
+import type { MailBinding } from './services/account-mail';
 import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest, signToken } from '@ka/shared';
 import { parseOperatingMode } from './services/owner-mode';
@@ -63,6 +64,8 @@ export interface EnvBindings {
   /** optional: only when enhanced push security is on for the project at expo.dev (ADR 0049) */
   EXPO_ACCESS_TOKEN?: string;
   REALTIME?: { fetch(req: Request): Promise<Response> };
+  /** Cloudflare Email Sending (ADR 0050); without it no account mail goes out */
+  EMAIL?: MailBinding;
   MEDIA_BUCKET?: R2Like;
   /** public cosmetic art (ADR 0029); commented out in wrangler.toml until the Owner creates the bucket */
   COSMETIC_BUCKET?: R2Like;
@@ -298,6 +301,7 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
       return cfg ? createAppleSignInClient(cfg) : null;
     })(),
     levelplay: readLevelPlay(env.LEVELPLAY_APPS),
+    mail: env.EMAIL ?? null,
     admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL

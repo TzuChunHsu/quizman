@@ -119,6 +119,12 @@ bucket_name = "quizman-cosmetics"
 binding = "REALTIME"
 service = "quizman-realtime"
 
+# Mail to players about their account (ADR 0050), through Cloudflare Email Sending of mail.codegi.org. No secret: the
+# binding belongs to this Worker, and it can only send from this one address.
+[[env.main.send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@mail.codegi.org"]
+
 [env.test]
 name = "quizman-api-test"
 workers_dev = true

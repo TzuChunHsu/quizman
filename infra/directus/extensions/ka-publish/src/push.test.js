@@ -79,7 +79,7 @@ test('a refusal says what to change', () => {
     /\{friend\}/,
   );
   assert.match(pushRefusalText({ details: { issues: [{ path: 'rule.sendMinute', message: 'x' }] } }), /每天幾點送/);
-  assert.match(pushRefusalText({ code: 'FEATURE_UNAVAILABLE' }), /0073/);
+  assert.match(pushRefusalText({ code: 'FEATURE_UNAVAILABLE' }), /0074/);
   assert.match(pushRefusalText(undefined), /沒有回應/);
 });
 
