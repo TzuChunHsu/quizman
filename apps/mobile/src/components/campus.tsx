@@ -6,10 +6,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import { Animated, StyleSheet, Text, View, type ImageStyle, type StyleProp } from 'react-native';
-import { stageChrome as broadcast } from '../lib/stage-chrome';
 import { CORGI_POSE, type CorgiPose } from '../lib/brand-art';
 
-import { DISPLAY_FONT, font, usePalette, makeThemedStyles, radius, space } from '../theme';
+import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../theme';
 import { Icon } from './icons';
 import { LeanBar, LeanChip } from './block';
 import { Button, Display } from './ui';
@@ -231,25 +230,6 @@ export function ErrorView({ text, onRetry }: { text: string; onRetry?: () => voi
 
 const useStyles = makeThemedStyles((palette) =>
   StyleSheet.create({
-    boardFrame: {},
-    lightStrip: { height: 3, backgroundColor: broadcast.gold, opacity: 0.85 },
-    board: {
-      backgroundColor: palette.board,
-      borderRadius: radius.md,
-      padding: space.lg,
-      gap: space.sm,
-      overflow: 'hidden',
-    },
-    boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-    boardSub: { color: palette.boardText, opacity: 0.85 },
-    chalkText: { color: palette.boardText },
-    sheet: {
-      borderBottomWidth: 5,
-      borderBottomColor: '#0B2169',
-      backgroundColor: palette.plaster,
-      borderRadius: radius.md,
-      overflow: 'hidden',
-    },
     sectionRow: {
       flexDirection: 'row',
       alignItems: 'center',

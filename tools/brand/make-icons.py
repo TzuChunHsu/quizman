@@ -33,5 +33,4 @@ mk = Image.new('L', (1024,1024), 0); ImageDraw.Draw(mk).rounded_rectangle((0,0,1
 sp.putalpha(mk); save(sp, 'splash-icon.png')
 # Store / web sizes
 save(im.resize((512,512), Image.LANCZOS), 'play-store-512.png')
-save(im.resize((180,180), Image.LANCZOS), 'apple-touch-icon-180.png')
 save(im.resize((48,48), Image.LANCZOS), 'favicon-48.png')

@@ -1599,12 +1599,6 @@
       "origin": "block"
     },
     {
-      "path": "block/home-corgi-ready.webp",
-      "sha256": "761b265a50e37f090534ead32d616643f200e5ac1eb8ed00641a554ff2b17a7f",
-      "bytes": 108396,
-      "origin": "block"
-    },
-    {
       "path": "block/item-common.webp",
       "sha256": "19ff3db4c886c4b9833bf893e4ef7b8e9b39732e3852ec035195a1422730da25",
       "bytes": 3896,
@@ -1665,12 +1659,6 @@
       "origin": "brand"
     },
     {
-      "path": "brand/apple-touch-icon-180.png",
-      "sha256": "4a8c14fafa3bdb26013c824deb0060603abcf326e44df8f9e63b1e69562512d8",
-      "bytes": 47197,
-      "origin": "brand"
-    },
-    {
       "path": "brand/favicon-48.png",
       "sha256": "15e00e57b866a12f2f300ba633bf22c786074defc8885c61a242d33cbd74c4de",
       "bytes": 5133,
@@ -1680,12 +1668,6 @@
       "path": "brand/icon.png",
       "sha256": "98a88b781e7fa8fc1da6c811bcf330bc922d396e9e89320bdb6d20469ab480c5",
       "bytes": 1056486,
-      "origin": "brand"
-    },
-    {
-      "path": "brand/mascot-256.png",
-      "sha256": "061fa74108827721d78caa32475de6434f58eeac0abb5f53c6f1b35eae091d41",
-      "bytes": 86809,
       "origin": "brand"
     },
     {
@@ -2382,12 +2364,6 @@
       "path": "stage/emblem-unranked.webp",
       "sha256": "f075b73a2dddec604e826883631d98cbfa2f583ba83bfa022a5cf5a27efd419a",
       "bytes": 9240,
-      "origin": "stage"
-    },
-    {
-      "path": "stage/share-player.webp",
-      "sha256": "1a9b48ab344c4ed012298b31bb9953c0ac8be5b7ac7ec4c1333ef3bbebf16a85",
-      "bytes": 80634,
       "origin": "stage"
     },
     {

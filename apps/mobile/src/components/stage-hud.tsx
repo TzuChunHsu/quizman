@@ -163,6 +163,5 @@ const s = StyleSheet.create({
     lineHeight: 27,
     fontVariant: ['tabular-nums'],
   },
-  mark: { position: 'absolute', top: 0, bottom: 0, borderLeftWidth: 2, paddingLeft: 3, justifyContent: 'center' },
   bonus: { fontFamily: DISPLAY_FONT, fontSize: 13, lineHeight: 18 },
 });
