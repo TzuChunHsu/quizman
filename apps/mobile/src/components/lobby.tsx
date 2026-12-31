@@ -209,9 +209,12 @@ export function HomeBand({
         <BuzzerCorgi hit={hit} />
       </Animated.View>
       {hint ? (
-        <Text allowFontScaling={false} style={[s.hint, low && s.hintLow]}>
-          開始經典闖關
-        </Text>
+        <View style={[s.hint, low && s.hintLow]} pointerEvents="none">
+          <Text allowFontScaling={false} numberOfLines={2} style={[s.hintText, low && s.hintTextLow]}>
+            點擊紅色按鈕{low ? '\n' : '，'}
+            <Text style={s.hintMode}>開始經典闖關</Text>
+          </Text>
+        </View>
       ) : null}
     </Pressable>
   );
@@ -258,20 +261,23 @@ const s = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#FFD65A',
   },
+  // a dark band under the wall: the line has to be read before the pictures around it
   hint: {
+    alignSelf: 'center',
     position: 'absolute',
-    left: 24,
-    bottom: 0,
-    color: '#FFFFFF',
-    fontFamily: DISPLAY_FONT,
-    fontSize: 17,
-    lineHeight: 22,
-    textShadowColor: 'rgba(4, 10, 50, 0.95)',
-    textShadowRadius: 4,
-    textShadowOffset: { width: 0, height: 1 },
+    bottom: -14,
+    paddingHorizontal: 18,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#FFD24A',
+    backgroundColor: 'rgba(8, 18, 74, 0.94)',
   },
-  // no room under the wall on a short phone: two lines beside the buzzer
-  hintLow: { left: '77%', width: '22%', bottom: '12%', fontSize: 15, lineHeight: 20 },
+  // no room under the wall on a short phone: it stands beside the buzzer
+  hintLow: { alignSelf: 'flex-end', right: 6, bottom: '8%', paddingHorizontal: 8 },
+  hintText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 27, textAlign: 'center' },
+  hintTextLow: { fontSize: 14, lineHeight: 20 },
+  hintMode: { color: '#FFE27A' },
   // the picture is wider than its place in the row, because it leans over its neighbours
   poster: { flex: 1, aspectRatio: 104 / 185 },
   posterArt: { position: 'absolute', top: 0, bottom: 0, left: '-14.4%', width: '128.8%' },

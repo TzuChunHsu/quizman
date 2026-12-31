@@ -325,6 +325,6 @@ const styles = StyleSheet.create({
   // on a tall phone the pieces spread out; on a short one the page scrolls
   page: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: space.md },
   hudButtons: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  posters: { flexDirection: 'row', gap: 11, paddingHorizontal: 28, marginTop: space.sm },
+  posters: { flexDirection: 'row', gap: 11, paddingHorizontal: 28, marginTop: space.xl },
   foot: { paddingHorizontal: space.lg, gap: 6, marginTop: space.sm },
 });
