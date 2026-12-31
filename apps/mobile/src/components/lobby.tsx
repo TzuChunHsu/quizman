@@ -211,7 +211,6 @@ export function HomeBand({
       {hint ? (
         <View style={[s.hint, low && s.hintLow]} pointerEvents="none">
           <Text allowFontScaling={false} numberOfLines={2} style={[s.hintText, low && s.hintTextLow]}>
-            點擊紅色按鈕{low ? '\n' : '，'}
             <Text style={s.hintMode}>開始經典闖關</Text>
           </Text>
         </View>
@@ -273,8 +272,7 @@ const s = StyleSheet.create({
     borderColor: '#FFD24A',
     backgroundColor: 'rgba(8, 18, 74, 0.94)',
   },
-  // no room under the wall on a short phone: it stands beside the buzzer
-  hintLow: { alignSelf: 'flex-end', right: 6, bottom: '8%', paddingHorizontal: 8 },
+  hintLow: { bottom: -8, paddingHorizontal: 8 },
   hintText: { color: '#FFFFFF', fontFamily: DISPLAY_FONT, fontSize: 19, lineHeight: 27, textAlign: 'center' },
   hintTextLow: { fontSize: 14, lineHeight: 20 },
   hintMode: { color: '#FFE27A' },

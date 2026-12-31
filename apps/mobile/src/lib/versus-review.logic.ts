@@ -4,6 +4,7 @@ export interface ReviewStanding {
   nickname: string;
   total: number;
   rank: number;
+  abandoned?: boolean;
   correct?: number;
   bestStreak?: number;
   avgMs?: number | null;

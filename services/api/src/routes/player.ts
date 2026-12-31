@@ -1536,7 +1536,11 @@ export function playerRoutes() {
   });
 
   r.post('/rooms', async (c) => {
-    const req = await body(c, CreateRoomReqZ);
+    const input = await body(
+      c,
+      z.union([CreateRoomReqZ, z.strictObject({ previousRoomId: uuid, settings: CreateRoomReqZ })]),
+    );
+    const req = 'settings' in input ? input.settings : input;
     const d = c.get('deps');
     const now = d.now();
     await rateLimit(d.sql, c.get('user').userId, 'room.create', 10, 600_000, now);
@@ -1558,6 +1562,7 @@ export function playerRoutes() {
         active,
         { ...activityUser(c), nickname: p.nickname },
         req,
+        'previousRoomId' in input ? input.previousRoomId : undefined,
       ),
       201,
     );
@@ -1603,6 +1608,7 @@ export function playerRoutes() {
         { ...activityUser(c), nickname: p.nickname },
         req.code,
         req.inviteToken,
+        req.expectedRoomId,
       ),
     );
   });

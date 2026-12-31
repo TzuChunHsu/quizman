@@ -37,9 +37,9 @@ export function MatchLog() {
           result={matchResult(m)}
         />
       ))}
-      {rows.length > LATEST ? (
+      {log.data ? (
         <Button
-          label="看全部對戰紀錄"
+          label={rows.length ? '看全部對戰紀錄' : '查看或補回紀錄'}
           kind="secondary"
           compact
           onPress={() => router.push({ pathname: '/history', params: { tab: 'MATCH' } })}

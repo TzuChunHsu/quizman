@@ -212,6 +212,7 @@ export async function createRoom(
   active: ActiveConfig,
   user: TicketUser,
   input: z.infer<typeof CreateRoomReqZ>,
+  previousRoomId?: string,
 ) {
   const cfg = active.config;
   const settings = await playableSettings(sql, active, input, deps.categoryBanks);
@@ -230,8 +231,22 @@ export async function createRoom(
       ttlMs: cfg.room.lobbyTtlMs,
       now: deps.now,
     });
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const code = randomCode(deps.rng, 6);
+    // A new round gets independent locks, entry payments and a new invite token. Only the
+    // latest host may continue a recently closed lobby, never take a code from another room.
+    let reuse: string | undefined;
+    if (previousRoomId) {
+      const [previous] = await tx<{ code: string; status: string }[]>`
+        SELECT r.code,r.status FROM game.rooms r
+        WHERE r.room_id=${previousRoomId} AND r.host_user_id=${user.userId}
+        AND r.expires_at > ${new Date(deps.now - cfg.room.lobbyTtlMs)}
+        AND NOT EXISTS (SELECT 1 FROM game.rooms n WHERE n.code=r.code AND n.created_at>r.created_at)
+        FOR UPDATE OF r`;
+      if (!previous) throw new ApiError('ROOM_NOT_FOUND', 'previous room unavailable');
+      if (previous.status !== 'CLOSED') throw new ApiError('INVALID_STATE', 'previous round still settling');
+      reuse = previous.code;
+    }
+    for (let attempt = 0; attempt < (reuse ? 1 : 8); attempt++) {
+      const code = reuse ?? randomCode(deps.rng, 6);
       const ins = await tx`
       INSERT INTO game.rooms (room_id, code, host_user_id, answer_mode, settings, invite_hash, release_id, config_hash, status, expires_at, invite_expires_at)
       VALUES (${roomId}, ${code}, ${user.userId}, ${settings.answerMode}, ${tx.json(settings)}, ${inviteHash}, ${active.releaseId}, ${active.configHash},
@@ -391,6 +406,7 @@ export async function joinRoom(
   user: TicketUser,
   code: string,
   inviteToken?: string,
+  expectedRoomId?: string,
 ) {
   const [room] = await sql<
     {
@@ -405,7 +421,8 @@ export async function joinRoom(
     }[]
   >`
     SELECT room_id, answer_mode, invite_hash, invite_expires_at, status, expires_at, host_user_id, settings FROM game.rooms WHERE code = ${code} AND status <> 'CLOSED'`;
-  if (!room || room.expires_at.getTime() <= deps.now) throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired');
+  if (!room || (expectedRoomId && expectedRoomId !== room.room_id) || room.expires_at.getTime() <= deps.now)
+    throw new ApiError('ROOM_NOT_FOUND', 'room not found or expired');
   if (room.status !== 'OPEN') throw new ApiError('INVALID_STATE', 'match already started');
   assertModeEnabled(active.config, 'ROOM', room.answer_mode);
   if (inviteToken !== undefined) {

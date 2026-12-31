@@ -37,6 +37,14 @@ export interface LevelItem {
 }
 export interface LevelTrack {
   level: number;
+  schedule?: {
+    max: number;
+    normal: number;
+    every: number;
+    coins: number;
+    gems: number;
+    items: (LevelItem & { level: number })[];
+  };
   ready: LevelReward[];
   upcoming: LevelReward[];
   nextItem?: (LevelItem & { level: number }) | null;
@@ -62,6 +70,7 @@ export function useClaimLevels() {
   const claim = async (quiet = false) => {
     if (!begin(true)) return false;
     setError(null);
+    const me = useSession.getState().me;
     const chest = quiet ? null : openPrize('升級獎勵');
     try {
       const r = await api<{ levels: number[]; coins: number; gems: number; items?: string[] }>(
@@ -71,6 +80,10 @@ export function useClaimLevels() {
           idempotencyKey: key.current,
         },
       );
+      if (!me || useSession.getState().me?.userId !== me.userId) {
+        chest?.drop();
+        return false;
+      }
       key.current = newKey();
       if (r.levels.length || r.items?.length)
         chest?.show(
@@ -79,7 +92,11 @@ export function useClaimLevels() {
           r.levels.length ? `等級 ${Math.max(...r.levels)} 獎勵` : '升級獎勵',
         );
       else chest?.drop();
-      await refreshGrant(qc, 'level-rewards', !!r.items?.length);
+      qc.setQueryData<LevelTrack>(
+        ['me', 'level-rewards', me.userId, me.xp.level],
+        (old) => old && { ...old, ready: old.ready.filter((x) => !r.levels.includes(x.level)) },
+      );
+      void refreshGrant(qc, 'level-rewards', !!r.items?.length);
       return true;
     } catch (e) {
       chest?.drop();
@@ -151,6 +168,8 @@ function Medal({ level, kind }: { level: number; kind: keyof typeof MEDAL }) {
 export function LevelRoad({ track }: { track: LevelTrack }) {
   const names = useDisplay((x) => x.display.resources.displayNames);
   const next = track.nextItem;
+  const [expanded, expand] = useState(false);
+  const plan = track.schedule;
   return (
     <View style={{ gap: 8 }}>
       <View style={s.road}>
@@ -193,6 +212,30 @@ export function LevelRoad({ track }: { track: LevelTrack }) {
           </View>
         ))}
       </View>
+      {plan && (
+        <Button
+          compact
+          kind="quiet"
+          label={expanded ? '收起獎勵' : '查看全部升級獎勵'}
+          onPress={() => expand(!expanded)}
+        />
+      )}
+      {expanded && plan && (
+        <>
+          <Text style={s.nextText}>
+            2 至 {plan.max} 級每級 {plan.normal} {names.coins}，每 {plan.every} 級改領 {plan.coins} {names.coins} 和{' '}
+            {plan.gems} {names.gems}。
+          </Text>
+          {plan.items.map((i) => (
+            <View key={i.level} style={s.next}>
+              <PetThumb item={i} size={44} />
+              <Text style={s.nextText}>
+                {i.level} 級加送{KIND[i.type] ?? '造型'}「{i.name}」
+              </Text>
+            </View>
+          ))}
+        </>
+      )}
       {next ? (
         <View style={s.next}>
           <PetThumb item={next} size={44} />

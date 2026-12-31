@@ -121,7 +121,7 @@ export default function AchievementsScreen() {
   const needsLink = (a: AchievementView) => needsAchievementLink(a, guest);
   const claimable = list.filter((a) => a.claimable && !needsLink(a));
 
-  const refreshAfterClaim = async (ids: string[], gear: boolean) => {
+  const refreshAfterClaim = async (ids: string[], gear: boolean, credits: number) => {
     await qc.cancelQueries({ queryKey: AWARDS_QUERY, exact: true });
     if (useSession.getState().me?.userId !== userId) return;
     qc.setQueryData<AwardsView>(
@@ -130,8 +130,9 @@ export default function AchievementsScreen() {
     );
     void Promise.all([
       qc.invalidateQueries({ queryKey: ['me'], exact: true }),
-      qc.invalidateQueries({ queryKey: AWARDS_QUERY, exact: true }),
-      qc.invalidateQueries({ queryKey: ['credits'] }),
+      qc.invalidateQueries({ queryKey: AWARDS_QUERY, exact: true, refetchType: gear ? 'active' : 'none' }),
+      qc.invalidateQueries({ queryKey: ['me', 'achievements', 'profile'], refetchType: 'none' }),
+      ...(credits > 0 ? [qc.invalidateQueries({ queryKey: ['credits'] })] : []),
       ...(gear
         ? [qc.invalidateQueries({ queryKey: ['wardrobe'] }), qc.invalidateQueries({ queryKey: ['shop', 'catalog'] })]
         : []),
@@ -165,7 +166,7 @@ export default function AchievementsScreen() {
         chest.drop();
         setMsg({ kind: 'success', text: '已領取。' });
       }
-      await refreshAfterClaim([a.id], r.items.granted.length > 0);
+      await refreshAfterClaim([a.id], r.items.granted.length > 0, r.credits);
     } catch (e) {
       chest.drop();
       if (e instanceof ApiError && e.code === 'INVALID_STATE')
@@ -225,6 +226,7 @@ export default function AchievementsScreen() {
       await refreshAfterClaim(
         r.claimed.map((c) => c.awardId),
         total.items.granted.length > 0,
+        total.credits,
       );
     } catch (e) {
       chest.drop();

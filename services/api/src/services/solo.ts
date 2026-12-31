@@ -817,6 +817,29 @@ export async function entryQuote(
     payment: { fromFree: freeUse, fromReserve: cost - freeUse },
     balance: { free: proj.free, reserve: proj.reserve },
     rules: {
+      ...(req.mode === 'CLASSIC'
+        ? {
+            classic: {
+              perCorrect: cfg.rewards.tenCoinsPerCorrect,
+              tenRate: cfg.rewards.tenCoinsPerCorrect + cfg.rewards.tenExtraCoinsPerCorrect,
+              levelXp: cfg.rewards.classicV2?.levelXp[0] ?? cfg.xp.classicLevel,
+              questions: cfg.classic.questionsPerLevel,
+              combo: cfg.classic.checkpoint.comboTarget,
+              fastPct: cfg.classic.checkpoint.speedFractionPct,
+              xpCap: cfg.xp.dailyCap,
+              ...(cfg.rewards.classicV2
+                ? {
+                    stages: [1, 7, 13, 19, 25, 31, 40, 50, 60].map((from) => ({
+                      from,
+                      ...stageIncome(from, cfg.rewards.classicV2!),
+                    })),
+                    bonus: cfg.rewards.classicV2.bonusPercent,
+                    duplicate: cfg.rewards.classicV2.duplicate,
+                  }
+                : {}),
+            },
+          }
+        : {}),
       checkpoint:
         req.mode === 'CLASSIC'
           ? cfg.rewards.classicV2

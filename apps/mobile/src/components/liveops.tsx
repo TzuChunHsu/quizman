@@ -314,12 +314,17 @@ export function DailyChest({
   const open = () => {
     if (!next) return;
     if (!begin(true)) return;
+    const uid = useSession.getState().me?.userId;
     const chest = openPrize('今日寶箱');
     claimDailyPlays(next.plays)
       .then((paid) => {
+        if (!uid || useSession.getState().me?.userId !== uid) {
+          chest.drop();
+          return;
+        }
         chest.show(supplyDayText(paid, names), paid);
         // the row moves on under the dialog, once, instead of when every refresh has come back
-        qc.setQueriesData<LiveOps>({ queryKey: ['liveops'] }, (old) => old && withClaimedTier(old, next.plays));
+        qc.setQueryData<LiveOps>(['liveops', uid], (old) => old && withClaimedTier(old, next.plays));
       })
       .catch((e: unknown) => {
         chest.drop();

@@ -498,14 +498,17 @@ export async function claimAchievement(
 ): Promise<AchievementClaim> {
   if (!cfg.flags.achievementRewards) throw new ApiError('FEATURE_UNAVAILABLE', 'achievement rewards are off');
 
-  const [award] = await tx<{ definition_snapshot: AchievementDef | null; unlock_release_id: string | null }[]>`
-    SELECT definition_snapshot,unlock_release_id FROM game.player_awards WHERE user_id = ${p.user_id} AND award_id = ${awardId} AND kind = 'ACHIEVEMENT' FOR UPDATE`;
+  const [award] = await tx<
+    { definition_snapshot: AchievementDef | null; unlock_release_id: string | null; prior: RewardSpec | null }[]
+  >`
+    SELECT a.definition_snapshot,a.unlock_release_id,c.reward AS prior
+    FROM game.player_awards a LEFT JOIN game.achievement_claims c
+      ON c.user_id = a.user_id AND c.award_id = a.award_id
+    WHERE a.user_id = ${p.user_id} AND a.award_id = ${awardId} AND a.kind = 'ACHIEVEMENT' FOR UPDATE OF a`;
   if (award?.definition_snapshot?.id !== awardId || !award.unlock_release_id)
     throw new ApiError('INVALID_STATE', 'this achievement is not unlocked in a release');
   const { definition_snapshot: def, unlock_release_id: releaseId } = award;
-  const [prior] = await tx<{ reward: RewardSpec }[]>`
-    SELECT reward FROM game.achievement_claims WHERE user_id = ${p.user_id} AND award_id = ${awardId}`;
-  if (prior) return { awardId, alreadyClaimed: true, ...paidOf(prior.reward) };
+  if (award.prior) return { awardId, alreadyClaimed: true, ...paidOf(award.prior) };
   const reward = def.reward;
   if (!reward || isEmptyReward(reward)) throw new ApiError('INVALID_STATE', 'this achievement has no reward');
   if (p.is_guest && (reward.gems ?? 0) > 0)

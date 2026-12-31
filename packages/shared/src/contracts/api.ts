@@ -254,6 +254,7 @@ export const CreateDuelRoomReqZ = z.strictObject({
 /** Old clients send the quiz shape without `mode`; it still parses as a quiz room. */
 export const CreateRoomReqZ = z.union([CreateSurvivalRoomReqZ, CreateDuelRoomReqZ, CreateQuizRoomReqZ]);
 export const JoinRoomReqZ = z.strictObject({
+  expectedRoomId: z.uuid().optional(),
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
   inviteToken: z.string().max(128).optional(),
 });

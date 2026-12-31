@@ -169,6 +169,13 @@ const styles = StyleSheet.create({
   art: { width: 36, height: 36 },
   // taller than its key: it stands out over the bar, so the word keeps its place
   artOn: { width: 52, height: 52, marginTop: -20 },
-  word: { fontFamily: DISPLAY_FONT, color: '#D5E0FF', lineHeight: 19 },
+  word: {
+    width: '100%',
+    textAlign: 'center',
+    includeFontPadding: false,
+    fontFamily: DISPLAY_FONT,
+    color: '#D5E0FF',
+    lineHeight: 19,
+  },
   wordOn: { color: '#4A2300' },
 });
