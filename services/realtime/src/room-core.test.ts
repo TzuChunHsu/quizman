@@ -173,6 +173,8 @@ describe('ranked match flow', () => {
         limitMs: s.rules!.answerTimeMs,
       });
       expect(during.myAnswer).toEqual({ locked: false });
+      // the bar's colours cover finished questions only, so a lock never tells right from wrong early
+      expect(snapshotFor(first.state, A).myMarks).toEqual(Array(i).fill(true));
       expect(during).toMatchObject({ rules: { speedEnabled: true, speedThresholdsMs: [3000, 7000] }, reveal: null });
       expect(JSON.stringify(first.out.filter((o) => o.to === 'all'))).not.toMatch(/optionId|speedBonus|previousStreak/);
       const last = answer(cfg, first.state, B, ans(i, i < 3 ? 'a' : 'b'), s.qOpenedAt + 4000);
@@ -186,6 +188,7 @@ describe('ranked match flow', () => {
         ],
       });
       expect(snapshotFor(last.state, A).reveal).toEqual(reveal);
+      expect(snapshotFor(last.state, B).myMarks).toEqual([0, 1, 2, 3].slice(0, i + 1).map((n) => n < 3));
       expect(snapshotFor(last.state, A).reveal?.results[0]?.comboBonus ?? 0).toBe(i >= 2 ? 200 : 0);
       s = tick(cfg, last.state, last.state.phaseEndsAt).state;
     }

@@ -128,7 +128,7 @@ export function ReferralEntry({
           {preview.nickname}　<Text style={styles.meta}>等級 {preview.level}</Text>
         </Text>
         <Body muted small>
-          確認後就不能更改。這不會讓你們自動成為好友；你可以另外加對方好友。
+          確認後就不能更改。
         </Body>
         <Button label="確認綁定" busy={busy} onPress={() => void bind()} />
         <Button label="修改" kind="quiet" onPress={() => setPreview(null)} />
@@ -137,7 +137,7 @@ export function ReferralEntry({
   return (
     <View style={{ gap: 10 }}>
       <Body muted small>
-        填入邀請你的朋友的好友碼，{taipeiDate(deadline)} 前都可以填，填寫後無法更改。
+        輸入朋友的好友碼，{taipeiDate(deadline)} 前可以填，送出後不能更改。
       </Body>
       {err && <Banner kind="error" text={err} />}
       <TextInput

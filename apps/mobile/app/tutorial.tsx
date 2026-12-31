@@ -71,6 +71,7 @@ export default function Tutorial() {
   const [opensAt, setOpensAt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [score, setScore] = useState(0);
+  const [marks, setMarks] = useState<ReadonlyMap<number, boolean>>(new Map());
   const n = TUTORIAL_STEPS.length;
   const step = index >= 0 && index < n ? TUTORIAL_STEPS[index] : null;
   useHideAppTabs(step !== null);
@@ -80,11 +81,14 @@ export default function Tutorial() {
   useEffect(() => {
     if (!step || result) return;
     const t = setTimeout(
-      () => setResult({ correct: false, timeUp: true, optionId: null }),
+      () => {
+        setMarks((all) => new Map(all).set(index, false));
+        setResult({ correct: false, timeUp: true, optionId: null });
+      },
       Math.max(0, opensAt + TUTORIAL_LIMIT_MS - Date.now()),
     );
     return () => clearTimeout(t);
-  }, [step, result, opensAt]);
+  }, [step, index, result, opensAt]);
 
   const open = (i: number) => {
     setIndex(i);
@@ -95,6 +99,7 @@ export default function Tutorial() {
     if (!step || result) return;
     const correct = judgeStep(step, a);
     if (correct) setScore((s) => s + 1);
+    setMarks((all) => new Map(all).set(index, correct));
     setResult({ correct, timeUp: false, optionId: a.optionId ?? null });
   };
 
@@ -137,7 +142,7 @@ export default function Tutorial() {
               <StageBand
                 closeLabel="離開教學"
                 onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-                progress={<MatchProgress count={n} index={index} climax={[]} />}
+                progress={<MatchProgress count={n} index={index} climax={[]} marks={marks} />}
               >
                 <View style={styles.tip} accessibilityRole="text">
                   <CorgiArt pose="tutorialPointing" size={76} />
@@ -178,9 +183,7 @@ export default function Tutorial() {
           <View style={styles.intro}>
             <CorgiArt pose="tutorialWelcome" size={140} />
             <Text style={styles.introTitle}>先練習五題</Text>
-            <Text style={styles.introBody}>
-              練習不花{credit}，也不計戰績和獎勵。{'\n'}隨時可以略過，之後還能再看。
-            </Text>
+            <Text style={styles.introBody}>不花{credit}，不計戰績</Text>
           </View>
           <View style={styles.steps}>
             {['點選項就送出', '答完馬上看到正解', '打字題也可以用說的'].map((t, i) => (
@@ -208,7 +211,7 @@ export default function Tutorial() {
         >
           <Button label="去玩經典闖關" onPress={() => router.replace('/classic')} />
           {guest ? <Button label="找朋友開房" kind="secondary" onPress={() => router.replace('/room')} /> : null}
-          <Button label="再練一次" kind="quiet" onPress={() => (setScore(0), open(0))} />
+          <Button label="再練一次" kind="quiet" onPress={() => (setScore(0), setMarks(new Map()), open(0))} />
         </Certificate>
       )}
     </Screen>

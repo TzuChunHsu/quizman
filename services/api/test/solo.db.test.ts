@@ -202,6 +202,7 @@ describe('solo classic', () => {
       correct: false,
       optionId: null,
     });
+    expect(again.body.data.marks).toEqual([{ index: 0, correct: false }]);
     // nothing is explained while the run goes on
     const early = await call(h, 'GET', `/v1/me/runs/${run.runId}/review`, { token: tok });
     expect(early.body.data.questions).toEqual([]);

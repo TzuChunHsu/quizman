@@ -221,22 +221,26 @@ export function MatchProgress({
   climax,
   baseScore,
   finalBonus = 0,
+  marks,
 }: {
   count: number;
   index: number;
+  /** right or wrong by question; a question without an entry keeps the plain colour */
+  marks?: ReadonlyMap<number, boolean>;
   climax: readonly number[];
   baseScore?: number;
   finalBonus?: number;
 }) {
   const styles = useStyles();
   const segments = matchProgressSegments(count, index, finalBonus > 0 ? [10] : climax);
+  const right = [...(marks?.values() ?? [])].filter(Boolean).length;
   return (
     <View
       testID="match-progress"
-      style={styles.roundTrack}
+      style={[styles.roundTrack, count > 15 && { gap: 2 }]}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${roundBonusLabel(segments.find((x) => x.current)?.tenths, index === count - 1 ? finalBonus : 0, baseScore) ?? ''}`}
+      accessibilityLabel={`第 ${index + 1} / ${count} 題 ${roundBonusLabel(segments.find((x) => x.current)?.tenths, index === count - 1 ? finalBonus : 0, baseScore) ?? ''}${marks?.size ? `，答對 ${right} 題` : ''}`}
       accessibilityValue={{ min: 0, max: count, now: index + 1 }}
     >
       {segments.map(({ tenths, reached, current }, slot) => {
@@ -251,6 +255,7 @@ export function MatchProgress({
               label && styles.roundGold,
               reached && styles.roundReached,
               current && styles.roundActive,
+              marks?.has(slot) && (marks.get(slot) ? styles.roundRight : styles.roundWrong),
             ]}
           >
             {label ? (
@@ -258,7 +263,11 @@ export function MatchProgress({
                 allowFontScaling={false}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                style={[styles.roundMultiplier, reached && { color: '#4A2300' }]}
+                style={[
+                  styles.roundMultiplier,
+                  reached && { color: '#4A2300' },
+                  marks?.has(slot) && { color: '#FFFFFF' },
+                ]}
               >
                 {label === '分數加倍' ? '×2' : label}
               </Text>
@@ -568,8 +577,10 @@ export function ScoreStrip({
             >
               {callout}
             </Text>
-            <Text style={styles.calloutPoints}>你 +{gainMine}</Text>
-            <Text style={[styles.calloutPoints, styles.calloutCold]}>對手 +{gainRival}</Text>
+            {gainMine || gainRival ? <Text style={styles.calloutPoints}>你 +{gainMine}</Text> : null}
+            {gainMine || gainRival ? (
+              <Text style={[styles.calloutPoints, styles.calloutCold]}>對手 +{gainRival}</Text>
+            ) : null}
           </Slam>
         ) : null}
         {children}
@@ -853,6 +864,8 @@ const useStyles = makeThemedStyles((palette) =>
     roundGold: { minWidth: 31, backgroundColor: '#7A1B2A' },
     roundReached: { backgroundColor: '#FFD24A' },
     roundActive: { backgroundColor: '#FFFFFF' },
+    roundRight: { backgroundColor: '#2FC46B' },
+    roundWrong: { backgroundColor: '#F0475A' },
     roundMultiplier: {
       fontSize: 12,
       lineHeight: 15,

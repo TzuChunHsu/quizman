@@ -566,6 +566,13 @@ export function snapshotFor(s: RoomState, userId: string, now = Date.now()) {
     ...(s.rules ? { rules: presentationRules(s.rules) } : {}),
     question: q && (s.phase === 'QUESTION' || s.phase === 'REVEAL') ? questionView(s, q) : null,
     myStreak: me?.streak ?? 0,
+    // finished questions only: the open one stays unknown until its reveal
+    myMarks:
+      s.plan && me && s.qIndex >= 0
+        ? s.plan.questions
+            .slice(0, s.phase === 'QUESTION' ? s.qIndex : s.qIndex + 1)
+            .map((_, i) => !!me.answers[i]?.correct)
+        : [],
     myAnswer:
       q && me
         ? me.answers[s.qIndex]

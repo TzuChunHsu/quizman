@@ -110,7 +110,7 @@ export function AdRewardButton({
         busy={busy}
         onPress={() => void go()}
       />
-      <Text style={s.caption}>{pending.data ? '等伺服器驗證後，就可以領取這次的獎勵。' : b.caption}</Text>
+      <Text style={s.caption}>{pending.data ? '確認中，稍等一下就能領獎。' : b.caption}</Text>
     </View>
   );
 }

@@ -435,7 +435,7 @@ function RoomForm({ editing }: { editing: NonNullable<ReturnType<typeof useRoomE
             <CutPanel cut={14} lip={5} style={styles.panel}>
               <RuleLines lines={quizDuelRuleLines(quizDuel)} />
               <Body muted small>
-                極限攻防固定兩人對戰，用打字作答；開房後把房號傳給對手。
+                兩人對戰，打字作答。
               </Body>
             </CutPanel>
           ) : (
@@ -503,7 +503,7 @@ function RoomForm({ editing }: { editing: NonNullable<ReturnType<typeof useRoomE
                 accessible={false}
               />
               <Text style={styles.waitingTitle}>專用題庫準備中</Text>
-              <Text style={styles.waitingText}>極限攻防用的是自己的圖片題和文字題，題庫上線後這裡就會開放。</Text>
+              <Text style={styles.waitingText}>題庫上線後就會開放。</Text>
             </CutPanel>
           ) : (
             <>
@@ -542,8 +542,10 @@ function RoomForm({ editing }: { editing: NonNullable<ReturnType<typeof useRoomE
                   ? '正在載入主題…'
                   : eligible.length
                     ? found.length
-                      ? '點一下加入，可以混合多個主題。'
-                      : `找不到「${topicQuery.trim()}」，換個字試試。`
+                      ? '可以選好幾個主題。'
+                      : topicQuery.trim()
+                        ? `找不到「${topicQuery.trim()}」，換個字試試。`
+                        : ''
                     : '目前沒有支援這種作答方式的主題，請切換模式。'}
               </Body>
               <View style={styles.topicGrid}>

@@ -356,11 +356,7 @@ function Board({
         );
       })}
       {b.gemsLinkedOnly && (b.chest.reward.gems ?? 0) > 0 ? (
-        <Banner
-          kind="info"
-          text="寶箱裡的汪鑽要綁定帳號才能領，其他獎勵照常發放。"
-          action={{ label: '綁定', onPress: onLink }}
-        />
+        <Banner kind="info" text="綁定帳號才能領寶箱裡的汪鑽。" action={{ label: '綁定', onPress: onLink }} />
       ) : null}
     </View>
   );

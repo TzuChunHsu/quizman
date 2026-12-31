@@ -69,6 +69,7 @@ export default function History() {
     <Screen>
       <Segmented
         label="紀錄類別"
+        hideLabel
         options={[
           { value: 'SOLO' as HistoryTab, label: '單人' },
           { value: 'MATCH' as HistoryTab, label: '對戰' },
@@ -102,9 +103,7 @@ export default function History() {
         </>
       )}
 
-      <SectionTitle>
-        {tab === 'SOLO' ? '單人紀錄' : `近 ${MATCH_LOG_DAYS} 天${tab === 'SURVIVAL' ? '逛三園' : '對戰'}紀錄`}
-      </SectionTitle>
+      {tab === 'SOLO' ? null : <SectionTitle>{`近 ${MATCH_LOG_DAYS} 天`}</SectionTitle>}
       {tab === 'SOLO' && (lowData || (pages.data?.pages.length ?? 0) > 1) && pages.data ? (
         <Button label="更新紀錄" kind="quiet" compact busy={pages.isRefetching} onPress={() => void pages.refetch()} />
       ) : null}

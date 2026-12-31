@@ -125,7 +125,7 @@ export function FirstNamePrompt({
         style={s.input}
       />
       <Body muted small style={{ textAlign: 'center' }}>
-        {`${q?.nicknameMin ?? 2} 到 ${q?.nicknameMax ?? 16} 個字，對戰時大家都看得到。${changesLeftText(q?.freeLeft ?? 1)}`}
+        {`${q?.nicknameMin ?? 2} 到 ${q?.nicknameMax ?? 16} 個字，${changesLeftText(q?.freeLeft ?? 1)}`}
       </Body>
       <Button label="就叫這個" busy={busy} disabled={!name.trim()} onPress={() => void save()} />
       <Button label="以後再取" kind="quiet" disabled={busy} onPress={finish} />

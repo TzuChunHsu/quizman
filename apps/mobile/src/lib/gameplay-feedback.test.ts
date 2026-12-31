@@ -54,8 +54,10 @@ describe('gameplay feedback', () => {
 
   it('identifies the current progress segment separately from completed rounds', () => {
     const segments = matchProgressSegments(20, 18, [15, 20]);
-    expect(segments.map((segment, i) => (segment.current ? i : -1)).filter((i) => i >= 0)).toEqual([8]);
-    expect(matchProgressSegments(20, 19, [15, 20])[9]?.current).toBe(true);
+    expect(segments.map((segment, i) => (segment.current ? i : -1)).filter((i) => i >= 0)).toEqual([18]);
+    expect(matchProgressSegments(20, 19, [15, 20])[19]?.current).toBe(true);
+    // one segment per question, also in the longest room game, so each shows its own answer
+    expect(matchProgressSegments(30, 0, [])).toHaveLength(30);
   });
 });
 

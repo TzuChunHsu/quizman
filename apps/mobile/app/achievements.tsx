@@ -314,7 +314,9 @@ export default function AchievementsScreen() {
           </View>
           <Showcase items={shown} slots={slots} />
           {sameOrder(picked, saved) ? (
-            <Text style={styles.desc}>點成就上的「展示」就會放上來。</Text>
+            shown.length ? null : (
+              <Text style={styles.desc}>點成就上的「展示」就會放上來。</Text>
+            )
           ) : (
             <Button
               label="儲存展示"

@@ -24,7 +24,7 @@ import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
 const MODES: readonly AnswerMode[] = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'];
 const FORMATS = [
-  { id: 'TEN', big: '10', title: '經典十題', lines: ['答錯也能繼續', '答對越多，獎勵越多'] },
+  { id: 'TEN', big: '10', title: '經典十題', lines: ['答錯也能繼續'] },
   { id: 'SURVIVAL', big: '3 命', title: '生存挑戰', lines: ['命用完就結束', '每 3 關開一個寶箱'] },
 ] as const;
 

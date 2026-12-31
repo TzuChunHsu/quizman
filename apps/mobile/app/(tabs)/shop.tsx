@@ -463,7 +463,7 @@ export default function ShopScreen() {
         ))}
       </View>
       <TransientNotice notice={msg} />
-      {shop.data && !open && <Banner kind="info" text="購買尚未開放，先逛逛；已擁有的造型可以照常裝備。" />}
+      {shop.data && !open && <Banner kind="info" text="購買還沒開放，可以先逛逛。" />}
       {star ? (
         <CutPanel gold cut={22} style={styles.star} onPress={() => setPreview(star.itemId)} label={star.name}>
           <View style={styles.starArt}>

@@ -129,7 +129,7 @@ export default function FriendsScreen() {
       {guest && (
         <Banner
           kind="info"
-          text="訪客也有自己的好友碼。綁定 Google、Facebook 或 Apple 後，才能送出和接受好友申請。"
+          text="綁定帳號後才能加好友。"
           action={{ label: '去綁定', onPress: () => router.push('/settings?section=account') }}
         />
       )}
@@ -159,9 +159,6 @@ function MyCode({ code, display }: { code: string; display: string }) {
       <Text style={styles.codeText} selectable accessibilityLabel={`好友碼 ${display.split('').join(' ')}`}>
         {display}
       </Text>
-      <Body muted small>
-        好友碼永久不變，也是你的推薦邀請碼。長按可以複製，或用分享傳給朋友。
-      </Body>
       <Button label="分享好友碼" kind="secondary" compact onPress={() => void shareFriendCode(code)} />
     </CutPanel>
   );
@@ -605,9 +602,6 @@ function Blocked({ act }: { act: (fn: () => Promise<unknown>, success?: string) 
   return (
     <>
       <SectionTitle>封鎖名單</SectionTitle>
-      <Body muted small>
-        被封鎖的玩家無法加你好友、邀請你進房，也不會和你出現在同一場好友房。
-      </Body>
       {list.length === 0 ? (
         <EmptyView text="沒有封鎖任何人。" />
       ) : (
