@@ -3,7 +3,7 @@
  * things themselves. No countdown timers, no crossed-out prices, nothing random.
  *
  * Buying goes through App Store or Google Play (native-iap.ts); the server verifies the store's evidence and grants.
- * While purchases are off the page still shows what each product gives, with the keys off and a plain notice.
+ * While purchases are off nothing is listed (App Review 2.1: no goods that cannot be bought), and no page links here.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -105,6 +105,26 @@ export default function StoreScreen() {
     }
   };
 
+  /** Everything bought belongs to the account; this finishes a payment the store still holds, e.g. after a new phone. */
+  const restore = async () => {
+    if (busy) return;
+    setBusy('restore');
+    setMsg(null);
+    try {
+      const r = await recoverStorePurchases();
+      await refresh();
+      setMsg(
+        r?.held
+          ? { kind: 'info', text: '有付款正在確認中，完成後會自動入帳。' }
+          : { kind: 'success', text: '檢查完成，買過的內容都在這個帳號裡。' },
+      );
+    } catch (e) {
+      setMsg({ kind: 'error', text: errorText(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <Screen title="儲值與禮包" onClose={() => (router.canGoBack() ? router.back() : router.replace('/shop'))}>
       <View style={{ gap: 16, paddingBottom: 24 }}>
@@ -122,8 +142,6 @@ export default function StoreScreen() {
             text="儲值要先綁定 Google、Facebook 或 Apple 帳號。"
             action={{ label: '綁定', onPress: () => setNeedLink(true) }}
           />
-        ) : shop.data && !open ? (
-          <Banner kind="info" text="儲值還沒開放，可以先看看內容。" />
         ) : null}
 
         {open && ids.length > 0 && !prices.isLoading && ids.some((id) => !prices.data?.[id]) && (
@@ -137,6 +155,8 @@ export default function StoreScreen() {
           <SkeletonRows rows={3} />
         ) : shop.error ? (
           <ErrorView text={errorText(shop.error)} onRetry={() => void shop.refetch()} />
+        ) : me?.isGuest ? null : !open ? (
+          <EmptyView text="目前沒有可以購買的商品。" />
         ) : (
           <>
             {sorted.starter ? (
@@ -184,9 +204,10 @@ export default function StoreScreen() {
               <EmptyView text={`${names.gems}組合還沒上架。`} />
             )}
             <Body muted small>
-              {names.gems}只用在造型和復活，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。付款金額以 App Store
-              或 Google Play 顯示的為準。
+              {names.gems}可以換造型、復活和靈感，不影響分數、配對或排名。全部是一次性購買，不會自動續訂。付款金額以 App
+              Store 或 Google Play 顯示的為準。
             </Body>
+            <Button label="恢復購買" kind="quiet" compact busy={busy === 'restore'} onPress={() => void restore()} />
           </>
         )}
       </View>

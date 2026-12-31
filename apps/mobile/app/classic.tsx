@@ -178,7 +178,7 @@ export default function Classic() {
             ) : null}
             {!ten && box ? (
               <Button
-                label={showRewards ? '收起獎勵' : '看獎勵和機率'}
+                label={showRewards ? '收起獎勵' : box.tiers ? '看獎勵和機率' : '看獎勵'}
                 kind="quiet"
                 compact
                 onPress={() => setShowRewards((v) => !v)}

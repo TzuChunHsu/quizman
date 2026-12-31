@@ -436,7 +436,9 @@ export default function ShopScreen() {
           造型館
         </Text>
         {stackWallet ? <View style={{ flex: 1 }} /> : purse}
-        <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
+        {liveops.data?.topUps ? (
+          <Button label="儲值" compact onPress={() => router.push('/store')} style={{ alignSelf: 'center' }} />
+        ) : null}
       </View>
       {stackWallet && purse}
       <LeanTabs label="貨架" options={shelfTabs} value={shelf} onChange={chooseShelf} />
@@ -581,7 +583,7 @@ export default function ShopScreen() {
               <Body small>{acquisitionText(preview.acquisition)}</Body>
             ) : null}
             {!focus ? null : <Button label="看實際畫面" kind="secondary" onPress={() => setShowcase(true)} />}
-            {!preview.owned && preview.acquisition?.includes('STARTER_PACK') ? (
+            {liveops.data?.topUps && !preview.owned && preview.acquisition?.includes('STARTER_PACK') ? (
               <Button
                 label="看儲值與禮包"
                 onPress={() => {
@@ -643,13 +645,17 @@ export default function ShopScreen() {
               <Banner
                 kind="warn"
                 text={`${names[confirm.currency]}不足`}
-                action={{
-                  label: lowBalanceRoute(confirm.currency).label,
-                  onPress: () => {
-                    setConfirm(null);
-                    router.push(lowBalanceRoute(confirm.currency).route as never);
-                  },
-                }}
+                action={
+                  confirm.currency === 'gems' && !liveops.data?.topUps
+                    ? undefined
+                    : {
+                        label: lowBalanceRoute(confirm.currency).label,
+                        onPress: () => {
+                          setConfirm(null);
+                          router.push(lowBalanceRoute(confirm.currency).route as never);
+                        },
+                      }
+                }
               />
             ) : null}
             <Button

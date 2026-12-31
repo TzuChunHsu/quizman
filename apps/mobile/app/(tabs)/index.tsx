@@ -138,7 +138,7 @@ export default function HomeScreen() {
           label: names.gems,
           value: compactCount(m.wallet.gems),
           balance: m.wallet.gems,
-          onPress: () => router.push('/store'),
+          ...(liveops.data?.topUps ? { onPress: () => router.push('/store') } : {}),
         },
       ]
     : [];

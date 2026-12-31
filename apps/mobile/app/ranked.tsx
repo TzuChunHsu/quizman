@@ -17,7 +17,7 @@ import { ResourceIcon } from '../src/components/icons';
 import { RANKED_CHEST } from '../src/components/RewardChest';
 import { tapFeedback } from '../src/lib/tap';
 import { Banner, Button, Screen } from '../src/components/ui';
-import { api, ApiError, errorText } from '../src/lib/api';
+import { activeRunOf, api, ApiError, errorText } from '../src/lib/api';
 import { cue } from '../src/lib/feedback';
 import { apiErrorText } from '../src/lib/errors.logic';
 import type { AnswerMode, ServerEnvelope } from '../src/lib/types';
@@ -60,6 +60,8 @@ export default function Ranked() {
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** the unfinished solo run that keeps the queue closed */
+  const [resume, setResume] = useState<string | null>(null);
   const sock = useRef<MatchSocket | null>(null);
   useSocketWake(sock);
   const pending = useRef<Promise<Admission> | null>(null);
@@ -88,6 +90,7 @@ export default function Ranked() {
   const join = async () => {
     if (pending.current || cancelling.current) return;
     setErr(null);
+    setResume(null);
     setBusy(true);
     const requestTicket = async () => {
       if (cancelling.current || !mounted.current) throw new ApiError('TEMPORARY_UNAVAILABLE', '', 503, null);
@@ -150,6 +153,7 @@ export default function Ranked() {
       sock.current = s;
       s.connect();
     } catch (e) {
+      setResume(activeRunOf(e));
       setErr(errorText(e));
     } finally {
       setBusy(false);
@@ -250,7 +254,13 @@ export default function Ranked() {
         />
       }
     >
-      {err && <Banner kind="error" text={err} />}
+      {err && (
+        <Banner
+          kind="error"
+          text={err}
+          action={resume ? { label: '回到那場挑戰', onPress: () => router.replace(`/run/${resume}`) } : undefined}
+        />
+      )}
       <View style={styles.selection}>
         <Text style={styles.modeTitle} accessibilityRole="header">
           選你的擂台

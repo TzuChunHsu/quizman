@@ -123,6 +123,7 @@ describe('store top-up controls (ADR 0030)', () => {
     // a Club Pass bought before the switch stays active and its refund still ends it
     let lo = await call(h, 'GET', '/v1/liveops', { token: club.tok });
     expect(lo.body.data.clubPass).toMatchObject({ active: true });
+    expect(lo.body.data.topUps).toBe(false); // the app hides every way into the store
     expect((await rc(club.id, 'quizman.club.30d', 'sw-club-1', 'REFUND')).status).toBe('PROCESSED');
     lo = await call(h, 'GET', '/v1/liveops', { token: club.tok });
     expect(lo.body.data.clubPass).toEqual({ active: false });
@@ -134,6 +135,7 @@ describe('store top-up controls (ADR 0030)', () => {
     expect((await rc(id, 'gems_60', 'sw-tx-4', 'PURCHASE')).status).toBe('PROCESSED');
     await publishWith(true, { enabled: true });
     expect(await store(tok)).toMatchObject({ purchasesEnabled: true });
+    expect((await call(h, 'GET', '/v1/liveops', { token: tok })).body.data.topUps).toBe(true);
     expect((await rc(id, 'gems_60', 'sw-tx-4', 'PURCHASE', 'ev-sw-4b')).status).toBe('IGNORED');
     expect((await wallet(tok)).gems).toBe(60);
     await ledgerInvariant();

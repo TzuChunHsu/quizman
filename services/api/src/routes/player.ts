@@ -136,6 +136,8 @@ import { cosmeticPurchasesOpen, storeReady, topUpsOpen } from '../services/iap-p
 
 /** B11: room joins per network address per minute, on top of 20 per user. */
 export const ROOM_JOIN_PER_ADDRESS_PER_MIN = 60;
+const clientStore = (platform: string | undefined) =>
+  platform?.toLowerCase() === 'android' ? ('play_store' as const) : ('app_store' as const);
 /**
  * Guest policy C: anonymous accounts are free to make, so guest Classic runs are also limited per network address
  * (hashed, never stored raw; no device fingerprint). One office or school network stays well under it.
@@ -1126,7 +1128,7 @@ export function playerRoutes() {
     const d = c.get('deps');
     const now = d.now();
     const active = await loadActiveConfig(d.sql, now);
-    const platform = c.req.header('X-Client-Platform')?.toLowerCase() === 'android' ? 'play_store' : 'app_store';
+    const platform = clientStore(c.req.header('X-Client-Platform'));
     const skus =
       await d.sql`SELECT platform, product_id, gems FROM content.release_store_skus WHERE release_id = ${active.releaseId} AND visible ORDER BY gems`;
     // 2026Q4 store page: mark the recommended pack and attach 破冰首儲包 / 月卡 extras; a sold-out starter pack is hidden
@@ -1880,6 +1882,8 @@ export function playerRoutes() {
         u.isGuest,
         now,
       ),
+      // whether this phone's store can sell anything; the app shows no way into the store page otherwise
+      topUps: topUpsOpen(config) && storeReady(d, clientStore(c.req.header('X-Client-Platform'))),
       clubPass: club.clubStatus(today, config, now),
       weeklySupply: club.supplyStatus(today, config),
       dailyPlays: club.dailyPlaysStatus(today, config, u.userId),

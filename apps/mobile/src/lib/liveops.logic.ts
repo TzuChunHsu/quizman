@@ -30,6 +30,8 @@ export interface LiveOps {
     provider: 'none' | 'mock' | 'admob' | 'levelplay';
     placements: PlacementStatus[];
   };
+  /** the store of this phone can sell something now */
+  topUps?: boolean;
   clubPass:
     | null
     | { active: false }
