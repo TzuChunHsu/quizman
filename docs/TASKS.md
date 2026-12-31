@@ -245,22 +245,21 @@ Details per ID are in [REQUIREMENT_TRACEABILITY.md](REQUIREMENT_TRACEABILITY.md)
 Branch `feature/full-rebrand-ui-economy-corgi-v1`; report in
 [IMPLEMENTATION_REPORT_UI_REBRAND.md](https://github.com/TzuChunHsu/quizman/blob/8bbf48bab6aec2c45471ec06aa3a68f943f75103/docs/IMPLEMENTATION_REPORT_UI_REBRAND.md).
 
-| ID         | Task                                                                               | Status                                                                                                  |
-| ---------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| LIVEOPS-01 | Player-facing rename, server and app, no mixing                                    | Built                                                                                                   |
-| LIVEOPS-02 | 靈感 v2, revive rework, PURE board, topic board removal                            | Built                                                                                                   |
-| LIVEOPS-03 | Purge `economy.ad_sessions` older than 90 days (restrictive policy)                | Built · 0034 (+0035 deleted players' supply), local hold and least-privilege tests passed               |
-| LIVEOPS-04 | Directus view for ad, pass and pack metrics                                        | Built · HMAC aggregate, ana_liveops, access 0004. Hosted roles unverified                               |
-| LIVEOPS-05 | Rewarded ads: server, config, app buttons                                          | Built                                                                                                   |
-| LIVEOPS-06 | Ad SDK in the app (ADR + dependency review + AdMob account)                        | Built · disabled by default. Owner account, native build and SSV pending                                |
-| LIVEOPS-07 | Club pass, starter pack, gem packs (server + 儲值與禮包 page)                      | Built                                                                                                   |
-| LIVEOPS-08 | Manual GitHub Actions workflow for EAS store builds ([EAS_BUILD.md](EAS_BUILD.md)) | In review · needs the Owner secret EXPO_TOKEN                                                           |
-| LIVEOPS-08 | Store products in App Store / Play                                                 | Owner/External                                                                                          |
-| LIVEOPS-09 | App UI: palette, dark mode, home Bento, 造型館, revive/low-Sparks sheets           | Built · live system theme. Device visual review pending                                                 |
-| LIVEOPS-10 | Battle stage: spotlight card and light-bar countdown                               | Built · spotlight, countdown and streak. Device review pending                                          |
-| LIVEOPS-11 | Vertical share-card image                                                          | Built · portrait PNG and text fallback. Device share pending                                            |
-| LIVEOPS-12 | Trial migration 0033 on staging                                                    | Owner/External                                                                                          |
-| LIVEOPS-13 | Create item `frame-geo-neon-corgi` in Directus                                     | Built · seeded as a draft; the pack is not offered until it is published. Owner approves art and rights |
+| ID         | Task                                                                     | Status                                                                                                  |
+| ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| LIVEOPS-01 | Player-facing rename, server and app, no mixing                          | Built                                                                                                   |
+| LIVEOPS-02 | 靈感 v2, revive rework, PURE board, topic board removal                  | Built                                                                                                   |
+| LIVEOPS-03 | Purge `economy.ad_sessions` older than 90 days (restrictive policy)      | Built · 0034 (+0035 deleted players' supply), local hold and least-privilege tests passed               |
+| LIVEOPS-04 | Directus view for ad, pass and pack metrics                              | Built · HMAC aggregate, ana_liveops, access 0004. Hosted roles unverified                               |
+| LIVEOPS-05 | Rewarded ads: server, config, app buttons                                | Built                                                                                                   |
+| LIVEOPS-06 | Ad SDK in the app (ADR + dependency review + AdMob account)              | Built · disabled by default. Owner account, native build and SSV pending                                |
+| LIVEOPS-07 | Club pass, starter pack, gem packs (server + 儲值與禮包 page)            | Built                                                                                                   |
+| LIVEOPS-08 | Store products in App Store / Play                                       | Owner/External                                                                                          |
+| LIVEOPS-09 | App UI: palette, dark mode, home Bento, 造型館, revive/low-Sparks sheets | Built · live system theme. Device visual review pending                                                 |
+| LIVEOPS-10 | Battle stage: spotlight card and light-bar countdown                     | Built · spotlight, countdown and streak. Device review pending                                          |
+| LIVEOPS-11 | Vertical share-card image                                                | Built · portrait PNG and text fallback. Device share pending                                            |
+| LIVEOPS-12 | Trial migration 0033 on staging                                          | Owner/External                                                                                          |
+| LIVEOPS-13 | Create item `frame-geo-neon-corgi` in Directus                           | Built · seeded as a draft; the pack is not offered until it is published. Owner approves art and rights |
 
 ## Database optimization V4
 
@@ -344,13 +343,14 @@ authorizes the hosted migration). Design: [docs/SOCIAL_SYSTEM.md](SOCIAL_SYSTEM.
 Owner request: verify each proposal, adopt what is worthwhile, skip the rest with a reason. Evidence and verdicts:
 [docs/RELEASE_COMPLETION_MATRIX.md](RELEASE_COMPLETION_MATRIX.md).
 
-| ID     | Task                                                                | Status                                                                 |
-| ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| REL-01 | Release completion matrix with evidence columns, no percentages     | Done                                                                   |
-| REL-02 | Read-only audit of the hosted game database against repository 0055 | Done: identical apart from CR line endings in three functions          |
-| REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)    | Done. The Owner creates the user and token by hand                     |
-| REL-04 | Google Play native billing                                          | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
-| REL-05 | Seeded 600 ms fairness re-run                                       | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
+| ID     | Task                                                                               | Status                                                                 |
+| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| REL-01 | Release completion matrix with evidence columns, no percentages                    | Done                                                                   |
+| REL-02 | Read-only audit of the hosted game database against repository 0055                | Done: identical apart from CR line endings in three functions          |
+| REL-03 | Draft-only research AI identity (CMS access 0015, API-only role)                   | Done. The Owner creates the user and token by hand                     |
+| REL-04 | Google Play native billing                                                         | Deferred with plan: [IAP_GOOGLE_PLAY_PLAN.md](IAP_GOOGLE_PLAY_PLAN.md) |
+| REL-05 | Seeded 600 ms fairness re-run                                                      | Done: reproduced; KI-FAIR-01 still open (Owner, ADR 0025)              |
+| REL-06 | Manual GitHub Actions workflow for EAS store builds ([EAS_BUILD.md](EAS_BUILD.md)) | In review. Needs the Owner secret EXPO_TOKEN                           |
 
 ## AIQ — AI questions live (Owner decision 2026-12-19)
 
