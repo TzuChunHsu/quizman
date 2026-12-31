@@ -31,6 +31,8 @@ import type { RealtimeClient } from '../deps';
 import { sweepRuns } from '../services/solo';
 import { backfillFriendCodes, eraseSocial, pruneSocial } from '../services/social';
 import { referralTick } from '../services/referral';
+import { erasePush, prunePush, runPush } from '../services/push';
+import type { PushSender } from '../services/expo-push';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
 import { ACCOUNT_RESTORE_MS } from '../services/profiles';
@@ -388,6 +390,7 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
       await tx`DELETE FROM game.player_long_term_exposures WHERE user_id = ${j.user_id}`;
       await tx`DELETE FROM game.blocks WHERE user_id = ${j.user_id} OR blocked_user_id = ${j.user_id}`;
       await eraseActivity(tx, j.user_id);
+      await erasePush(tx, j.user_id); // phones and what was sent to them
       await eraseSocial(tx, j.user_id); // friends, requests, invitations, presence; open referral bindings voided
       await tx`DELETE FROM game.cs_match_history WHERE user_id = ${j.user_id}`;
       if (await seasonRewardsPresent(tx)) await tx`DELETE FROM game.season_rewards WHERE user_id = ${j.user_id}`;
@@ -524,7 +527,7 @@ async function socialTick(sql: Sql, now: number) {
   const { config } = await loadActiveConfig(sql, now);
   const prune = await pruneSocial(sql, config, now);
   const codes = config.flags.friends || config.flags.referrals ? await backfillFriendCodes(sql) : { created: 0 };
-  return { prune, codes };
+  return { prune, codes, push: await prunePush(sql, now) };
 }
 
 /** Record every step's outcome and free the lease, in one statement. Returns steps that keep failing. */
@@ -563,6 +566,8 @@ export async function runScheduled(
     iap?: IapJobDeps;
     /** Sign in with Apple revocation for deleted accounts (ADR 0035); absent: the step does not run */
     appleSignIn?: AppleSignInClient | null;
+    /** push notifications (ADR 0049); absent: the step does not run */
+    push?: PushSender | null;
   } = {},
 ) {
   const budget = opts.budgetMs ?? SCHEDULER_BUDGET_MS;
@@ -579,11 +584,18 @@ export async function runScheduled(
   const records: Record<string, StepRecord> = {};
   const revoke = opts.revokeRealtimeAccount;
   // these decide by the clock themselves whether they are in the list at all
-  const timed = new Set(['iapReconcile', 'iapHistory', 'iapVoided', 'analyticsReconcile']);
+  const timed = new Set(['push', 'iapReconcile', 'iapHistory', 'iapVoided', 'analyticsReconcile']);
   // most important first, so a slow tick only ever postpones the cleanup and the analytics
   const steps: [string, () => Promise<unknown>][] = [
     ['sweepRuns', () => sweepRuns(sql, now)],
     ['expire', () => expireReservationsAndRooms(sql, now)],
+    // every minute, early in the tick: an invitation to a room is worth little ten minutes later
+    ...(opts.push
+      ? ([['push', () => runPush(sql, opts.push!, now, () => clock() - t0 < budget / 3)]] as [
+          string,
+          () => Promise<unknown>,
+        ][])
+      : []),
     ['season', () => rolloverSeason(sql, now, () => clock() - t0 + 15_000 < budget)],
     ...(revoke
       ? ([['realtimeDeletions', () => deliverRealtimeDeletions(sql, now, revoke)]] as [

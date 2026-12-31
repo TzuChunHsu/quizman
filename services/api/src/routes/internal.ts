@@ -25,8 +25,12 @@ import {
   SettlementReqZ,
   uuid,
   verifySignedRequest,
+  normalizeFriendCode,
+  PushRuleZ,
+  PushSettingsZ,
 } from '@ka/shared';
 import { randomCode } from '@ka/game-engine';
+import { deletePushRule, pushReport, savePushRule, savePushSettings, testPush } from '../services/push';
 import { decidePlayerReport, playerReportDetails } from '../services/player-reports';
 import { decideReport, reportDetails } from '../services/question-reports';
 import { checkDraftCsv } from '@ka/question-bank';
@@ -101,6 +105,7 @@ const CMS_PREFIXES = [
   '/internal/mail',
   '/internal/redeem',
   '/internal/referral',
+  '/internal/push',
   '/internal/media',
   '/internal/analytics',
   '/internal/question-drafts',
@@ -640,6 +645,38 @@ export function internalRoutes() {
   r.get('/redeem/campaigns/:campaignId', async (c) => {
     const d = c.get('deps');
     return ok(c, await redemption.campaignStats(d.sql, redeemId(c), d.now()));
+  });
+
+  // ------------------------------------------------------------ push notifications (CMS 推播通知, ADR 0049)
+  // A saved change is live at once; there is no release and no second step. Every save is in the audit log.
+  const pushId = (c: Context<AppEnv>) => {
+    const id = uuid.safeParse(c.req.param('pushId'));
+    if (!id.success) throw new ApiError('VALIDATION_FAILED', 'invalid notification id');
+    return id.data;
+  };
+  r.get('/push/report', async (c) => ok(c, await pushReport(c.get('deps').sql, c.get('deps').now())));
+  r.post('/push/settings', async (c) => {
+    const req = await body(c, z.strictObject({ settings: PushSettingsZ, staffId: uuid }));
+    await savePushSettings(c.get('deps').sql, req.settings, req.staffId);
+    return ok(c, { saved: true });
+  });
+  r.post('/push/rules', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ rule: PushRuleZ, staffId: uuid }));
+    return ok(c, await savePushRule(d.sql, req.rule, req.staffId, d.now()));
+  });
+  r.post('/push/rules/:pushId/delete', async (c) => {
+    const req = await body(c, z.strictObject({ staffId: uuid }));
+    await deletePushRule(c.get('deps').sql, pushId(c), req.staffId);
+    return ok(c, { deleted: true });
+  });
+  r.post('/push/rules/:pushId/test', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ friendCode: z.string().min(1).max(20), staffId: uuid }));
+    if (!d.push) throw new ApiError('FEATURE_UNAVAILABLE', 'this environment sends no notifications');
+    const friendCode = normalizeFriendCode(req.friendCode);
+    if (!friendCode) return ok(c, { outcome: 'NO_PLAYER' });
+    return ok(c, await testPush(d.sql, d.push, { pushId: pushId(c), friendCode, staffId: req.staffId }));
   });
 
   // ------------------------------------------------------------ referral campaign 好友集結大作戰 (drafts, numbers, review)

@@ -20,4 +20,5 @@ export * from './cosmetics/tug-pets';
 export * from './planned-items';
 export * from './rewards';
 export * from './missions';
+export * from './push';
 export * from './config/classic-v2';

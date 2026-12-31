@@ -13,6 +13,9 @@ only, and never submits to a store. `testflight` builds keep ads off; only `prod
 3. Android signing: EAS creates the keystore on the first build. `ANDROID_PACKAGE` must be final before that build is
    uploaded to Google Play, because the package name can never change afterwards.
 
+Push notifications are left out of a build until their credentials exist, see
+[PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
+
 ## Run
 
 Actions → EAS store build → Run workflow. Start with `check_only`: it validates the EAS variables and uses no build.

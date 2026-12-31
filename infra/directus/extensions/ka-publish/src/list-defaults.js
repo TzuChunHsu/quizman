@@ -22,6 +22,8 @@ const LISTS = {
   ka_mail_campaigns: [['title', 'kind', 'audience', 'starts_at', 'expires_at', 'api_status'], '-starts_at'],
   ka_redeem_campaigns: [['title', 'code_type', 'starts_at', 'ends_at', 'total_limit', 'api_status'], '-starts_at'],
   ka_referral_campaigns: [['title', 'starts_at', 'ends_at', 'api_status'], '-starts_at'],
+  ka_push_notifications: [['title', 'kind', 'enabled', 'api_state', 'api_next', 'api_report'], '-priority'],
+  ka_push_settings: [['enabled', 'daily_cap', 'quiet_from', 'quiet_to', 'api_report']],
   ops_question_reports: [
     ['question_text', 'reason', 'same_question', 'reported_at', 'status', 'decision'],
     '-reported_at',

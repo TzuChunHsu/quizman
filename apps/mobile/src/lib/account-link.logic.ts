@@ -7,7 +7,7 @@
 
 export type Provider = 'apple' | 'google' | 'facebook';
 
-/** Every way into an account: the providers, and an email address with a code (ADR 0049). */
+/** Every way into an account: the providers, and an email address with a code (ADR 0051). */
 export type SignInMethod = Provider | 'email';
 
 export const METHOD_NAME: Record<SignInMethod, string> = {

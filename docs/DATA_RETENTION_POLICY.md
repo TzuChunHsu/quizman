@@ -20,6 +20,8 @@
 
 刪除帳號仍走既有的 `ops.account_deletion_jobs` 流程，不受本文件影響。
 
+推播通知（0074，ADR 0049）：`game.push_sends` 保留 14 天，`game.push_devices` 在登出、刪除帳號、Apple 或 Google 回報失效，或 180 天沒開 App 時刪除；每則通知的累計數字留在 `game.push_rules`。
+
 ## 共同保護：申訴、客服與保留標記
 
 所有會刪除「一局」或「一場對戰」明細的清理，在下列任一情況成立時都不刪，**不論已經過多久**：

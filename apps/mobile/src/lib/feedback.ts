@@ -21,6 +21,8 @@ const effects = {
   opponent_overtaken: require('../../assets/audio/opponent_overtaken.m4a'),
   streak_breaker: require('../../assets/audio/streak_breaker.m4a'),
   final_question: require('../../assets/audio/final_question.m4a'),
+  heartbeat: require('../../assets/audio/heartbeat.m4a'),
+  comeback: require('../../assets/audio/comeback.m4a'),
   combo_start: require('../../assets/audio/combo_start.m4a'),
   fever_end: require('../../assets/audio/fever_end.m4a'),
   personal_best: require('../../assets/audio/personal_best.m4a'),
@@ -266,6 +268,8 @@ function haptic(c: Cue, on: boolean) {
       'buzz_in',
       'fast_correct',
       'final_question',
+      'heartbeat',
+      'comeback',
       'cs_your_turn',
       'cs_valid',
       'cs_invalid',
@@ -273,11 +277,13 @@ function haptic(c: Cue, on: boolean) {
     ].includes(c)
   ) {
     const h =
-      c === 'correct' || c === 'fast_correct' || c === 'fever' || c === 'cs_valid'
-        ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        : c === 'wrong' || c === 'cs_invalid' || c === 'cs_duplicate'
-          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
-          : Haptics.selectionAsync();
+      c === 'final_question' || c === 'heartbeat'
+        ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
+        : c === 'correct' || c === 'fast_correct' || c === 'fever' || c === 'cs_valid' || c === 'comeback'
+          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+          : c === 'wrong' || c === 'cs_invalid' || c === 'cs_duplicate'
+            ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+            : Haptics.selectionAsync();
     h.catch(() => undefined);
   }
 }

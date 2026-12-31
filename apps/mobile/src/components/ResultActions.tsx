@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { DISPLAY_FONT } from '../theme';
 import { Button } from './ui';
 
 const ActionRow = createContext(false);
@@ -38,6 +39,11 @@ export function ResultAction({
   );
 }
 
+/** Why another game is worth it, right over the key that starts it. */
+export function OneMore({ text }: { text: string | null }) {
+  return text ? <Text style={s.reason}>{text}</Text> : null;
+}
+
 export function ResultActionDeck({ children }: { children: ReactNode }) {
   return <View style={s.deck}>{children}</View>;
 }
@@ -52,6 +58,7 @@ export function ResultActionRow({ children }: { children: ReactNode }) {
 
 const s = StyleSheet.create({
   deck: { gap: 10 },
+  reason: { color: '#FFE27A', fontFamily: DISPLAY_FONT, fontSize: 20, lineHeight: 28, textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 },
   rowAction: { flexGrow: 1, minWidth: 96 },
 });

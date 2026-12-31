@@ -6,6 +6,7 @@
  * Start points: 0026 (last migration confirmed in production), 0030, 0031 (minimization v2), 0033 (liveops, PR #11/#12)
  * 0034, 0040 and 0055 (hosted ledger on 2026-12-17). The empty path is every other DB test file.
  */
+import { runPush } from '../src/services/push';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -207,6 +208,14 @@ describe('migration upgrade paths', () => {
       const r = await call(g, 'GET', path, { token: tok });
       expect(r.status, `${path} ${JSON.stringify(r.body.error)}`).toBe(200);
     }
+    // push notifications (0074): off, refused politely, and the scheduled step does nothing
+    expect((await call(g, 'GET', '/v1/liveops', { token: tok })).body.data.push).toBe(false);
+    const device = { token: 'ExponentPushToken[floor-phone]', platform: 'ios' };
+    const refused = await call(g, 'PUT', '/v1/me/push/device', { token: tok, body: device });
+    expect(refused.body.error?.code).toBe('FEATURE_UNAVAILABLE');
+    expect(await runPush(g.api, { send: async () => [], receipts: async () => new Map() }, g.clock.now())).toEqual({
+      skipped: 'migration 0074',
+    });
     // a season still ends, and an account is still deleted, without the season rewards table
     await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${rival}, 'rival', 'rival')`;
     const [season] = await adm<{ season_id: string; ends_at: Date }[]>`

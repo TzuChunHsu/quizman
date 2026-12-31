@@ -1,5 +1,5 @@
 /**
- * Email sign-in and binding with a 6-digit code (ADR 0049), in place of the buttons that opened it: the address, then
+ * Email sign-in and binding with a 6-digit code (ADR 0051), in place of the buttons that opened it: the address, then
  * the code. The wait before another mail runs across both steps, because the server counts it per player.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';

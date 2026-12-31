@@ -22,6 +22,10 @@ export interface SettingsLike {
   lowDataMode?: boolean;
   prefetchArt?: boolean;
   analyticsConsent?: boolean;
+  pushInvites?: boolean;
+  pushDaily?: boolean;
+  pushSeason?: boolean;
+  pushNews?: boolean;
 }
 
 export type ToggleKey =
@@ -37,7 +41,11 @@ export type ToggleKey =
   | 'leaderboardAlias'
   | 'lowDataMode'
   | 'prefetchArt'
-  | 'analyticsConsent';
+  | 'analyticsConsent'
+  | 'pushInvites'
+  | 'pushDaily'
+  | 'pushSeason'
+  | 'pushNews';
 
 export interface ToggleDef {
   key: ToggleKey;
@@ -93,6 +101,15 @@ export const SETTING_GROUPS: { title: string; toggles: ToggleDef[] }[] = [
       },
     ],
   },
+  {
+    title: '通知',
+    toggles: [
+      { key: 'pushInvites', label: '好友邀請', effect: '朋友找你進房對戰時' },
+      { key: 'pushDaily', label: '每日提醒', effect: '當天還沒開考考你時' },
+      { key: 'pushSeason', label: '賽季倒數', effect: '打過排位的賽季快結束時' },
+      { key: 'pushNews', label: '活動消息', effect: '新主題和限時活動' },
+    ],
+  },
 ];
 
 export function prefersStaticGameplay(settings: SettingsLike) {
@@ -110,6 +127,10 @@ export function toggleValue(s: SettingsLike, d: DisplayConfig, key: ToggleKey): 
       return s.haptics ?? d.presentation.hapticsDefault;
     case 'feverSfx':
     case 'lockSfx':
+    case 'pushInvites':
+    case 'pushDaily':
+    case 'pushSeason':
+    case 'pushNews':
       return s[key] !== false;
     default:
       return s[key] === true;

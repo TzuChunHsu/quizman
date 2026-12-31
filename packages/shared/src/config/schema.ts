@@ -1697,7 +1697,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   auth: {
     // Facebook stays hidden until Meta business verification is done (Owner, 2026-12-31); email until its mail sender is
-    // set up (ADR 0049)
+    // set up (ADR 0051)
     providers: { apple: true, google: true, facebook: false, email: false, guest: true },
     linkReminder: { enabled: true, minHoursBetween: 0 },
   },

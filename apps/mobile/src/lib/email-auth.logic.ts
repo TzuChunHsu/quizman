@@ -1,4 +1,4 @@
-/** Input cleaning and wording of the email code sign-in (ADR 0049). Pure, unit-tested in email-auth.test.ts. */
+/** Input cleaning and wording of the email code sign-in (ADR 0051). Pure, unit-tested in email-auth.test.ts. */
 export const EMAIL_CODE_LENGTH = 6;
 /** Supabase Auth sends at most one mail a minute to a player. */
 export const RESEND_SECONDS = 60;

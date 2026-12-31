@@ -36,7 +36,7 @@ export function showLinkReminder(
 
 /** Sign-in buttons the published config shows (config `auth.providers`); display only, never a security boundary. */
 export type ProviderButtons = { apple: boolean; google: boolean; facebook: boolean; email: boolean; guest: boolean };
-/** Same defaults as the shared config: Facebook (2026-12-31) and email (ADR 0049) wait until the Owner publishes them on. */
+/** Same defaults as the shared config: Facebook (2026-12-31) and email (ADR 0051) wait until the Owner publishes them on. */
 export const DEFAULT_PROVIDER_BUTTONS: ProviderButtons = {
   apple: true,
   google: true,

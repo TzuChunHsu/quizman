@@ -18,6 +18,8 @@ The PostgreSQL regression suite reproduces the boundary with synthetic accounts,
 that contend on the same profile. It covers a valid pre-deletion app JWT being denied by the Game API after
 deletion. Economy history required for reconciliation and audit is not erased by these profile guards.
 
+Push notifications (migration 0074, `erasePush`): the deletion job removes the player's phones and what was sent to them.
+
 Friends and referrals (migration 0059, `eraseSocial`): the deletion job removes friendships, presence, social
 settings, room invitations and referral progress, cancels open friend requests and voids open referral bindings.
 The friend code stays so it is never handed to another player, and granted referral reward rows stay as economy

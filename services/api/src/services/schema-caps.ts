@@ -24,10 +24,19 @@ export async function seasonRewardsPresent(sql: AnySql): Promise<boolean> {
   return (seasonRewardsHere = !!row?.ok);
 }
 
+/** Push notifications arrive with migration 0074. Until then the app is told they are off and nothing is sent. */
+let pushHere = false;
+export async function pushPresent(sql: AnySql): Promise<boolean> {
+  if (pushHere) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.push_rules') IS NOT NULL AS ok`;
+  return (pushHere = !!row?.ok);
+}
+
 /** Tests that drop and recreate the schema reset the cached answer. */
 export function resetSchemaCapsCache(): void {
   supportRequestsGone = false;
   seasonRewardsHere = false;
+  pushHere = false;
 }
 
 /** The latest earned Legend crest survives claims and later demotions. Restrict each

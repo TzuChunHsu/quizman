@@ -21,6 +21,10 @@ export interface Settings {
   analyticsConsent?: boolean;
   lowDataMode?: boolean;
   prefetchArt?: boolean;
+  pushInvites?: boolean;
+  pushDaily?: boolean;
+  pushSeason?: boolean;
+  pushNews?: boolean;
 }
 
 interface SessionState {

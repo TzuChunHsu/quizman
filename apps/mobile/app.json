@@ -111,6 +111,14 @@
       "expo-localization",
       "expo-apple-authentication",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/adaptive-icon-monochrome.png",
+          "color": "#FF9A35",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "考考你在你按下「語音」時使用麥克風，把說出的答案轉成文字；不會錄音或保存聲音。",

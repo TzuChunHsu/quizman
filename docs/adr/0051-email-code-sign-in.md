@@ -1,4 +1,4 @@
-# ADR 0049: Email sign-in and binding with a 6-digit code
+# ADR 0051: Email sign-in and binding with a 6-digit code
 
 Status: accepted (Owner request, 2026-12-31), OWN-1231-02. Ships dark: `auth.providers.email` defaults to off, and
 the hosted project cannot mail players until the Owner connects a mail sender. No migration, no new dependency, no new

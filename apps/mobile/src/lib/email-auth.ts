@@ -1,5 +1,5 @@
 /**
- * Email sign-in with a 6-digit code (ADR 0049). No password exists anywhere in this flow. Works on Supabase Auth clients
+ * Email sign-in with a 6-digit code (ADR 0051). No password exists anywhere in this flow. Works on Supabase Auth clients
  * passed in, so email-auth.test.ts can drive it without a device.
  *
  * An address is stored on an account only after its code was entered. A new player therefore starts as a guest on a

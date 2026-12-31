@@ -121,6 +121,24 @@
       "bytes": 6658,
       "fileSha256": "b7000f5bfc3480f8"
     },
+    "heartbeat": {
+      "label": "決勝心跳",
+      "kind": "sfx",
+      "file": "heartbeat.m4a",
+      "durationMs": 420,
+      "pcmSha256": "3b351cda80b0ba0f",
+      "bytes": 3685,
+      "fileSha256": "e4eaf9bbe572c720"
+    },
+    "comeback": {
+      "label": "逆轉勝",
+      "kind": "sfx",
+      "file": "comeback.m4a",
+      "durationMs": 1700,
+      "pcmSha256": "2736158b52a4788c",
+      "bytes": 11614,
+      "fileSha256": "d3d1dede67df85ec"
+    },
     "victory": {
       "label": "勝利",
       "kind": "sfx",

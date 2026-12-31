@@ -13,7 +13,7 @@ export function audioScene(
   battle: { path: string; phase: BattlePhase } | null = null,
 ): MusicTrack {
   if ((route === 'match' || route === 'run') && resultPath === path) return 'results';
-  if (route === 'run') return 'solo';
+  if (route === 'run') return battle?.path === path && battle.phase === 'final' ? 'final' : 'solo';
   if (route === 'match' && ticket && path === `/match/${encodeURIComponent(ticket.roomId)}`) {
     // the fight has its own score, and the multiplied questions at the end a faster one
     if (battle?.path === path) return battle.phase === 'final' ? 'final' : 'stage';

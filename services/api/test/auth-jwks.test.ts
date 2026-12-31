@@ -58,7 +58,7 @@ describe('Supabase ES256 access tokens', () => {
     expect(user).toEqual({ userId: USER, isGuest: false, sessionId: SESSION, email: 'p@example.com' });
   });
 
-  it('accepts an account bound by email code as a full player (ADR 0049)', async () => {
+  it('accepts an account bound by email code as a full player (ADR 0051)', async () => {
     const token = await supabaseToken({
       is_anonymous: false,
       email: 'p@example.com',

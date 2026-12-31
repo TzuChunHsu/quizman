@@ -246,7 +246,7 @@ const emailAuth = createEmailAuth(
 );
 
 /**
- * Sends a code to an email address (ADR 0049). `signIn`: to the account of this address or a new one; a guest who
+ * Sends a code to an email address (ADR 0051). `signIn`: to the account of this address or a new one; a guest who
  * reaches the welcome screen binds instead, as with the providers. `link`: binds it to the guest signed in now.
  * `switch`: guest rule 4, after the player confirmed.
  */

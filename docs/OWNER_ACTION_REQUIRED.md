@@ -1,9 +1,9 @@
 # Owner Action Required
 
-## Email sign-in (ADR 0049, 2026-12-31)
+## Email sign-in (ADR 0051, 2026-12-31)
 
 The code is ready and the button is hidden. Follow the activation steps in
-[ADR 0049](adr/0049-email-code-sign-in.md): Cloudflare Email Sending for `mail.codegi.org`, SMTP, templates and limits in
+[ADR 0051](adr/0051-email-code-sign-in.md): Cloudflare Email Sending for `mail.codegi.org`, SMTP, templates and limits in
 Supabase, a test on a phone, then publish `auth.providers.email`.
 
 ## Restoring a deleted account and the mail about it (ADR 0050, 2026-12-31)

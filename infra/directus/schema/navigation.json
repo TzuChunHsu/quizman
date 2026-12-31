@@ -422,6 +422,20 @@
       "zh": "好友集結大作戰",
       "en": "Referral campaigns"
     },
+    "ka_push_notifications": {
+      "group": "folder_messages",
+      "sort": 4,
+      "hidden": false,
+      "zh": "推播通知",
+      "en": "Push notifications"
+    },
+    "ka_push_settings": {
+      "group": "folder_messages",
+      "sort": 5,
+      "hidden": false,
+      "zh": "推播設定",
+      "en": "Push settings"
+    },
     "ka_achievements": {
       "group": "folder_progress",
       "sort": 1,

@@ -532,6 +532,32 @@ def sfx_cs_record():
     return finish(out)
 
 
+def sfx_heartbeat():
+    """Two chest thumps, lub-dub. The upper partials keep it audible on a phone speaker."""
+    out = canvas(0.42)
+    for at, f, gain in ((0, 135, 1.0), (0.17, 112, 0.75)):
+        t = t_axis(0.2)
+        phase = 2 * np.pi * np.cumsum(f * (1 + 1.2 * np.exp(-t / 0.014))) / SR
+        tones = sum(g * np.sin(k * phase) * np.exp(-t / d) for k, g, d in ((1, 1.0, 0.06), (2, 0.9, 0.05), (3, 0.7, 0.04), (4, 0.4, 0.03)))
+        place(out, np.tanh(1.5 * tones) * env_perc(len(t), 0.003, 0.09), at, gain)
+    return finish(lowpass(out, 2200), 0.89)
+
+
+def sfx_comeback():
+    """A win from behind: a rising rush, then a full major chord with a bright top."""
+    out = canvas(1.7)
+    n = int(0.42 * SR)
+    place(out, lowpass(noise(0.42), np.linspace(400, 7000, n)) * np.linspace(0, 1, n) ** 2, 0, 0.45)
+    place(out, sine(lambda t: 220 + 900 * (t / 0.42) ** 2, 0.42) * np.linspace(0, 1, n) ** 2, 0, 0.25)
+    hit = sine(lambda t: 170 * np.exp(-t * 22) + 58, 0.4) * env_perc(int(0.4 * SR), 0.002, 0.13)
+    place(out, hit, 0.42, 0.9)
+    for k, m in enumerate((60, 64, 67, 72, 76, 79)):
+        place(out, fm_bell(note(m), 1.2, 2.0, 1.1, 0.42), 0.42 + k * 0.022, 0.34)
+    for k, m in enumerate((84, 88, 91, 96)):
+        place(out, fm_bell(note(m), 0.7, 3.0, 0.7, 0.2), 0.62 + k * 0.085, 0.24)
+    return finish(reverb(out, 0.3, 0.25), 0.89, 0.12)
+
+
 # ---------------------------------------------------------------- catalogue
 
 CATALOG: dict[str, tuple[str, str, object]] = {
@@ -549,6 +575,8 @@ CATALOG: dict[str, tuple[str, str, object]] = {
     "game_start": ("開局", "sfx", sfx_game_start),
     "countdown_tick": ("倒數", "sfx", sfx_countdown_tick),
     "final_question": ("最後一題", "sfx", sfx_final_question),
+    "heartbeat": ("決勝心跳", "sfx", sfx_heartbeat),
+    "comeback": ("逆轉勝", "sfx", sfx_comeback),
     "victory": ("勝利", "sfx", sfx_victory),
     "defeat": ("落敗", "sfx", sfx_defeat),
     "draw": ("平局", "sfx", sfx_draw),

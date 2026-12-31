@@ -27,6 +27,7 @@ import {
   ReviveReqZ,
   AD_PLACEMENTS,
   SettingsPatchZ,
+  PushDeviceZ,
   ShopPurchaseReqZ,
   ShopQuoteReqZ,
   STUDIO_CONTACT,
@@ -47,6 +48,7 @@ import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
 import { isEtagMatch } from '../lib/cache-headers';
+import { dropDevice, markOpened, pushOffered, saveDevice } from '../services/push';
 import { withIdempotency } from '../lib/idempotency';
 import { storeAppleAuthorizationCode } from '../services/apple-signin-tokens';
 import { networkKey, rateLimit } from '../lib/ratelimit';
@@ -547,6 +549,8 @@ export function playerRoutes() {
           after: place(Number(ratingAfter)),
           parts: ratingParts ?? [],
           streak: Number(streak ?? 0),
+          // a win over an equal opponent, so the result page can say about how many wins the next tier is away
+          winPoints: Math.max(1, Math.round(config.rating.k / 2)),
         },
       },
     });
@@ -1904,7 +1908,32 @@ export function playerRoutes() {
       weeklySupply: club.supplyStatus(today, config),
       dailyPlays: club.dailyPlaysStatus(today, config, u.userId),
       experience: experience.experienceSettings(config, now),
+      // the app offers notifications only while the Owner has them switched on
+      push: await pushOffered(d.sql, now),
     });
+  });
+
+  // ------------------------------------------------------------ push notifications (ADR 0049)
+  r.put('/me/push/device', async (c) => {
+    const d = c.get('deps');
+    const userId = c.get('user').userId;
+    const device = await body(c, PushDeviceZ);
+    await rateLimit(d.sql, userId, 'push.device', 20, 3_600_000, d.now());
+    await d.sql.begin((tx) => saveDevice(tx, userId, device, d.now()));
+    return ok(c, { saved: true });
+  });
+  // before signing out, so the next player on this phone is not told about somebody else's friends
+  r.post('/me/push/device/remove', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, PushDeviceZ.pick({ token: true }));
+    await dropDevice(d.sql, c.get('user').userId, req.token);
+    return ok(c, { removed: true });
+  });
+  r.post('/me/push/opened', async (c) => {
+    const d = c.get('deps');
+    const req = await body(c, z.strictObject({ sendId: uuid }));
+    await d.sql.begin((tx) => markOpened(tx, c.get('user').userId, req.sendId, d.now()));
+    return ok(c, { noted: true });
   });
 
   r.post('/ads/sessions', async (c) => {

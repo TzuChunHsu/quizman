@@ -190,6 +190,11 @@ export const SettingsPatchZ = z.strictObject({
   lowDataMode: z.boolean().optional(),
   /** fetch cosmetic pictures ahead of time (ASSET-12); off means on-demand loads only */
   prefetchArt: z.boolean().optional(),
+  /** push notifications by kind (packages/shared/src/push.ts PUSH_SETTING); missing means on */
+  pushInvites: z.boolean().optional(),
+  pushDaily: z.boolean().optional(),
+  pushSeason: z.boolean().optional(),
+  pushNews: z.boolean().optional(),
 });
 export const NicknameReqZ = z.strictObject({
   nickname: z.string().min(1).max(64),

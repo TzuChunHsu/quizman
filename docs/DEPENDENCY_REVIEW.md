@@ -231,6 +231,7 @@ tokens are sealed with Web Crypto AES-GCM.
 
 | Mobile dependency       | Pinned version | Licence | Purpose                                                   | Approved                                |
 | ----------------------- | -------------- | ------- | --------------------------------------------------------- | --------------------------------------- |
+| expo-notifications      | 58.1.12        | MIT     | Push permission, device token and taps (ADR 0049)         | Owner request 2026-12-31                |
 | expo-speech-recognition | ~58.2.0        | MIT     | Native speech-to-text button for typed answers (ADR 0037) | Owner 2026-12-18 (語音輸入：加原生按鈕) |
 
 Expo module by jamsch (github.com/jamsch/expo-speech-recognition), no runtime npm dependencies, peer dependencies

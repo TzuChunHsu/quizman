@@ -190,7 +190,7 @@ describe('12-player room downstream cost (T04-10)', () => {
       }
       expect(s.phase).toBe('REVEAL');
       expect(lockFrames).toBeLessThanOrEqual(MAX_LOCK_FRAMES_PER_QUESTION);
-      now += cfg.room.revealMs;
+      now = s.phaseEndsAt; // the reveal, plus the call before the last question
       s = deliver(tick(cfg, s, now), 'pre-reveal');
     }
     expect(s.phase).toBe('FINISHED');

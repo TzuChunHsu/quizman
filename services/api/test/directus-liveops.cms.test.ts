@@ -163,6 +163,8 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     unused.push('ops_iap_transactions', 'ops_iap_notifications', 'ops_iap_testers');
     // referral campaigns (referral.test.js and referral.db.test.ts cover the hook and the API)
     unused.push('ka_referral_campaigns');
+    // push notifications (push.test.js, push.db.test.ts and directus-push.cms.test.ts)
+    unused.push('ka_push_notifications', 'ka_push_settings');
     // operations-ready catalogs (setup.test.js, achievements and missions hook tests and operations-ready.db.test.ts)
     unused.push('ka_achievements', 'ka_missions');
     // question revisions (question-editor.test.js and infra/directus/scripts/e2e-question-editor.mjs cover them)

@@ -14,7 +14,7 @@ const refusal = (code: string, message = code) => Object.assign(new Error(messag
 type User = { id: string; is_anonymous: boolean; email?: string };
 type Session = { access_token: string; refresh_token: string; user: User };
 
-/** The answers of Supabase Auth v2.201 that this flow depends on, as checked against a local server (ADR 0049). */
+/** The answers of Supabase Auth v2.201 that this flow depends on, as checked against a local server (ADR 0051). */
 function server() {
   const users: User[] = [];
   const pending = new Map<string, string>();
@@ -74,7 +74,7 @@ async function sent(r: ReturnType<ReturnType<typeof createEmailAuth>['requestLin
   return out.ticket;
 }
 
-describe('email code sign-in (ADR 0049)', () => {
+describe('email code sign-in (ADR 0051)', () => {
   it('binds the address to the guest on the same user id', async () => {
     const s = server();
     const main = s.client();
