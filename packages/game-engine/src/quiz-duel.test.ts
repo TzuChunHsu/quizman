@@ -254,7 +254,7 @@ it.each(['HEADS', 'TAILS'] as const)('reveals %s only at 1–1 and resets both c
     active: coin === 'HEADS' ? A : B,
     clocks: { [A]: 17000, [B]: 17000 },
   });
-  expect(s.phaseEndsAt).toBe(91000);
+  expect(s.phaseEndsAt).toBe(92000); // with the second that announces the deciding leg
   s = resume(s);
   expect(nextDuelAlarm(s)).toBe(s.turnStartedAt + 17000);
 });

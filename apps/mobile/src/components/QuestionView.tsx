@@ -40,6 +40,8 @@ export interface QuestionViewProps {
   total?: number;
   position?: number;
   voters?: ReadonlyMap<string, readonly Voter[]>;
+  /** the last question: its closing seconds are a heartbeat instead of a tick */
+  finale?: boolean;
 }
 
 export function useRemaining(deadline: string | number, active: boolean) {
@@ -95,6 +97,7 @@ export function QuestionView({
   total,
   position,
   voters,
+  finale = false,
 }: QuestionViewProps) {
   const { running: timing, acceptsAnswer } = stageTimerPolicy({ open: true, locked, revealed: !!reveal });
   const { seconds: beat, expired } = useRemainingBeat(q.deadlineAt, q.limitMs, timing);
@@ -103,11 +106,11 @@ export function QuestionView({
   const reduce = useGameplayReduceMotion();
   const lastBeat = useRef(beat);
   useEffect(() => {
-    const sound = countdownCue(lastBeat.current, beat, locked || !!reveal);
+    const sound = countdownCue(lastBeat.current, beat, locked || !!reveal, finale);
     lastBeat.current = Math.min(lastBeat.current, beat);
     if (sound) cue(sound);
     if (sound === 'countdown_tick' && !reduce) lightHaptic();
-  }, [beat, locked, reveal, reduce]);
+  }, [beat, finale, locked, reveal, reduce]);
   const textScale = useTextScale();
   const stage = useStageViewport();
   const [stageWidth, setStageWidth] = useState(0);

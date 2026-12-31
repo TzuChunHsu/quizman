@@ -378,6 +378,9 @@ export function ticketRevoked(s: RoomState, userId: string, issuedAt: number, lo
 }
 
 /** Phases in which a disconnect can lead to a match forfeit. */
+/** Extra pause before the last question, for its announcement (the app's FINALE_MS). */
+export const FINALE_INTRO_MS = 1000;
+
 const MATCH_PHASES: readonly Phase[] = ['WAITING', 'COUNTDOWN', 'QUESTION', 'REVEAL', 'SURVIVAL', 'DUEL'];
 
 const hasMatchLock = (s: RoomState) =>
@@ -614,6 +617,7 @@ function revealPayload(s: RoomState, q: PlanQuestion) {
     questionIndex: q.index,
     correctOptionId: q.key.correctOptionId,
     officialAnswer: q.key.canonical,
+    nextAt: s.phaseEndsAt,
     results: Object.values(s.players).map((p) => {
       const a = p.answers[q.index];
       const speed = a?.correct && a.elapsedMs !== null && s.rules ? speedBonus(s.rules, a.elapsedMs) : 0;
@@ -1176,7 +1180,9 @@ function toReveal(cfg: GameConfig, s: RoomState, now: number, out: Outbound[] = 
     } else p.streak = 0;
   }
   s.phase = 'REVEAL';
-  s.phaseEndsAt = now + cfg.room.revealMs;
+  // the last question is announced across the screen first, and that must not cost anybody a second of their clock
+  const lastIsNext = s.qIndex === s.plan!.questions.length - 2;
+  s.phaseEndsAt = now + cfg.room.revealMs + (lastIsNext ? FINALE_INTRO_MS : 0);
   out.push({ to: 'all', type: 'REVEAL', payload: revealPayload(s, q) });
   return step(s, out);
 }

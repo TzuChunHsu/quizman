@@ -93,6 +93,12 @@
       "origin": "audio"
     },
     {
+      "path": "audio/comeback.m4a",
+      "sha256": "d3d1dede67df85ec53dd3537bcf98764bd147b8d5c635c1403a6c6e40aaaa97e",
+      "bytes": 11614,
+      "origin": "audio"
+    },
+    {
       "path": "audio/correct.m4a",
       "sha256": "8344ec1022da6055980c99c93a128d3caa7d5fbccf28d34c33ba7562166c4e19",
       "bytes": 4491,
@@ -237,6 +243,12 @@
       "origin": "audio"
     },
     {
+      "path": "audio/heartbeat.m4a",
+      "sha256": "e4eaf9bbe572c720e6e8d0f3c93dadaf09b3b491ed90367ad82f6662f19c7966",
+      "bytes": 3685,
+      "origin": "audio"
+    },
+    {
       "path": "audio/level_up.m4a",
       "sha256": "9b88fcca51ac904a09c5c0870137601af2a40123b7775d453209bbd4afe7166a",
       "bytes": 7910,
@@ -250,8 +262,8 @@
     },
     {
       "path": "audio/manifest.json",
-      "sha256": "f9e56e867514f8f71be793256f0ee7e2280f9374f7350370923a9af5265d2efe",
-      "bytes": 12730,
+      "sha256": "0d3203bf8ca00786446df0e48cd822268324617aa7e27a016686d86ae69ad43f",
+      "bytes": 13193,
       "origin": "audio"
     },
     {

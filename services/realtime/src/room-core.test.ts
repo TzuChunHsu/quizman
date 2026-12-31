@@ -2,6 +2,7 @@ import { DEFAULT_CONFIG, WS_LOCK_BATCH_MS, type ClientMessage, type GameConfig }
 import { buildCategoryIndex, seededRng, RANKED_MC_RULES, RANKED_TEXT_RULES, type CategoryBank } from '@ka/game-engine';
 import { describe, expect, it } from 'vitest';
 import {
+  FINALE_INTRO_MS,
   announceNextRoom,
   answer,
   claimEntry,
@@ -141,7 +142,9 @@ describe('ranked match flow', () => {
       expect(r2.state.phase).toBe('REVEAL');
       expect(r2.out.some((o) => o.type === 'REVEAL')).toBe(true);
       s = r2.state;
-      now += cfg.room.revealMs;
+      // the call for the last question gets its own second, outside every clock
+      expect(s.phaseEndsAt).toBe(now + cfg.room.revealMs + (i === 8 ? FINALE_INTRO_MS : 0));
+      now = s.phaseEndsAt;
       const t = tick(cfg, s, now);
       s = t.state;
       if (i === 9) {

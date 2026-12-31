@@ -23,9 +23,9 @@ export function sameBeat(a: { seconds: number; expired: boolean }, b: { seconds:
 }
 
 // One cue per descending second. Clock corrections and delayed renders must not replay missed beats.
-export function countdownCue(previous: number, current: number, locked: boolean) {
+export function countdownCue(previous: number, current: number, locked: boolean, finale = false) {
   if (locked || current >= previous || current > 3 || current < 0) return null;
-  return current === 0 ? 'timeout' : 'countdown_tick';
+  return current === 0 ? 'timeout' : finale ? 'heartbeat' : 'countdown_tick';
 }
 
 // Only result numbers go into the card. Never include room codes, names, IDs or question content.

@@ -25,9 +25,12 @@ import { ExamStartOverlay } from '../../src/components/exam-start';
 import { ResourceIcon } from '../../src/components/icons';
 import { FullScreenLoading } from '../../src/components/loading';
 import { AdRewardButton } from '../../src/components/liveops';
-import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
+import { soloReason } from '../../src/lib/one-more.logic';
+import { OneMore, ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { SCORE_ARRIVES_MS, ScoreBurst } from '../../src/components/score-burst';
 import { ShareScore } from '../../src/components/ShareScore';
+import { FinaleCall, FinaleFinish, FinaleLights } from '../../src/components/finale';
+import { soloFinish } from '../../src/lib/finale.logic';
 import { MatchProgress } from '../../src/components/match';
 import { QuestionView, useRemainingBeat } from '../../src/components/QuestionView';
 import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../../src/components/stage-hud';
@@ -35,7 +38,7 @@ import { Certificate, type ResultReward } from '../../src/components/results';
 import { Banner, TransientNotice, Button, Screen } from '../../src/components/ui';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { rematchLabel, resultStamp } from '../../src/lib/campus.logic';
-import { cue, resultMusic, warmCues } from '../../src/lib/feedback';
+import { battleMusic, cue, resultMusic, warmCues } from '../../src/lib/feedback';
 import { eventText } from '../../src/lib/remote-config.logic';
 import { clearPendingRevive, startVerifiedAd, useLiveOps, usePendingAd } from '../../src/lib/liveops';
 import { adButton, canPlayAd, nextPlaysTier, placement } from '../../src/lib/liveops.logic';
@@ -130,6 +133,7 @@ function RunScreen({ runId }: { runId: string }) {
   const [settlement, setSettlement] = useState<Settlement | null>(null);
   const [checkpointCoins, setCheckpointCoins] = useState(0);
   const [stamp, setStamp] = useState(false);
+  const [calling, setCalling] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leavingClassic, setLeavingClassic] = useState(false);
   const [gain, setGain] = useState(0);
@@ -280,6 +284,13 @@ function RunScreen({ runId }: { runId: string }) {
     return () => clearTimeout(landing);
   }, [comboCount, complete, fever]);
   useEffect(() => warmCues(RUN_CUES), []);
+  // only a game with a fixed length has a last question; 生存挑戰 goes on until the lives are gone
+  const fixedLength = run?.topic ? (run.topic.questionCount ?? 10) : run?.classic?.format === 'TEN' ? 10 : null;
+  const lastRound = !summaryVisible && !!question && question.questionIndex + 1 === fixedLength;
+  useEffect(() => {
+    battleMusic(lastRound || calling ? 'final' : null);
+    return () => battleMusic(null);
+  }, [calling, lastRound]);
 
   useEffect(() => {
     if (!summaryVisible) return;
@@ -384,6 +395,9 @@ function RunScreen({ runId }: { runId: string }) {
   const start = () => {
     if (run?.state === 'NEXT_READY' && run.questionIndex === 0 && !result && disp.ui.examStamp) {
       setStamp(true);
+    } else if (run && lastQuestionNext(run)) {
+      // called out before /next for the same reason; the button stays busy meanwhile
+      if (!calling) setCalling(true);
     } else void next();
   };
 
@@ -658,6 +672,10 @@ function RunScreen({ runId }: { runId: string }) {
   const onStage = !finished && !!question && (run.state === 'QUESTION_OPEN' || !!result) && (!offered || reviveWaits);
   // during a reveal the index still belongs to the question on screen
   const shownNumber = Math.min(total, question && result ? (question.questionIndex % total) + 1 : current + 1);
+  const bigFinish =
+    lastRound && result && finalReveal
+      ? soloFinish(result.correct, run.topic?.correct ?? run.correct, total, stars)
+      : null;
   // the bar holds one level or the whole game; its first segment is this question
   const firstShown = (question?.questionIndex ?? run.questionIndex) - (shownNumber - 1);
   const barMarks = new Map(
@@ -756,7 +774,7 @@ function RunScreen({ runId }: { runId: string }) {
         <Button
           label={run.questionIndex === 0 && !result ? '開始作答' : advancedLevel && !ten ? '前往下一關' : '下一題'}
           onPress={start}
-          busy={busy || stamp}
+          busy={busy || stamp || calling}
         />
       ) : run.state === 'QUESTION_OPEN' && !ten ? (
         <ChargeProgress
@@ -806,7 +824,10 @@ function RunScreen({ runId }: { runId: string }) {
         onClose={finished ? () => router.dismissTo('/') : undefined}
         backdrop={
           finished ? undefined : (
-            <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+            <>
+              <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+              <FinaleLights on={calling || lastRound} />
+            </>
           )
         }
       >
@@ -858,6 +879,7 @@ function RunScreen({ runId }: { runId: string }) {
                   : null
               }
               graded={result ? result.correct : null}
+              finale={lastRound}
               myOptionId={myOption}
               onAnswerOption={(id) => {
                 setMyOption(id);
@@ -939,6 +961,7 @@ function RunScreen({ runId }: { runId: string }) {
               {settlement?.personalBest && <Banner kind="success" text="個人新紀錄！" />}
               <TodayChest />
               <ResultActionDeck>
+                <OneMore text={ten || run.topic ? soloReason(run.topic?.correct ?? run.correct, total, stars) : null} />
                 {canChallenge && harder && (
                   <ResultAction
                     primary
@@ -1011,9 +1034,6 @@ function RunScreen({ runId }: { runId: string }) {
               <ProgressHook
                 liveops={liveops.data}
                 profile={resultProfile}
-                starGoal={
-                  run.topic && stars[2] === run.topic.correct + 1 ? { value: run.topic.correct, total: stars[2] } : null
-                }
                 coinName={names.coins}
                 creditName={names.play_credit}
               />
@@ -1026,6 +1046,8 @@ function RunScreen({ runId }: { runId: string }) {
         // the opening stays up until the question is here
         onDone={() => void next().finally(() => setStamp(false))}
       />
+      {calling ? <FinaleCall title="最終題" onDone={() => void next().finally(() => setCalling(false))} /> : null}
+      {bigFinish ? <FinaleFinish title={bigFinish} delayMs={600} /> : null}
     </View>
   );
 }
@@ -1117,16 +1139,21 @@ function RunToast({ text }: { text: string }) {
   );
 }
 
+/** The question /next would open is the last one of a game with a fixed length. */
+function lastQuestionNext(run: RunDto): boolean {
+  if (run.state !== 'NEXT_READY' && run.state !== 'REVEAL') return false;
+  if (run.topic) return run.topic.answered === (run.topic.questionCount ?? 10) - 1;
+  return run.classic?.format === 'TEN' && run.questionIndex === 9;
+}
+
 function ProgressHook({
   liveops,
   profile,
-  starGoal,
   coinName,
   creditName,
 }: {
   liveops: ReturnType<typeof useLiveOps>['data'];
   profile: Me | null;
-  starGoal: { value: number; total: number } | null;
   coinName: string;
   creditName: string;
 }) {
@@ -1140,25 +1167,23 @@ function ProgressHook({
   const rewards = [tier?.coins ? `${tier.coins} ${coinName}` : '', tier?.credits ? `${tier.credits} ${creditName}` : '']
     .filter(Boolean)
     .join('、');
-  if (!starGoal && !nearLevel && (!daily || !tier)) return null;
+  if (!nearLevel && (!daily || !tier)) return null;
   return (
     <View style={styles.goal}>
       <View style={{ flex: 1, gap: 5 }}>
         <Text style={styles.goalTitle}>
-          {starGoal
-            ? '差 1 題就拿三星，直接重試！'
-            : nearLevel
-              ? `距離升級只差 ${xpLeft} XP`
-              : `今日進度 ${Math.min(daily!.plays, tier!.plays)} / ${tier!.plays} 局`}
+          {nearLevel
+            ? `距離升級只差 ${xpLeft} XP`
+            : `今日進度 ${Math.min(daily!.plays, tier!.plays)} / ${tier!.plays} 局`}
         </Text>
-        {!starGoal && !nearLevel && (
+        {!nearLevel && (
           <Text style={styles.goalBody}>{left ? `再玩 ${left} 局可領 ${rewards}` : `回首頁可領 ${rewards}`}</Text>
         )}
         <ChargeProgress
           runner
-          value={starGoal ? starGoal.value : nearLevel ? xp!.intoLevel : daily!.plays}
-          total={starGoal ? starGoal.total : nearLevel ? xp!.toNext! : tier!.plays}
-          label={starGoal ? '三星所需答對題數' : nearLevel ? '升級進度' : '今日場次'}
+          value={nearLevel ? xp!.intoLevel : daily!.plays}
+          total={nearLevel ? xp!.toNext! : tier!.plays}
+          label={nearLevel ? '升級進度' : '今日場次'}
         />
       </View>
     </View>

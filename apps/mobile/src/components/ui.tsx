@@ -58,8 +58,11 @@ export function Screen({
   backdrop,
   onClose,
   title,
+  overlay,
 }: {
   children: ReactNode;
+  /** a moment that covers the whole page, wider than its content column */
+  overlay?: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   footer?: ReactNode;
@@ -99,6 +102,7 @@ export function Screen({
         </SafeAreaView>
       </KeyboardAvoidingView>
       {onClose && !title ? <CloseButton onPress={onClose} style={[styles.floatClose, { top: top + 8 }]} /> : null}
+      {overlay}
     </Floor>
   );
 }

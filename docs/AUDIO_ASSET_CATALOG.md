@@ -9,13 +9,13 @@ effects). Source of truth for IDs, durations, sizes and hashes: `apps/mobile/ass
 
 | Item                 | Value                                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Cues                 | 50: 44 short effects (25 required by section 7, 7 extra stage cues, 12 Category Survival) and 6 music loops                               |
+| Cues                 | 52: 46 short effects (25 required by section 7, 9 extra stage cues, 12 Category Survival) and 6 music loops                               |
 | Location             | `apps/mobile/assets/audio/*.m4a`, manifest `apps/mobile/assets/audio/manifest.json`                                                       |
 | Generator            | Effects: `tools/audio/synth.py` (numpy synthesis + ffmpeg AAC encoding), fixed seed 20261212. Music: cut by `tools/audio/import_music.py` |
 | Effects format       | Mono AAC-LC in MP4 (`.m4a`), 24 kHz, 48 kbit/s target, peak normalised per cue to 0.6–0.89 (about -4.4 to -1 dBFS)                        |
 | Music format         | Stereo AAC-LC in MP4 (`.m4a`), 44.1 kHz, 96 kbit/s target, -16 to -18 LUFS integrated before app gain                                     |
 | Master               | 44.1 kHz 16-bit PCM WAV, rendered on demand to `tools/audio/out/` (not committed)                                                         |
-| Total size           | Effects 244,524 bytes; music 3,740,853 bytes; all 3,985,377 bytes                                                                         |
+| Total size           | Effects 259,823 bytes; music 3,740,853 bytes; all 4,000,676 bytes                                                                         |
 | Rights               | Effects: original work made in this repository. Music: Kevin MacLeod (incompetech.com), CC BY 4.0, credited in the app                    |
 | Requirement coverage | Section 7: 25 of 25 effects and 3 of 3 required music loops. Section 23.8: 12 of 12 effects                                               |
 
@@ -80,17 +80,19 @@ Product labels are player-facing and stay in Traditional Chinese.
 | `rank_up`          | 排位晉升              | §7 Rank promotion       | `rank_up.m4a`          | 1500          | 10,356       | `320c87606ad3bfea`    |
 | `match_found`      | 配對成功              | §7 Match found          | `match_found.m4a`      | 800           | 6,073        | `ad3525029dec153e`    |
 
-### Extra stage effects (7)
+### Extra stage effects (9)
 
-| ID                   | Product label (zh-TW) | Spec item                     | File                     | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
-| -------------------- | --------------------- | ----------------------------- | ------------------------ | ------------- | ------------ | --------------------- |
-| `question_enter`     | 題卡進場              | Extra (§5 Question Enter)     | `question_enter.m4a`     | 280           | 2,974        | `80a66bc652359249`    |
-| `reveal`             | 公布答案              | Extra (§5 Answer Reveal)      | `reveal.m4a`             | 400           | 3,746        | `18e8219891c06aad`    |
-| `timeout`            | 時間到                | Extra (§5 Timeout)            | `timeout.m4a`            | 500           | 3,925        | `41ec3aac9b1b224b`    |
-| `equip`              | 裝備造型              | Extra (§5 Equip Cosmetic)     | `equip.m4a`              | 440           | 3,935        | `99e951cea2b058be`    |
-| `spark_gain`         | 獲得靈感              | Extra (§6 inspiration gained) | `spark_gain.m4a`         | 600           | 4,898        | `6065808c9c84537a`    |
-| `opponent_overtaken` | 超越對手              | Extra (§5 Opponent Overtaken) | `opponent_overtaken.m4a` | 500           | 4,243        | `602525464b3e34f2`    |
-| `streak_breaker`     | 連勝終結              | Extra (§5 Streak Breaker)     | `streak_breaker.m4a`     | 700           | 5,579        | `01ef117249af07e7`    |
+| ID                   | Product label (zh-TW) | Spec item                                       | File                     | Duration (ms) | Size (bytes) | File SHA-256 (prefix) |
+| -------------------- | --------------------- | ----------------------------------------------- | ------------------------ | ------------- | ------------ | --------------------- |
+| `question_enter`     | 題卡進場              | Extra (§5 Question Enter)                       | `question_enter.m4a`     | 280           | 2,974        | `80a66bc652359249`    |
+| `reveal`             | 公布答案              | Extra (§5 Answer Reveal)                        | `reveal.m4a`             | 400           | 3,746        | `18e8219891c06aad`    |
+| `timeout`            | 時間到                | Extra (§5 Timeout)                              | `timeout.m4a`            | 500           | 3,925        | `41ec3aac9b1b224b`    |
+| `equip`              | 裝備造型              | Extra (§5 Equip Cosmetic)                       | `equip.m4a`              | 440           | 3,935        | `99e951cea2b058be`    |
+| `spark_gain`         | 獲得靈感              | Extra (§6 inspiration gained)                   | `spark_gain.m4a`         | 600           | 4,898        | `6065808c9c84537a`    |
+| `opponent_overtaken` | 超越對手              | Extra (§5 Opponent Overtaken)                   | `opponent_overtaken.m4a` | 500           | 4,243        | `602525464b3e34f2`    |
+| `heartbeat`          | 決勝心跳              | Extra (last three seconds of the last question) | `heartbeat.m4a`          | 420           | 3,685        | `e4eaf9bbe572c720`    |
+| `comeback`           | 逆轉勝                | Extra (a win from behind)                       | `comeback.m4a`           | 1700          | 11,614       | `d3d1dede67df85ec`    |
+| `streak_breaker`     | 連勝終結              | Extra (§5 Streak Breaker)                       | `streak_breaker.m4a`     | 700           | 5,579        | `01ef117249af07e7`    |
 
 ### Category Survival effects, section 23.8 (12)
 

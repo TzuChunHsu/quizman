@@ -166,7 +166,7 @@ export function duelCue(e: DuelEventView, meId: string | undefined) {
 }
 
 /** Big result line: legs won by me and by the opponent, and how the match ended. */
-export type DuelOutcome = Pick<DuelView, 'legsWon' | 'winner' | 'endReason'>;
+export type DuelOutcome = Pick<DuelView, 'legsWon' | 'winner' | 'endReason' | 'legWinners'>;
 
 /** The `duel` part of MATCH_END: who won which round. It is not a DuelView; the running view is over by then. */
 export function parseDuelResult(raw: unknown): DuelOutcome | null {
@@ -179,6 +179,7 @@ export function parseDuelResult(raw: unknown): DuelOutcome | null {
   }
   return {
     legsWon,
+    legWinners: d.legWinners.map((w) => (typeof w === 'string' ? w : null)),
     winner: typeof d.winner === 'string' ? d.winner : null,
     endReason: (d.reason as DuelView['endReason']) ?? null,
   };

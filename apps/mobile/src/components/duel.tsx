@@ -30,6 +30,7 @@ import { DISPLAY_FONT, font, makeThemedStyles } from '../theme';
 import { useRemaining, useRemainingBeat } from './QuestionView';
 import { duelBeatKind, duelCoinDeadline } from '../lib/duel-motion.logic';
 import { CoinToss } from './coin-toss';
+import { cue } from '../lib/feedback';
 import { useGameplayReduceMotion } from './play-feedback';
 import type { EquipmentArt } from '../lib/cosmetics.logic';
 import { CorrectBurst } from './correct-burst';
@@ -176,6 +177,17 @@ function DuelPhaseBeat({
   );
 }
 
+/** The deciding round: my own last three seconds are heard. Renders nothing. */
+function DeciderHeartbeat({ deadline }: { deadline: number }) {
+  const { seconds } = useRemainingBeat(deadline, Number.MAX_SAFE_INTEGER, true);
+  const last = useRef(seconds);
+  useEffect(() => {
+    if (seconds < last.current && seconds >= 1 && seconds <= 3) cue('heartbeat');
+    last.current = seconds;
+  }, [seconds]);
+  return null;
+}
+
 export function DuelStage(p: DuelStageProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
@@ -194,6 +206,7 @@ export function DuelStage(p: DuelStageProps) {
   const [answering, setAnswering] = useState(meId ?? view.active);
   if (!toss && answering !== view.active) setAnswering(view.active);
   const landsAt = toss ? duelCoinDeadline(view.phaseEndsAt, view.rules.legBreakMs ?? 0, view.coinFlipMs ?? 0) : null;
+  const myDeadline = meId && view.leg === 2 ? runningDeadline(view, meId) : null;
   return (
     <View ref={ref} onLayout={onLayout} style={{ flex: 1, paddingBottom: keyboardUp ? cover + 6 : 0 }}>
       <StageBand
@@ -246,6 +259,7 @@ export function DuelStage(p: DuelStageProps) {
         </View>
         <View style={styles.rail} />
       </StageBand>
+      {myDeadline !== null ? <DeciderHeartbeat deadline={myDeadline} /> : null}
 
       <View style={styles.card}>
         {toss && landsAt !== null ? (
@@ -312,7 +326,8 @@ export function DuelStage(p: DuelStageProps) {
         ) : null}
       </View>
 
-      {p.ticker.length && !keyboardUp ? (
+      {/* the ticker already knows who starts, so it waits until the coin has landed and gone */}
+      {p.ticker.length && !keyboardUp && !toss ? (
         <Text style={styles.ticker} numberOfLines={1} accessibilityLabel={`最新動態：${p.ticker[0]}`}>
           {p.ticker[0]}
         </Text>

@@ -54,8 +54,11 @@ import { duelTurn, speedZones, topSpeedBonus, type RevealedPlayer } from '../../
 import { TodayChest } from '../../src/components/today-chest';
 import { pickLine } from '../../src/lib/feedback-copy.logic';
 import { useDisplay } from '../../src/state/display';
-import { ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
+import { closeLossReason, rankedReason } from '../../src/lib/one-more.logic';
+import { OneMore, ResultAction, ResultActionDeck, ResultActionRow } from '../../src/components/ResultActions';
 import { ShareScore } from '../../src/components/ShareScore';
+import { FinaleCall, FinaleFinish, FinaleLights } from '../../src/components/finale';
+import { duelComeback, finaleDelay, quizComeback } from '../../src/lib/finale.logic';
 import { StageViewport } from '../../src/components/StageViewport';
 import { QuestionView } from '../../src/components/QuestionView';
 import { CLOCK_HEIGHT, QuestionCountdown, StageBand } from '../../src/components/stage-hud';
@@ -76,7 +79,7 @@ import {
 } from '../../src/lib/duel.logic';
 import type { Voter } from '../../src/components/battle-question';
 import { Banner, Body, Button, Screen } from '../../src/components/ui';
-import { climaxTenthsAt, finalBonusAt, type MatchRulesView } from '../../src/lib/campus.logic';
+import { climaxTenthsAt, finalBonusAt, roundBonusLabel, type MatchRulesView } from '../../src/lib/campus.logic';
 import { shouldShowEmote } from '../../src/lib/emote.logic';
 import { ApiError, api, errorText, newKey, serverClock } from '../../src/lib/api';
 import { useCosmeticEquipment, useOpponentOutfits } from '../../src/lib/cosmetics';
@@ -187,6 +190,8 @@ interface RevealMsg {
   correctOptionId: string | null;
   officialAnswer: string | null;
   results: RevealedPlayer[];
+  /** server time at which the next question opens, or the match ends */
+  nextAt?: number;
 }
 
 /** survival.maxAnswerChars default; the server re-checks the published value and refuses longer answers */
@@ -622,11 +627,9 @@ function MatchScreen({ roomId }: { roomId: string }) {
             confirmed.current = -1;
             setPendingAnswer(null);
             const r = rulesRef.current;
-            const climax =
-              r &&
-              (climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10 ||
-                finalBonusAt(r, next.questionIndex) > 0);
-            if (previous.index !== next.questionIndex) cue(climax ? 'final_question' : 'question');
+            const climax = !!r && climaxTenthsAt(r.climax, r.questionCount, next.questionIndex) > 10;
+            // the last question was already called out, before its clock started
+            if (r?.questionCount !== next.questionIndex + 1) cue(climax ? 'final_question' : 'question');
             previous.index = next.questionIndex;
             previous.locked = new Set();
             setQuestion(next);
@@ -906,10 +909,31 @@ function MatchScreen({ roomId }: { roomId: string }) {
     !!rules &&
     !!question &&
     (climaxTenthsAt(rules.climax, rules.questionCount, question.questionIndex) > 10 ||
-      finalBonusAt(rules, question.questionIndex) > 0);
+      question.questionIndex === rules.questionCount - 1);
+  const decider = !!duel && duel.leg === duel.legs - 1 && duel.legs > 1 && duel.phase !== 'SETTLED';
   useEffect(() => {
-    battleMusic(fighting && !cs ? (finalStretch ? 'final' : 'fight') : null);
-  }, [cs, fighting, finalStretch]);
+    battleMusic(fighting && !cs ? (finalStretch || decider ? 'final' : 'fight') : null);
+  }, [cs, decider, fighting, finalStretch]);
+  // 決勝時刻: the call for the last question ends exactly when the server opens it
+  const [calling, setCalling] = useState(false);
+  const callAt = rules && reveal?.questionIndex === rules.questionCount - 2 ? reveal.nextAt : undefined;
+  useEffect(() => {
+    const wait = finaleDelay(serverClock.now(), callAt);
+    if (wait === null) return;
+    const t = setTimeout(() => setCalling(true), wait);
+    return () => clearTimeout(t);
+  }, [callAt]);
+  const lastRound = !!rules && question?.questionIndex === rules.questionCount - 1;
+  const fromBehind = lastRound && !!reveal && quizComeback(reveal.results, me?.userId);
+  const [callingDecider, setCallingDecider] = useState(false);
+  const duelFromBehind = !!duelEnd && duelComeback(duelEnd, me?.userId);
+  const deciderCalled = useRef(false);
+  useEffect(() => {
+    if (!decider || deciderCalled.current) return;
+    deciderCalled.current = true;
+    // a player who comes back in the middle of the round has missed the call
+    if (duel?.phase === 'LEG_BREAK') setCallingDecider(true);
+  }, [decider, duel?.phase]);
   const allTied = !!end && end.standings.length > 1 && end.standings.every((s) => s.rank === 1);
   // both kinds of game are settled by the server, a moment after the players see the result
   const settled = end ?? csEnd;
@@ -971,6 +995,8 @@ function MatchScreen({ roomId }: { roomId: string }) {
           mood,
           chest,
           note: bonus ? `再 ${bonus.remaining} 枚勳章開下一個寶箱` : undefined,
+          // 「逆轉勝」 has the screen first
+          ...(duelFromBehind ? { waitMs: 1900 } : {}),
         },
       );
     }
@@ -979,7 +1005,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       abort.abort();
       clearTimeout(timer);
     };
-  }, [settled, me?.userId, mood, qc, lobby?.kind, ticket?.kind]);
+  }, [settled, me?.userId, mood, qc, lobby?.kind, ticket?.kind, duelFromBehind]);
   const myTotal = end?.standings.find((s) => s.userId === me?.userId)?.total ?? 0;
   const ranked = (lobby?.kind ?? ticket?.kind) === 'RANKED';
   useEffect(() => {
@@ -1023,9 +1049,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
     if (end?.status === 'COMPLETED' && myRank !== undefined && !endPlayed.current) {
       endPlayed.current = true;
       resultMusic(true);
-      cue(allTied ? 'draw' : myRank === 1 ? 'victory' : 'defeat');
+      // a round won from behind has its own fanfare
+      if (!duelFromBehind) cue(allTied ? 'draw' : myRank === 1 ? 'victory' : 'defeat');
     }
-  }, [end?.status, myRank, allTied]);
+  }, [end?.status, myRank, allTied, duelFromBehind]);
   const csCategory = cs?.categoryId;
   const csOutcome = cs?.settings.outcome;
   const csTurnSeconds = cs?.settings.turnSeconds;
@@ -1123,7 +1150,10 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   // the built-in stage is already dark in the middle, where the words stand
   const stageBackdrop = (
-    <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+    <>
+      <SceneBackdrop uri={battleBg ?? STAGE_DEFAULT} scrim={battleBg ? 0.5 : 0} scrimColor={ink.deep} />
+      <FinaleLights on={calling || lastRound || decider} />
+    </>
   );
 
   if (!ticket)
@@ -1276,7 +1306,13 @@ function MatchScreen({ roomId }: { roomId: string }) {
 
   if (duel && !end && !duelEnd)
     return (
-      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={[]}>
+      <Screen
+        scroll={false}
+        bleed
+        backdrop={stageBackdrop}
+        edges={[]}
+        overlay={callingDecider ? <FinaleCall title="決勝局" onDone={() => setCallingDecider(false)} /> : null}
+      >
         {leaveDialog}
         {connection || err ? (
           <View style={styles.overNotice}>
@@ -1316,6 +1352,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
       <Screen
         onClose={onClose}
         backdrop={<SceneBackdrop uri={STAGE_DEFAULT} scrim={outcome === 'lose' ? 0.72 : 0.3} scrimColor={ink.shell} />}
+        overlay={duelFromBehind ? <FinaleFinish comeback title="逆轉勝！" /> : null}
       >
         <LevelUpMoment user={me?.userId} />
         {outcome && end.standings.length === 2 ? <ResultBanner outcome={outcome} /> : null}
@@ -1381,6 +1418,19 @@ function MatchScreen({ roomId }: { roomId: string }) {
         {done ? <TodayChest /> : null}
         {err && <Banner kind="error" text={err} />}
         <ResultActionDeck>
+          {done ? (
+            <OneMore
+              text={
+                ranked
+                  ? receipt?.rating && (!receipt.rival || receipt.rated)
+                    ? rankedReason(receipt.rating)
+                    : null
+                  : duelText
+                    ? null
+                    : closeLossReason(myTotal, Math.max(...end.standings.map((x) => x.total)), rules?.baseScore ?? 0)
+              }
+            />
+          ) : null}
           {ranked ? <ResultAction primary label="再排一場" onPress={quickQueue} /> : roomAgain}
           <ResultActionRow>
             {done && myRank !== undefined && (
@@ -1464,7 +1514,26 @@ function MatchScreen({ roomId }: { roomId: string }) {
     const timer = <QuestionCountdown question={question} zones={locked ? [] : speedZones(rules, question.limitMs)} />;
     const theirReveal = board.length === 2 ? reveal?.results.find((x) => x.userId !== me?.userId) : undefined;
     return (
-      <Screen scroll={false} bleed backdrop={stageBackdrop} edges={['bottom']}>
+      <Screen
+        scroll={false}
+        bleed
+        backdrop={stageBackdrop}
+        edges={['bottom']}
+        overlay={
+          calling && callAt !== undefined ? (
+            <FinaleCall
+              title="最終題"
+              note={roundBonusLabel(
+                climaxTenthsAt(rules?.climax ?? [], questionCount, index + 1),
+                finalBonusAt(rules, index + 1),
+                rules?.baseScore,
+              )}
+            />
+          ) : fromBehind ? (
+            <FinaleFinish comeback title="逆轉勝！" delayMs={800} />
+          ) : null
+        }
+      >
         {leaveDialog}
         <StageViewport
           fixed
@@ -1567,6 +1636,7 @@ function MatchScreen({ roomId }: { roomId: string }) {
             }
             graded={myReveal ? myReveal.correct : null}
             answerBurst={!!reveal && turn?.question === question.questionIndex}
+            finale={lastRound}
             myOptionId={myOption}
             onAnswerOption={(optionId) => submitAnswer(question, { optionId })}
             onAnswerText={(text, pass) => submitAnswer(question, { text, pass })}

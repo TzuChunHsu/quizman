@@ -25,6 +25,8 @@ export interface RatingReceipt {
   parts: RatingPart[];
   /** wins in a row, this match included */
   streak?: number;
+  /** points for beating an equal opponent */
+  winPoints?: number;
 }
 
 /** 「金牌 II」; MASTER and above have no division. */
