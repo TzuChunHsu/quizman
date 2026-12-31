@@ -13,8 +13,8 @@ only, and never submits to a store. `testflight` builds keep ads off; only `prod
 3. Android signing: EAS creates the keystore on the first build. `ANDROID_PACKAGE` must be final before that build is
    uploaded to Google Play, because the package name can never change afterwards.
 
-Push notifications add an entitlement to the iOS app. Renew the iOS credentials once before the first build that
-contains them, see [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
+Push notifications are left out of a build until their credentials exist, see
+[PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md).
 
 ## Run
 

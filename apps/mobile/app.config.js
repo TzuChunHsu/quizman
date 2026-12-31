@@ -132,6 +132,8 @@ module.exports = ({ config }) => {
         throw invalid();
     }
   }
+  // each phone system gets notifications only once its credentials exist (docs/PUSH_NOTIFICATIONS.md)
+  const push = { ios: process.env.QUIZMAN_IOS_PUSH === '1', android: !!process.env.GOOGLE_SERVICES_JSON };
   return {
     ...config,
     ios: {
@@ -142,9 +144,8 @@ module.exports = ({ config }) => {
     android: {
       ...config.android,
       package: androidPackage,
-      // Firebase client file for push (ADR 0049): an EAS file variable, never in the repository. Without it Android
-      // builds and runs, but no phone gets a push address.
-      ...(process.env.GOOGLE_SERVICES_JSON && { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }),
+      // Firebase client file for push (ADR 0049): an EAS file variable, never in the repository
+      ...(push.android && { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }),
       ...(host && {
         intentFilters: config.android.intentFilters.map((filter) => ({
           ...filter,
@@ -153,6 +154,8 @@ module.exports = ({ config }) => {
       }),
     },
     plugins: [
+      // first in the list, so it has the last word on the entitlements
+      ...(push.ios ? [] : ['./plugins/without-ios-push']),
       ...config.plugins,
       [
         'react-native-google-mobile-ads',
@@ -168,6 +171,7 @@ module.exports = ({ config }) => {
     ],
     extra: {
       ...config.extra,
+      push,
       admobMode: adMode,
       levelplay,
       // friend code links (https://<host>/f/CODE, ADR 0033); null in builds without an invitation domain

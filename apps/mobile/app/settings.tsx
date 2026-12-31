@@ -33,7 +33,7 @@ import {
   volumePercent,
   VOLUME_STEPS,
 } from '../src/lib/settings.logic';
-import { openPushSettings, removeDevice, usePushPermission } from '../src/lib/push';
+import { openPushSettings, pushBuilt, removeDevice, usePushPermission } from '../src/lib/push';
 import { useLiveOps } from '../src/lib/liveops';
 import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
@@ -66,7 +66,7 @@ export default function SettingsScreen() {
   const { settings, patch, saving } = useSettingPatch((text) => setMsg({ kind: 'error', text }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const pushOffered = useLiveOps().data?.push === true;
+  const pushOffered = useLiveOps().data?.push === true && pushBuilt;
   const permission = usePushPermission();
   const version = Constants.expoConfig?.version ?? '—';
   const qc = useQueryClient();

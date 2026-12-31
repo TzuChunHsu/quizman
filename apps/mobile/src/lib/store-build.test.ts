@@ -24,6 +24,20 @@ describe('Expo store build', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+  it('leaves push out of a platform until its credentials exist', () => {
+    vi.stubEnv('QUIZMAN_IOS_PUSH', undefined);
+    vi.stubEnv('GOOGLE_SERVICES_JSON', undefined);
+    const off = run();
+    expect(off.plugins[0]).toBe('./plugins/without-ios-push');
+    expect(off.extra.push).toEqual({ ios: false, android: false });
+    expect(off.android.googleServicesFile).toBeUndefined();
+    vi.stubEnv('QUIZMAN_IOS_PUSH', '1');
+    vi.stubEnv('GOOGLE_SERVICES_JSON', '/tmp/google-services.json');
+    const on = run();
+    expect(on.plugins).not.toContain('./plugins/without-ios-push');
+    expect(on.extra.push).toEqual({ ios: true, android: true });
+    expect(on.android.googleServicesFile).toBe('/tmp/google-services.json');
+  });
   it('compiles the mediation adapters in native CI without enabling requests', () => {
     vi.stubEnv('QUIZMAN_COMPILE_LEVELPLAY_ADAPTERS', '1');
     const config = run();

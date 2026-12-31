@@ -8,12 +8,13 @@ Decision record: [ADR 0049](adr/0049-push-notifications.md). Code: `packages/sha
 
 1. Apply migration 0073 (`db-migrate.yml`). Until then the CMS refuses to save and the app never asks.
 2. iOS: create a push key for the app, once: `cd apps/mobile && npx eas-cli credentials --platform ios`, choose the
-   production profile, then _Push Notifications: Manage your Apple Push Notifications Key_. The same step renews the
-   provisioning profile with the push entitlement. **Do this before the next iOS store build**: the workflow builds
-   without prompts, and a profile made before this change lacks the entitlement.
-3. Android: create a Firebase project with the package name of the store build, download `google-services.json`, and add
-   it as the EAS **file** variable `GOOGLE_SERVICES_JSON` (production and preview). Upload the FCM V1 service account key
-   with `npx eas-cli credentials --platform android`. Neither file goes into the repository.
+   production profile, then _Push Notifications_. The same step renews the provisioning profile. Afterwards add
+   `QUIZMAN_IOS_PUSH=1` as a plain-text EAS variable (production). Until then builds leave the push entitlement out,
+   so store builds keep working, and the app never offers notifications on iPhones.
+3. Android, whenever wanted: create a Firebase project with the package name of the store build, download
+   `google-services.json`, and add it as the EAS **file** variable `GOOGLE_SERVICES_JSON` (production). Upload the FCM V1
+   service account key with `npx eas-cli credentials --platform android`. Neither file goes into the repository. Until
+   then Android builds work and never offer notifications. iPhones do not need Firebase.
 4. Ship an app build made from this version. Older builds have no notification code.
 5. Privacy: add the device push token to the privacy policy, to Apple's privacy label (Device ID, app functionality,
    linked, not tracking) and to Google's data safety form (Device or other IDs).

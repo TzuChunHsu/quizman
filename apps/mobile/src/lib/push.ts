@@ -11,6 +11,9 @@ import { api } from './api';
 
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 const supported = Platform.OS === 'ios' || Platform.OS === 'android';
+/** This build can receive notifications: its phone system's credentials were set up when it was made (app.config.js). */
+export const pushBuilt =
+  supported && !!(Constants.expoConfig?.extra?.push as Record<string, boolean> | undefined)?.[Platform.OS];
 
 // an open app shows its own card for an invitation, and the rest is on the front page anyway
 if (supported)

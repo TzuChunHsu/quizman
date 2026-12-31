@@ -8,7 +8,14 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { serverClock } from '../lib/api';
 import { useLiveOps } from '../lib/liveops';
-import { askPushPermission, onPushTapped, readPushPermission, reportDevice, reportOpened } from '../lib/push';
+import {
+  askPushPermission,
+  onPushTapped,
+  pushBuilt,
+  readPushPermission,
+  reportDevice,
+  reportOpened,
+} from '../lib/push';
 import { isPlaying, pushRoute, pushSendId, shouldAskForPush } from '../lib/push.logic';
 import { useSession } from '../state/session';
 import { Dialog } from './game';
@@ -23,7 +30,7 @@ export function PushHost() {
   const router = useRouter();
   const path = usePathname();
   const userId = useSession((s) => s.me?.userId);
-  const offered = useLiveOps().data?.push === true;
+  const offered = useLiveOps().data?.push === true && pushBuilt;
   const [asking, setAsking] = useState(false);
   const [tap, setTap] = useState<Record<string, unknown> | null>(null);
   const here = useRef(path);
