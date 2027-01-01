@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { CONFIG_FIELD_HELP } from './field-help';
+import { CONFIG_FIELD_LABELS, sectionOf } from './field-labels';
 import { knownGapFor } from './known-gaps';
 import { CONFIG_REGISTRY } from './registry';
 import { DEFAULT_CONFIG, GameConfigSchema } from './schema';
@@ -20,6 +21,10 @@ export interface EditorField {
   key: string;
   group: string;
   groupLabel: string;
+  /** zh-TW name shown in the back office (field-labels.ts) */
+  label: string;
+  /** heading inside the group */
+  section?: string;
   highRisk: boolean;
   kind: EditorKind;
   min?: number;
@@ -56,7 +61,7 @@ type Node = {
 const at = (obj: unknown, path: string[]) =>
   path.reduce<unknown>((o, p) => (o as Record<string, unknown> | undefined)?.[p], obj);
 
-function leaf(node: Node): Omit<EditorField, 'key' | 'group' | 'groupLabel' | 'highRisk' | 'default'> {
+function leaf(node: Node): Omit<EditorField, 'key' | 'group' | 'groupLabel' | 'label' | 'highRisk' | 'default'> {
   if (node.const !== undefined) return { kind: 'json', fixed: true, choices: [node.const] };
   if (node.enum) return { kind: 'enum', choices: node.enum };
   const t = Array.isArray(node.type) ? node.type.filter((x) => x !== 'null') : [node.type];
@@ -88,6 +93,8 @@ function walk(node: Node, path: string[], out: EditorField[]) {
     key,
     group,
     groupLabel: reg?.label ?? group,
+    label: CONFIG_FIELD_LABELS[key] ?? key,
+    ...(sectionOf(key) ? { section: sectionOf(key) } : {}),
     highRisk: reg?.highRisk ?? true,
     ...leaf(merged),
     default: at(DEFAULT_CONFIG, path) ?? null,

@@ -58,9 +58,14 @@ const LISTS = {
   ana_reports: [['name', 'from_day', 'to_day', 'topic', 'status', 'generated_at'], '-generated_at'],
 };
 
-export const LIST_COLLECTIONS = Object.keys(LISTS);
+/** The layout of the ka-settings extension: it opens the page with all settings instead of a list of keys. */
+export const SETTINGS_LAYOUT = 'ka-settings-open';
+
+export const LIST_COLLECTIONS = [...Object.keys(LISTS), 'ka_config_fields'];
 
 export function listDefaults(collection) {
+  if (collection === 'ka_config_fields')
+    return { collection, bookmark: null, user: null, role: null, layout: SETTINGS_LAYOUT };
   const [fields, sort] = LISTS[collection];
   return {
     collection,

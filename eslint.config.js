@@ -45,7 +45,7 @@ export default tseslint.config(
   },
   {
     // Directus Data Studio app modules run in the staff browser
-    files: ['infra/directus/extensions/ka-candidate-review/src/**/*.js'],
+    files: ['infra/directus/extensions/ka-{candidate-review,settings}/src/**/*.js'],
     languageOptions: { globals: { ...globals.browser } },
   },
 );

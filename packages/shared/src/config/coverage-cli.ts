@@ -19,6 +19,7 @@ import { scanKeyUsage } from './key-usage';
 import { knownGapFor, KNOWN_UNREAD_KEYS } from './known-gaps';
 import { configEditorFields } from './editor';
 import { CONFIG_FIELD_HELP } from './field-help';
+import { CONFIG_FIELD_LABELS } from './field-labels';
 
 /** Source roots that count as runtime consumers (tests, simulations and the config definition are excluded). */
 export const CONSUMER_ROOTS = [
@@ -250,6 +251,15 @@ for (const k of keys)
   }
 for (const k of Object.keys(CONFIG_FIELD_HELP))
   if (!editorKeys.has(k)) problems.push(`field-help.ts: ${k} is not a typed editor field`);
+const named = new Set<string>();
+for (const f of editorFields) {
+  if (!CONFIG_FIELD_LABELS[f.key]) problems.push(`field-labels.ts: ${f.key} has no name`);
+  const name = `${f.group}/${f.section ?? ''}/${f.label}`;
+  if (named.has(name)) problems.push(`field-labels.ts: two settings are named ${name}`);
+  named.add(name);
+}
+for (const k of Object.keys(CONFIG_FIELD_LABELS))
+  if (!editorKeys.has(k)) problems.push(`field-labels.ts: ${k} is not a typed editor field`);
 const editorCurrent = existsSync(editorPath) ? readFileSync(editorPath, 'utf8') : '';
 if (editorCurrent !== editorJson) {
   if (process.env.CI) problems.push('infra/directus/schema/config-fields.json is stale: run pnpm config:coverage');

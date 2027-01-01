@@ -13,7 +13,7 @@ export const VALUE_FIELDS = [
   'value_text',
   'value_json',
 ];
-const VALUE_FOR_KIND = {
+export const VALUE_FOR_KIND = {
   integer: 'value_integer',
   number: 'value_number',
   boolean: 'value_boolean',

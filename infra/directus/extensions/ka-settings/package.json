@@ -1,0 +1,26 @@
+{
+  "name": "directus-extension-ka-settings",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "設定總覽: every game setting on one page, with save and publish (docs/SETTINGS_BOARD.md).",
+  "directus:extension": {
+    "type": "bundle",
+    "path": {
+      "app": "src/app.js",
+      "api": "src/api.js"
+    },
+    "entries": [
+      {
+        "type": "module",
+        "name": "ka-settings",
+        "source": "src/app.js"
+      },
+      {
+        "type": "layout",
+        "name": "ka-settings-open",
+        "source": "src/app.js"
+      }
+    ],
+    "host": "^12.0.0"
+  }
+}

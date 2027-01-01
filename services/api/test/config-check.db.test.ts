@@ -3,7 +3,7 @@
  * every key the publish step would refuse, with its path. It reads and writes nothing.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SECRETS, setup, signedCall, type Harness } from './helpers';
+import { publishSynthetic, SECRETS, setup, signedCall, type Harness } from './helpers';
 
 let h: Harness;
 beforeAll(async () => {
@@ -30,5 +30,20 @@ describe('config check on save (KI-CMS-01)', () => {
 
   it('needs the CMS signature', async () => {
     expect((await check({}, 'wrong-secret')).status).toBe(401);
+  });
+});
+
+describe('the config players have now, for the settings page of the CMS', () => {
+  const live = (secret = SECRETS.publishSigning) => signedCall(h, 'GET', '/internal/config-live', undefined, secret);
+
+  it('is the config of the active release, and needs the CMS signature', async () => {
+    // before the first release there is none, and the page then leaves the comparison out
+    expect((await live()).status).not.toBe(200);
+    const release = (await publishSynthetic(h, { releaseId: 'live-config-1', seq: 1 })).manifest.releaseId;
+    const r = await live();
+    expect(r.body.data.releaseId).toBe(release);
+    expect(r.body.data.config.topic.questionCount).toBe(10);
+    expect(Object.keys(r.body.data).sort()).toEqual(['config', 'releaseId']);
+    expect((await live('wrong-secret')).status).toBe(401);
   });
 });

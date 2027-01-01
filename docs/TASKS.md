@@ -414,6 +414,7 @@ T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-r
 | OWN-1231-02 | Built  | Email sign-in and binding with a 6-digit code (ADR 0051); hidden until the Owner connects the mail sender and publishes `auth.providers.email`                                                                                      |
 | OWN-1231-03 | Built  | Supabase sign-in data of a deleted account goes after 14 days (ADR 0050, migration 0073); the app names the date from which the same method works again                                                                             |
 | OWN-1231-04 | Built  | A deleted account can be restored for 14 days by signing in again; a mail names the last moment and the support address (ADR 0050)                                                                                                  |
+| OWN-0101-01 | Built  | 設定總覽: all settings on one CMS page with Chinese names, search, one save and the publish (docs/SETTINGS_BOARD.md)                                                                                                                |
 
 ## FIN and PUSH — 決勝時刻, one more game and push notifications (Owner request 2026-12-31)
 

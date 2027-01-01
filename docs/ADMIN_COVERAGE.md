@@ -7,15 +7,15 @@ checks) are deliberately not settings.
 
 ## Settings lifecycle
 
-| Step     | How it works                                                                                                                                                      | Evidence                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Draft    | `ka_config` holds one override object per group (the only store); `ka_config_fields` is a typed editor that writes into it and stores no value                    | `config-fields.test.js`                                  |
-| Validate | Every save asks the API's resolver (`POST /internal/config-check`); unknown keys and out-of-range values are refused with their path; the publish validates again | `config.test.js`, `v8-config-lifecycle.db.test.ts`       |
-| Publish  | A `ka_releases` row is approved (single operator: the Owner confirms with TOTP) and sent signed; the API stores the config with its hash as a new version         | `ops.db.test.ts`, `owner-mode.db.test.ts`                |
-| Version  | Each release keeps its own config and `config_hash`; players read the active one (`/v1/config` returns `releaseId`)                                               | `v8-config-lifecycle.db.test.ts`                         |
-| Rollback | `ka_release_rollbacks` (Owner only) moves the active pointer back by compare-and-set; ranked scoring can switch only between seasons                              | `ops.db.test.ts`, `ranked-scoring-version.db.test.ts`    |
-| Audit    | `content.active_release_history` and `ops.audit_log` (append-only) record every switch with actor and reason; CMS revisions and approvals are append-only         | `v8-config-lifecycle.db.test.ts`, `access.test.js`       |
-| Sync     | The config cache is keyed by release id and config hash, so a new version applies on the next request; the app refetches `/v1/config`                             | `v8-config-lifecycle.db.test.ts`, `v8-rename.db.test.ts` |
+| Step     | How it works                                                                                                                                                                                  | Evidence                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Draft    | `ka_config` holds one override object per group (the only store); 設定總覽 shows and saves every key on one page (`docs/SETTINGS_BOARD.md`), `ka_config_fields` is the one-key form behind it | `settings-board.test.js`, `config-fields.test.js`        |
+| Validate | Every save asks the API's resolver (`POST /internal/config-check`); unknown keys and out-of-range values are refused with their path; the publish validates again                             | `config.test.js`, `v8-config-lifecycle.db.test.ts`       |
+| Publish  | A `ka_releases` row is approved (single operator: the Owner confirms with TOTP) and sent signed; the API stores the config with its hash as a new version                                     | `ops.db.test.ts`, `owner-mode.db.test.ts`                |
+| Version  | Each release keeps its own config and `config_hash`; players read the active one (`/v1/config` returns `releaseId`)                                                                           | `v8-config-lifecycle.db.test.ts`                         |
+| Rollback | `ka_release_rollbacks` (Owner only) moves the active pointer back by compare-and-set; ranked scoring can switch only between seasons                                                          | `ops.db.test.ts`, `ranked-scoring-version.db.test.ts`    |
+| Audit    | `content.active_release_history` and `ops.audit_log` (append-only) record every switch with actor and reason; CMS revisions and approvals are append-only                                     | `v8-config-lifecycle.db.test.ts`, `access.test.js`       |
+| Sync     | The config cache is keyed by release id and config hash, so a new version applies on the next request; the app refetches `/v1/config`                                                         | `v8-config-lifecycle.db.test.ts`, `v8-rename.db.test.ts` |
 
 ## Areas
 

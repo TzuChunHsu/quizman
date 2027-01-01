@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '../../..');
 const hook = join(root, 'infra/directus/extensions/ka-publish');
 const reviewModule = join(root, 'infra/directus/extensions/ka-candidate-review');
+const settingsModule = join(root, 'infra/directus/extensions/ka-settings');
 const schema = join(root, 'infra/directus/schema');
 const out = resolve(import.meta.dirname, '../src/extension-files.generated.ts');
 // The container's boot supervisor (container/boot.cjs), started with `node -e` in place of the image's entrypoint.
@@ -34,10 +35,16 @@ for (const n of readdirSync(join(schema, 'access')).sort())
 
 // The review module is plain ESM that Directus bundles into its App at start-up (verified on Directus 12.7 by
 // infra/directus/scripts/e2e-candidate-review.mjs). Only its package.json and runtime sources ship.
-files['extensions/ka-candidate-review/package.json'] = readFileSync(join(reviewModule, 'package.json'), 'utf8');
-for (const n of readdirSync(join(reviewModule, 'src')).sort())
-  if (n.endsWith('.js') && !n.endsWith('.test.js'))
-    files[`extensions/ka-candidate-review/src/${n}`] = readFileSync(join(reviewModule, 'src', n), 'utf8');
+// The settings page (ka-settings) ships the same way.
+for (const [name, dir] of [
+  ['ka-candidate-review', reviewModule],
+  ['ka-settings', settingsModule],
+]) {
+  files[`extensions/${name}/package.json`] = readFileSync(join(dir, 'package.json'), 'utf8');
+  for (const n of readdirSync(join(dir, 'src')).sort())
+    if (n.endsWith('.js') && !n.endsWith('.test.js'))
+      files[`extensions/${name}/src/${n}`] = readFileSync(join(dir, 'src', n), 'utf8');
+}
 
 const digest = createHash('sha256');
 for (const [k, v] of Object.entries(files)) digest.update(`${k}\n${v}\n`);

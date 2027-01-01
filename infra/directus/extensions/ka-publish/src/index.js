@@ -14,7 +14,7 @@ import { BUNDLED_ART } from './bundled-art.js';
 import { answerPreview, promptPreview } from './question-editor.js';
 import { outcomeText, reportRow, REPORTS_COLLECTION } from './question-reports.js';
 import { PLAYER_DECISIONS, PLAYER_REPORTS_COLLECTION, playerOutcomeText, playerReportRow } from './player-reports.js';
-import { listDefaults, missingListDefaults, MATCH_ROWS_KEPT } from './list-defaults.js';
+import { listDefaults, missingListDefaults, MATCH_ROWS_KEPT, SETTINGS_LAYOUT } from './list-defaults.js';
 import { checkSurvivalDraft, survivalPackRows } from './survival-draft.js';
 import { BANKS_PER_CALL, batches, findCategories, newestDrafts, survivalReport } from './survival-launch.js';
 import { normaliseStaffId, STAFF_NOT_FOUND, unlinkedMessage } from './staff-link.js';
@@ -44,6 +44,7 @@ import {
   planDraftImport,
 } from './drafts.js';
 import { mountCandidateModeration } from './candidate-moderation.js';
+import { mountSettings } from './settings-board.js';
 import {
   draftFromRow,
   mountRedemption,
@@ -251,6 +252,15 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   init('routes.custom.before', ({ app }) => {
     mountCandidateModeration(app, { env, readStaff });
     mountRedemption(app, { env, readStaff });
+    mountSettings(app, {
+      ItemsService,
+      getSchema,
+      database,
+      configFields,
+      checkedConfig,
+      logger,
+      signedFetch: (method, path, body) => signedFetch(env, method, path, body),
+    });
     // the CMS Worker asks this before it lets the container sleep (services/cms/src/index.ts)
     app.get('/ka-publish/work', (req, res) =>
       hasWork().then(
@@ -401,8 +411,9 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   // ---------------------------------------------------------------- config check on save (KI-CMS-01)
   // A ka_config save is checked by the API's resolver first, so an out-of-range value is refused in the form with
   // its path. If the API cannot be reached the save goes through (the publish step checks again) and is logged.
+  const checkedConfig = new WeakSet(); // transactions of 設定總覽, which checked the config with all its changes together
   const checkConfig = async (payload, keys, context) => {
-    if (!('overrides' in payload)) return payload;
+    if (!('overrides' in payload) || checkedConfig.has(context?.database)) return payload;
     const rows = await new ItemsService('ka_config', { schema: context?.schema ?? (await getSchema()) }).readByQuery({
       limit: -1,
       fields: ['group', 'overrides'],
@@ -1156,6 +1167,17 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     });
     const missing = missingListDefaults(shared);
     for (const collection of missing) await presets.createOne(listDefaults(collection));
+    // 設定總覽 in the menu opens the settings page for everyone, whatever list view they had before
+    await presets.updateByQuery(
+      {
+        filter: {
+          collection: { _eq: FIELDS_COLLECTION },
+          _or: [{ layout: { _null: true } }, { layout: { _neq: SETTINGS_LAYOUT } }],
+        },
+        limit: -1,
+      },
+      { layout: SETTINGS_LAYOUT },
+    );
     if (missing.length) logger.info(`ka-publish lists: default columns set for ${missing.join(', ')}`);
   }
 

@@ -1,6 +1,7 @@
 {
   "_note": "CMS navigation (Owner decision 2026-12-17): folders, zh-TW collection names and hidden sub-tables, applied by ka-publish on every start (src/navigation.js). Folder layout, names, order and visibility in the CMS are reset to this file on restart; change them here. project settings are only set while they still have the Directus defaults listed in replaceIf.",
   "project": {
+    "modules": ["ka-settings"],
     "set": {
       "project_name": "QuizMan 考考你 後台",
       "default_language": "zh-TW"
@@ -230,8 +231,8 @@
       "group": "folder_config",
       "sort": 1,
       "hidden": false,
-      "zh": "逐項設定",
-      "en": "Settings editor"
+      "zh": "設定總覽",
+      "en": "All settings"
     },
     "ka_config": {
       "group": "folder_config",
