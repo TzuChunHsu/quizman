@@ -43,7 +43,9 @@ import {
   ITEM_ID_RE,
 } from '@ka/shared';
 import { z } from 'zod';
+import type { TxSql } from '@ka/db';
 import type { AppEnv } from '../app';
+import type { RedemptionKeys } from '../deps';
 import { requireSession } from '../lib/auth';
 import { assertClientSupported, assertFlag } from '../lib/guards';
 import { body, idempotencyKey, ok, query } from '../lib/http';
@@ -51,7 +53,9 @@ import { isEtagMatch } from '../lib/cache-headers';
 import { dropDevice, markOpened, pushOffered, saveDevice } from '../services/push';
 import { withIdempotency } from '../lib/idempotency';
 import { storeAppleAuthorizationCode } from '../services/apple-signin-tokens';
+import { limitPlayer } from '../lib/edge-limit';
 import { networkKey, rateLimit } from '../lib/ratelimit';
+import { redemptionMailPresent } from '../services/schema-caps';
 
 import { loadActiveConfig } from '../services/config-provider';
 import { storeProductLive } from '../services/store-settlement';
@@ -104,6 +108,7 @@ import {
   assertSoloModeAllowed,
   ensureGuestEconomy,
   ensureProfile,
+  existingPlayer,
   meDto,
   patchSettings,
   requestDeletion,
@@ -228,6 +233,7 @@ export function playerRoutes() {
     if (!h?.startsWith('Bearer ')) throw new ApiError('UNAUTHORIZED', 'missing bearer token');
     const user = await d.auth.verify(h.slice(7));
     if (!user) throw new ApiError('UNAUTHORIZED', 'invalid or expired token');
+    await limitPlayer(d.edge, user.userId);
     const now = d.now();
     const path = new URL(c.req.url).pathname;
     // Solo open/answer (the per-question hot path) read the active pointer, kill switches and the caller's ban and
@@ -248,7 +254,10 @@ export function playerRoutes() {
     if (hot) return next();
     // the one request of a deleted account that is let through (it checks the account itself)
     if (c.req.method === 'POST' && path === '/v1/me/restore') return next();
-    const profile = await ensureProfile(d.sql, active.config, user, d.rng, now);
+    // the website serves people who already play; it never starts an account
+    const profile = path.startsWith('/v1/web/')
+      ? await existingPlayer(d.sql, user, now)
+      : await ensureProfile(d.sql, active.config, user, d.rng, now);
     // reads and account deletion stay available to suspended players; everything else is blocked
     if (!(c.req.method === 'GET' || path.endsWith('/me/delete') || path.endsWith('/support')))
       assertActive(profile, now);
@@ -414,23 +423,30 @@ export function playerRoutes() {
   });
 
   // ---------------------------------------------------------------- custom redemption codes (ADR 0027)
-  // Off unless flags.customRedeem is on AND REDEMPTION_HMAC_KEYS is configured AND the client platform is allowed.
+  // Off unless flags.customRedeem is on AND REDEMPTION_HMAC_KEYS is configured.
   // The code is digested before anything else: the idempotency payload, logs and errors never hold it.
   const redeemGate = async (c: C) => {
     const d = c.get('deps');
     const config = (await loadActiveConfig(d.sql, d.now())).config;
     assertFlag(config, 'customRedeem');
     if (!d.redemptionKeys) throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not configured');
-    const platform = (c.req.header('X-Client-Platform') ?? '').toLowerCase();
-    if (!redemption.redeemPlatforms(config.flags).includes(platform))
-      throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not available on this platform');
     if (c.get('profile').is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in to redeem codes');
     return { config, keys: d.redemptionKeys };
   };
+  const appRedeemGate = async (c: C) => {
+    if ((c.req.header('X-Client-Platform') ?? '').toLowerCase() !== redemption.REDEEM_PLATFORM)
+      throw new ApiError('FEATURE_UNAVAILABLE', 'redemption is not available on this platform');
+    return redeemGate(c);
+  };
 
-  r.post('/me/redeem', async (c) => {
+  /** Limits, lockout and idempotency around one redemption. The app and the website share the same counters. */
+  const redeemWith = async <T>(
+    c: C,
+    keys: RedemptionKeys,
+    operation: string,
+    work: (tx: TxSql, digests: redemption.CodeDigest[], now: number) => Promise<T>,
+  ) => {
     const d = c.get('deps');
-    const { config, keys } = await redeemGate(c);
     const userId = c.get('user').userId;
     const now = d.now();
     await redemption.assertNotLocked(d.sql, userId, now);
@@ -441,18 +457,51 @@ export function playerRoutes() {
     const digests = await redemption.digestsFor(keys, input.code);
     try {
       if (!digests) throw new ApiError('NOT_FOUND', 'this code is not valid', { reason: 'INVALID' });
-      return await idem(c, 'redeem', { digest: digests[0]!.digest }, async (tx) => ({
-        body: await redemption.redeem(tx, config, c.get('profile'), digests, now),
+      return await idem(c, operation, { digest: digests[0]!.digest }, async (tx) => ({
+        body: await work(tx, digests, now),
       }));
     } catch (e) {
       if (redemption.isRejection(e)) await redemption.recordFailure(d.sql, userId, now);
       throw e;
     }
+  };
+
+  r.post('/me/redeem', async (c) => {
+    const { config, keys } = await appRedeemGate(c);
+    return redeemWith(c, keys, 'redeem', (tx, digests, now) =>
+      redemption.redeem(tx, config, c.get('profile'), digests, now),
+    );
+  });
+
+  // The website (ADR 0052): the same codes and limits, a human check in front, and the reward goes to the mailbox.
+  const webRedeemGate = async (c: C) => {
+    const d = c.get('deps');
+    const gate = await redeemGate(c);
+    assertFlag(gate.config, 'officialMail');
+    if (!d.humanCheck || !(await redemptionMailPresent(d.sql)))
+      throw new ApiError('FEATURE_UNAVAILABLE', 'website redemption is not configured');
+    return { ...gate, humanCheck: d.humanCheck };
+  };
+
+  // which game account the visitor signed in to, before a code is used on it
+  r.get('/web/player', async (c) => {
+    await webRedeemGate(c);
+    return ok(c, { nickname: c.get('profile').nickname });
+  });
+
+  r.post('/web/redeem', async (c) => {
+    const { keys, humanCheck } = await webRedeemGate(c);
+    const proof = c.req.header('X-Turnstile-Token');
+    if (!proof || proof.length > 2048 || !(await humanCheck.verify(proof, c.req.header('CF-Connecting-IP'))))
+      throw new ApiError('FORBIDDEN', 'human check failed', { check: 'HUMAN_CHECK' });
+    return redeemWith(c, keys, 'redeem.web', (tx, digests, now) =>
+      redemption.redeemToMail(tx, c.get('profile'), digests, now),
+    );
   });
 
   r.get('/me/redeem/history', async (c) => {
     const d = c.get('deps');
-    await redeemGate(c);
+    await appRedeemGate(c);
     return ok(c, await redemption.history(d.sql, c.get('profile')));
   });
 

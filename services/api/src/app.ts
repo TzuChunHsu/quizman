@@ -5,9 +5,11 @@
  */
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
 import { ApiError, ERROR_STATUS } from '@ka/shared';
 import type { Deps } from './deps';
 import type { AuthUser } from './lib/auth';
+import { limitNetwork } from './lib/edge-limit';
 import { mask } from './lib/http';
 import type { ProfileRow } from './services/profiles';
 import { internalRoutes } from './routes/internal';
@@ -53,6 +55,9 @@ export function createApp(source: Deps | ((env: unknown) => Deps)) {
         c.header('X-QuizMan-Status', 'NO_ACTIVE_RELEASE');
         c.header('Cache-Control', 'no-store');
       }
+      const retryAfterMs = err.details?.retryAfterMs;
+      if (status === 429 && typeof retryAfterMs === 'number')
+        c.header('Retry-After', String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
       if (status >= 500) deps.log('error', err.message, mask({ code: err.code, requestId }));
       return c.json(
         {
@@ -91,6 +96,28 @@ export function createApp(source: Deps | ((env: unknown) => Deps)) {
       404,
     ),
   );
+
+  // The website's redemption page is the only browser page that may read an answer, and only under /v1/web. It sends a
+  // bearer token, never a cookie, so credentials stay off.
+  app.use('/v1/web/*', async (c, next) => {
+    const origin = c.get('deps').webOrigin;
+    if (!origin) return next();
+    return cors({
+      origin: (o) => (o === origin ? origin : null),
+      allowMethods: ['GET', 'POST'],
+      allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'X-Turnstile-Token'],
+      exposeHeaders: ['Retry-After'],
+      maxAge: 600,
+    })(c, next);
+  });
+
+  // ADR 0052: a flood stops here, before the token is checked or the database is asked. Internal routes are signed and
+  // webhooks come from a few store servers, so neither is counted by address.
+  app.use('*', async (c, next) => {
+    if (!/^\/(internal|webhooks)\//.test(c.req.path))
+      await limitNetwork(c.get('deps').edge, c.req.header('CF-Connecting-IP'));
+    await next();
+  });
 
   // B11: player and webhook bodies are small JSON (the largest player field is a 500-character note); a larger body is
   // refused before it is buffered or parsed. Internal routes carry release manifests and are HMAC-signed, so they are

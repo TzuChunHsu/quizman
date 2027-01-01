@@ -1,9 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   groupedCode,
   isRedeemCodeShaped,
   normalizeRedeemInput,
-  redeemEntryVisible,
   redeemErrorText,
   redeemSuccessText,
   RedeemKeys,
@@ -19,15 +19,13 @@ describe('redemption codes', () => {
     expect(groupedCode('ABCDEFGHJK')).toBe('ABCD EFGH JK');
   });
 
-  it('shows the entry on Android only, never to guests or while codes are closed', () => {
-    const on = { enabled: true, iosEnabled: true, isGuest: false };
-    expect(redeemEntryVisible({ ...on, platform: 'android' })).toBe(true);
-    expect(redeemEntryVisible({ ...on, platform: 'ios' })).toBe(true);
-    expect(redeemEntryVisible({ ...on, iosEnabled: false, platform: 'ios' })).toBe(false);
-    expect(redeemEntryVisible({ ...on, iosEnabled: false, platform: 'android' })).toBe(true);
-    expect(redeemEntryVisible({ ...on, platform: 'web' })).toBe(false);
-    expect(redeemEntryVisible({ ...on, platform: 'android', isGuest: true })).toBe(false);
-    expect(redeemEntryVisible({ ...on, enabled: false, platform: 'android' })).toBe(false);
+  it('keeps the code entry out of every build but Android (ADR 0052)', () => {
+    const page = (name: string) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8');
+    expect(page('src/components/redeem-page.android.tsx')).toContain('/v1/me/redeem');
+    for (const shared of ['app/redeem.tsx', 'src/components/redeem-page.tsx'])
+      expect(page(shared)).not.toMatch(/TextInput|redeem\.logic|\/v1\//);
+    // Expo Router bundles platform files under app/ into every build
+    expect(readdirSync(new URL('../../app/', import.meta.url)).filter((f) => /\.(android|ios)\./.test(f))).toEqual([]);
   });
 
   it('explains every refusal in plain words', () => {

@@ -53,6 +53,7 @@ export function readableReleaseConfig(raw: unknown): unknown {
   if (c.flags) {
     delete c.flags.dynamicHomeThemes;
     delete c.flags.dynamicLoadingThemes;
+    delete c.flags.customRedeemIos;
   }
   if (c.shop?.iap) delete c.shop.iap.provider;
   // Published snapshots are immutable. Ignore only the retired benefit when loading a pinned release.

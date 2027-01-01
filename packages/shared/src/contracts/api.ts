@@ -527,6 +527,16 @@ export interface RedeemResultDto {
   items?: { granted: string[]; duplicates: string[]; skipped: string[] };
 }
 
+/** POST /v1/web/redeem: what now waits in the in-game mailbox. */
+export interface WebRedeemResultDto {
+  title: string;
+  coins: number;
+  credits: number;
+  gems: number;
+  /** how many cosmetics */
+  items: number;
+}
+
 export interface RedemptionHistoryItemDto {
   redemptionId: string;
   title: string;

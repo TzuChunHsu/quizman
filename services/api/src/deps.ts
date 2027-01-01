@@ -5,6 +5,8 @@ import type { OperatingMode } from './services/owner-mode';
 import type { Sql } from '@ka/db';
 import type { Rng } from '@ka/game-engine';
 import type { AuthVerifier } from './lib/auth';
+import type { EdgeLimits } from './lib/edge-limit';
+import type { HumanCheck } from './services/turnstile';
 import type { AppStoreServerApi } from './services/apple/server-api';
 import type { PlayApi } from './services/google/play-api';
 import type { PushVerifier } from './services/google/push-auth';
@@ -107,6 +109,12 @@ export interface Deps {
   /** CF_CACHE_PURGE_TOKEN + zone: purge-by-URL on the cosmetic CDN host after a revoke; absent: URLs are listed */
   cdnPurge?: { zoneId: string; token: string } | null;
   categoryBanks?: CategoryBankSource;
+  /** flood limits in front of the database (ADR 0052); absent in local development and tests */
+  edge?: EdgeLimits | null;
+  /** the one website that may call /v1/web/* (WEB_ORIGIN); absent: no browser page may */
+  webOrigin?: string | null;
+  /** TURNSTILE_SECRET; absent: the website cannot redeem */
+  humanCheck?: HumanCheck | null;
   /** absent: custom redemption answers FEATURE_UNAVAILABLE whatever the flag says */
   redemptionKeys?: RedemptionKeys | null;
   /**

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyView, ErrorView, SkeletonRows } from '../src/components/campus';
 import { Icon } from '../src/components/icons';
 import { Body, Button, Display, Screen } from '../src/components/ui';
@@ -65,7 +65,7 @@ function AnnouncementCenter({ accountId }: { accountId?: string }) {
   });
   const { pinned, regular } = groupNotices(page.data?.pinned, page.data?.items);
   const selected = [...pinned, ...regular].find((item) => item.announcement_id === selectedId);
-  const destination = selected ? noticeDestination(selected) : null;
+  const destination = selected ? noticeDestination(selected, Platform.OS) : null;
   const open = (item: Notice) => {
     setSelectedId(item.announcement_id);
     if (item.read === false && page.data) markRead.mutate({ releaseId: page.data.releaseId, id: item.announcement_id });

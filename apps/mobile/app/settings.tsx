@@ -27,7 +27,6 @@ import { api, errorText } from '../src/lib/api';
 import { legalLinks, STUDIO_CONTACT, supportMailUrl } from '../src/lib/contact.logic';
 import { APP_CONFIG } from '../src/lib/config';
 import { LINK_REMINDER } from '../src/lib/link-reminder.logic';
-import { redeemEntryVisible } from '../src/lib/redeem.logic';
 import {
   toggleDisabled,
   toggleValue,
@@ -312,20 +311,14 @@ export default function SettingsScreen() {
         </>
       )}
 
-      {channel === 'account' &&
-        redeemEntryVisible({
-          enabled: display.redeemEnabled,
-          iosEnabled: display.redeemIosEnabled,
-          platform: Platform.OS,
-          isGuest: me?.isGuest ?? true,
-        }) && (
-          <>
-            <SectionTitle>兌換碼</SectionTitle>
-            <MenuGroup>
-              <MenuRow first label="輸入兌換碼" onPress={() => router.push('/redeem')} />
-            </MenuGroup>
-          </>
-        )}
+      {channel === 'account' && Platform.OS === 'android' && display.redeemEnabled && me?.isGuest === false && (
+        <>
+          <SectionTitle>兌換碼</SectionTitle>
+          <MenuGroup>
+            <MenuRow first label="輸入兌換碼" onPress={() => router.push('/redeem')} />
+          </MenuGroup>
+        </>
+      )}
 
       {channel === 'account' && display.referralsEnabled && (
         <>

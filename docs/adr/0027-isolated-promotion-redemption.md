@@ -52,3 +52,8 @@ remaining activation gate are in [REDEMPTION.md](../REDEMPTION.md).
 - With both platforms served, the client-asserted platform no longer decides access, which resolves the platform
   authority question (REDEMPTION.md activation gate item 3). `flags.customRedeem` stays off until the Owner publishes a
   release that turns it on and sets `REDEMPTION_HMAC_KEYS`.
+
+## Owner decision record (2027-01-01)
+
+- iOS is not served any more and `flags.customRedeemIos` is removed: see
+  [ADR 0052](0052-website-redemption-and-flood-limits.md).

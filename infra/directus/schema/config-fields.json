@@ -4665,15 +4665,6 @@
       "default": false
     },
     {
-      "key": "flags.customRedeemIos",
-      "group": "flags",
-      "groupLabel": "功能開關 / Kill switch",
-      "label": "iPhone 也能用兌換碼",
-      "highRisk": true,
-      "kind": "boolean",
-      "default": true
-    },
-    {
       "key": "flags.csChallenge",
       "group": "flags",
       "groupLabel": "功能開關 / Kill switch",

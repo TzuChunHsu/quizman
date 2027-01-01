@@ -16,10 +16,19 @@ export async function pushPresent(sql: AnySql): Promise<boolean> {
   return (pushHere = !!row?.ok);
 }
 
+/** Website redemptions wait in game.redemption_mail (migration 0076). Until then the website route is closed. */
+let redemptionMailHere = false;
+export async function redemptionMailPresent(sql: AnySql): Promise<boolean> {
+  if (redemptionMailHere) return true;
+  const [row] = await sql<{ ok: boolean }[]>`SELECT to_regclass('game.redemption_mail') IS NOT NULL AS ok`;
+  return (redemptionMailHere = !!row?.ok);
+}
+
 /** Tests that drop and recreate the schema reset the cached answer. */
 export function resetSchemaCapsCache(): void {
   seasonRewardsHere = false;
   pushHere = false;
+  redemptionMailHere = false;
 }
 
 /** The latest earned Legend crest survives claims and later demotions. Restrict each

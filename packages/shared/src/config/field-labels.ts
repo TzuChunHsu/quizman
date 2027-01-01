@@ -407,7 +407,6 @@ export const CONFIG_FIELD_LABELS: Readonly<Labels> = {
   'flags.shopRotation': '造型館每日與每週輪替',
   'flags.creditExchange': '用柯基幣或汪鑽換靈感',
   'flags.customRedeem': '兌換碼',
-  'flags.customRedeemIos': 'iPhone 也能用兌換碼',
   'flags.paidRename': '付費改名',
   'flags.rewardedAds': '獎勵廣告',
   'flags.missions': '每日與每週任務',

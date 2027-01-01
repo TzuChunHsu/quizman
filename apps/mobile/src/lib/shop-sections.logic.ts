@@ -40,7 +40,7 @@ const CHANNEL: Record<string, string> = {
   ACHIEVEMENT: '成就獎勵',
   MISSION: '任務寶箱',
   EVENT: '活動',
-  REDEEM: '兌換碼',
+  REDEEM: '社群活動',
   MAIL: '官方信件',
   REFERRAL: '好友邀請',
   // the channel covers every store product with a look of its own: 首儲大禮包, 月卡, 典藏箱

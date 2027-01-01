@@ -12,6 +12,8 @@
  *   registered players until the Owner decides otherwise, docs/GUEST_POLICY.md).
  * - V2 (migration 0050): a campaign may carry a total budget. Claims of a budgeted campaign are serialised on its
  *   game.mail_campaign_spend row, so the budget holds however many players claim at once.
+ * - A code redeemed on the website (migration 0076) is a mail of one player, kept in game.redemption_mail. It has no
+ *   campaign and no end date, and its claim pays through the redemption service under the redemption's own id.
  */
 import type { Sql, TxSql } from '@ka/db';
 import {
@@ -27,11 +29,14 @@ import { ensureCreditState, grantCredits, policyFrom } from './credits';
 import type { ProfileRow } from './profiles';
 import { activeReleaseId, assertGrantableItems, describeItems, grantItems, type ItemGrant } from './reward-grant';
 
+import { payRedemption } from './redemption';
+import { redemptionMailPresent } from './schema-caps';
 import { credit, ensureWallets } from './wallet';
 
 export const MAIL_SOURCE = 'MAIL_REWARD';
 export const MAIL_PAGE = 100;
 export const MAIL_HISTORY_PAGE = 30;
+const REDEMPTION_MAIL_BODY = '你在官網領的活動獎勵。';
 
 type Kind = MailItemDto['kind'];
 interface Row {
@@ -410,6 +415,42 @@ async function visible(sql: Sql | TxSql, userId: string, now: number, campaignId
     ${visibleMailPage(sql, userId, now, campaignId)}`;
 }
 
+/** Every website redemption of one player that is still in the mailbox, in the shape of a campaign mail. */
+function redemptionMail(sql: Sql | TxSql, userId: string, redemptionId?: string) {
+  return sql`
+    SELECT m.redemption_id AS campaign_id,
+           CASE c.purpose WHEN 'COMPENSATION' THEN 'MAINTENANCE_COMPENSATION' ELSE 'EVENT_REWARD' END AS kind,
+           c.title, ${REDEMPTION_MAIL_BODY}::text AS body, r.coins, r.credits, coalesce(r.gems, 0) AS gems, c.items,
+           NULL::timestamptz AS starts_at, m.sent_at AS published_at, NULL::timestamptz AS expires_at,
+           m.read_at, m.claimed_at, m.claim_result
+    FROM game.redemption_mail m
+    JOIN economy.redemptions r USING (redemption_id)
+    JOIN economy.redeem_campaigns c ON c.campaign_id = r.campaign_id
+    WHERE m.user_id = ${userId}::uuid AND m.archived_at IS NULL
+      ${redemptionId ? sql`AND m.redemption_id = ${redemptionId}::uuid` : sql``}
+    ORDER BY m.sent_at DESC, m.redemption_id
+    LIMIT ${MAIL_PAGE}`;
+}
+
+const sentAt = (r: Row) => (r.starts_at ?? r.published_at).getTime();
+async function inbox(sql: Sql | TxSql, userId: string, now: number): Promise<Row[]> {
+  const rows = await visible(sql, userId, now);
+  if (!(await redemptionMailPresent(sql))) return rows;
+  const own = await sql<Row[]>`${redemptionMail(sql, userId)}`;
+  return own.length ? [...rows, ...own].sort((a, b) => sentAt(b) - sentAt(a)) : rows;
+}
+
+/** Locks the caller's own website redemption; null when the id is an ordinary mail. */
+async function lockRedemption(tx: TxSql, p: ProfileRow, id: string): Promise<Row | null> {
+  if (!(await redemptionMailPresent(tx))) return null;
+  const [own] = await tx`
+    SELECT 1 FROM game.redemption_mail WHERE redemption_id = ${id}::uuid AND user_id = ${p.user_id}::uuid FOR UPDATE`;
+  if (!own) return null;
+  const [r] = await tx<Row[]>`${redemptionMail(tx, p.user_id, id)}`;
+  if (!r) throw new ApiError('NOT_FOUND', 'mail not found');
+  return r;
+}
+
 const hasReward = (r: Pick<Row, 'coins' | 'credits' | 'gems' | 'items'>) =>
   r.coins > 0 || r.credits > 0 || r.gems > 0 || r.items.length > 0;
 
@@ -447,26 +488,35 @@ async function named(sql: Sql, rows: Row[]) {
 }
 
 export async function listMail(sql: Sql, p: ProfileRow, now: number) {
-  const rows = await visible(sql, p.user_id, now);
+  const rows = await inbox(sql, p.user_id, now);
   const items = await named(sql, rows);
   return { items, unread: items.filter((i) => !i.read).length, claimable: items.filter((i) => i.claimable).length };
 }
 
 export async function mailCounts(sql: Sql, p: ProfileRow, now: number) {
-  // Match the visible inbox page, but transfer only two aggregate integers for the frequently polled badge.
+  // The badge is polled often: one statement over the same rows as the inbox, and only two integers come back.
+  const own = (await redemptionMailPresent(sql))
+    ? sql`
+      UNION ALL
+      (SELECT read_at, claimed_at, true FROM game.redemption_mail
+       WHERE user_id = ${p.user_id}::uuid AND archived_at IS NULL ORDER BY sent_at DESC LIMIT ${MAIL_PAGE})`
+    : sql``;
   const [count] = await sql<{ unread: number; claimable: number }[]>`
     SELECT count(*) FILTER (WHERE read_at IS NULL)::int AS unread,
-           count(*) FILTER (WHERE claimed_at IS NULL AND (coins > 0 OR credits > 0 OR gems > 0 OR jsonb_array_length(items) > 0))::int AS claimable
+           count(*) FILTER (WHERE claimed_at IS NULL AND reward)::int AS claimable
     FROM (
-      SELECT s.read_at, s.claimed_at, c.coins, c.credits, coalesce((to_jsonb(c)->>'gems')::int, 0) AS gems,
-             coalesce(to_jsonb(c)->'items', '[]'::jsonb) AS items
-      ${visibleMailPage(sql, p.user_id, now)}
+      (SELECT s.read_at, s.claimed_at,
+              (c.coins > 0 OR c.credits > 0 OR coalesce((to_jsonb(c)->>'gems')::int, 0) > 0
+               OR jsonb_array_length(coalesce(to_jsonb(c)->'items', '[]'::jsonb)) > 0) AS reward
+       ${visibleMailPage(sql, p.user_id, now)})
+      ${own}
     ) page`;
   return count ?? { unread: 0, claimable: 0 };
 }
 
 export async function getMail(sql: Sql, p: ProfileRow, campaignId: string, now: number) {
-  const [r] = await visible(sql, p.user_id, now, campaignId);
+  let [r] = await visible(sql, p.user_id, now, campaignId);
+  if (!r && (await redemptionMailPresent(sql))) [r] = await sql<Row[]>`${redemptionMail(sql, p.user_id, campaignId)}`;
   if (!r) throw new ApiError('NOT_FOUND', 'mail not found');
   return (await named(sql, [r]))[0]!;
 }
@@ -485,6 +535,10 @@ async function lockState(tx: TxSql, p: ProfileRow, campaignId: string, now: numb
 }
 
 export async function markRead(tx: TxSql, p: ProfileRow, campaignId: string, now: number) {
+  if (await lockRedemption(tx, p, campaignId)) {
+    await tx`UPDATE game.redemption_mail SET read_at = coalesce(read_at, ${new Date(now)}) WHERE redemption_id = ${campaignId}::uuid`;
+    return { mailId: campaignId, read: true };
+  }
   const r = await lockState(tx, p, campaignId, now);
   if (!r.read_at)
     await tx`UPDATE game.mail_state SET read_at = ${new Date(now)} WHERE campaign_id = ${campaignId}::uuid AND user_id = ${p.user_id}::uuid`;
@@ -492,7 +546,7 @@ export async function markRead(tx: TxSql, p: ProfileRow, campaignId: string, now
 }
 
 export async function markAllRead(tx: TxSql, p: ProfileRow, now: number) {
-  const rows = (await visible(tx, p.user_id, now)).filter((r) => !r.read_at);
+  const rows = (await inbox(tx, p.user_id, now)).filter((r) => !r.read_at);
   for (const r of rows) await markRead(tx, p, r.campaign_id, now);
   return { marked: rows.length };
 }
@@ -514,6 +568,8 @@ export async function claimMail(
   campaignId: string,
   now: number,
 ): Promise<ClaimResult & { alreadyClaimed: boolean }> {
+  const own = await lockRedemption(tx, p, campaignId);
+  if (own) return claimRedemption(tx, cfg, p, own, now);
   const r = await lockState(tx, p, campaignId, now);
   if (!hasReward(r)) throw new ApiError('INVALID_STATE', 'this mail has nothing to claim');
   if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
@@ -581,6 +637,29 @@ export async function claimMail(
   return { ...result, alreadyClaimed: false };
 }
 
+/** The reward of a website redemption. Limits and budget were settled when the code was used. */
+async function claimRedemption(tx: TxSql, cfg: GameConfig, p: ProfileRow, r: Row, now: number) {
+  if (r.claimed_at) return { ...(r.claim_result as ClaimResult), alreadyClaimed: true };
+  const compensation = r.kind === 'MAINTENANCE_COMPENSATION';
+  const { credits, items } = await payRedemption(
+    tx,
+    cfg,
+    p.user_id,
+    { redemptionId: r.campaign_id, coins: r.coins, credits: r.credits, gems: r.gems, items: r.items, compensation },
+    now,
+  );
+  const result: ClaimResult = {
+    mailId: r.campaign_id,
+    coins: r.coins,
+    credits,
+    ...(r.gems > 0 && { gems: r.gems }),
+    ...(items && { items }),
+  };
+  await tx`UPDATE game.redemption_mail SET claimed_at = ${new Date(now)}, read_at = coalesce(read_at, ${new Date(now)}),
+             claim_result = ${tx.json(result as never)} WHERE redemption_id = ${r.campaign_id}::uuid`;
+  return { ...result, alreadyClaimed: false };
+}
+
 /**
  * A large payout (TIMELOCK) is paid to at most the number of players its preview showed (params.maxClaims of the
  * publish request): the whole-payout cap holds even if more players qualify later. Claims of such a mail are
@@ -626,7 +705,7 @@ async function spendBudget(tx: TxSql, campaignId: string, coins: number, credits
 
 /** Claim every claimable mail. One failing mail (e.g. it just expired) does not stop the rest. */
 export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: number) {
-  const rows = (await visible(tx, p.user_id, now)).filter((r) => hasReward(r) && !r.claimed_at);
+  const rows = (await inbox(tx, p.user_id, now)).filter((r) => hasReward(r) && !r.claimed_at);
   const claimed: ClaimResult[] = [];
   const failed: { mailId: string; code: string }[] = [];
   for (const r of rows) {
@@ -658,6 +737,12 @@ export async function claimAll(tx: TxSql, cfg: GameConfig, p: ProfileRow, now: n
 
 /** Hide a mail. A reward that can still be claimed cannot be archived, so nobody throws away compensation by mistake. */
 export async function archiveMail(tx: TxSql, p: ProfileRow, campaignId: string, now: number) {
+  const own = await lockRedemption(tx, p, campaignId);
+  if (own) {
+    if (!own.claimed_at) throw new ApiError('INVALID_STATE', 'claim the reward before archiving this mail');
+    await tx`UPDATE game.redemption_mail SET archived_at = ${new Date(now)} WHERE redemption_id = ${campaignId}::uuid`;
+    return { mailId: campaignId, archived: true };
+  }
   const r = await lockState(tx, p, campaignId, now);
   const open = hasReward(r) && !r.claimed_at && !(r.expires_at && r.expires_at.getTime() <= now);
   if (open) throw new ApiError('INVALID_STATE', 'claim the reward before archiving this mail');
@@ -680,9 +765,24 @@ export async function mailHistory(sql: Sql, p: ProfileRow, cursor: string | null
   const rows = await sql<
     { campaign_id: string; kind: MailHistoryItemDto['kind']; title: string; claimed_at: Date; claim_result: unknown }[]
   >`
-    SELECT s.campaign_id, c.kind, c.title, s.claimed_at, s.claim_result
-    FROM game.mail_state s JOIN game.mail_campaigns c ON c.campaign_id = s.campaign_id
-    WHERE s.user_id = ${p.user_id}::uuid AND s.claimed_at IS NOT NULL
+    SELECT s.campaign_id, s.kind, s.title, s.claimed_at, s.claim_result
+    FROM (
+      SELECT ms.campaign_id, c.kind, c.title, ms.claimed_at, ms.claim_result
+      FROM game.mail_state ms JOIN game.mail_campaigns c ON c.campaign_id = ms.campaign_id
+      WHERE ms.user_id = ${p.user_id}::uuid
+      ${
+        (await redemptionMailPresent(sql))
+          ? sql`
+      UNION ALL
+      SELECT m.redemption_id, CASE c.purpose WHEN 'COMPENSATION' THEN 'MAINTENANCE_COMPENSATION' ELSE 'EVENT_REWARD' END,
+             c.title, m.claimed_at, m.claim_result
+      FROM game.redemption_mail m JOIN economy.redemptions r USING (redemption_id)
+      JOIN economy.redeem_campaigns c ON c.campaign_id = r.campaign_id
+      WHERE m.user_id = ${p.user_id}::uuid`
+          : sql``
+      }
+    ) s
+    WHERE s.claimed_at IS NOT NULL
       ${after ? sql`AND (s.claimed_at, s.campaign_id) < (${after.at}, ${after.id}::uuid)` : sql``}
     ORDER BY s.claimed_at DESC, s.campaign_id DESC
     LIMIT ${MAIL_HISTORY_PAGE + 1}`;

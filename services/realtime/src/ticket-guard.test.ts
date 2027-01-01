@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doTicketStore, TicketGuard } from './ticket-guard';
+import { doTicketStore, MessageMeter, SOCKET_MESSAGES, TicketGuard } from './ticket-guard';
 
 class MemoryStorage {
   private readonly values = new Map<string, unknown>();
@@ -75,5 +75,16 @@ describe('Durable Object ticket guard', () => {
     expect(guard.allowAttempt('second', 59_999)).toBe(true);
     expect(guard.allowAttempt('first', 60_000)).toBe(true);
     expect(guard.allowAttempt('first', 60_000)).toBe(false);
+  });
+});
+
+describe('MessageMeter', () => {
+  it('cuts off a socket that floods, and only that one, until its window ends', () => {
+    const meter = new MessageMeter();
+    const [flood, player] = [{}, {}];
+    for (let i = 0; i < SOCKET_MESSAGES.limit; i++) expect(meter.allow(flood, 1_000)).toBe(true);
+    expect(meter.allow(flood, 1_001)).toBe(false);
+    expect(meter.allow(player, 1_001)).toBe(true);
+    expect(meter.allow(flood, 1_000 + SOCKET_MESSAGES.windowMs)).toBe(true);
   });
 });

@@ -1,27 +1,36 @@
 # Custom redemption codes — implemented, activation gated
 
-**Update (Owner 2026-12-23):** the Owner opened codes for launch. Two things switch them on: the `REDEMPTION_HMAC_KEYS`
-secret on the API Worker (set by the Owner only) and a release with `flags.customRedeem` on. Until both are there the page
-answers 「這個功能還沒開放」 and nothing is paid.
+**Status (checked 2027-01-01):** `flags.customRedeem` is on in the published release; there is no campaign yet, so nothing
+can be redeemed. Codes are typed in the Android app or on the website, never in the iPhone app
+([ADR 0052](adr/0052-website-redemption-and-flood-limits.md)). The website is closed until the steps below are done.
+Decision records: [ADR 0027](adr/0027-isolated-promotion-redemption.md) and ADR 0052.
 
-**Status (2026-12-18):** implemented and tested; **not active anywhere.** `flags.customRedeem` is `false` in every
-release and no `REDEMPTION_HMAC_KEYS` secret exists in any environment. Migrations `0048` and `0053` (gems) are applied
-to the hosted game database. Owner decisions of 2026-12-18: iOS is served too (`flags.customRedeemIos`, default on),
-and codes may grant 汪鑽 within a campaign's gem budget. Production activation needs separate Owner authorization
-(see "Activation gate" below). Decision record: [ADR 0027](adr/0027-isolated-promotion-redemption.md).
+## Opening the website page (Owner)
+
+1. **Turnstile**: Cloudflare → Turnstile → Add widget, host name `quizman.codegi.org`, mode Managed. It is free and gives
+   a site key and a secret key.
+2. **Secret key**: Workers & Pages → `quizman-api` → Settings → Variables and Secrets → Add → type Secret, name
+   `TURNSTILE_SECRET`. Check that `REDEMPTION_HMAC_KEYS` is there too.
+3. **Supabase** (`quizman-staging`) → Authentication → URL Configuration → Redirect URLs: add
+   `https://quizman.codegi.org/redeem/` and `https://quizman.codegi.org/en/redeem/`. Apple sign-in on a web page also needs
+   a Services ID with the Supabase callback address in the Apple provider; without it the Apple button fails. Email
+   sign-in uses the 6-digit code of ADR 0051 and needs nothing more; it also reaches a player who linked a Google account
+   with the same address. The page tells players to link by email too, so turn on "Email 登入" in the CMS first.
+4. **Migration `0076`** is applied to the hosted database.
+5. **Site key**: `redeem.turnstileSiteKey` in `site.config.mjs` of `quizmanWeb`. The page and its links appear with it.
 
 ## What exists
 
-| Part             | Where                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Tables           | `supabase/migrations/0048_custom_redemption.sql` (additive only)                                                            |
-| Server logic     | `services/api/src/services/redemption.ts`, `redemption-code.ts`                                                             |
-| Player API       | `POST /v1/me/redeem`, `GET /v1/me/redeem/history` (`routes/player.ts`)                                                      |
-| CMS API (signed) | `/internal/redeem/drafts`, `/campaigns/:id/codes`, `/batches/:id/disable`, `/campaigns/:id`                                 |
-| Admin actions    | `redeem_activate`, `redeem_pause`, `redeem_resume`, `redeem_cancel` (`services/admin.ts`)                                   |
-| CMS              | `ka_redeem_campaigns` collection, `/quizman/redeem/campaigns/*` routes, access `0005`                                       |
-| App              | `apps/mobile/app/redeem.tsx`, `src/lib/redeem.logic.ts`, Settings entry (Android only)                                      |
-| Tests            | `services/api/test/redemption.db.test.ts` (real PostgreSQL), `redemption.test.js`, `access.test.js`, `redeem.logic.test.ts` |
+| Part             | Where                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tables           | `supabase/migrations/0048_custom_redemption.sql` (additive only)                                                                                            |
+| Server logic     | `services/api/src/services/redemption.ts`, `redemption-code.ts`                                                                                             |
+| Player API       | `POST /v1/me/redeem`, `GET /v1/me/redeem/history` (Android); `GET /v1/web/player`, `POST /v1/web/redeem` (website)                                          |
+| CMS API (signed) | `/internal/redeem/drafts`, `/campaigns/:id/codes`, `/batches/:id/disable`, `/campaigns/:id`                                                                 |
+| Admin actions    | `redeem_activate`, `redeem_pause`, `redeem_resume`, `redeem_cancel` (`services/admin.ts`)                                                                   |
+| CMS              | `ka_redeem_campaigns` collection, `/quizman/redeem/campaigns/*` routes, access `0005`                                                                       |
+| App              | `apps/mobile/src/components/redeem-page.android.tsx`, `src/lib/redeem.logic.ts`, Settings entry (Android only)                                              |
+| Tests            | `services/api/test/redemption.db.test.ts` and `web-redemption.db.test.ts` (real PostgreSQL), `redemption.test.js`, `access.test.js`, `redeem.logic.test.ts` |
 
 ## Code types and campaign purposes
 
@@ -50,9 +59,8 @@ and codes may grant 汪鑽 within a campaign's gem budget. Production activation
 
 ## Redemption (one transaction)
 
-Gates, in order: `flags.customRedeem` (kill switch is disable-only), keys configured, `X-Client-Platform: android` (or
-`ios` while `flags.customRedeemIos` is on),
-signed-in non-guest, 5-failure lockout (15 minutes), 20 attempts/hour per account and 60 per network address,
+Gates, in order: `flags.customRedeem` (kill switch is disable-only), keys configured, `X-Client-Platform: android` in the app or
+a Turnstile token on the website, signed-in non-guest, 5-failure lockout (15 minutes), 20 attempts/hour per account and 60 per network address,
 `Idempotency-Key` (payload stored as `{digest}` only).
 
 Then: lock the profile (deleted accounts refused) → lock the campaign (`FOR UPDATE`: a pause or cancel that commits
@@ -60,6 +68,9 @@ first wins every waiting redemption) → status, window, eligibility → lock th
 counter → total limit and budget → bump counters → `wallet.credit` / `grantCredits` with `source_type=REDEEM,
 source_id=redemption id` → append-only `economy.redemptions` row. Database CHECKs refuse over-issuance and budget
 overrun even if the code had a bug.
+
+On the website the last two steps differ: the redemption is recorded, one `game.redemption_mail` row is written, and the
+wallet and credit steps run when the player claims the mail (`payRedemption`, same ledger key).
 
 Refusal reasons returned to the app: `INVALID`, `NOT_STARTED`, `ENDED` (also for a cancelled campaign), `PAUSED`,
 `EXHAUSTED`, `ALREADY_REDEEMED`, `NOT_ELIGIBLE`; each one counts toward the lockout.
@@ -78,16 +89,11 @@ Refusal reasons returned to the app: `INVALID`, `NOT_STARTED`, `ENDED` (also for
   example: subscriptions, in-game currencies, …), you must use in-app purchase. Apps may not use their own mechanisms
   to unlock content or functionality, such as license keys, …". Free promotional value by custom code is not clearly
   covered either way, and App Review has been inconsistent: many live games have in-app code entry, some apps were
-  rejected. **Owner decision 2026-12-18:** codes are never sold and only grant value players can also earn without
-  paying (柯基幣, 靈感 and the 汪鑽 the game gives away through weekly supply and rewarded ads), so iOS is served
-  while `flags.customRedeemIos` is on (default on). If App Review objects, turn the flag off in a release: the iOS
-  entry and route close at once without a new build. Say in the App Review notes that codes are free, not sold, and
-  grant only in-game value that is also earned through play. App Store offer codes stay the path for paid products.
+  rejected. **Owner decision 2027-01-01** (replaces 2026-12-18): the iPhone app has no code entry. iPhone players redeem
+  on the website and claim the reward from the in-game mailbox. Codes are never sold.
 - **Google Play** Payments policy: Play Billing is required for purchased digital items such as in-game currency. The
   policy does not address free, unpurchased promotional rewards. No code sells, discounts or substitutes for a paid
   product.
-- With both platforms served, the asserted `X-Client-Platform` header no longer decides who may redeem (only whether
-  the iOS switch applies), which settles activation gate item 3.
 - Store-issued offer codes stay separate (`officialOffers`, provider verification); custom codes never touch them.
 
 ## Activation gate (Owner action required)

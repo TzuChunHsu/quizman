@@ -23,6 +23,7 @@ import {
   type RedeemRejection,
   type RedeemResultDto,
   type RedemptionHistoryItemDto,
+  type WebRedeemResultDto,
 } from '@ka/shared';
 import type { RedemptionKeys } from '../deps';
 import { newId } from '../lib/ids';
@@ -35,13 +36,10 @@ import { credit, ensureWallets } from './wallet';
 
 export const REDEEM_SOURCE = 'REDEEM';
 /**
- * Clients that may redeem. Android always; iOS while flags.customRedeemIos is on (Owner decision 2026-12-18: codes are
- * given away for free and grant only value players can also earn without paying, so the Owner accepts the App Store
- * Guideline 3.1.1 risk; docs/REDEMPTION.md §Store policy). Unknown platforms are denied.
+ * The only app that has the code entry. The iPhone app has none (Owner decision 2027-01-01, App Store Guideline 3.1.1);
+ * iPhone players redeem on the website, as everyone may (redeemToMail).
  */
-export function redeemPlatforms(flags: { customRedeemIos: boolean }): readonly string[] {
-  return flags.customRedeemIos ? ['android', 'ios'] : ['android'];
-}
+export const REDEEM_PLATFORM = 'android';
 /** Failed attempts (any rejection) per player before a lockout, and the lockout window. */
 export const REDEEM_LOCKOUT = { failures: 5, windowMs: 15 * 60_000 } as const;
 export const REDEEM_HISTORY_PAGE = 50;
@@ -375,14 +373,14 @@ interface CampaignRow {
   gems_issued: string;
 }
 
-/** The whole redemption, inside the caller's transaction (the idempotency transaction of the route). */
-export async function redeem(
-  tx: TxSql,
-  cfg: GameConfig,
-  p: ProfileRow,
-  digests: CodeDigest[],
-  now: number,
-): Promise<RedeemResultDto> {
+type Taken = {
+  redemptionId: string;
+  campaign: CampaignRow;
+  code: { key_version: number; digest: string; single_use: boolean };
+};
+
+/** Checks every rule and uses the code up: locks, limits, budget and counters. Nothing is paid here. */
+async function take(tx: TxSql, p: ProfileRow, digests: CodeDigest[], now: number): Promise<Taken> {
   if (p.is_guest) throw new ApiError('GUEST_NOT_ALLOWED', 'sign in to redeem codes');
   const found = await tx<
     { key_version: number; digest: string; campaign_id: string; single_use: boolean; disabled_at: Date | null }[]
@@ -449,53 +447,79 @@ export async function redeem(
       credits_issued = credits_issued + ${c.credits}
       ${c.gems > 0 ? tx`, gems_issued = gems_issued + ${c.gems}` : tx``}
     WHERE campaign_id = ${c.campaign_id}::uuid`;
-  if (c.gems > 0) {
-    await ensureWallets(tx, p.user_id);
-    await credit(tx, p.user_id, 'gems', c.gems, {
-      sourceType: REDEEM_SOURCE,
-      sourceId: redemptionId,
-      transactionGroup: redemptionId,
-    });
-  }
-  if (c.coins > 0) {
-    await ensureWallets(tx, p.user_id);
-    await credit(tx, p.user_id, 'coins', c.coins, {
-      sourceType: REDEEM_SOURCE,
-      sourceId: redemptionId,
-      transactionGroup: redemptionId,
-    });
-  }
-  let credits = { toFree: 0, toReserve: 0, pending: 0 };
-  if (c.credits > 0) {
-    const policy = policyFrom(cfg);
-    await ensureCreditState(tx, p.user_id, policy, now);
-    credits = await grantCredits(
-      tx,
-      p.user_id,
-      policy,
-      c.credits,
-      {
-        sourceType: REDEEM_SOURCE,
-        sourceId: redemptionId,
-        lotSource: c.purpose === 'COMPENSATION' ? 'COMPENSATION' : 'FREE_GRANT',
-      },
-      now,
-    );
-  }
-  // redemptions are append-only, so the V8 gem column is written in the insert (only when there are gems: 0053 applied)
+  return { redemptionId, campaign: c, code };
+}
+
+/** The append-only record. Written once, so the V8 gem column is part of the insert. */
+async function record(tx: TxSql, userId: string, t: Taken, creditResult: object, now: number) {
+  const { campaign: c, code } = t;
   await tx`
     INSERT INTO economy.redemptions (redemption_id, campaign_id, user_id, key_version, code_digest, single_use, coins,
       credits, credit_result, created_at ${c.gems > 0 ? tx`, gems` : tx``})
-    VALUES (${redemptionId}, ${c.campaign_id}, ${p.user_id}, ${code.key_version}, ${code.digest}, ${code.single_use},
-      ${c.coins}, ${c.credits}, ${tx.json(credits as never)}, ${new Date(now)} ${c.gems > 0 ? tx`, ${c.gems}` : tx``})`;
+    VALUES (${t.redemptionId}, ${c.campaign_id}, ${userId}, ${code.key_version}, ${code.digest}, ${code.single_use},
+      ${c.coins}, ${c.credits}, ${tx.json(creditResult as never)}, ${new Date(now)} ${c.gems > 0 ? tx`, ${c.gems}` : tx``})`;
+}
+
+export interface RedemptionReward {
+  redemptionId: string;
+  coins: number;
+  credits: number;
+  gems: number;
+  items: string[];
+  compensation: boolean;
+}
+
+/**
+ * Pays one redemption: at once in the Android app, or when the player claims the mail of a website redemption. The
+ * ledger key is (REDEEM, redemption id) either way, so the same redemption can never be paid twice.
+ */
+export async function payRedemption(tx: TxSql, cfg: GameConfig, userId: string, r: RedemptionReward, now: number) {
+  const source = { sourceType: REDEEM_SOURCE, sourceId: r.redemptionId };
+  if (r.gems > 0 || r.coins > 0) await ensureWallets(tx, userId);
+  if (r.gems > 0) await credit(tx, userId, 'gems', r.gems, { ...source, transactionGroup: r.redemptionId });
+  if (r.coins > 0) await credit(tx, userId, 'coins', r.coins, { ...source, transactionGroup: r.redemptionId });
+  let credits = { toFree: 0, toReserve: 0, pending: 0 };
+  if (r.credits > 0) {
+    const policy = policyFrom(cfg);
+    await ensureCreditState(tx, userId, policy, now);
+    credits = await grantCredits(
+      tx,
+      userId,
+      policy,
+      r.credits,
+      { ...source, lotSource: r.compensation ? 'COMPENSATION' : 'FREE_GRANT' },
+      now,
+    );
+  }
   // V7: cosmetics in the same transaction; an owned item is reported, never granted twice or swapped for value
   let items: RedeemResultDto['items'];
-  if (c.items.length) {
+  if (r.items.length) {
     const releaseId = await activeReleaseId(tx);
     items = releaseId
-      ? await grantItems(tx, releaseId, p.user_id, c.items, c.purpose === 'COMPENSATION' ? 'COMPENSATION' : 'REWARD')
-      : { granted: [], duplicates: [], skipped: [...c.items] };
+      ? await grantItems(tx, releaseId, userId, r.items, r.compensation ? 'COMPENSATION' : 'REWARD')
+      : { granted: [], duplicates: [], skipped: [...r.items] };
   }
+  return { credits, items };
+}
+
+/** The whole redemption in the app, inside the caller's transaction (the idempotency transaction of the route). */
+export async function redeem(
+  tx: TxSql,
+  cfg: GameConfig,
+  p: ProfileRow,
+  digests: CodeDigest[],
+  now: number,
+): Promise<RedeemResultDto> {
+  const t = await take(tx, p, digests, now);
+  const { campaign: c, redemptionId } = t;
+  const { credits, items } = await payRedemption(
+    tx,
+    cfg,
+    p.user_id,
+    { redemptionId, ...rewardOf(c), compensation: c.purpose === 'COMPENSATION' },
+    now,
+  );
+  await record(tx, p.user_id, t, credits, now);
   return {
     redemptionId,
     title: c.title,
@@ -505,6 +529,23 @@ export async function redeem(
     redeemedAt: new Date(now).toISOString(),
     ...(items && { items }),
   };
+}
+
+const rewardOf = (c: CampaignRow) => ({ coins: c.coins, credits: c.credits, gems: c.gems, items: c.items });
+
+/** A redemption on the website: the code is used up and counted now, the reward waits in the in-game mailbox. */
+export async function redeemToMail(
+  tx: TxSql,
+  p: ProfileRow,
+  digests: CodeDigest[],
+  now: number,
+): Promise<WebRedeemResultDto> {
+  const t = await take(tx, p, digests, now);
+  const c = t.campaign;
+  await record(tx, p.user_id, t, {}, now);
+  await tx`INSERT INTO game.redemption_mail (redemption_id, user_id, sent_at)
+           VALUES (${t.redemptionId}, ${p.user_id}, ${new Date(now)})`;
+  return { title: c.title, coins: c.coins, credits: c.credits, gems: c.gems, items: c.items.length };
 }
 
 export async function history(sql: Sql, p: ProfileRow): Promise<{ items: RedemptionHistoryItemDto[] }> {

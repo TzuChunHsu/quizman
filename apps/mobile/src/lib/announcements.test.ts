@@ -24,17 +24,17 @@ describe('announcements logic', () => {
   });
 
   it('sends a notice only to listed screens or https pages', () => {
-    expect(noticeDestination({ action_screen: 'TOPICS' })).toEqual({
+    expect(noticeDestination({ action_screen: 'TOPICS' }, 'ios')).toEqual({
       kind: 'screen',
       route: '/topics',
       label: '前往主題挑戰',
     });
-    expect(noticeDestination({ action_screen: 'PURCHASE' })).toBeNull();
-    expect(noticeDestination({ action_screen: '__proto__' })).toBeNull();
-    expect(noticeDestination({ link_url: 'https://example.com/a' })).toMatchObject({ kind: 'link' });
-    expect(noticeDestination({ link_url: 'http://example.com' })).toBeNull();
-    expect(noticeDestination({ link_url: 'javascript:alert(1)' })).toBeNull();
-    expect(noticeDestination({})).toBeNull();
+    expect(noticeDestination({ action_screen: 'PURCHASE' }, 'ios')).toBeNull();
+    expect(noticeDestination({ action_screen: '__proto__' }, 'ios')).toBeNull();
+    expect(noticeDestination({ link_url: 'https://example.com/a' }, 'ios')).toMatchObject({ kind: 'link' });
+    expect(noticeDestination({ link_url: 'http://example.com' }, 'ios')).toBeNull();
+    expect(noticeDestination({ link_url: 'javascript:alert(1)' }, 'ios')).toBeNull();
+    expect(noticeDestination({}, 'ios')).toBeNull();
   });
 
   it('shows a notice only once even when it appears in the pinned and regular lists', () => {
@@ -86,11 +86,12 @@ describe('operations-ready notices', () => {
     expect(boardNotice([])).toBeUndefined();
   });
   it('opens the new in-app screens', () => {
-    expect(noticeDestination({ action_screen: 'MISSIONS' })).toEqual({
+    expect(noticeDestination({ action_screen: 'MISSIONS' }, 'ios')).toEqual({
       kind: 'screen',
       route: '/missions',
       label: '查看任務',
     });
-    expect(noticeDestination({ action_screen: 'REDEEM' })?.kind).toBe('screen');
+    expect(noticeDestination({ action_screen: 'REDEEM' }, 'android')?.kind).toBe('screen');
+    expect(noticeDestination({ action_screen: 'REDEEM' }, 'ios')).toBeNull();
   });
 });

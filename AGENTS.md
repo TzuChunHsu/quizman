@@ -69,7 +69,7 @@ The Owner revoked the earlier no-merge rule. `main` is the single authoritative,
 8. Custom redemption codes are server-authoritative and stay off (`flags.customRedeem=false`) until the Owner
    separately authorizes activation ([REDEMPTION.md](docs/REDEMPTION.md)). Raw codes are never stored or logged (keyed
    HMAC digests only), codes never grant paid items or store products, and 汪鑽 only within a campaign's gem budget
-   (V8). Android is served; iOS only while `flags.customRedeemIos` is on (Owner decision 2026-12-18).
+   (V8). The Android app and the website are served, the iPhone app never (Owner decision 2027-01-01, ADR 0052).
 9. Guests cannot buy, enter leaderboards or receive tradable rewards. Owner policy C (2026-12-11, `docs/GUEST_POLICY.md`): guests
    may play formal Classic and keep account-bound, non-tradable free rewards (XP, 柯基幣, records). Owner
    decisions 2026-12-11 widen this to the full free game: Topic Challenge, coin exchanges, coin-priced shop items,

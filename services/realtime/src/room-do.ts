@@ -40,7 +40,7 @@ import {
 import { apiCall, ApiCallError, releaseConfig, type RealtimeEnv } from './api-client';
 import * as core from './room-core';
 import { headerLooks } from './looks';
-import { doTicketStore, TicketGuard } from './ticket-guard';
+import { doTicketStore, MessageMeter, TicketGuard } from './ticket-guard';
 
 interface Persisted {
   rival?: RivalState;
@@ -99,6 +99,7 @@ const terminal = (s: core.RoomState) => s.phase === 'FINISHED' || s.phase === 'A
 export class RoomDO implements DurableObject {
   private data: Persisted | null = null;
   private readonly guard: TicketGuard;
+  private readonly meter = new MessageMeter();
   private queue: Promise<unknown> = Promise.resolve();
   private flushingEntries = false;
   /** judge index for the pinned Category Survival bank, rebuilt from storage after hibernation */
@@ -317,6 +318,11 @@ export class RoomDO implements DurableObject {
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const receivedAt = Date.now();
+    // before the queue, so a flood never delays anybody's answer
+    if (!this.meter.allow(ws, receivedAt)) {
+      ws.close(1008, 'too many messages');
+      return Promise.resolve();
+    }
     return this.serial(() => this.handleMessage(ws, message, receivedAt));
   }
 

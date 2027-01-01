@@ -161,7 +161,7 @@ export default function HomeScreen() {
   const urgent = launchNotice(home.data?.announcements, dismissed);
   const allowName = focused && !blocked && !!home.data && !urgent && !lowSparks && !chooseRank;
   const allowPrompt = allowName && named === m.userId;
-  const urgentDestination = urgent ? noticeDestination(urgent) : null;
+  const urgentDestination = urgent ? noticeDestination(urgent, Platform.OS) : null;
   const closeUrgent = () => {
     if (!urgent) return;
     setDismissed((s) => new Set(s).add(urgent.announcement_id));
@@ -282,7 +282,7 @@ export default function HomeScreen() {
               text={notice.title}
               label={`${taipeiBoardDate(now)}，${noticeLabel(notice)}`}
               onPress={() => {
-                const to = notice.home_banner ? noticeDestination(notice) : null;
+                const to = notice.home_banner ? noticeDestination(notice, Platform.OS) : null;
                 if (to?.kind === 'screen') router.push(to.route as never);
                 else router.push('/announcements');
               }}

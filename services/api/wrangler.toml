@@ -92,10 +92,24 @@ SUPABASE_JWKS_URL = "https://ooaamvfpxflwybwmippj.supabase.co/auth/v1/.well-know
 PUBLIC_API_URL = "https://quizman-api.xuzijun0201.workers.dev"
 REALTIME_PUBLIC_URL = "wss://quizman-realtime.xuzijun0201.workers.dev"
 INVITE_BASE_URL = "https://quizman-invite.xuzijun0201.workers.dev"
+# The one website whose pages may call /v1/web/* (ADR 0052). Redeeming there also needs the secret TURNSTILE_SECRET.
+WEB_ORIGIN = "https://quizman.codegi.org"
 # Zone identifier for URL-scoped cosmetic CDN purges; the purge token remains a dashboard secret.
 CF_ZONE_ID = "9f75d98baec3f13f838140e36337d67c"
 # Public unit identifiers allow signed dashboard setup. The release provider still gates rewards.
 ADMOB_REWARDED_UNITS = '{"shopFreeCoins":["3349973948","8571703006"],"shopDailyGems":["4876000577","1950454331"],"resultCoinsDouble":["7310592223","2619346201"],"sparksRecharge":["7500651146","4496726620"],"reviveClassic":["1483550478","4663055614"]}'
+
+# Flood limits in front of the database (ADR 0052). Created with the deploy, free, no secret. A namespace id is shared
+# by every Worker of the account that names it, so these belong to QuizMan only.
+[[env.main.ratelimits]]
+name = "EDGE_NETWORK_LIMIT"
+namespace_id = "760101"
+simple = { limit = 2000, period = 60 }
+
+[[env.main.ratelimits]]
+name = "EDGE_PLAYER_LIMIT"
+namespace_id = "760102"
+simple = { limit = 300, period = 60 }
 
 # Hyperdrive config "quizman-hyperdrive-staging" (kept under its first name; caching OFF: every game path is
 # transactional), connecting as quizman_api (migration 0022) to the Supabase game database (project ref above).
@@ -145,6 +159,16 @@ SUPABASE_JWKS_URL = "https://REPLACE_TEST_SUPABASE_PROJECT_REF.supabase.co/auth/
 PUBLIC_API_URL = "https://quizman-api-test.xuzijun0201.workers.dev"
 REALTIME_PUBLIC_URL = "wss://quizman-realtime-test.xuzijun0201.workers.dev"
 INVITE_BASE_URL = "https://quizman-invite-test.xuzijun0201.workers.dev"
+
+[[env.test.ratelimits]]
+name = "EDGE_NETWORK_LIMIT"
+namespace_id = "760111"
+simple = { limit = 2000, period = 60 }
+
+[[env.test.ratelimits]]
+name = "EDGE_PLAYER_LIMIT"
+namespace_id = "760112"
+simple = { limit = 300, period = 60 }
 
 # Its own database: never the main Hyperdrive or the main game database.
 [[env.test.hyperdrive]]

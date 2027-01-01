@@ -5,7 +5,7 @@
  *   an upgraded account (plan §04.1 訪客). When the same auth user is upgraded (anonymous → linked), the wallet and
  *   credit state are created then — progress stays on the same stable user id.
  */
-import { legendCrest, seasonRewardsPresent } from './schema-caps';
+import { legendCrest, redemptionMailPresent, seasonRewardsPresent } from './schema-caps';
 import { legendModes } from './leaderboards';
 import type { Sql, TxSql } from '@ka/db';
 import { divisionFor, levelForXp, randomCode, tierFor, type Rng } from '@ka/game-engine';
@@ -85,6 +85,18 @@ export async function ensureProfile(
     await ensureCreditState(tx, user.userId, policyFrom(cfg), now);
     return row;
   });
+}
+
+/**
+ * The player behind a sign-in on the website. A sign-in that no player uses gets no account; the empty Supabase Auth
+ * user it made is removed again, or the player could no longer link that Google or Apple account in the app.
+ */
+export async function existingPlayer(sql: Sql, user: AuthUser, now: number): Promise<ProfileRow> {
+  const [p] = await sql<ProfileRow[]>`SELECT * FROM game.profiles WHERE user_id = ${user.userId}`;
+  if (p && isDeleted(p)) throw accountDeleted(p, now);
+  if (p) return p;
+  if (await redemptionMailPresent(sql)) await sql`SELECT cleanup.forget_unused_login(${user.userId}::uuid)`;
+  throw new ApiError('FORBIDDEN', 'no player uses this sign-in', { check: 'NO_PLAYER' });
 }
 
 export function assertActive(p: ProfileRow, now: number) {
