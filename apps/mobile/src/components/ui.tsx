@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -85,7 +84,8 @@ export function Screen({
     <Floor stage={!backdrop}>
       {backdrop}
       {title ? <PageHeader title={title} onClose={onClose} /> : null}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' && scroll ? 'padding' : undefined}>
+      {/* Android draws edge to edge, so the window does not get smaller for the keyboard there either */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={scroll ? 'padding' : undefined}>
         <SafeAreaView style={{ flex: 1 }} edges={tabsOwnBottom ? own.filter((edge) => edge !== 'bottom') : own}>
           {scroll ? (
             <ScrollView
