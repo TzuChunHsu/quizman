@@ -189,6 +189,20 @@ applied through the Supabase connector: the file and its `public.schema_migratio
 | Ledger after  | 71 rows; the checksums of 0069 to 0073 equal the repo files                                                           |
 | Function      | body equal to a local database at 0073; owner `postgres`; `ka_api` may execute it, `anon` and `authenticated` may not |
 
+### Hosted apply record (2027-01-01, 0074 and 0075)
+
+Owner approval in chat on 2027-01-01, including the permanent removal of three empty tables. Rehearsed first on a local
+database at 0073 (`security_validation.sql` passed), then applied through the Supabase connector. One transaction held both
+files and their ledger rows, and would have stopped on another ledger position, a checksum other than the repo's or a row
+in one of the three tables.
+
+| Step          | Result                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ledger before | 71 rows, through 0073                                                                                                                               |
+| 0074          | Four push tables with forced RLS, granted to `ka_api` only; `push_settings` has no row, so push stays off                                           |
+| 0075          | `game.rating_history`, `ops.support_requests` and `ops.archive_batches` dropped with 0 rows each; three cleanup functions equal to a local database |
+| Ledger after  | 73 rows; the checksums of 0074 and 0075 equal the repo files; the temporary rights of `ka_cleanup` are withdrawn                                    |
+
 ### Recovery
 
 - A migration that fails stops inside its own transaction; nothing of it is kept, and the ledger is not raised, so no
