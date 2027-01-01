@@ -66,7 +66,7 @@ const ROUTES: Record<NoticeAction, { route: string; label: string }> = {
   ACHIEVEMENTS: { route: '/achievements', label: '查看成就' },
   MISSIONS: { route: '/missions', label: '查看任務' },
   WARDROBE: { route: '/wardrobe', label: '打開衣櫃' },
-  REDEEM: { route: '/redeem', label: '輸入兌換碼' },
+  REDEEM: { route: '/redeem', label: '前往兌換' },
   FRIENDS: { route: '/friends', label: '查看好友' },
 };
 
@@ -75,7 +75,12 @@ export type NoticeDestination =
   | { kind: 'link'; url: string; label: string };
 
 /** Where the notice's one button goes: a listed screen, or an https page opened by the system browser. */
-export function noticeDestination(n: Pick<Notice, 'action_screen' | 'link_url'>): NoticeDestination | null {
+export function noticeDestination(
+  n: Pick<Notice, 'action_screen' | 'link_url'>,
+  platform: string,
+): NoticeDestination | null {
+  // only the Android app has that page (ADR 0052)
+  if (n.action_screen === 'REDEEM' && platform !== 'android') return null;
   const screen =
     n.action_screen && Object.hasOwn(ROUTES, n.action_screen) ? ROUTES[n.action_screen as NoticeAction] : undefined;
   if (screen) return { kind: 'screen', ...screen };

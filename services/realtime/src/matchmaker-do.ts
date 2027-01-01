@@ -25,7 +25,7 @@ import {
   rememberPair,
 } from './matchmaker-core';
 import { headerLooks } from './looks';
-import { doTicketStore, TicketGuard } from './ticket-guard';
+import { doTicketStore, MessageMeter, TicketGuard } from './ticket-guard';
 
 interface RankedState {
   seasonId: string;
@@ -70,6 +70,7 @@ export class MatchmakerDO implements DurableObject {
   private saved: SavedQueue | undefined;
   private work: Promise<unknown> = Promise.resolve();
   private readonly guard: TicketGuard;
+  private readonly meter = new MessageMeter();
 
   constructor(
     private readonly ctx: DurableObjectState,
@@ -247,6 +248,11 @@ export class MatchmakerDO implements DurableObject {
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     // Measure when the echo reaches this handler, not after prior queue work or a config read.
     const receivedAt = Date.now();
+    // before the queue, so a flood never delays anybody's answer
+    if (!this.meter.allow(ws, receivedAt)) {
+      ws.close(1008, 'too many messages');
+      return Promise.resolve();
+    }
     return this.serial(async () => {
       if (typeof message !== 'string' || new TextEncoder().encode(message).length > WS_MAX_INBOUND_BYTES) {
         ws.close(1009, 'invalid frame');

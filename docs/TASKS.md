@@ -416,6 +416,7 @@ T05-01, T05-03, T05-04, T05-05 and T05-07 — [Adaptive AI opponents](adr/0047-r
 | OWN-1231-04 | Built  | A deleted account can be restored for 14 days by signing in again; a mail names the last moment and the support address (ADR 0050)                                                                                                  |
 | OWN-0101-01 | Built  | 設定總覽: all settings on one CMS page with Chinese names, search, one save and the publish (docs/SETTINGS_BOARD.md)                                                                                                                |
 | OWN-0101-02 | Built  | Clean-up: unused code, finished reports and one-time tools removed (docs/ARCHIVE.md); migration 0075 drops three unused tables; the CMS writes its figures in batches (ka-publish/src/projection.js)                                |
+| OWN-0101-03 | Built  | Codes on the website with the reward in the mailbox, no code entry in the iPhone app, flood limits (ADR 0052, migration 0076); closed until the Owner finishes the steps in docs/REDEMPTION.md                                      |
 
 ## FIN and PUSH — 決勝時刻, one more game and push notifications (Owner request 2026-12-31)
 

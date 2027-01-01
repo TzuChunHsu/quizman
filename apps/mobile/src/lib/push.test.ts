@@ -4,11 +4,13 @@ import { toggleValue } from './settings.logic';
 
 describe('a tapped notification', () => {
   it('opens the room, a listed screen or the front page, and nothing else', () => {
-    expect(pushRoute({ room: 'ABCDEF', screen: 'SHOP' })).toBe('/r/ABCDEF');
-    expect(pushRoute({ room: '../store' })).toBe('/');
-    expect(pushRoute({ screen: 'MISSIONS' })).toBe('/missions');
-    expect(pushRoute({ screen: 'constructor' })).toBe('/');
-    expect(pushRoute(null)).toBe('/');
+    expect(pushRoute({ screen: 'REDEEM' }, 'android')).toBe('/redeem');
+    expect(pushRoute({ screen: 'REDEEM' }, 'ios')).toBe('/');
+    expect(pushRoute({ room: 'ABCDEF', screen: 'SHOP' }, 'ios')).toBe('/r/ABCDEF');
+    expect(pushRoute({ room: '../store' }, 'ios')).toBe('/');
+    expect(pushRoute({ screen: 'MISSIONS' }, 'ios')).toBe('/missions');
+    expect(pushRoute({ screen: 'constructor' }, 'ios')).toBe('/');
+    expect(pushRoute(null, 'ios')).toBe('/');
     expect(pushSendId({ sendId: 'x' })).toBeNull();
     expect(pushSendId({ sendId: '6f0c5a3e-1111-4222-8333-444455556666' })).toBe('6f0c5a3e-1111-4222-8333-444455556666');
   });

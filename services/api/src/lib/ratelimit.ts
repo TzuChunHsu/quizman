@@ -44,8 +44,27 @@ export async function rateLimit(
  * raw address (rows are pruned after a day). null where the header is absent (local dev, tests without it), in which
  * case only the per-user limit applies.
  */
-export async function networkKey(header: string | undefined): Promise<string | null> {
-  const ip = header?.trim();
+/**
+ * What counts as one network: an IPv4 address, or the first 64 bits of an IPv6 address. One IPv6 connection owns all
+ * 2^64 addresses behind that prefix, so a limit on the whole address could be reset at will.
+ */
+export function networkOf(header: string | undefined): string | null {
+  const ip = header?.trim().toLowerCase();
   if (!ip || ip.length > 64) return null;
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head = '', tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  const groups = [...left, ...Array<string>(gap).fill('0'), ...right];
+  return groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':');
+}
+
+export async function networkKey(header: string | undefined): Promise<string | null> {
+  const ip = networkOf(header);
+  if (!ip) return null;
   return `ip:${(await sha256(`ka-rate-limit:${ip}`)).slice(0, 32)}`;
 }

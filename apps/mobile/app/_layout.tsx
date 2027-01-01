@@ -13,7 +13,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dialog } from '../src/components/game';
 import { StoreRecovery } from '../src/components/StoreRecovery';
@@ -527,7 +527,7 @@ export default function RootLayout() {
               <Stack.Screen name="announcements" options={{ title: '公告中心' }} />
               <Stack.Screen name="mail" options={{ title: '官方信箱' }} />
               <Stack.Screen name="mail-history" options={{ title: '領取紀錄' }} />
-              <Stack.Screen name="redeem" options={{ title: '兌換碼' }} />
+              <Stack.Screen name="redeem" options={{ title: Platform.OS === 'android' ? '兌換碼' : '' }} />
               <Stack.Screen name="music-credits" options={{ title: '音樂授權' }} />
               <Stack.Screen name="store" options={{ headerShown: false }} />
               <Stack.Screen name="topic/[topicId]" options={{ headerShown: false }} />

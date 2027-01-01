@@ -16,7 +16,7 @@
 - 結算只做一次的依據：`game.solo_runs.settled_at`、`ops.settlement_inbox`
 - 長期統計：`analytics.topic_player_daily`、`analytics.topic_player_tiers`、`analytics.topic_players`（主題每人每日彙總與計數，0032）、`analytics.topic_daily`、`analytics.question_daily`（每題每日彙總，沒有玩家欄位）、`analytics.question_daily_corrections`
 - 管理員、反作弊與安全紀錄：`ops.audit_log`（只能附加）、`analytics.exclusions`（作弊排除）、`ops.data_holds`、`game.activity_lock_events` 中由管理員寫入的事件
-- `game.mail_campaigns`、`game.mail_recipients`、`game.mail_state`（領取紀錄是發放與追回的依據）
+- `game.mail_campaigns`、`game.mail_recipients`、`game.mail_state`、`game.redemption_mail`（領取紀錄是發放與追回的依據）
 
 刪除帳號仍走既有的 `ops.account_deletion_jobs` 流程，不受本文件影響。
 

@@ -14,6 +14,24 @@ export interface TicketStore {
   list<T>(opts: { prefix: string; limit: number; startAfter?: string }): Promise<Map<string, T>>;
 }
 
+/**
+ * Messages one socket may send per 10 s. The app sends a few a second at most; a socket that sends this many is not the
+ * app, and every message waits in the same queue as the other players' answers.
+ */
+export const SOCKET_MESSAGES = { limit: 200, windowMs: 10_000 } as const;
+
+/** In memory like allowAttempt(): forgotten with the socket, or on eviction. */
+export class MessageMeter {
+  private readonly seen = new WeakMap<object, { from: number; n: number }>();
+
+  /** false once the socket is over the limit of its current window */
+  allow(socket: object, now: number): boolean {
+    let w = this.seen.get(socket);
+    if (!w || now - w.from >= SOCKET_MESSAGES.windowMs) this.seen.set(socket, (w = { from: now, n: 0 }));
+    return ++w.n <= SOCKET_MESSAGES.limit;
+  }
+}
+
 const PREFIX = 'jti:';
 const ATTEMPT_WINDOW_MS = 60_000;
 const PRUNE_BATCH_SIZE = 128; // DurableObjectStorage.delete() accepts at most 128 keys.

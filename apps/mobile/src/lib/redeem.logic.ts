@@ -21,17 +21,6 @@ export function groupedCode(code: string): string {
   return code.replace(/(.{4})(?=.)/g, '$1 ');
 }
 
-/** Android always shows the entry; iOS only while flags.customRedeemIos is on (docs/REDEMPTION.md). */
-export function redeemEntryVisible(o: {
-  enabled: boolean;
-  iosEnabled: boolean;
-  platform: string;
-  isGuest: boolean;
-}): boolean {
-  const platformOk = o.platform === 'android' || (o.platform === 'ios' && o.iosEnabled);
-  return o.enabled && platformOk && !o.isGuest;
-}
-
 const REJECTION_TEXT: Record<string, string> = {
   INVALID: '這組兌換碼不正確，請再檢查一次。',
   NOT_STARTED: '這個兌換活動還沒開始。',

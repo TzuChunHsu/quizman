@@ -9,6 +9,8 @@ import { connect } from '@ka/db';
 import { cryptoRng } from '@ka/game-engine';
 import type { Deps, MediaStore, RealtimeClient, RedemptionKeys } from './deps';
 import { hs256Verifier, jwksVerifier } from './lib/auth';
+import type { EdgeLimiter } from './lib/edge-limit';
+import { createTurnstile } from './services/turnstile';
 import type { MailBinding } from './services/account-mail';
 import { mask } from './lib/http';
 import { REALTIME_DELETION_PATH, RealtimeDeletionNoticeZ, signRequest, signToken } from '@ka/shared';
@@ -73,6 +75,13 @@ export interface EnvBindings {
   CF_CACHE_PURGE_TOKEN?: string;
   CF_ZONE_ID?: string;
   CATEGORY_BANK_APPROVALS?: string;
+  /** Workers rate limiting bindings (ADR 0052) */
+  EDGE_NETWORK_LIMIT?: EdgeLimiter;
+  EDGE_PLAYER_LIMIT?: EdgeLimiter;
+  /** https origin of the official website, the only page that may call /v1/web/* */
+  WEB_ORIGIN?: string;
+  /** secret key of the website's Turnstile widget (docs/REDEMPTION.md) */
+  TURNSTILE_SECRET?: string;
   /** "1:<64 hex>,2:<64 hex>"; the highest version issues new codes (docs/REDEMPTION.md) */
   REDEMPTION_HMAC_KEYS?: string;
   CATEGORY_BANK_MANIFEST_SHA256?: string;
@@ -302,6 +311,15 @@ export function depsFromEnv(env: EnvBindings, overrides: Partial<Deps> = {}): De
     })(),
     levelplay: readLevelPlay(env.LEVELPLAY_APPS),
     mail: env.EMAIL ?? null,
+    edge:
+      env.EDGE_NETWORK_LIMIT && env.EDGE_PLAYER_LIMIT
+        ? { network: env.EDGE_NETWORK_LIMIT, player: env.EDGE_PLAYER_LIMIT }
+        : null,
+    webOrigin: env.WEB_ORIGIN ?? null,
+    humanCheck:
+      env.TURNSTILE_SECRET?.trim() && env.WEB_ORIGIN
+        ? createTurnstile({ secret: env.TURNSTILE_SECRET.trim(), hostname: new URL(env.WEB_ORIGIN).hostname })
+        : null,
     admobUnits: parseAdUnits(env.ADMOB_REWARDED_UNITS),
     media:
       env.MEDIA_SIGNING_SECRET && env.PUBLIC_API_URL

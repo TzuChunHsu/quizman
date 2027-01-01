@@ -9,11 +9,11 @@ export interface PushData {
 }
 
 /** Where a tapped notification leads: the friend's room, one of the fixed screens, or the front page. */
-export function pushRoute(data: PushData | null | undefined): string {
+export function pushRoute(data: PushData | null | undefined, platform: string): string {
   if (typeof data?.room === 'string' && INVITE_CODE.test(data.room)) return `/r/${data.room}`;
   const to =
     typeof data?.screen === 'string'
-      ? noticeDestination({ action_screen: data.screen, link_url: null } as never)
+      ? noticeDestination({ action_screen: data.screen, link_url: null } as never, platform)
       : null;
   return to?.kind === 'screen' ? to.route : '/';
 }

@@ -1,0 +1,207 @@
+import { useClaimGate } from '../lib/use-claim-gate';
+import { refreshGrant } from '../lib/reward-refresh';
+import { CutPanel } from './block';
+import { showPrize } from './RewardChest';
+/**
+ * 兌換碼 (ADR 0027 and 0052, docs/REDEMPTION.md). Only the Android app has this page; redeem-page.tsx is what every other
+ * build gets. Signed-in players only, and only while the published release turns flags.customRedeem on; the server checks all of that again. The player types a code, reads it back in
+ * a confirm dialog, and the server decides the reward. One Idempotency-Key per code is kept across network retries, so
+ * a lost response can never pay twice; switching account cancels in-flight requests (api.ts) and clears the keys.
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from './campus';
+import { Dialog } from './game';
+import { Banner, Body, Button, Screen } from './ui';
+import { api, ApiError, errorText, newKey } from '../lib/api';
+import {
+  groupedCode,
+  isRedeemCodeShaped,
+  normalizeRedeemInput,
+  redeemErrorText,
+  RedeemKeys,
+  redeemSuccessText,
+  type RedeemResult,
+} from '../lib/redeem.logic';
+import { useDisplay } from '../state/display';
+import { announceGain } from '../state/feedback';
+import { useSession } from '../state/session';
+import { DISPLAY_FONT, font, makeThemedStyles, radius, space, usePalette } from '../theme';
+
+interface HistoryItem {
+  redemptionId: string;
+  title: string;
+  coins: number;
+  credits: number;
+  redeemedAt: string;
+}
+
+const PLATFORM_HEADERS = { 'X-Client-Platform': 'android' };
+
+export default function RedeemScreen() {
+  const styles = useStyles();
+  const palette = usePalette();
+  const qc = useQueryClient();
+  const me = useSession((x) => x.me);
+  const display = useDisplay((x) => x.display);
+  const names = display.resources.displayNames;
+  const open = display.redeemEnabled && me?.isGuest === false;
+  const [code, setCode] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const { busy, begin, finish } = useClaimGate(false);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const keys = useRef(new RedeemKeys(newKey));
+  const userId = me?.userId;
+
+  // a different account never reuses the previous account's keys
+  useEffect(() => keys.current.clear(), [userId]);
+
+  const history = useQuery({
+    queryKey: ['redeem-history', userId],
+    queryFn: ({ signal }) =>
+      api<{ items: HistoryItem[] }>('/v1/me/redeem/history', { signal, headers: PLATFORM_HEADERS }),
+    enabled: open,
+  });
+
+  const submit = async () => {
+    const c = code;
+    setConfirming(false);
+    if (!begin(true)) return;
+    setMsg(null);
+    try {
+      const r = await api<RedeemResult>('/v1/me/redeem', {
+        method: 'POST',
+        body: { code: c },
+        idempotencyKey: keys.current.keyFor(c),
+        headers: PLATFORM_HEADERS,
+      });
+      keys.current.settle(c);
+      setCode('');
+      const userId = useSession.getState().me?.userId;
+      if (userId && r.coins > 0)
+        announceGain({ txId: `redeem:${r.redemptionId}`, userId, kind: 'coins', amount: r.coins });
+      showPrize(redeemSuccessText(r, names), {
+        coins: r.coins,
+        credits: r.credits.toFree + r.credits.toReserve + r.credits.pending,
+        gems: r.gems,
+      });
+      await refreshGrant(qc, 'redeem');
+    } catch (e) {
+      // a refusal is final for this attempt; a network failure keeps the key so "再試一次" replays the same request
+      if (e instanceof ApiError && e.code !== 'NETWORK') keys.current.settle(c);
+      setMsg({
+        kind: 'error',
+        text: e instanceof ApiError ? redeemErrorText(e.code, e.details, errorText(e)) : errorText(e),
+      });
+    } finally {
+      finish();
+    }
+  };
+
+  if (!open)
+    return (
+      <Screen>
+        <EmptyView text={me?.isGuest ? '綁定帳號後才能使用兌換碼。' : '目前沒有開放兌換碼。'} />
+      </Screen>
+    );
+
+  const ready = isRedeemCodeShaped(code);
+  return (
+    <Screen>
+      {msg && (
+        <Banner
+          kind={msg.kind}
+          text={msg.text}
+          action={
+            msg.kind === 'error' && ready && !busy ? { label: '再試一次', onPress: () => void submit() } : undefined
+          }
+        />
+      )}
+      <View style={styles.row}>
+        <TextInput
+          value={code}
+          onChangeText={(t) => setCode(normalizeRedeemInput(t))}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
+          maxLength={40}
+          placeholder="輸入兌換碼"
+          placeholderTextColor={palette.inkSoft}
+          accessibilityLabel="兌換碼，英文和數字"
+          returnKeyType="go"
+          onSubmitEditing={() => ready && setConfirming(true)}
+          style={[styles.code, code ? styles.codeFilled : null]}
+        />
+      </View>
+      <Button label="兌換" busy={busy} disabled={!ready || busy} onPress={() => setConfirming(true)} />
+
+      <SectionTitle>兌換紀錄</SectionTitle>
+      {history.isLoading ? (
+        <SkeletonRows rows={3} />
+      ) : history.error ? (
+        <ErrorView text={errorText(history.error)} onRetry={() => void history.refetch()} />
+      ) : (history.data?.items.length ?? 0) === 0 ? (
+        <EmptyView text="還沒有兌換紀錄。" />
+      ) : (
+        <CutPanel cut={14} lip={5} style={styles.panel}>
+          {history.data!.items.map((h, i) => (
+            <View key={h.redemptionId} style={[styles.item, i > 0 && styles.itemRule]}>
+              <Text style={styles.title}>{h.title}</Text>
+              <Text style={styles.meta}>
+                {[
+                  h.coins > 0 ? `${h.coins} ${names.coins}` : null,
+                  h.credits > 0 ? `${h.credits} ${names.play_credit}` : null,
+                ]
+                  .filter(Boolean)
+                  .join('、')}
+                {'　'}
+                {new Date(h.redeemedAt).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}
+              </Text>
+            </View>
+          ))}
+        </CutPanel>
+      )}
+
+      <Dialog visible={confirming} title="確認兌換" onClose={() => setConfirming(false)}>
+        <Body>請確認兌換碼：</Body>
+        <Text style={styles.readBack} selectable>
+          {groupedCode(code)}
+        </Text>
+        <Button label="確認兌換" onPress={() => void submit()} />
+        <Button label="修改" kind="quiet" onPress={() => setConfirming(false)} />
+      </Dialog>
+    </Screen>
+  );
+}
+
+const useStyles = makeThemedStyles((palette) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row' },
+    code: {
+      fontFamily: DISPLAY_FONT,
+      borderBottomWidth: 4,
+      borderBottomColor: '#4A78EC',
+      flex: 1,
+      minHeight: 56,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      backgroundColor: '#0B1B5E',
+      color: '#FFFFFF',
+      fontSize: font.lead,
+    },
+    codeFilled: { fontFamily: DISPLAY_FONT, letterSpacing: 2 },
+    panel: { paddingHorizontal: space.md },
+    item: { paddingVertical: space.sm, gap: 2 },
+    itemRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+    title: { color: palette.ink, fontSize: font.body, fontFamily: DISPLAY_FONT },
+    meta: { fontFamily: DISPLAY_FONT, color: palette.inkSoft, fontSize: font.caption },
+    readBack: {
+      color: palette.navy,
+      fontFamily: DISPLAY_FONT,
+      fontSize: font.title,
+      letterSpacing: 2,
+      textAlign: 'center',
+    },
+  }),
+);

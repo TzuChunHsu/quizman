@@ -231,7 +231,7 @@ describe('migration upgrade paths', () => {
     harnesses.push(g);
     const { levelPlayReady } = await import('../src/services/levelplay');
     expect(await levelPlayReady(g.api)).toBe(false);
-    await publishSynthetic(g, { releaseId: 'r-up-floor', seq: 1 });
+    await publishSynthetic(g, { releaseId: 'r-up-floor', seq: 1, config: { flags: { customRedeem: true } } });
     await rolloverSeason(g.api, g.clock.now());
     const [user, rival] = [randomUUID(), randomUUID()];
     const tok = await token(g, user);
@@ -248,6 +248,19 @@ describe('migration upgrade paths', () => {
     expect(await runPush(g.api, { send: async () => [], receipts: async () => new Map() }, g.clock.now())).toEqual({
       skipped: 'migration 0074',
     });
+    // website redemption (0076): closed, and the mailbox reads and claims as before
+    g.deps.redemptionKeys = { active: 1, keys: { 1: 'a1'.repeat(32) } };
+    g.deps.humanCheck = { verify: async () => true };
+    expect((await call(g, 'GET', '/v1/me/mail', { token: tok })).body.data.items).toEqual([]);
+    expect((await call(g, 'GET', '/v1/me/mail/unread-count', { token: tok })).status).toBe(200);
+    expect((await call(g, 'GET', '/v1/me/mail/history', { token: tok })).status).toBe(200);
+    const closed = await call(g, 'POST', '/v1/web/redeem', {
+      token: tok,
+      idem: idemKey('web'),
+      body: { code: 'FLOORCODE1' },
+      headers: { 'X-Turnstile-Token': 'x' },
+    });
+    expect(closed.body.error?.code).toBe('FEATURE_UNAVAILABLE');
     // a season still ends, and an account is still deleted, without the season rewards table
     await adm`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${rival}, 'rival', 'rival')`;
     const [season] = await adm<{ season_id: string; ends_at: Date }[]>`

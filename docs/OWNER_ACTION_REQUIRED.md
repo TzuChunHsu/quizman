@@ -13,6 +13,8 @@
 4. **每日備份，並真的還原一次**（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)、[OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 1、2 項）。
    Supabase 免費方案沒有可下載的備份，所以真正的玩家進來前一定要完成。
 5. **Google Play**：確認 Play Console 帳號的類型與建立日期。2023-11-13 之後建立的個人帳號，要先有 12 人連續封閉測試 14 天才能正式上架，建議先找約 15 人。
+6. **打開官網兌換頁**（[REDEMPTION.md](REDEMPTION.md) 開頭的 5 步）：建 Turnstile、設定金鑰、Supabase 加網址、套用 migration 0076、填 site key。
+   沒做完以前官網不會出現兌換頁，遊戲其他功能不受影響。
 
 ## B. 等 Apple 客服回信後
 

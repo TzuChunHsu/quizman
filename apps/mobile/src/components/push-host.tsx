@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { serverClock } from '../lib/api';
 import { useLiveOps } from '../lib/liveops';
 import {
@@ -68,7 +68,7 @@ export function PushHost() {
     setTap(null);
     const sendId = pushSendId(tap);
     if (sendId) void reportOpened(sendId);
-    const to = pushRoute(tap);
+    const to = pushRoute(tap, Platform.OS);
     // a tap brings a running game back to the front; it never throws the player out of it
     if (!isPlaying(here.current) && to !== here.current) router.push(to as never);
   }, [router, tap, userId]);
