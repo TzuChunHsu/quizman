@@ -101,13 +101,13 @@ try {
     const json = generated.slice(generated.indexOf(marker) + marker.length, generated.lastIndexOf(';'));
     const files = JSON.parse(json);
     for (const [key, text] of Object.entries(files)) {
-      assert.ok(/^extensions\/ka-(publish|candidate-review)\/[\w./-]+$/.test(key) && !key.includes('..'));
+      assert.ok(/^extensions\/ka-(publish|candidate-review|settings)\/[\w./-]+$/.test(key) && !key.includes('..'));
       const out = join(temporary, key);
       await mkdir(dirname(out), { recursive: true });
       await writeFile(out, text);
     }
   } else {
-    for (const ext of ['ka-publish', 'ka-candidate-review']) {
+    for (const ext of ['ka-publish', 'ka-candidate-review', 'ka-settings']) {
       await cp(resolve(import.meta.dirname, '../extensions', ext), join(temporary, 'extensions', ext), {
         recursive: true,
       });
@@ -215,13 +215,18 @@ try {
   const bundle = await call('/extensions/sources/index.js', { bearer });
   assert.equal(bundle.status, 200);
   const entry = await bundle.text();
-  const chunk = entry.match(
-    /directus-extension-ka-candidate-review[^\n]*?import\(['"]\.\/([a-zA-Z0-9_-]+\.js)['"]\)/,
-  )?.[1];
-  assert.ok(chunk, 'the moderation module must be listed in the served App bundle');
-  const moduleCode = await call('/extensions/sources/' + chunk, { bearer });
-  assert.equal(moduleCode.status, 200);
-  assert.match(await moduleCode.text(), /Category Survival Moderation/);
+  for (const [name, text] of [
+    ['ka-candidate-review', /Category Survival Moderation/],
+    ['ka-settings', /ka-settings-open/],
+  ]) {
+    const chunk = entry.match(
+      new RegExp(`directus-extension-${name}[^\\n]*?import\\(['"]\\./([a-zA-Z0-9_-]+\\.js)['"]\\)`),
+    )?.[1];
+    assert.ok(chunk, `${name} must be listed in the served App bundle`);
+    const moduleCode = await call('/extensions/sources/' + chunk, { bearer });
+    assert.equal(moduleCode.status, 200);
+    assert.match(await moduleCode.text(), text);
+  }
   console.log(
     `PASS: real Directus authentication, signed review bridge and export, conflict handling, and App module bundling (${process.env.DIRECTUS_FIXTURE_FROM_EMBED === '1' ? 'embedded deploy files' : 'repository folders'})`,
   );
