@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { LIST_COLLECTIONS, listDefaults, missingListDefaults } from './list-defaults.js';
+import { LIST_COLLECTIONS, listDefaults, missingListDefaults, SETTINGS_LAYOUT } from './list-defaults.js';
 
 const collections = JSON.parse(readFileSync(new URL('../../../schema/collections.json', import.meta.url), 'utf8'));
 const fields = new Map(
@@ -13,6 +13,7 @@ const fields = new Map(
 
 test('every default column and sort is a field of its collection', () => {
   for (const c of LIST_COLLECTIONS) {
+    if (c === 'ka_config_fields') continue; // opens the settings page
     const { fields: columns, sort = [] } = listDefaults(c).layout_query.tabular;
     for (const f of [...columns, ...sort.map((x) => x.replace(/^-/, ''))])
       assert.ok(fields.get(c)?.has(f), `${c}.${f}`);
@@ -27,4 +28,8 @@ test('a shared default that exists is left alone; a bookmark is not a default', 
   ]);
   assert.ok(!missing.includes('ka_topics'));
   assert.ok(missing.includes('ana_kpi'));
+});
+
+test('the settings list opens the page with all settings', () => {
+  assert.equal(listDefaults('ka_config_fields').layout, SETTINGS_LAYOUT);
 });

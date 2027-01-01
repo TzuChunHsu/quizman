@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { desiredMeta, describeNavigationOp, navigationRunner, planNavigation, translations } from './navigation.js';
+import {
+  desiredMeta,
+  describeNavigationOp,
+  navigationRunner,
+  planNavigation,
+  translations,
+  withModules,
+} from './navigation.js';
 
 const read = (n) => JSON.parse(readFileSync(new URL(`../../../schema/${n}`, import.meta.url), 'utf8'));
 const nav = read('navigation.json');
@@ -12,6 +19,8 @@ const table = (collection) => ({
   schema: { name: collection },
 });
 const defaults = { project_name: 'Directus', default_language: 'en-US' };
+// project settings that need no change: the names, and a module bar with our own modules
+const settled = { ...nav.project.set, module_bar: withModules(nav.project.modules, null) };
 
 test('every CMS collection is filed in exactly one folder, and nothing else is', () => {
   const defined = collections.map((c) => c.collection).sort();
@@ -64,7 +73,7 @@ test('a fresh CMS gets every folder first, then every collection meta, then the 
   assert.equal(kinds.filter((k) => k === 'createFolder').length, nav.folders.length);
   assert.ok(kinds.slice(0, firstPatch).every((k) => k === 'createFolder'));
   assert.equal(kinds.filter((k) => k === 'patchCollectionMeta').length, collections.length);
-  assert.deepEqual(ops.at(-1), { op: 'patchSettings', patch: nav.project.set });
+  assert.deepEqual(ops.at(-1), { op: 'patchSettings', patch: settled });
   assert.equal(describeNavigationOp(ops[0]), `+ folder ${nav.folders[0].collection}`);
 });
 
@@ -83,7 +92,7 @@ test('a CMS that already matches needs no change (safe to run on every start)', 
         schema: { name: c.collection },
       })),
     ],
-    settings: nav.project.set,
+    settings: settled,
   };
   assert.deepEqual(planNavigation(nav, current), []);
 });
@@ -95,7 +104,7 @@ test('a manual move or rename in the CMS is put back on the next start', () => {
       ...folders.map((f) => ({ collection: f.collection, meta: { ...f.meta }, schema: null })),
       ...wanted.map((c) => ({ collection: c.collection, meta: { ...c.meta }, schema: { name: c.collection } })),
     ],
-    settings: nav.project.set,
+    settings: settled,
   };
   const q = current.collections.find((c) => c.collection === 'ka_questions');
   q.meta = { ...q.meta, group: 'folder_system', translations: null };
@@ -110,19 +119,35 @@ test('a manual move or rename in the CMS is put back on the next start', () => {
 
 test('project name and language are only set while they still hold the Directus defaults', () => {
   const base = { collections: [] };
-  const mine = { project_name: '我的後台', default_language: 'ja-JP' };
+  const mine = { ...settled, project_name: '我的後台', default_language: 'ja-JP' };
   assert.deepEqual(planNavigation({ ...nav, folders: [], collections: {} }, { ...base, settings: mine }), []);
   assert.deepEqual(
     planNavigation(
       { ...nav, folders: [], collections: {} },
-      { ...base, settings: { project_name: null, default_language: 'en-US' } },
+      { ...base, settings: { ...settled, project_name: null, default_language: 'en-US' } },
     ),
     [{ op: 'patchSettings', patch: nav.project.set }],
   );
 });
 
+test('our own modules join the module bar once, after the content module, and stay off when they were turned off', () => {
+  assert.deepEqual(
+    settled.module_bar.slice(0, 2).map((m) => m.id),
+    ['content', 'ka-settings'],
+  );
+  assert.ok(settled.module_bar.some((m) => m.id === 'settings' && m.locked));
+  assert.equal(withModules(['ka-settings'], settled.module_bar), null);
+  const off = [{ type: 'module', id: 'ka-settings', enabled: false }];
+  assert.equal(withModules(['ka-settings'], off), null);
+  const own = [{ type: 'module', id: 'files', enabled: true }];
+  assert.deepEqual(
+    withModules(['ka-settings'], own).map((m) => m.id),
+    ['files', 'ka-settings'],
+  );
+});
+
 test('a missing collection is skipped (table setup creates it first); a folder clashing with a table is an error', () => {
-  const ops = planNavigation(nav, { collections: [], settings: nav.project.set });
+  const ops = planNavigation(nav, { collections: [], settings: settled });
   assert.ok(ops.every((o) => o.op === 'createFolder'));
   const clash = {
     collections: [{ collection: nav.folders[0].collection, meta: {}, schema: { name: 'x' } }],

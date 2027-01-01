@@ -7,7 +7,8 @@
  */
 export const EXTENSION_PREFIX = 'extensions/ka-publish/';
 export const REVIEW_MODULE_PREFIX = 'extensions/ka-candidate-review/';
-export const MANAGED_PREFIXES = [EXTENSION_PREFIX, REVIEW_MODULE_PREFIX] as const;
+export const SETTINGS_MODULE_PREFIX = 'extensions/ka-settings/';
+export const MANAGED_PREFIXES = [EXTENSION_PREFIX, REVIEW_MODULE_PREFIX, SETTINGS_MODULE_PREFIX] as const;
 
 type Bucket = Pick<R2Bucket, 'list' | 'head' | 'put' | 'delete'>;
 

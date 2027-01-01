@@ -28,6 +28,35 @@ function diff(want, have) {
   return patch;
 }
 
+// what Directus 12 shows while the project has no module bar of its own
+const DEFAULT_MODULE_BAR = [
+  { type: 'module', id: 'content', enabled: true },
+  { type: 'module', id: 'visual', enabled: false },
+  { type: 'module', id: 'users', enabled: true },
+  { type: 'module', id: 'files', enabled: true },
+  { type: 'module', id: 'insights', enabled: true },
+  { type: 'module', id: 'flows', enabled: true },
+  { type: 'module', id: 'deployments', enabled: false },
+  {
+    type: 'link',
+    id: 'docs',
+    enabled: true,
+    name: '$t:documentation',
+    icon: 'help',
+    url: 'https://directus.com/docs',
+  },
+  { type: 'module', id: 'settings', enabled: true, locked: true },
+];
+
+/** The module bar with our own modules after the first entry, or null when they are all there (also when turned off). */
+export function withModules(ids, bar) {
+  const have = Array.isArray(bar) ? bar : DEFAULT_MODULE_BAR;
+  const missing = ids.filter((id) => !have.some((m) => m.id === id));
+  if (!missing.length) return null;
+  const own = missing.map((id) => ({ type: 'module', id, enabled: true }));
+  return [...have.slice(0, 1), ...own, ...have.slice(1)];
+}
+
 /** The meta each folder and managed collection should have. */
 export function desiredMeta(nav) {
   const folders = (nav.folders ?? []).map((f) => ({
@@ -84,6 +113,8 @@ export function planNavigation(nav, current) {
       const replaceable = project.replaceIf?.[k] ?? [null];
       if (now !== v && replaceable.includes(now)) patch[k] = v;
     }
+    const bar = withModules(project.modules ?? [], current.settings?.module_bar);
+    if (bar) patch.module_bar = bar;
     if (Object.keys(patch).length) ops.push({ op: 'patchSettings', patch });
   }
   return ops;
@@ -111,7 +142,7 @@ export async function readNavigationWithServices(services, getSchema) {
     schema: c.schema,
   }));
   const settings = await new services.SettingsService({ schema }).readSingleton({
-    fields: ['project_name', 'default_language'],
+    fields: ['project_name', 'default_language', 'module_bar'],
   });
   return { collections, settings };
 }

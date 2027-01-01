@@ -370,6 +370,48 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     });
   });
 
+  it('設定總覽: one save of several settings keeps every rule of the one-by-one editor', async () => {
+    const page = (role: string) => call('/quizman/settings', { bearer: users[role]!.token });
+    const save = (role: string, changes: unknown) =>
+      call('/quizman/settings', { method: 'POST', bearer: users[role]!.token, body: { changes } });
+    const before = (await page('GameOps')).body.data;
+    expect(before.fields.length).toBeGreaterThan(400);
+    // flags.rankedText was saved by the Owner above and is not published
+    const flag = (rows: { key: string }[]) => rows.find((f) => f.key === 'flags.rankedText');
+    expect(flag(before.fields)).toMatchObject({ value: false, live: true, changed: true, unpublished: true });
+    expect(before.live.releaseId).toBe('cms-liveops-1');
+
+    // the role rule holds (guard.js or Directus), and nothing of a refused save stays
+    const mixed = await save('GameOps', [
+      { key: 'classic.initialLives', value: 2 },
+      { key: 'flags.rankedText', value: true },
+    ]);
+    expect(mixed.status, JSON.stringify(mixed.body)).toBe(403);
+    expect(mixed.body.errors[0].message).toContain('你的角色不能修改');
+    expect((await call('/items/ka_config/classic', { bearer: admin })).body.data.overrides).toEqual({});
+
+    // two settings that are only right together
+    const alone = await save('GameOps', [{ key: 'user.nicknameMin', value: 18 }]);
+    expect(alone.status).toBe(400);
+    const both = [
+      { key: 'user.nicknameMin', value: 18 },
+      { key: 'user.nicknameMax', value: 20 },
+    ];
+    expect((await save('GameOps', both)).status).toBe(200);
+    const row = (await call('/items/ka_config/user', { bearer: admin })).body.data;
+    expect(row.overrides).toEqual({ nicknameMin: 18, nicknameMax: 20 });
+    expect(row.change_reason).toContain('設定總覽');
+
+    const owner = await save('Owner', [
+      { key: 'flags.rankedText', reset: true },
+      { key: 'user.nicknameMin', reset: true },
+      { key: 'user.nicknameMax', reset: true },
+    ]);
+    expect(owner.status, JSON.stringify(owner.body)).toBe(200);
+    expect((await call('/items/ka_config/flags', { bearer: admin })).body.data.overrides).toEqual({});
+    expect((await call('/quizman/settings')).status).toBe(401);
+  });
+
   it('LiveOps drafts: a redemption campaign, a reward mail and an announcement save through the real hook', async () => {
     const opsStaff = randomUUID();
     await h.admin`INSERT INTO ops.staff (user_id, role) VALUES (${opsStaff}, 'OPS')`;
@@ -561,6 +603,7 @@ describe.skipIf(!cli)('real Directus: LiveOps dashboard, typed config editor and
     expect((await call('/items/ka_config_fields?limit=1', { bearer: support })).status).toBe(403);
     expect((await call('/items/ana_activity', { bearer: support })).status).toBe(403);
     expect((await call('/items/ka_config', { bearer: support })).status).toBe(403);
+    expect((await call('/quizman/settings', { bearer: support })).status).toBe(403);
     const supportRedeem = await call('/items/ka_redeem_campaigns', {
       method: 'POST',
       bearer: support,

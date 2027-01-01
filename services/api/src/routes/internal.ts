@@ -110,6 +110,7 @@ const CMS_PREFIXES = [
   '/internal/analytics',
   '/internal/question-drafts',
   '/internal/config-check',
+  '/internal/config-live',
   '/internal/iap',
 ];
 const AnswerModeZ = z.enum(['MULTIPLE_CHOICE', 'TEXT_ENTRY']);
@@ -582,6 +583,13 @@ export function internalRoutes() {
         e instanceof ConfigValidationError ? e.issues : [{ path: '', message: (e as Error).message ?? String(e) }];
       return ok(c, { ok: false, errors: errors.slice(0, 50) });
     }
+  });
+
+  // the config players have now, for the settings page of the CMS, which marks what is saved but not published
+  r.get('/config-live', async (c) => {
+    const d = c.get('deps');
+    const active = await loadActiveConfig(d.sql, d.now(), { fresh: true });
+    return ok(c, { releaseId: active.releaseId, config: active.config });
   });
 
   // ------------------------------------------------------------ question CSV import (CMS, KI-QB-01)

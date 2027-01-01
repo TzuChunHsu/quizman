@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { EXTENSION_FILES } from '../src/extension-files.generated';
-import { EXTENSION_PREFIX, MANAGED_PREFIXES, REVIEW_MODULE_PREFIX, syncExtension } from '../src/extension-sync';
+import {
+  EXTENSION_PREFIX,
+  MANAGED_PREFIXES,
+  REVIEW_MODULE_PREFIX,
+  SETTINGS_MODULE_PREFIX,
+  syncExtension,
+} from '../src/extension-sync';
 
 /** Enough of an R2 bucket for the sync: list with metadata, put, delete. */
 function fakeBucket() {
@@ -85,6 +91,14 @@ describe('ka-publish hook files in R2', () => {
     ]);
     const pkg = JSON.parse(EXTENSION_FILES[`${REVIEW_MODULE_PREFIX}package.json`]!);
     expect(pkg['directus:extension']).toMatchObject({ type: 'module', path: 'src/index.js' });
+  });
+
+  it('ships the settings page as a bundle: the app file, and the empty server file a bundle has to have', () => {
+    const keys = Object.keys(EXTENSION_FILES).filter((k) => k.startsWith(SETTINGS_MODULE_PREFIX));
+    const pkg = JSON.parse(EXTENSION_FILES[`${SETTINGS_MODULE_PREFIX}package.json`]!)['directus:extension'];
+    expect(pkg).toMatchObject({ type: 'bundle', path: { app: 'src/app.js', api: 'src/api.js' } });
+    for (const f of Object.values(pkg.path)) expect(keys).toContain(`${SETTINGS_MODULE_PREFIX}${f}`);
+    expect(keys.every((k) => !k.endsWith('.test.js'))).toBe(true);
   });
 
   it('removes stale files in either managed folder and nothing else', async () => {
