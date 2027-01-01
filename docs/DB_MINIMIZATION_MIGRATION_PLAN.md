@@ -23,7 +23,7 @@
 
 1. 合併 PR（Owner 核准後；合併到 main 會由 Workers Builds 自動部署 API）。
 2. 確認新 API 已部署（`/health` 的版本或 Workers 部署紀錄）。新 API 在 0031 之前的行為和舊 API 相同，只有 `POST /v1/support` 已改回 `SUPPORT_MOVED`。
-3. 依 [DB_MINIMIZATION_DEPLOYMENT_REPORT.md](DB_MINIMIZATION_DEPLOYMENT_REPORT.md) 的閘門（Project Ref、備份與檢查碼、還原測試）後，在 Supabase SQL 編輯器套用 `supabase/bundle/apply_migrations.sql`（`pnpm db:bundle` 產生，已包含 0031；已套用的檔案會跳過）。
+3. 依 [DB_MINIMIZATION_DEPLOYMENT_REPORT.md](ARCHIVE.md) 的閘門（Project Ref、備份與檢查碼、還原測試）後，在 Supabase SQL 編輯器套用 `supabase/bundle/apply_migrations.sql`（`pnpm db:bundle` 產生，已包含 0031；已套用的檔案會跳過）。
 4. 執行 `supabase/checks/security_validation.sql`。
 5. 觀察 `ops.job_runs` 的排程結果：`historyPurge` 的 `runsDeleted`、`matchesDeleted`、`busy`；第一輪會刪除最多，之後每 5 分鐘一頁（500 位玩家、最多 10 頁、6 秒預算）。
 

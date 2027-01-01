@@ -56,29 +56,6 @@ export interface CandidateBatchInput {
   items: CsCandidateOutboxItem[];
 }
 
-export interface CandidateStore {
-  hasReceipt(receiptKey: string): Promise<boolean>;
-  recordReceipt(
-    receiptKey: string,
-    categoryId: string,
-    normalizedAnswer: string,
-    matchId: string,
-    groupHash: string,
-  ): Promise<void>;
-  upsertCandidate(params: {
-    categoryId: string;
-    normalizedAnswer: string;
-    displayAnswer: string;
-    bankVersion: number;
-    normalizationVersion: string;
-    participantCount: number;
-    isNewMatch: boolean;
-    isNewGroup: boolean;
-  }): Promise<CandidateRecord>;
-  hasSeenMatchForCandidate(categoryId: string, normalizedAnswer: string, matchId: string): Promise<boolean>;
-  hasSeenGroupForCandidate(categoryId: string, normalizedAnswer: string, groupHash: string): Promise<boolean>;
-}
-
 export const HIGH_PRIORITY_REVIEW_MATCHES = 5;
 export const HIGH_PRIORITY_REVIEW_ACCOUNTS = 10;
 export const MAX_PRIVATE_BANK_BYTES = 2 * 1024 * 1024; // 2 MiB
@@ -146,59 +123,6 @@ export function checkCandidateAgainstBank(
     return { eligible: true, normalized, semanticHints: hints };
   }
   return { eligible: false, normalized, reason: 'BANK_UNAVAILABLE' };
-}
-
-/**
- * Abstract store batch ingestion (retained for unit tests and in-memory simulation).
- */
-export async function ingestCandidateBatch(
-  cfg: GameConfig,
-  input: CandidateBatchInput,
-  store: CandidateStore,
-  resolveBank: (categoryId: string, bankVersion: number) => CategoryBank | null,
-): Promise<{ accepted: number; skippedDuplicates: number; skippedIneligible: number }> {
-  if (!cfg.flags.csCommunityCollection) {
-    return { accepted: 0, skippedDuplicates: 0, skippedIneligible: input.items.length };
-  }
-  let accepted = 0;
-  let skippedDuplicates = 0;
-  let skippedIneligible = 0;
-
-  for (const item of input.items) {
-    if (item.categoryId === 'custom' || !evidenceAccepted(cfg, item.evidence)) {
-      skippedIneligible++;
-      continue;
-    }
-    if (await store.hasReceipt(item.receiptKey)) {
-      skippedDuplicates++;
-      continue;
-    }
-    const bank = resolveBank(item.categoryId, item.bankVersion);
-    if (!bank || bank.id !== item.categoryId || bank.version !== item.bankVersion) {
-      skippedIneligible++;
-      continue;
-    }
-    const check = checkCandidateAgainstBank(item.displayAnswer, bank, bank.profile);
-    if (!check.eligible) {
-      skippedIneligible++;
-      continue;
-    }
-    const isNewMatch = !(await store.hasSeenMatchForCandidate(item.categoryId, check.normalized, input.matchId));
-    const isNewGroup = !(await store.hasSeenGroupForCandidate(item.categoryId, check.normalized, input.groupHash));
-    await store.recordReceipt(item.receiptKey, item.categoryId, check.normalized, input.matchId, input.groupHash);
-    await store.upsertCandidate({
-      categoryId: item.categoryId,
-      normalizedAnswer: check.normalized,
-      displayAnswer: item.displayAnswer.trim(),
-      bankVersion: item.bankVersion,
-      normalizationVersion: item.normalizationVersion,
-      participantCount: Math.max(1, input.participantCount),
-      isNewMatch,
-      isNewGroup,
-    });
-    accepted++;
-  }
-  return { accepted, skippedDuplicates, skippedIneligible };
 }
 
 /**

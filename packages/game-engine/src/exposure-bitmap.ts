@@ -14,7 +14,6 @@
 
 export const EXPOSURE_SEGMENT_SHIFT = 13;
 export const EXPOSURE_SEGMENT_BITS = 1 << EXPOSURE_SEGMENT_SHIFT; // 8192
-export const EXPOSURE_SEGMENT_MASK = EXPOSURE_SEGMENT_BITS - 1;
 export const EXPOSURE_DENSE_BYTES = EXPOSURE_SEGMENT_BITS / 8; // 1024
 export const EXPOSURE_SPARSE_THRESHOLD = 512; // 512 * 2 = 1024 bytes
 
@@ -156,23 +155,4 @@ export function hasExposureId(segments: ReadonlyMap<number, EncodedSegment>, exp
   const { segmentId, localBit } = segmentOf(exposureId);
   const seg = segments.get(segmentId);
   return seg ? hasLocalBit(seg, localBit) : false;
-}
-
-/**
- * Compute per-exposure seen counts across N multiplayer participants without destructively unioning
- * away the entire pool (D05: multiplayer familiarity balancing).
- */
-export function countMultiplayerExposure(
-  playerMaps: readonly ReadonlyMap<number, EncodedSegment>[],
-  exposureIds: Iterable<number>,
-): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const id of exposureIds) {
-    let seenBy = 0;
-    for (const pm of playerMaps) {
-      if (hasExposureId(pm, id)) seenBy++;
-    }
-    if (seenBy > 0) counts.set(id, seenBy);
-  }
-  return counts;
 }

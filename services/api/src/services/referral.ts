@@ -111,10 +111,6 @@ async function checkInviter(tx: AnySql, cfg: GameConfig, p: ProfileRow, code: st
   return { ...t, deadline: w.deadline };
 }
 
-export async function assertReferrals(sql: AnySql, cfg: GameConfig) {
-  if (!cfg.flags.referrals) throw new ApiError('MODE_DISABLED', 'referrals are disabled');
-}
-
 /** The inviter preview shown before the player confirms (nickname and level only). */
 export async function previewInviter(sql: AnySql, cfg: GameConfig, p: ProfileRow, code: string, now: number) {
   await rateLimit(sql, p.user_id, 'referral.bind', cfg.social.referralBindAttemptsPerDay, DAY, now);

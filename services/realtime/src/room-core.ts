@@ -26,7 +26,6 @@ import {
   type DuelEvent,
   type DuelState,
   type DuelStep,
-  cancelCs,
   castCsTopicVote,
   castCsVote,
   challengeCs,
@@ -1860,12 +1859,6 @@ export function survivalStandings(s: RoomState) {
       abandoned: !!player && (player.abandoned || player.left),
     };
   });
-}
-
-/** Cancels a running survival game (used when it cannot go on, e.g. the pinned bank is gone). */
-export function survivalCancel(cfg: GameConfig, s0: RoomState, now: number): Step {
-  if (s0.phase !== 'SURVIVAL' || !s0.cs) return step(s0);
-  return csApply(cfg, s0, cancelCs(s0.cs), now);
 }
 
 // ------------------------------------------------------------------ 極限攻防 (Quiz Duel, ADR 0036)

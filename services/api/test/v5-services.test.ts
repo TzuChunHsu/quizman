@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, type GameConfig } from '@ka/shared';
-import type { CategoryBank, EncodedSegment } from '@ka/game-engine';
+import type { CategoryBank } from '@ka/game-engine';
 import {
   checkCandidateAgainstBank,
-  ingestCandidateBatch,
   loadPrivateCategoryBankFromR2,
   shouldElevateReviewPriority,
-  type CandidateRecord,
-  type CandidateStore,
 } from '../src/services/cs-candidates';
-import { buildSelectionTelemetryDelta, recordRevealExposures } from '../src/services/exposure-v2';
-import { cacheHeadersFor, isEtagMatch } from '../src/lib/cache-headers';
+import { buildSelectionTelemetryDelta } from '../src/services/exposure-v2';
+import { isEtagMatch } from '../src/lib/cache-headers';
 
 function sampleBank(): CategoryBank {
   return {
@@ -42,56 +38,7 @@ function sampleBank(): CategoryBank {
 }
 
 describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () => {
-  it('enforces idempotent receipts, 3-layer bank dedup, and high-priority review threshold', async () => {
-    const receipts = new Set<string>();
-    const rows = new Map<string, CandidateRecord>();
-    const store: CandidateStore = {
-      async hasReceipt(k) {
-        return receipts.has(k);
-      },
-      async recordReceipt(k) {
-        receipts.add(k);
-      },
-      async hasSeenMatchForCandidate() {
-        return false;
-      },
-      async hasSeenGroupForCandidate() {
-        return false;
-      },
-      async upsertCandidate(p) {
-        const key = `${p.categoryId}:${p.normalizedAnswer}`;
-        const prev = rows.get(key);
-        const rec: CandidateRecord = prev
-          ? {
-              ...prev,
-              acceptedCount: prev.acceptedCount + 1,
-              distinctMatchCount: prev.distinctMatchCount + (p.isNewMatch ? 1 : 0),
-              distinctAccountCount: prev.distinctAccountCount + p.participantCount,
-              distinctGroupHashCount: prev.distinctGroupHashCount + (p.isNewGroup ? 1 : 0),
-            }
-          : {
-              candidateId: 'c-1',
-              categoryId: p.categoryId,
-              normalizedAnswer: p.normalizedAnswer,
-              displayAnswer: p.displayAnswer,
-              acceptedCount: 1,
-              distinctMatchCount: 1,
-              distinctAccountCount: p.participantCount,
-              distinctGroupHashCount: 1,
-              bankVersion: p.bankVersion,
-              normalizationVersion: p.normalizationVersion,
-              status: 'PENDING',
-              canonicalAnswerId: null,
-              reviewReason: null,
-              sourceReference: null,
-              reviewedBy: null,
-            };
-        rows.set(key, rec);
-        return rec;
-      },
-    };
-
-    const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, csCommunityCollection: true } };
+  it('enforces 3-layer bank dedup and the high-priority review threshold', () => {
     const bank = sampleBank();
 
     expect(checkCandidateAgainstBank('釋迦', null).eligible).toBe(false);
@@ -102,38 +49,6 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
     expect(checkCandidateAgainstBank('西紅柿', bank).eligible).toBe(false);
     // Unsafe URL content is rejected
     expect(checkCandidateAgainstBank('https://evil.test', bank).eligible).toBe(false);
-
-    const batch = {
-      matchId: 'm-1',
-      groupHash: 'g-1',
-      participantCount: 4,
-      items: [
-        {
-          receiptKey: 'r-1',
-          categoryId: 'fruits',
-          normalizedAnswer: '釋迦',
-          displayAnswer: '釋迦',
-          bankVersion: 2,
-          normalizationVersion: 'default-v1',
-          acceptedAtMs: 1000,
-        },
-        {
-          receiptKey: 'r-2',
-          categoryId: 'custom',
-          normalizedAnswer: '秘密',
-          displayAnswer: '秘密',
-          bankVersion: 0,
-          normalizationVersion: 'default-v1',
-          acceptedAtMs: 1000,
-        },
-      ],
-    };
-    const r1 = await ingestCandidateBatch(cfg, batch, store, () => bank);
-    expect(r1).toEqual({ accepted: 1, skippedDuplicates: 0, skippedIneligible: 1 });
-
-    // Resending same batch is 100% idempotent (0 duplicate count inflation!)
-    const r2 = await ingestCandidateBatch(cfg, batch, store, () => bank);
-    expect(r2).toEqual({ accepted: 0, skippedDuplicates: 1, skippedIneligible: 1 });
 
     expect(shouldElevateReviewPriority({ distinctMatchCount: 4, distinctAccountCount: 10 })).toBe(false);
     expect(shouldElevateReviewPriority({ distinctMatchCount: 5, distinctAccountCount: 10 })).toBe(true);
@@ -162,31 +77,15 @@ describe('V5 Community Candidate Pipeline & Private R2 Banks (A07–A10)', () =>
   });
 });
 
-describe('V5 Cosmetic Collections, Entitlement Separation & Cache Headers (Parts B, C, D, G)', () => {
-  it('records reveal-time exposures idempotently and enforces strict Cache-Control headers', async () => {
-    const db = new Map<number, EncodedSegment>();
-    const store = {
-      async getSegments(_u: string, ids: number[]) {
-        const out = new Map<number, EncodedSegment>();
-        for (const id of ids) if (db.has(id)) out.set(id, db.get(id)!);
-        return out;
-      },
-      async putSegments(_u: string, segs: EncodedSegment[]) {
-        for (const s of segs) db.set(s.segmentId, s);
-      },
-    };
-    const cfg: GameConfig = { ...DEFAULT_CONFIG, flags: { ...DEFAULT_CONFIG.flags, longTermExposure: true } };
-    const first = await recordRevealExposures(cfg, 'u1', [10, 20, 9000], store);
-    expect(first.updatedSegments).toBe(2);
-    // Re-recording same exposures performs 0 DB writes (idempotent!)
-    const second = await recordRevealExposures(cfg, 'u1', [10, 20], store);
-    expect(second.updatedSegments).toBe(0);
-
+describe('selection telemetry and conditional requests', () => {
+  it('counts an empty selection as an exhausted pool', () => {
     const delta = buildSelectionTelemetryDelta({ dayKey: '2026-12-15', mode: 'CLASSIC', latencyMs: 12 }, null);
     expect(delta.poolExhausted).toBe(true);
+  });
 
-    expect(cacheHeadersFor('PRIVATE_SENSITIVE')['Cache-Control']).toContain('no-store');
-    expect(cacheHeadersFor('PUBLIC_IMMUTABLE_ASSET', 'abc123')['ETag']).toBe('"abc123"');
+  it('matches weak and strong entity tags', () => {
     expect(isEtagMatch('W/"abc123"', 'abc123')).toBe(true);
+    expect(isEtagMatch('"x", "abc123"', 'abc123')).toBe(true);
+    expect(isEtagMatch('"x"', 'abc123')).toBe(false);
   });
 });

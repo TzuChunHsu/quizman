@@ -83,11 +83,6 @@ export function levelForXp(
   return { level, intoLevel: remaining, toNext: level >= rules.maxLevel ? null : xpToNext(rules, level) };
 }
 
-/** Apply daily cap: returns the XP actually granted. */
-export function cappedXp(rules: XpRules, requested: number, grantedToday: number): number {
-  return Math.max(0, Math.min(requested, rules.dailyCap - grantedToday));
-}
-
 /** Level milestones crossed when moving from oldLevel to newLevel (each granted once, by unique key). */
 export function milestonesCrossed(rules: XpRules, oldLevel: number, newLevel: number): number[] {
   const out: number[] = [];

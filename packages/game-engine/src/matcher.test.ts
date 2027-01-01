@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  graphemeCount,
   judgeKeyword,
   judgeText,
   normalizeAnswer,
@@ -102,11 +101,6 @@ describe('publish gate', () => {
     expect(validateAnswerKey(bad).map((i) => i.code)).toContain('POSITIVE_NEGATIVE_COLLISION');
     expect(validateAnswerKey(taipei101)).toEqual([]);
     expect(validateAnswerKey({ ...taipei101, aliases: ['臺北101'] }).map((i) => i.code)).toContain('DUPLICATE_ALIAS');
-  });
-
-  it('grapheme count for hints', () => {
-    expect(graphemeCount('珍珠奶茶')).toBe(4);
-    expect(graphemeCount('👨‍👩‍👧')).toBe(1);
   });
 });
 

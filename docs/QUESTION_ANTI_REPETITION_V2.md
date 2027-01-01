@@ -14,7 +14,7 @@ Implemented in `packages/game-engine/src/selection.ts`:
 `selectQuestionsForMode` enforces:
 
 - **CLASSIC / TOPIC**: Full 4-layer unseen prioritization.
-- **RANKED / FRIEND_ROOM**: Multiplayer familiarity balancing (`countMultiplayerExposure`) instead of naive full-union exclusion, preventing pool exhaustion in 8-player rooms while minimizing familiarity asymmetry.
+- **RANKED / FRIEND_ROOM**: Multiplayer familiarity balancing (each player's own seen count per question family) instead of naive full-union exclusion, preventing pool exhaustion in 8-player rooms while minimizing familiarity asymmetry.
 - **DAILY**: Strips personal exposure so every player in the same market/ruleset receives identical questions.
 - **WRONG_REVIEW**: Clears Layers 2 & 3 to allow deliberate practice on missed questions while keeping Layer 1 same-match uniqueness.
 
@@ -29,7 +29,7 @@ Implemented in `packages/game-engine/src/exposure-bitmap.ts`:
 
 ## Reveal-Time Recording & Telemetry (D06, D07)
 
-- `services/api/src/services/exposure-v2.ts` (`recordRevealExposures`) writes exposures only when questions are revealed to the player (never on prefetch/room creation), gated by `flags.longTermExposure` (default `false`).
+- `services/api/src/services/exposure-v2.ts` (`recordRevealExposuresPg`) writes exposures only when questions are revealed to the player (never on prefetch/room creation), gated by `flags.longTermExposure` (default `false`).
 - Daily aggregated telemetry (`game.selection_telemetry_daily`) tracks exact/family repeat rates, unseen rate, fallback rate, exhaustion, familiarity imbalance, and latency without creating per-selection rows.
 
 ## Audit (takeover §9)

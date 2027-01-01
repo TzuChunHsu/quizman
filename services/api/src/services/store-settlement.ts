@@ -66,14 +66,6 @@ export async function storeLock(tx: TxSql, ref: StoreTransactionRef): Promise<vo
 
 const sourceIdOf = (ref: StoreTransactionRef) => `${ref.platform}:${ref.environment}:${ref.txId}`;
 
-/** The grant record's status for a store transaction, if any (read under the caller's lock). */
-export async function grantStatus(tx: TxSql, ref: StoreTransactionRef): Promise<'GRANTED' | 'REFUNDED' | null> {
-  const [row] = await tx<{ status: 'GRANTED' | 'REFUNDED' }[]>`
-    SELECT status FROM economy.store_transactions
-    WHERE platform = ${ref.platform} AND store_transaction_id = ${ref.txId} AND environment = ${ref.environment}`;
-  return row?.status ?? null;
-}
-
 /** Grant a verified store purchase once. Call inside a transaction; takes the per-transaction lock itself. */
 export async function settlePurchase(tx: TxSql, p: StorePurchase, opts: SettlementOptions): Promise<SettlementOutcome> {
   await storeLock(tx, p);

@@ -1,6 +1,6 @@
 # Security audit — 2026-12-10
 
-The [2026-12-15 maintenance audit](DEPENDENCY_MAINTENANCE_2026-12-15.md) records current lockfile exceptions,
+The [2026-12-15 maintenance audit](ARCHIVE.md) records current lockfile exceptions,
 container findings and remaining release gates. The evidence below belongs to the earlier review.
 
 Scope: the repository at branch `audit/v15-stabilization` (on top of `6f6c80b`), its full Git history, the two

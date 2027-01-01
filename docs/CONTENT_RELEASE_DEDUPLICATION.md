@@ -12,7 +12,7 @@ Run `pnpm --filter @ka/api exec node --import tsx bench/publish-batches.ts` in a
 | Announcement-only release |                 25,067 |     71 |                3.10 |   1.54 |                7.91 |  2.52 |
 | Same manifest retry       |                      4 |      4 |              <0.001 | <0.001 |                0.39 |  0.18 |
 
-Actual local PostgreSQL 17.12 samples. Timing is one observation per operation. Membership rows remain duplicated at this stage: both releases create a total of 20,040 variant and 20,040 topic-membership rows in both versions. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-publication-2026-12-13.jsonl)
+Actual local PostgreSQL 17.12 samples. Timing is one observation per operation. Membership rows remain duplicated at this stage: both releases create a total of 20,040 variant and 20,040 topic-membership rows in both versions. [Raw PostgreSQL wire results](ARCHIVE.md)
 
 ## Reusable complete banks
 
@@ -34,7 +34,7 @@ Run `BENCH_REUSE_CONTENT_BANKS=0 pnpm --filter @ka/api exec node --import tsx be
 | Both membership tables, rows  |        40,080 |        20,040 |
 | Both membership tables, bytes |     9,306,112 |     4,694,016 |
 
-Initial publication used 45,162 versus 45,165 trips. Same-manifest retries used four trips in both cases. Tests cover metadata changes, release pinning, both topic modes, rollback, revocation, new review dates and topic membership, immutable content conflicts, idempotent replay, and publication with the flag set on schema 0026. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-bank-reuse-local.jsonl)
+Initial publication used 45,162 versus 45,165 trips. Same-manifest retries used four trips in both cases. Tests cover metadata changes, release pinning, both topic modes, rollback, revocation, new review dates and topic membership, immutable content conflicts, idempotent replay, and publication with the flag set on schema 0026. [Raw PostgreSQL wire results](ARCHIVE.md)
 
 ### Deployment and rollback
 
@@ -60,4 +60,4 @@ New immutable versions use batched child-ID checks and inserts for question vers
 | Metadata update |    50,004 |        Unmeasured |                220 |
 | Previous retry  |    50,004 |        Unmeasured |                  4 |
 
-Actual local PostgreSQL 17.12 with two variants per question and reusable banks enabled. The 5,010-question initial publication sent 17,119,056 client bytes and received 2,059,017 server bytes, compared with 27,487,370 and 4,180,924 in the previous reusable-bank run. Request bounds apply to individual statements. A complete manifest still shares one Worker request and one transaction, so hosted Worker memory and publish limits require separate acceptance evidence. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-bulk-publish-local.jsonl)
+Actual local PostgreSQL 17.12 with two variants per question and reusable banks enabled. The 5,010-question initial publication sent 17,119,056 client bytes and received 2,059,017 server bytes, compared with 27,487,370 and 4,180,924 in the previous reusable-bank run. Request bounds apply to individual statements. A complete manifest still shares one Worker request and one transaction, so hosted Worker memory and publish limits require separate acceptance evidence. [Raw PostgreSQL wire results](ARCHIVE.md)

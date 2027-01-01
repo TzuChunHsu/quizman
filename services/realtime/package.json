@@ -14,8 +14,7 @@
   },
   "dependencies": {
     "@ka/game-engine": "workspace:*",
-    "@ka/shared": "workspace:*",
-    "zod": "4.6.7"
+    "@ka/shared": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "4.20260702.1",

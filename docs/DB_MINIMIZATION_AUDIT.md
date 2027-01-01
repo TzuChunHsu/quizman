@@ -6,9 +6,9 @@ V2 的原則（Owner 2026-12-12）：不保存沒有必要的歷史遊戲資料�
 
 ## 0. 方法、證據與限制
 
-- **每張表的欄位、外鍵、權限、讀寫位置、本機列數與大小**沿用 PR #10 自動產生的 [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md) 與 [database_inventory.csv](database_inventory.csv)（`tools/db-inventory/`，遷移 0030 的本機負載測試資料）。這份文件不重複那些欄位，只加上 V2 的分類與保存規則。
+- **每張表的欄位、外鍵、權限、讀寫位置、本機列數與大小**沿用 PR #10 自動產生的 [DATABASE_INVENTORY.md](ARCHIVE.md) 與 [database_inventory.csv](ARCHIVE.md)（`tools/db-inventory/`，遷移 0030 的本機負載測試資料）。這份文件不重複那些欄位，只加上 V2 的分類與保存規則。
 - **0031 新增的欄位**（`ratings` 三欄、`match_players` 三欄、`profiles.first_finished_run_at`）還沒有重新跑清冊產生器，所以清冊的欄位清單停在 0030（PARTIAL，見 §5）。
-- **每局、每題、每位玩家的寫入量**：本機量測（[DB_MINIMIZATION_BENCHMARK.md](DB_MINIMIZATION_BENCHMARK.md)、[PERFORMANCE_BENCHMARK.md](PERFORMANCE_BENCHMARK.md) §3、[CAPACITY_AND_COST_MODEL.md](CAPACITY_AND_COST_MODEL.md) §1）。**不是正式環境的數字**，正式資料庫沒有連線、沒有查詢。
+- **每局、每題、每位玩家的寫入量**：本機量測（[DB_MINIMIZATION_BENCHMARK.md](ARCHIVE.md)、[PERFORMANCE_BENCHMARK.md](PERFORMANCE_BENCHMARK.md) §3、[CAPACITY_AND_COST_MODEL.md](CAPACITY_AND_COST_MODEL.md) §1）。**不是正式環境的數字**，正式資料庫沒有連線、沒有查詢。
 - **依賴分析先於刪除**：每一個 V2 會整列刪除的表，都先找出所有讀取它的程式，改走其他來源，並寫測試（§3）。沒有任何 `DROP TABLE`、`DROP COLUMN` 或 `DROP … CASCADE`。
 
 ## 1. 資料分類（Phase 1）
@@ -31,7 +31,7 @@ V2 的原則（Owner 2026-12-12）：不保存沒有必要的歷史遊戲資料�
 | 每場排位（2 人）  | `matches` 1 列＋`match_players` 2 列約 0.8 KB；0031 起沒有 `rating_history` | 0：每位參與者只留最新 20 場、30 天內；結算收據 `settlement_inbox` 永久            |
 | 每位玩家          | 個人資料、錢包、統計、評分、最佳成績約 1 KB（ASSUMED）                      | 有界：曝光最多 300 列（約 77 KB）、戰績最多 20 局＋20 場                          |
 
-每月成長與 24 個月的大小見 [DB_MINIMIZATION_COST_MODEL.md](DB_MINIMIZATION_COST_MODEL.md)。
+每月成長與 24 個月的大小見 [DB_MINIMIZATION_COST_MODEL.md](ARCHIVE.md)。
 
 ## 3. 依賴分析：整列刪除之前改了什麼
 

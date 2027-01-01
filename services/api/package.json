@@ -18,11 +18,7 @@
     "bench:requests": "tsx bench/request-cost.ts",
     "bench:solo": "tsx bench/solo-ops.ts",
     "bench:leaderboard": "tsx bench/leaderboard.ts",
-    "bench:load": "tsx bench/load.ts",
-    "bench:crash": "tsx bench/crash-unlogged.ts",
-    "bench:ranks": "tsx bench/rank-snapshots.ts",
-    "bench:plans": "tsx bench/plan-lifecycle.ts",
-    "bench:minimize": "tsx bench/data-minimization.ts"
+    "bench:load": "tsx bench/load.ts"
   },
   "dependencies": {
     "@apple/app-store-server-library": "3.1.0",

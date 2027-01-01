@@ -86,11 +86,6 @@ export function sellable(i: Item, now: number): boolean {
   return !i.isDefault && (!i.availableTo || ms(i.availableTo) > now);
 }
 
-/** Bought right now. */
-export function onSaleAt(i: Item, now: number): boolean {
-  return sellable(i, now) && (!i.availableFrom || ms(i.availableFrom) <= now);
-}
-
 /** The content of a version that must never change once stored. */
 export async function cosmeticVersionHash(v: {
   assetId: string;

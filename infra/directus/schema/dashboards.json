@@ -1031,7 +1031,7 @@
           "type": "metric",
           "position_x": 25,
           "position_y": 1,
-          "width": 12,
+          "width": 24,
           "height": 6,
           "show_header": true,
           "options": {
@@ -1039,22 +1039,6 @@
             "field": "value",
             "function": "max",
             "filter": { "_and": [{ "id": { "_eq": "health.admin_requests_open" } }] }
-          }
-        },
-        {
-          "name": "未結案的客服單",
-          "icon": "support_agent",
-          "type": "metric",
-          "position_x": 37,
-          "position_y": 1,
-          "width": 12,
-          "height": 6,
-          "show_header": true,
-          "options": {
-            "collection": "ana_kpi",
-            "field": "value",
-            "function": "max",
-            "filter": { "_and": [{ "id": { "_eq": "health.support_open" } }] }
           }
         },
         {

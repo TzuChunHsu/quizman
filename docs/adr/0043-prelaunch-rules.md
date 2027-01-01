@@ -1,6 +1,6 @@
 # ADR 0043: Rules settled before launch — duel bank in rooms, refunds, packs, recap
 
-Status: accepted (Owner, 2026-12-23, after the pre-launch audit). Extends [ADR 0037](0037-duel-topics-and-voice.md) and
+Status: accepted (Owner, 2026-12-23, after the pre-launch audit). Extends [ADR 0037](0037-duel-image-topics-voice.md) and
 [ADR 0040](0040-google-play-and-no-revenuecat.md).
 
 ## Decision

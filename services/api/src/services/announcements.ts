@@ -161,11 +161,6 @@ export async function pinnedAnnouncements(
   return withImages(rows, o.media, o.now);
 }
 
-/** The columns the center's chronological stream adds under V2 (the picture comes through the join). */
-export const STREAM_V2_COLUMNS = (sql: AnySql) =>
-  sql`, n.link_url, n.starts_at, n.ends_at, n.category, n.priority, n.pinned, n.urgent, n.action_screen,
-      m.object_key, m.alt AS media_alt, m.width AS media_width, m.height AS media_height`;
-
 export { withImages as announcementImages };
 
 // ---------------------------------------------------------------- emergency withdrawal (admin actions)

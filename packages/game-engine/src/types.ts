@@ -1,14 +1,8 @@
 export const ANSWER_MODES = ['MULTIPLE_CHOICE', 'TEXT_ENTRY'] as const;
 export type AnswerMode = (typeof ANSWER_MODES)[number];
 
-export const PROMPT_TYPES = ['TEXT', 'IMAGE', 'IMAGE_TEXT'] as const;
-export type PromptType = (typeof PROMPT_TYPES)[number];
-
 export const DIFFICULTIES = ['EASY', 'NORMAL', 'HARD'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
-
-export const GAME_MODES = ['CLASSIC', 'TOPIC', 'ROOM', 'RANKED', 'TUTORIAL', 'DAILY'] as const;
-export type GameMode = (typeof GAME_MODES)[number];
 
 /** Stable resource IDs (plan §04.3). Display names live in config/i18n only. */
 export const CURRENCIES = ['coins', 'gems'] as const;

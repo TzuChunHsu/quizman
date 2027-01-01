@@ -10,7 +10,7 @@
  *   solo and ranked 14 days, friend rooms 7 days). History shows exactly that window, so a row that is past it but not
  *   yet deleted by the scheduler never appears and then disappears.
  * - After migration 0031 the ranked summary is read from game.ratings (peak, streaks) and a match row carries its own
- *   rating change; game.rating_history is no longer read or written.
+ *   rating change.
  */
 import type { AnySql } from '@ka/db';
 import { fail } from '../lib/http';

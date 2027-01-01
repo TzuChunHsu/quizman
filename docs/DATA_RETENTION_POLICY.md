@@ -2,7 +2,7 @@
 
 最後更新：2026-12-12（Owner 最終資料最小化政策，migration 0030，PR #10）。
 
-**原則（Owner 2026-12-12）**：沒有長期價值的資料，在完成必要用途後直接刪除，不搬到 R2 繼續保存。先前核准的「作答明細滿 180 天後封存至 R2」已取消。每張表的分類（KEEP、COMPACT、AGGREGATE、TTL、CACHE、REMOVE）、保存理由與清理方式在 [DATABASE_INVENTORY.md](DATABASE_INVENTORY.md)；容量與費用的四情境比較在 [CAPACITY_AND_COST_MODEL.md](CAPACITY_AND_COST_MODEL.md) §10。
+**原則（Owner 2026-12-12）**：沒有長期價值的資料，在完成必要用途後直接刪除，不搬到 R2 繼續保存。先前核准的「作答明細滿 180 天後封存至 R2」已取消。每張表的分類（KEEP、COMPACT、AGGREGATE、TTL、CACHE、REMOVE）、保存理由與清理方式在 [DATABASE_INVENTORY.md](ARCHIVE.md)；容量與費用的四情境比較在 [CAPACITY_AND_COST_MODEL.md](CAPACITY_AND_COST_MODEL.md) §10。
 
 ## 不得刪除的資料
 
@@ -84,8 +84,8 @@ SELECT * FROM ops.data_holds WHERE released_at IS NULL ORDER BY created_at;
 ### R2 作答封存：停用，提供清理計畫
 
 - 已移除：`services/api/src/jobs/archive.ts`（封存寫入、讀回驗證、還原）、排程中的封存步驟、`ARCHIVE_BUCKET` 等相關設定與測試。
-- **保留**：`ops.archive_batches`（API 角色只能讀，0030 收回新增與修改權限），作為已封存檔案的清冊；財務備份、災難復原備份與媒體儲存都沒有改。
-- **沒有刪除任何 R2 物件，也不刪整個 Bucket。** 已封存的檔案只在 `quizman-media-staging` 的 `archive/solo_answers/v1/` 前綴下。安全清理計畫在 `OWNER_SETUP_REQUIRED.md`「R2 作答封存清理」：先用 `ops.archive_batches` 列出清冊，比對前綴下的物件，確認沒有保留標記後，由 Owner 只刪這個前綴。
+- 封存清冊 `ops.archive_batches` 由 0075 移除（正式環境從未封存過任何檔案）；財務備份、災難復原備份與媒體儲存都沒有改。
+- **沒有刪除任何 R2 物件，也不刪整個 Bucket。** 正式環境的封存清冊一直是 0 筆，沒有封存檔案要清。
 - 依目前的程式，正式環境是否已有封存檔案取決於 0028 是否已套用且封存已執行；清冊查詢會回答這一點。
 
 ### DBL-04 對戰計畫 `game.match_plans`、房間與即時狀態
@@ -220,7 +220,7 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 - `tables.critical_logged`：錢包、帳本、遊玩額度帳本與狀態、每日計數、商店交易、商店訂單、提前退款、退款調整、扣額度、冪等鍵、持久限流、稽核紀錄、審批紀錄、封存批次、單人局、主題獎勵、關卡領取，都必須存在且是持久表。
 - `archive_batches.no_delete`：API 角色不能刪除封存批次紀錄（0030 起也不能新增或修改）。
 
-資料庫異常重啟的測試見 `docs/RETENTION_RANK_LIMITS_TEST_REPORT.md` §3。
+資料庫異常重啟的測試見 `docs/ARCHIVE.md`（RETENTION_RANK_LIMITS_TEST_REPORT §3）。
 
 ## 清理排程的監控
 
@@ -274,15 +274,14 @@ Owner 條件：只有非關鍵、短期、可丟失的 API 限流計數可以用
 
 廣告平台的回呼只存交易 id 與驗證結果，不存廣告 id 或裝置識別碼。
 
-## 2026Q4 清除（0034、0035）與預備移除（0036，未套用）
+## 2026Q4 清除（0034、0035）與移除舊表（0075）
 
 - `supabase/migrations/0034_liveops_retention.sql`（廣告紀錄 90 天）與 `0035_deleted_supply_cleanup.sql`（刪帳玩家的
   補給進度）：清除函式都由 `ka_cleanup` 擁有，API 只能呼叫、不能直接刪除；RESTRICTIVE 政策另外擋住 90 天內的廣告紀錄與
   未刪帳玩家的補給進度。排程步驟在 `lifecycle.ts` 的 `pruneLifecycle`／`pruneDeletedSupply`；沒有 0035 時回報
   `deletedSupply: null` 並不刪任何東西。測試：`liveops-retention.db.test.ts`。
-- `game.rating_history`、`ops.support_requests` 的移除 migration 已備妥但**不在 migrations 資料夾**：
-  `supabase/prepared/0036_retire_rating_history_and_support_requests.sql`，操作順序見
-  `docs/RETIRE_RATING_HISTORY_AND_SUPPORT_GUIDE.md`，唯讀檢查 `supabase/checks/retire_tables_precheck.sql`。
+- `0075_retire_unused_tables.sql` 移除 `game.rating_history`、`ops.support_requests` 與 `ops.archive_batches`：程式都不再讀寫，
+  2027-01-01 正式環境三張都是 0 筆。還有未結案客服單、對不上的分數變化或封存紀錄時會直接停止。測試：`upgrade-paths.db.test.ts`。
 
 ## Retention V3 (Owner approval 2026-12-12, issue #15, DBL-15): built, not active
 
@@ -321,8 +320,8 @@ bill may not drop right away. Production effect is not measured yet.
 
 ## V4 read-only evidence and proposals
 
-Use [content retirement diagnostics](../tools/db-inventory/content-retirement.sql) for release ages, active and rollback references, a conservative set of game references, aggregate alias/media counts, and catalog foreign keys. The report is deliberately unable to authorize a deletion. It does not connect to Durable Object state, CMS drafts, incident holds, financial evidence, R2 object lists or older backup manifests. The absence of a visible reference is therefore not a garbage-collection decision.
+Use [content retirement diagnostics](ARCHIVE.md) for release ages, active and rollback references, a conservative set of game references, aggregate alias/media counts, and catalog foreign keys. The report is deliberately unable to authorize a deletion. It does not connect to Durable Object state, CMS drafts, incident holds, financial evidence, R2 object lists or older backup manifests. The absence of a visible reference is therefore not a garbage-collection decision.
 
 The proposed policy preserves the current release, at least two prior verified releases and releases younger than 30 days. Also preserve pins from every active or unsettled session, retained history requiring reconstruction, appeals, reports, holds, financial/legal evidence, CMS sources and every retained database backup that can reference the media. Reconcile database and object manifests before creating a quarantine candidate. Recheck after a grace period and after any backup or release change. No deletion or quarantine action is scheduled.
 
-The Directus Worker provisions its existing 90-day activity, 30-day revision and 30-day flow-log configuration in `directus-env.ts`. The hosted metadata snapshot contained 4 activity rows, 1 revision, and no import or analytics report rows. None crossed the corresponding age thresholds. The repository records an active Open Innovation Grant and requires the corresponding Directus license secret at container startup. Runtime application, flow-log retention and the active license inside Directus are separate hosted checks. [Directus dry-run counts](../infra/directus/checks/retention_v4_candidates.sql) measure what the proposed 30-day imported CSV and 90-day completed report windows might cover. Pending/failed imports, appeals and audit evidence require review. The scripts do not change the CMS projection, tombstone or acknowledgment behavior. Earlier backup snapshots can retain old records independently of live history.
+The Directus Worker provisions its existing 90-day activity, 30-day revision and 30-day flow-log configuration in `directus-env.ts`. The hosted metadata snapshot contained 4 activity rows, 1 revision, and no import or analytics report rows. None crossed the corresponding age thresholds. The repository records an active Open Innovation Grant and requires the corresponding Directus license secret at container startup. Runtime application, flow-log retention and the active license inside Directus are separate hosted checks. [Directus dry-run counts](ARCHIVE.md) measure what the proposed 30-day imported CSV and 90-day completed report windows might cover. Pending/failed imports, appeals and audit evidence require review. The scripts do not change the CMS projection, tombstone or acknowledgment behavior. Earlier backup snapshots can retain old records independently of live history.

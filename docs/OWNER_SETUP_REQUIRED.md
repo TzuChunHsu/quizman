@@ -224,19 +224,7 @@ Supabase 的 issuer 與 JWKS 網址、Hyperdrive、R2、Durable Object、服務�
 - `quizman-media-staging`（已建立）：已綁到 API，不需要 token。**不要**開 public access 或 r2.dev 網域。
 - CMS 的 `quizman-cms-media`：見 C2。
 
-#### R2 作答封存清理（0030 後，需要你核准才做）
-
-作答封存已停用（`DATA_RETENTION_POLICY.md`）。如果 0028 曾在雲端套用並執行過封存，`quizman-media-staging` 的 `archive/solo_answers/v1/` 前綴下會有檔案。**不要刪整個 bucket**：它還放著題目媒體與玩家頭像。
-
-1. 清冊：SQL Editor 執行
-   `SELECT status, count(*), sum(row_count), sum(object_bytes) FROM ops.archive_batches GROUP BY status;`
-   沒有任何列，代表從來沒有封存，下面都不用做。
-2. 有列時，再看有沒有保留標記指向這些局：
-   `SELECT count(*) FROM ops.data_holds WHERE released_at IS NULL;`
-   有未解除的保留，先告訴開發用 AI，不要清理。
-3. Cloudflare → R2 → `quizman-media-staging` → 搜尋前綴 `archive/solo_answers/`，確認物件數量與清冊的批次數相近。
-4. 你核准後，只刪這個前綴（R2 的 Object lifecycle rule：Prefix `archive/solo_answers/`、1 天後刪除；刪完再移除這條規則）。不要用沒有前綴的規則。
-5. `ops.archive_batches` 保留，作為「哪些資料曾離開資料庫、何時被刪」的紀錄。
+作答封存從 0030 起停用。正式環境的封存清冊在 2027-01-01 是 0 筆，代表從來沒有封存過，不需要清理。**不要刪整個 bucket**：它放著題目媒體與玩家頭像。
 
 ### 雲端驗證報告（2026-12-11）
 

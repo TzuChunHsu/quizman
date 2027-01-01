@@ -6,6 +6,7 @@ import { writingProblem } from './question-length.js';
 import { bankReport, importBank } from './bulk-import.js';
 import { sendRelease } from './release-parts.js';
 import { directusSharp, shrinkPicture } from './picture-import.js';
+import { replaceProjection, upsertRows } from './projection.js';
 import { linkArt, packReport, readArtPack, readZip } from './art-pack.js';
 import { LAUNCH_FLAGS, launchProducts, launchReport, launchShop, launchWaits, relabelShop } from './launch.js';
 import { publishReport, refusedContent, reviewText } from './publish-report.js';
@@ -457,9 +458,13 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
   async function syncConfigFields() {
     const rows = fieldRows({ fields: [...(await configFields()).values()] });
     if (!rows.length) return;
-    const s = await svc(FIELDS_COLLECTION);
-    for (let i = 0; i < rows.length; i += 200) await s.upsertMany(rows.slice(i, i + 200), { emitEvents: false });
-    await s.deleteByQuery({ filter: { key: { _nin: rows.map((r) => r.key) } }, limit: -1 }, { emitEvents: false });
+    await upsertRows(database, FIELDS_COLLECTION, rows, 'key');
+    await database(FIELDS_COLLECTION)
+      .whereNotIn(
+        'key',
+        rows.map((r) => r.key),
+      )
+      .del();
     logger.info(`ka-publish config editor: ${rows.length} keys`);
   }
   const overridesByGroup = async (schema) =>
@@ -2506,10 +2511,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
         all.map((r) => r.question),
       ),
     };
-    const rows = linkKnown(all, known);
-    const s = await svc(name);
-    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
-    await s.deleteByQuery({ filter: { synced_at: { _neq: syncedAt } }, limit: -1 }, { emitEvents: false });
+    await replaceProjection(database, name, linkKnown(all, known), syncedAt);
   }
 
   async function syncLiveOps() {
@@ -2533,10 +2535,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     // before the API migration the route answers FEATURE_UNAVAILABLE: keep the panels empty, do not fail the hook
     if (!r.ok && r.error?.code === 'FEATURE_UNAVAILABLE') return;
     if (!r.ok) throw new Error(`activity: ${r.error?.code ?? r.status}`);
-    const rows = activityRows(r.data, r.data.generatedAt);
-    const s = await svc(ACTIVITY_COLLECTION);
-    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
-    await s.deleteByQuery({ filter: { synced_at: { _neq: r.data.generatedAt } }, limit: -1 }, { emitEvents: false });
+    const at = r.data.generatedAt;
+    await replaceProjection(database, ACTIVITY_COLLECTION, activityRows(r.data, at), at);
   }
   schedule('5,35 * * * *', () => run('activity sync', syncActivity()));
   init('app.after', () => {
@@ -2554,11 +2554,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     for (const [collection, rows] of [
       [KPI_COLLECTION, kpis],
       [ECONOMY_COLLECTION, economy],
-    ]) {
-      const s = await svc(collection);
-      for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
-      await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
-    }
+    ])
+      await replaceProjection(database, collection, rows, at);
   }
   schedule('9,39 * * * *', () => run('dashboards sync', syncDashboards()));
   init('app.after', () => {
@@ -2575,11 +2572,8 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
       [TRANSACTIONS_COLLECTION, transactionRows(r.data, at)],
       [NOTIFICATIONS_COLLECTION, notificationRows(r.data, at)],
       [TESTERS_COLLECTION, testerRows(r.data, at)],
-    ]) {
-      const s = await svc(collection);
-      for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
-      await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
-    }
+    ])
+      await replaceProjection(database, collection, rows, at);
   }
   schedule('4,19,34,49 * * * *', () => run('iap overview sync', syncIapOverview()));
   init('app.after', () => {
@@ -2593,10 +2587,7 @@ export default ({ action, filter, init, schedule }, { services, getSchema, env, 
     const r = await signedFetch(env, 'GET', '/internal/analytics/cosmetics');
     if (!r.ok) throw new Error(`cosmetic usage: ${r.error?.code ?? r.status}`);
     const at = r.data.generatedAt;
-    const rows = usageRows(r.data, at);
-    const s = await svc(USAGE_COLLECTION);
-    for (let i = 0; i < rows.length; i += 500) await s.upsertMany(rows.slice(i, i + 500), { emitEvents: false });
-    await s.deleteByQuery({ filter: { synced_at: { _neq: at } }, limit: -1 }, { emitEvents: false });
+    await replaceProjection(database, USAGE_COLLECTION, usageRows(r.data, at), at);
     const assets = await svc('ka_cosmetic_assets');
     const current = await assets.readByQuery({ fields: ['id', 'asset_id', 'version', 'usage'], limit: -1 });
     for (const p of usagePatches(current, r.data, at))

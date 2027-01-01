@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, canonicalJson, sha256, type GameConfig } from '@ka/shared';
-import { hasExposureId, type CategoryBank } from '@ka/game-engine';
+import { hasExposureId, type CategoryBank, type EncodedSegment } from '@ka/game-engine';
 import { ingestCandidateBatchPg, listCandidatesForReviewPg, reviewCandidatePg } from '../src/services/cs-candidates';
 import {
   loadLongTermSelectionInputs,
-  loadPlayerExposureSegmentsPg,
   recordRevealExposuresPg,
   recordSelectionTelemetryPg,
   resolveOrCreateExposureIdsPg,
@@ -273,7 +272,20 @@ describe.skipIf(SKIP)('V5 Real PostgreSQL Integration (Candidates, Exposure Bitm
     const batches = Array.from({ length: 10 }, (_, b) => Array.from({ length: 60 }, (_, i) => b * 60 + i + 1));
     await Promise.all(batches.map((ids) => recordRevealExposuresPg(h.api, cfg, userId, ids)));
 
-    const segs = await loadPlayerExposureSegmentsPg(h.api, userId, [0]);
+    const stored = await h.api<{ encoding: number; payload: Buffer; bit_count: number }[]>`
+      SELECT encoding, payload, bit_count FROM game.player_long_term_exposures
+      WHERE user_id = ${userId}::uuid AND segment_id = 0`;
+    const segs = new Map<number, EncodedSegment>(
+      stored.map((r) => [
+        0,
+        {
+          segmentId: 0,
+          encoding: r.encoding as EncodedSegment['encoding'],
+          payload: new Uint8Array(r.payload),
+          bitCount: r.bit_count,
+        },
+      ]),
+    );
     const seg0 = segs.get(0);
     expect(seg0).toBeDefined();
     expect(seg0!.bitCount).toBe(600);

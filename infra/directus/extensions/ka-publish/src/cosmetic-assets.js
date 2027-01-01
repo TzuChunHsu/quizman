@@ -16,8 +16,6 @@ export const APP_VERSION_RE = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/;
 export const ASSET_STATUSES = ['draft', 'approved', 'retired'];
 /** Encoder quality steps toward a variant's target size (the last step is kept either way). */
 export const COSMETIC_QUALITIES = [90, 82, 74, 66, 58];
-/** Fields an editor may change on a draft; approved and retired rows are locked (only approved → retired). */
-export const DRAFT_FIELDS = ['name', 'source', 'extra_sources', 'render', 'rights_ref', 'min_app_version'];
 const SOURCE_FIELDS = ['source', 'extra_sources', 'render'];
 
 const isType = (t) => COSMETIC_TYPES.includes(t);

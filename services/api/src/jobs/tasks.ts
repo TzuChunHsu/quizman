@@ -36,7 +36,7 @@ import type { PushSender } from '../services/expo-push';
 import { lockActiveExposureUsers, recordFactExposuresTx, type FactExposureRow } from '../services/exposure-v2';
 import { SURVIVAL_HISTORY_MS } from '../services/survival-history';
 import { ACCOUNT_RESTORE_MS } from '../services/profiles';
-import { seasonRewardsPresent, supportRequestsPresent } from '../services/schema-caps';
+import { seasonRewardsPresent } from '../services/schema-caps';
 import {
   APPLE_REVOKE_MAX_ATTEMPTS,
   APPLE_REVOKE_RETRY_MS,
@@ -275,8 +275,6 @@ export async function pruneEphemeral(sql: Sql, now: number) {
   );
   exposures += (await pruneExposures(sql, now, { config: active?.config })).removed;
   // Typed text that a hold or an open report names is evidence and stays until the case closes (issue #15). The
-  const [caps] = await sql<{ support: boolean }[]>`
-    SELECT to_regclass('ops.support_requests') IS NOT NULL AS support`;
   const typed = await sql`
     UPDATE game.solo_answers SET private_text = NULL
     WHERE (run_id, question_index) IN (
@@ -287,12 +285,6 @@ export async function pruneEphemeral(sql: Sql, now: number) {
         AND NOT EXISTS (SELECT 1 FROM ops.data_holds h WHERE h.released_at IS NULL
                     AND ((h.subject_type = 'SOLO_RUN' AND h.subject_id = a.run_id)
                       OR (h.subject_type = 'USER' AND h.subject_id = r.user_id)))
-        ${
-          caps?.support
-            ? sql`AND NOT EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[a.run_id::text]
-                    AND s.status NOT IN ('RESOLVED', 'CLOSED', 'REJECTED'))`
-            : sql``
-        }
       LIMIT ${PURGE_BATCH})`;
   const survivalCutoff = new Date(now - SURVIVAL_HISTORY_MS);
   const survivalHistory = await inBatches(
@@ -399,8 +391,6 @@ export async function processDeletions(sql: Sql, now: number, limit = 50) {
         await tx`DELETE FROM game.appearance_presets WHERE user_id = ${j.user_id}`;
         await tx`DELETE FROM game.nickname_changes WHERE user_id = ${j.user_id}`;
       }
-      if (await supportRequestsPresent(tx))
-        await tx`UPDATE ops.support_requests SET message = '[deleted]' WHERE user_id = ${j.user_id}`;
       await tx`UPDATE game.reports SET note = NULL WHERE reporter_id = ${j.user_id}`;
       await tx`UPDATE game.solo_answers SET private_text = NULL
                WHERE private_text IS NOT NULL AND run_id IN (SELECT run_id FROM game.solo_runs WHERE user_id = ${j.user_id})`;

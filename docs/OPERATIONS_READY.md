@@ -24,5 +24,4 @@ Applied to the hosted game database on 2026-12-18 (`DEPLOYMENT_GATES.md`).
 Economy model: `pnpm simulate` writes `reports/operations-economy.md`. Normal player 320 柯基幣 a day (target 300–450);
 heavy player 1,108 (target at most about 800, open Owner decision).
 
-Open items that need devices or Owner decisions are listed in `OWNER_ACTION_REQUIRED.md` and
-`RELEASE_COMPLETION_MATRIX.md`.
+Open items that need devices or Owner decisions are listed in `OWNER_ACTION_REQUIRED.md`.

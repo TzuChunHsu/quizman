@@ -28,8 +28,6 @@ export const PURGE_BATCH = 30;
 const SHA = /^[0-9a-f]{64}$/;
 
 export type RevocationAction = 'cosmetic_revoke' | 'cosmetic_unrevoke';
-export const isRevocationAction = (a: string): a is RevocationAction =>
-  a === 'cosmetic_revoke' || a === 'cosmetic_unrevoke';
 
 function versionTarget(t: string): string {
   if (!uuid.safeParse(t).success) throw new ApiError('VALIDATION_FAILED', 'targetId must be an asset version id');

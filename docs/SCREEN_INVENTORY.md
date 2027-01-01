@@ -13,8 +13,8 @@ Status values:
 
 Device evidence: as of 2026-12-13 **no screen has been run on a native Android or iOS device or emulator from this
 integration task**, and no native screenshots exist. Every row below is therefore "not device-verified". Logic is
-covered by `apps/mobile` unit tests (vitest, 28 files) and `tsc`. Native runs and screenshots are a §17 item in
-`docs/FINAL_COMPLETION_TRACKER.md`.
+covered by `apps/mobile` unit tests (vitest, 28 files) and `tsc`. Native runs and screenshots are in
+`docs/DEVICE_TEST_PLAN.md`.
 
 ## Routes
 

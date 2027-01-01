@@ -9,8 +9,9 @@ From `packages/game-engine`, using the repository's pinned dependencies:
 ```sh
 node --import tsx src/sim/cli.ts --seed 20261209 --matches 20000 --out /tmp/quizman-baseline.md
 cmp /tmp/quizman-baseline.md ../../reports/simulation.md
-node --import tsx src/sim/ranked-fairness-candidates.ts
 ```
+
+The script that printed the candidates is in [docs/ARCHIVE.md](../docs/ARCHIVE.md); `ranked-fairness-gate.test.ts` reruns the canonical samples.
 
 The comparison uses the existing correctness, difficulty and human-response model and actual scoring code. Each candidate shares the same deterministic samples with its corresponding baseline. The canonical inputs use the unchanged `20261209-rtt-<baseline name>-<delay>` seed labels (20,000 matches per cell). The separately fixed `20261216-confirm-<baseline name>-<delay>` labels use 200,000 matches per cell and give an approximate 95% CI for the mean signed outcome (+1 win A, −1 win B, 0 draw). That interval captures sampling uncertainty under this model, not model error or real network uncertainty. The 0 ms case is an additional control.
 

@@ -193,28 +193,3 @@ describe('DB-08 quote foreign keys are kept', () => {
     expect(code).toBe('23503');
   });
 });
-
-describe('DB-10 legacy answer-archive locator is retained', () => {
-  it('keeps ops.archive_batches with its object locator and checksum columns', async () => {
-    const cols = await h.admin<{ column_name: string }[]>`
-      SELECT column_name FROM information_schema.columns
-      WHERE table_schema = 'ops' AND table_name = 'archive_batches'
-    `;
-    const names = new Set(cols.map((c) => c.column_name));
-    for (const c of ['batch_id', 'object_key', 'content_sha256', 'row_count', 'status'])
-      expect(names.has(c)).toBe(true);
-  });
-});
-
-describe('DB-05/DB-06 receipt shadow stays out of the deploy bundle', () => {
-  it('creates no shadow receipt table and no cutover function in a migrated database', async () => {
-    const rows = await h.admin<{ name: string }[]>`
-      SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND c.relname ILIKE '%receipt%shadow%'
-      UNION ALL
-      SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.proname ILIKE '%receipt%shadow%'
-    `;
-    expect(rows).toEqual([]);
-  });
-});

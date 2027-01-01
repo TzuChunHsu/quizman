@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCategoryIndex, type CategoryBank } from './category-bank';
 import {
-  cancelCs,
   createCsState,
   currentPlayerId,
   leaveCs,
@@ -224,13 +223,6 @@ describe('category survival flow', () => {
     const s = started();
     const other = buildCategoryIndex({ ...bank, version: 4 });
     expect(() => submitCs(s, s.order[0]!, '蘋果', other, 4000)).toThrow(/version/);
-  });
-
-  it('cancel works before settling, is idempotent after', () => {
-    const s = createCsState(settings());
-    const c = cancelCs(s);
-    expect(c.state.phase).toBe('CANCELLED');
-    expect(cancelCs(c.state).events).toEqual([]);
   });
 
   it('the public view never carries rejected text or the bank', () => {

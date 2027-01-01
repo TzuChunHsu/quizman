@@ -9,7 +9,6 @@ import {
   COSMETIC_TYPE_DATA,
   COSMETIC_TYPES,
   type CosmeticType,
-  type CosmeticTypeData,
   type VariantData,
   type VariantUse,
 } from './registry-data';
@@ -63,10 +62,6 @@ export const CosmeticTypeZ = z.enum(COSMETIC_TYPES);
 
 export function isCosmeticType(t: string): t is CosmeticType {
   return (COSMETIC_TYPES as readonly string[]).includes(t);
-}
-
-export function cosmeticSpec(type: CosmeticType): CosmeticTypeData {
-  return COSMETIC_TYPE_DATA[type];
 }
 
 /** The spec of one file name in an asset version's files: a base variant, or an emote sticker `sticker_<id>_<name>`. */

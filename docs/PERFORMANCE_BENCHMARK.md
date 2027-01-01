@@ -190,7 +190,7 @@ Owner 2026-12-11 核准的三項變更：出題紀錄 30 天與作答封存、�
 - 重建一個 70 萬人的排行榜快照：0.86 秒（一個交易），存 6,987 筆取樣（每 100 名一筆），約 2.4 MB。
 - 只有過去 10 分鐘內有人查過深層名次的排行榜才會重建，而且距離上次超過 4 分鐘；每分鐘最多 10 個排行榜、10 秒。沒人查的排行榜不會重算。
 - 取捨：一個很大、但每 5 分鐘只有零星幾次深層查詢的排行榜，重建成本（約每 4 分鐘 0.86 秒）會比直接即時計算還高；查詢越多越划算，約每 5 分鐘 6 次深層查詢以上就開始省。排行榜不到 1,000 人時永遠即時計算，不會建快照。
-- 正確性測試見 `docs/RETENTION_RANK_LIMITS_TEST_REPORT.md` §2.3。
+- 正確性測試見 `docs/ARCHIVE.md`（RETENTION_RANK_LIMITS_TEST_REPORT §2.3）。
 
 ### 8.2 限流表的寫入量（WAL）
 
@@ -218,7 +218,7 @@ UNLOGGED 表剩下的 40 位元組是交易的提交紀錄。
 
 ### 8.3 資料庫異常重啟
 
-工具：`services/api/bench/crash-unlogged.ts`。建一個暫時的 PostgreSQL，套用全部 migration，寫入限流、金幣、每日計數、冪等鍵與封存批次後，以 `pg_ctl -m immediate` 模擬當機再重啟。14 項全部通過，細節在 `docs/RETENTION_RANK_LIMITS_TEST_REPORT.md` §3。
+工具：`services/api/bench/crash-unlogged.ts`。建一個暫時的 PostgreSQL，套用全部 migration，寫入限流、金幣、每日計數、冪等鍵與封存批次後，以 `pg_ctl -m immediate` 模擬當機再重啟。14 項全部通過，工具與細節已移到封存（[ARCHIVE.md](ARCHIVE.md)）。
 
 ### 8.4 出題紀錄與作答封存的容量
 
@@ -293,4 +293,4 @@ UNLOGGED 表剩下的 40 位元組是交易的提交紀錄。
 
 ### V4 solo regression replay
 
-The [local PostgreSQL 17.12 replay](benchmarks/dbopt-v4-solo-2026-12-13.json) used the same 2 ms simulated RTT, 1,015,000 exposures and 2,880 release variants as the earlier PostgreSQL 16 run. MC finished at 4.97 SQL round trips and 1.98 KiB per open-plus-submit. Text finished at 4.70 and 1.89 KiB. This verifies the same wire figures under the repeat workload. It is not a Worker CPU measurement or a hosted throughput claim.
+The [local PostgreSQL 17.12 replay](ARCHIVE.md) used the same 2 ms simulated RTT, 1,015,000 exposures and 2,880 release variants as the earlier PostgreSQL 16 run. MC finished at 4.97 SQL round trips and 1.98 KiB per open-plus-submit. Text finished at 4.70 and 1.89 KiB. This verifies the same wire figures under the repeat workload. It is not a Worker CPU measurement or a hosted throughput claim.

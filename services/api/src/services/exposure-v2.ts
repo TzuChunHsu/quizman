@@ -22,44 +22,6 @@ import {
 } from '@ka/game-engine';
 import type { GameConfig } from '@ka/shared';
 
-export interface LongTermExposureStore {
-  getSegments(userId: string, segmentIds: number[]): Promise<Map<number, EncodedSegment>>;
-  putSegments(userId: string, segments: EncodedSegment[]): Promise<void>;
-}
-
-/**
- * Record revealed fact-family exposure IDs into a player's segmented sparse bitmap (abstract store).
- */
-export async function recordRevealExposures(
-  cfg: GameConfig,
-  userId: string,
-  revealedExposureIds: readonly number[],
-  store: LongTermExposureStore,
-): Promise<{ updatedSegments: number; skippedByFlag: boolean }> {
-  if (!cfg.flags.longTermExposure || !revealedExposureIds.length) {
-    return { updatedSegments: 0, skippedByFlag: !cfg.flags.longTermExposure };
-  }
-  const incoming = encodeExposureIds(revealedExposureIds);
-  const segIds = [...incoming.keys()];
-  const existing = await store.getSegments(userId, segIds);
-  const toWrite: EncodedSegment[] = [];
-  for (const [segId, inc] of incoming) {
-    const prev = existing.get(segId);
-    if (!prev) {
-      toWrite.push(inc);
-    } else {
-      const merged = mergeEncodedSegments(prev, inc);
-      if (merged.bitCount !== prev.bitCount) {
-        toWrite.push(merged);
-      }
-    }
-  }
-  if (toWrite.length) {
-    await store.putSegments(userId, toWrite);
-  }
-  return { updatedSegments: toWrite.length, skippedByFlag: false };
-}
-
 /**
  * Resolve (or stably allocate) numeric exposure IDs for fact families (D2).
  * Retired IDs are never reused because `exposure_id` is `GENERATED ALWAYS AS IDENTITY` and `fact_family_id` is unique.
@@ -82,36 +44,6 @@ export async function resolveOrCreateExposureIdsPg(
     WHERE fact_family_id = ANY(${unique}::text[])
   `;
   for (const r of rows) out.set(r.fact_family_id, Number(r.exposure_id));
-  return out;
-}
-
-/** Load segmented exposure bitmaps for a player from PostgreSQL. */
-export async function loadPlayerExposureSegmentsPg(
-  sql: Sql,
-  userId: string,
-  segmentIds?: readonly number[],
-): Promise<Map<number, EncodedSegment>> {
-  const out = new Map<number, EncodedSegment>();
-  const rows =
-    segmentIds && segmentIds.length > 0
-      ? await sql<{ segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]>`
-          SELECT segment_id, encoding, payload, bit_count
-          FROM game.player_long_term_exposures
-          WHERE user_id = ${userId}::uuid AND segment_id = ANY(${[...segmentIds]}::integer[])
-        `
-      : await sql<{ segment_id: number; encoding: number; payload: Buffer; bit_count: number }[]>`
-          SELECT segment_id, encoding, payload, bit_count
-          FROM game.player_long_term_exposures
-          WHERE user_id = ${userId}::uuid
-        `;
-  for (const r of rows) {
-    out.set(r.segment_id, {
-      segmentId: r.segment_id,
-      encoding: r.encoding as SegmentEncoding,
-      payload: new Uint8Array(r.payload.buffer, r.payload.byteOffset, r.payload.byteLength),
-      bitCount: r.bit_count,
-    });
-  }
   return out;
 }
 

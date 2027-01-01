@@ -90,8 +90,7 @@ once its purpose is done, not archived): solo plans and answers 7 days after set
 days, match plans 7 days, expired unused quotes 7 days, closed rooms 30 days, `stat_events` 30 days, ordinary activity
 lock events 90 days, acknowledged projection rows 14 days, per-question analytics detail 30 days, question exposures 30
 days; open disputes and holds keep data for as long as they are open. Details are in
-[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md). Every table, its readers, writers, size and decision class is in
-[DATABASE_INVENTORY.md](DATABASE_INVENTORY.md).
+[DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md).
 
 ## Backups
 
@@ -105,6 +104,7 @@ Four new tables in `economy`, all with RLS forced and no change to existing tabl
 - 0071 restricts ad sessions to verified ad workflows. Apply after the API and CMS rollout.
 - 0072 retires only the empty RevenueCat inbox. A non-empty inbox or a role subject to row filtering stops the migration.
 - 0074 adds push notifications: `game.push_devices`, `push_settings`, `push_rules` and `push_sends` (ADR 0049). Additive; the API and the CMS treat it as switched off until it is applied.
+- 0075 drops `game.rating_history`, `ops.support_requests` and `ops.archive_batches`. Nothing reads or writes them; it stops when one of them still holds something that is not kept elsewhere.
   Preserve historical receipts for review. Never empty the table to force an upgrade. Neither migration removes native IAP records.
 - `ad_sessions`: one row per rewarded-ad view; placement fixed by CHECK; `provider_tx_id` unique.
 - `club_passes`: one row per club-pass store transaction (`source_id` unique); status ACTIVE / REFUNDED.

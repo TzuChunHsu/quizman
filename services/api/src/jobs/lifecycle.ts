@@ -34,7 +34,6 @@
  */
 import type { AnySql, Sql } from '@ka/db';
 import { loadActiveConfig } from '../services/config-provider';
-import { supportRequestsKnownPresent, supportRequestsPresent } from '../services/schema-caps';
 
 const DAY = 86_400_000;
 /** Settled solo detail (plan and answers) is kept this long for support and debugging (Owner: 7 days). */
@@ -48,8 +47,7 @@ export const ACTIVITY_EVENT_RETENTION_DAYS = 90;
 export const OUTBOX_ACKED_RETENTION_DAYS = 14;
 /** Rewarded-ad sessions (economy.ad_sessions, 0033) are deleted after 90 days through the 0034 cleanup function. */
 export const AD_SESSION_RETENTION_DAYS = 90;
-/** Support request statuses that end a dispute; any other status (OPEN by default) keeps protecting. */
-export const CLOSED_SUPPORT_STATUSES = ['RESOLVED', 'CLOSED', 'REJECTED'];
+/** Reports in these states keep protecting the game they name. */
 export const OPEN_REPORT_STATUSES = ['OPEN', 'TRIAGED'];
 
 /**
@@ -135,13 +133,7 @@ function disputed(sql: AnySql, kind: 'SOLO_RUN' | 'MATCH', subject: Frag, users:
               AND ((h.subject_type = ${kind} AND h.subject_id = ${subject})
                 OR (h.subject_type = 'USER' AND h.subject_id = ANY(${users}))))
     OR EXISTS (SELECT 1 FROM game.reports g WHERE g.context_id = ${subject}
-                 AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[]))
-    ${
-      supportRequestsKnownPresent()
-        ? sql`OR EXISTS (SELECT 1 FROM ops.support_requests s WHERE s.context_ids @> ARRAY[${subject}::text]
-                 AND s.status <> ALL(${CLOSED_SUPPORT_STATUSES}::text[]))`
-        : sql``
-    })`;
+                 AND g.status = ANY(${OPEN_REPORT_STATUSES}::text[])))`;
 }
 
 /**
@@ -230,7 +222,6 @@ export async function purgeSoloRuns(
     busy: 0,
     pages: 0,
   };
-  await supportRequestsPresent(sql);
   out.applied = true;
   const pageRuns = opts.pageRuns ?? RUN_PAGE;
   const clock = opts.clock ?? Date.now;
@@ -336,7 +327,6 @@ function matchPlanPurgeable(sql: AnySql, now: number) {
 
 /** Match plans (question payloads and answer keys) of matches settled more than 7 days ago. */
 export async function purgeMatchPlans(sql: Sql, now: number, opts: { limit?: number } = {}) {
-  await supportRequestsPresent(sql);
   const limit = opts.limit ?? 500;
   let removed = 0;
   for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
@@ -398,7 +388,6 @@ async function candidateReceiptBacklog(sql: Sql, now: number) {
  * since the inner select is left alone; the RESTRICTIVE policies of migration 0030 enforce the same ends.
  */
 export async function pruneLifecycle(sql: Sql, now: number, opts: { policy?: RetentionPolicy } = {}) {
-  await supportRequestsPresent(sql);
   const policy = opts.policy ?? (await activeRetention(sql, now));
   const quoteCut = new Date(now - QUOTE_RETENTION_HOURS * 3_600_000);
   const quotes = async (table: 'entry_quotes' | 'price_quotes' | 'credit_exchange_quotes') =>
@@ -558,7 +547,6 @@ export interface HistoryPurgeResult {
   runsDeleted: number;
   matchesDeleted: number;
   matchPlayerRowsDeleted: number;
-  ratingHistoryRowsDeleted: number;
   /** skipped because a row was locked or the purge lock timed out; looked at again next lap */
   busy: number;
   pages: number;
@@ -603,7 +591,7 @@ function matchRowPurgeable(sql: AnySql, p: RetentionPolicy, now: number, settled
 
 /**
  * History past its retention (P0-04, docs/DATA_RETENTION_POLICY.md): whole solo run rows and whole matches (with
- * their player rows and any rating_history rows) that no player keeps any more. Walks players in user_id order from a
+ * their player rows) that no player keeps any more. Walks players in user_id order from a
  * cursor, a page at a time, and wraps around at the end. Settlement receipts (ops.settlement_inbox), ratings and their
  * summary, player_stats, personal bests, topic progress, rewards, ledgers and analytics facts stay. A deleted match
  * leaves a tombstone in the projection so the CMS stops showing it.
@@ -625,11 +613,9 @@ export async function purgeHistory(
     runsDeleted: 0,
     matchesDeleted: 0,
     matchPlayerRowsDeleted: 0,
-    ratingHistoryRowsDeleted: 0,
     busy: 0,
     pages: 0,
   };
-  await supportRequestsPresent(sql);
   out.applied = true;
   // From migration 0032 the API role cannot delete result rows: the cleanup functions delete them, re-checking every
   // rule below themselves (DBL-10).
@@ -718,20 +704,19 @@ export async function purgeHistory(
               WHERE m.match_id = ANY(${chunk}::uuid[]) AND ${matchRowPurgeable(tx, policy, now, settledBefore)}
               FOR UPDATE OF m SKIP LOCKED`
           ).map((m) => m.match_id);
-          if (!ok.length) return { matches: 0, players: 0, history: 0 };
+          if (!ok.length) return { matches: 0, players: 0 };
           {
-            const [res] = await tx<{ r: { ids: string[]; matches: number; players: number; history: number } }[]>`
+            const [res] = await tx<{ r: { ids: string[]; matches: number; players: number } }[]>`
               SELECT ${v3 ? tx`cleanup.purge_matches_v3` : tx`cleanup.purge_matches`}(${ok}::uuid[]) AS r`;
             const r = res!.r;
             if (r.ids.length)
               await tx`INSERT INTO ops.projection_outbox (entity, entity_id, op)
                        SELECT 'match', id, 'TOMBSTONE' FROM unnest(${r.ids}::text[]) AS id`;
-            return { matches: r.matches, players: r.players, history: r.history };
+            return { matches: r.matches, players: r.players };
           }
         });
         out.matchesDeleted += r.matches;
         out.matchPlayerRowsDeleted += r.players;
-        out.ratingHistoryRowsDeleted += r.history;
       } catch (e) {
         if (!isLockTimeout(e)) throw e;
         out.busy += chunk.length;
