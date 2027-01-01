@@ -1,7 +1,7 @@
-"""24-month capacity and cost model for P0 database minimization V2 (migration 0031, docs/DB_MINIMIZATION_COST_MODEL.md).
+"""24-month capacity and cost model for P0 database minimization V2 (migration 0031, report archived, docs/ARCHIVE.md).
 
 THIS IS AN ESTIMATE, NOT A MEASUREMENT. Every figure carries one of four labels in the generated tables:
-  MEASURED      local measurement (docs/DB_MINIMIZATION_BENCHMARK.md, docs/PERFORMANCE_BENCHMARK.md)
+  MEASURED      local measurement (docs/PERFORMANCE_BENCHMARK.md)
   ESTIMATED     computed here from measured per-row sizes and the assumptions below
   ASSUMED       a guess about players or the cloud that nobody has measured
   NOT VERIFIED  a price that could not be confirmed on the official page for the region we use

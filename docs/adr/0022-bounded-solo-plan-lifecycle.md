@@ -1,7 +1,7 @@
 # ADR 0022 — Solo question plans are kept only while they are needed (bounded lifecycle)
 
 Status: accepted (Owner decision 2026-12-12; this implementation awaits Owner review) · Date: 2026-12-12 · Tasks:
-DBL-01, DBL-02 · Docs: [DATABASE_INVENTORY.md](../DATABASE_INVENTORY.md),
+DBL-01, DBL-02 · Docs: [DATABASE_INVENTORY.md](../ARCHIVE.md),
 [DATA_RETENTION_POLICY.md](../DATA_RETENTION_POLICY.md)
 
 ## Context

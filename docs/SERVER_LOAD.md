@@ -86,6 +86,13 @@ which have work; the others are not started.
 
 A step that failed or was cut off by the time budget runs again in the next minute.
 
+## What the CMS sync writes
+
+The CMS copies figures from the game API into its own read-only collections every 5 to 30 minutes. Until 2027-01-01 each row took
+two statements, about 2,400 round trips per cycle, and two collections alone collected 113,000 single-row updates in three
+weeks. `infra/directus/extensions/ka-publish/src/projection.js` now writes them 500 at a time in one transaction and
+deletes the rows that the API no longer sends, so a figure that stopped existing does not stay on the page.
+
 ## Rules for new work
 
 1. Something every player sees the same goes through a `SharedCache`, never through a query per player.
@@ -94,3 +101,4 @@ A step that failed or was cut off by the time budget runs again in the next minu
 4. A read does not write. Rows are created when the player does something, not when a page is opened.
 5. Read what a request needs in one statement; every statement is a round trip.
 6. Never fetch the whole table to use one flag of it.
+7. Many rows of one table go in one statement, not in a loop.

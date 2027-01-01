@@ -197,7 +197,7 @@ Summary: 551 keys in 31 groups; 536 statically read; 15 not read (known gaps). S
 | `xp.rankedDraw` | `20` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: settlement.ts | READ |
 | `xp.rankedLoss` | `15` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: settlement.ts | READ |
 | `xp.friendMatch` | `10` | integer 0…1000 | ka_config#xp | Finance | new ruleset/board version | server: room-rewards.ts | READ |
-| `xp.dailyCap` | `500` | integer 0…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts, push.ts, rewards.ts, solo-hot.ts +1 | READ |
+| `xp.dailyCap` | `500` | integer 0…100000 | ka_config#xp | Finance | new ruleset/board version | server: push.ts, rewards.ts, solo-hot.ts, solo.ts | READ |
 | `xp.curveBase` | `100` | integer 1…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts | READ |
 | `xp.curveStep` | `20` | integer 0…100000 | ka_config#xp | Finance | new ruleset/board version | server: xp.ts | READ |
 | `xp.maxLevel` | `100` | integer 1…1000 | ka_config#xp | Finance | new ruleset/board version | server: api.ts, classic.ts, xp.ts, content.ts +2 | READ |
@@ -257,7 +257,7 @@ Summary: 551 keys in 31 groups; 536 statically read; 15 not read (known gaps). S
 | `rewards.friendDailyCap` | `60` | integer 0…10000 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: room-rewards.ts | READ |
 | `rewards.firstThreeStarCredit.enabled` | `true` | boolean | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: rivals.ts, category-bank.ts, classic.ts, player.ts +22 | READ |
 | `rewards.firstThreeStarCredit.amount` | `1` | integer 1…5 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: clawback.ts, credits.ts, rewards.ts, ranked.tsx +8 | READ |
-| `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: xp.ts, push.ts, rewards.ts, solo-hot.ts +1 | READ |
+| `rewards.firstThreeStarCredit.dailyCap` | `2` | integer 0…10 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: push.ts, rewards.ts, solo-hot.ts, solo.ts | READ |
 | `rewards.weeklySupply.days` | `[{"coins":50,"gems":0,"credits":0},{"coins":0,"gems":0,"cred` | array len 7…7 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: club.ts, push.ts, referral.ts, referral.tsx +2 | READ |
 | `rewards.dailyPlays.tiers` | `[{"plays":1,"coins":20,"credits":0},{"plays":3,"coins":0,"cr` | array len 1…5 of object | ka_config#rewards | Finance (2-person) | new ruleset/board version | server+app: achievements.ts, classic-v2.ts, player.ts, public.ts +19 | READ |
 | `rewards.streakBreaker.minOpponentStreak` | `3` | integer 2…20 | ka_config#rewards | Finance (2-person) | new ruleset/board version | server: rival-settlement.ts, settlement.ts | READ |

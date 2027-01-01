@@ -26,7 +26,7 @@ The experiment creates an expression index ordered by release, filter dimensions
 |   500,000 |         20,605.7 |           20,600.7 |        97.9 |              51.3 |            87.0 |
 | 1,000,000 |         41,206.9 |           41,201.9 |        97.9 |              68.4 |           173.4 |
 
-Actual PostgreSQL wire bytes measured locally on 17.12, across both modes. Latency is a small-sample local measurement with the wire proxy and shared local executor. A reconnect can contribute handshake bytes and a round trip to the reported legacy measurements. The indexed query took one round trip in these samples. Heap samples are whole-process snapshots after sequential workloads, including legacy buffers, and cannot be treated as peak isolate memory. At 1 million rows the database including the extra index occupied 1,001,243,151 bytes before adding realistic aliases or media metadata. See [raw results](benchmarks/dbopt-v4-selection-2026-12-13.jsonl).
+Actual PostgreSQL wire bytes measured locally on 17.12, across both modes. Latency is a small-sample local measurement with the wire proxy and shared local executor. A reconnect can contribute handshake bytes and a round trip to the reported legacy measurements. The indexed query took one round trip in these samples. Heap samples are whole-process snapshots after sequential workloads, including legacy buffers, and cannot be treated as peak isolate memory. At 1 million rows the database including the extra index occupied 1,001,243,151 bytes before adding realistic aliases or media metadata. See [raw results](ARCHIVE.md).
 
 ## Fairness and next candidate
 
@@ -38,7 +38,7 @@ Private R2 shards and PostgreSQL partitions remain conditional. The local study 
 
 ### Two variants per question
 
-A follow-up local run at 100,000 questions with one variant in each answer mode yielded 98,288 eligible rows per mode, above the 60,000-row admission limit. The legacy repeated read transferred about 8.05 MiB. The same bounded ring still returned 672 rows and 97.9 KiB. The sampling index occupied 34.84 MiB and the database occupied 164.28 MiB, including existing schema overhead. [Raw two-variant results](benchmarks/dbopt-v4-selection-two-variants-2026-12-13.jsonl)
+A follow-up local run at 100,000 questions with one variant in each answer mode yielded 98,288 eligible rows per mode, above the 60,000-row admission limit. The legacy repeated read transferred about 8.05 MiB. The same bounded ring still returned 672 rows and 97.9 KiB. The sampling index occupied 34.84 MiB and the database occupied 164.28 MiB, including existing schema overhead. [Raw two-variant results](ARCHIVE.md)
 
 Both variants share a fact family, but the fixture has only one variant per answer mode and keeps the family in a single stratum. This supports the transfer finding, while the biased indexed experiment and same-mode cross-stratum acceptance gate stay as described above.
 
@@ -57,6 +57,6 @@ The initial draw is eight positions per required stratum. Strata whose eligible 
 |   500,000 |                  24.4 |            53.0 |                   93.46 |           4.14 |
 | 1,000,000 |                  24.4 |            47.4 |                  186.89 |           9.42 |
 
-¹ Maximum of one MC sample and one text sample at each size. All typical samples completed in one SQL round trip. A concentrated case sent up to about 88 KiB of SQL request data for exposure exclusions. ² Actual local PostgreSQL 17.12 observations on a shared executor with no simulated RTT. These times exclude catalog counting, game state, selected prompt loading and Worker overhead. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-ordinal-selection-local.jsonl)
+¹ Maximum of one MC sample and one text sample at each size. All typical samples completed in one SQL round trip. A concentrated case sent up to about 88 KiB of SQL request data for exposure exclusions. ² Actual local PostgreSQL 17.12 observations on a shared executor with no simulated RTT. These times exclude catalog counting, game state, selected prompt loading and Worker overhead. [Raw PostgreSQL wire results](ARCHIVE.md)
 
 Deployment still depends on a family-aware ordinal design, topic membership selectivity and exact oldest-first exposure relaxation across all supported modes. Measure required catalog storage, WAL and build cost at each revision and test a complete fallback before adding a migration. The two indexed experiments run only on disposable PostgreSQL. Application selection remains on the existing path. Private shards and partitioning remain conditional on that evidence.

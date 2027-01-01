@@ -1,48 +1,33 @@
--- PREPARED, NOT APPLIED. This file is outside supabase/migrations on purpose: `pnpm db:migrate` and the bundle never
--- run it. The Owner moves it into supabase/migrations (keeping the next free number) only after every step of
--- docs/RETIRE_RATING_HISTORY_AND_SUPPORT_GUIDE.md has passed in production. Owner decisions 2026-12-12 #3 and #4.
---
--- Removes two tables the game no longer reads or writes:
+-- Removes three tables that the game neither reads nor writes (Owner decisions 2026-12-12 #3 and #4, request 2027-01-01):
 --  1. game.rating_history. Since 0031 the ranked summary (peak, streaks, wins and losses) lives on game.ratings and
 --     each player's rating change on game.match_players; settlement writes no rating_history row.
 --  2. ops.support_requests. Since 0031 support is by e-mail (hello@codegi.org); the API creates no ticket.
--- The cleanup functions of 0032 and 0034 are replaced by the same rules without those two tables. Nothing else changes.
+--  3. ops.archive_batches. Answers stopped being archived to R2 in 0030; the API could only read the table.
+-- The cleanup functions of 0032 and 0034 are replaced by the same rules without the first two. Those of 0038 look for
+-- the tables first and stay as they are.
 --
--- Safety: the first block refuses to run (and changes nothing) when 0031 or 0032 is missing, when a rating_history row
--- has no matching rating change on match_players, when a rating summary is lower than its history peak, or when a
--- ticket is still open. Deploy the API version that contains supportRequestsPresent() first (it stops reading the
--- ticket table when it is gone). This cannot be undone: take and restore-test a backup first.
+-- Safety: the first block stops the migration, and changes nothing, when a rating_history row has no matching rating
+-- change on match_players, when a rating summary is lower than its history peak, when a ticket is still open, or when an
+-- archive is recorded. In production all three tables were empty on 2027-01-01.
 
 DO $$
 DECLARE bad bigint;
 BEGIN
-  IF to_regprocedure('cleanup.purge_matches(uuid[])') IS NULL THEN
-    RAISE EXCEPTION '0036: apply 0032 (cleanup role) first';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'game.match_players'::regclass
-                   AND attname = 'rating_delta' AND NOT attisdropped) THEN
-    RAISE EXCEPTION '0036: apply 0031 first';
-  END IF;
-  IF to_regprocedure('cleanup.purge_ad_sessions(integer)') IS NULL THEN
-    RAISE EXCEPTION '0036: apply 0034 (ad session cleanup) first';
-  END IF;
-  IF to_regclass('game.rating_history') IS NOT NULL THEN
-    SELECT count(*) INTO bad FROM game.rating_history h
-    LEFT JOIN game.match_players mp ON mp.match_id = h.match_id AND mp.user_id = h.user_id
-    WHERE mp.rating_delta IS DISTINCT FROM h.delta OR mp.rating_before IS DISTINCT FROM h.before
-       OR mp.rating_after IS DISTINCT FROM h.after;
-    IF bad > 0 THEN RAISE EXCEPTION '0036: % rating_history rows have no equal change on match_players', bad; END IF;
-    SELECT count(*) INTO bad FROM (
-      SELECT h.user_id, h.season_id, h.answer_mode, max(greatest(h.before, h.after)) AS peak
-      FROM game.rating_history h GROUP BY 1, 2, 3) x
-    JOIN game.ratings r USING (user_id, season_id, answer_mode)
-    WHERE COALESCE(r.peak_rating, r.rating) < x.peak;
-    IF bad > 0 THEN RAISE EXCEPTION '0036: % rating summaries are below their history peak', bad; END IF;
-  END IF;
-  IF to_regclass('ops.support_requests') IS NOT NULL THEN
-    SELECT count(*) INTO bad FROM ops.support_requests WHERE status NOT IN ('RESOLVED', 'CLOSED', 'REJECTED');
-    IF bad > 0 THEN RAISE EXCEPTION '0036: % support tickets are still open; close them first', bad; END IF;
-  END IF;
+  SELECT count(*) INTO bad FROM game.rating_history h
+  LEFT JOIN game.match_players mp ON mp.match_id = h.match_id AND mp.user_id = h.user_id
+  WHERE mp.rating_delta IS DISTINCT FROM h.delta OR mp.rating_before IS DISTINCT FROM h.before
+     OR mp.rating_after IS DISTINCT FROM h.after;
+  IF bad > 0 THEN RAISE EXCEPTION '0075: % rating_history rows have no equal change on match_players', bad; END IF;
+  SELECT count(*) INTO bad FROM (
+    SELECT h.user_id, h.season_id, h.answer_mode, max(greatest(h.before, h.after)) AS peak
+    FROM game.rating_history h GROUP BY 1, 2, 3) x
+  JOIN game.ratings r USING (user_id, season_id, answer_mode)
+  WHERE COALESCE(r.peak_rating, r.rating) < x.peak;
+  IF bad > 0 THEN RAISE EXCEPTION '0075: % rating summaries are below their history peak', bad; END IF;
+  SELECT count(*) INTO bad FROM ops.support_requests WHERE status NOT IN ('RESOLVED', 'CLOSED', 'REJECTED');
+  IF bad > 0 THEN RAISE EXCEPTION '0075: % support tickets are still open; close them first', bad; END IF;
+  SELECT count(*) INTO bad FROM ops.archive_batches;
+  IF bad > 0 THEN RAISE EXCEPTION '0075: % answer archives are recorded; check their files first', bad; END IF;
 END $$;
 
 -- The migrator needs membership of ka_cleanup to replace its functions, and CREATE on the schema meanwhile.
@@ -144,5 +129,6 @@ REVOKE ka_cleanup FROM CURRENT_USER;
 REVOKE CREATE ON SCHEMA cleanup FROM ka_cleanup;
 
 -- Dropping a table drops its policies, triggers, indexes and grants with it.
-DROP TABLE IF EXISTS game.rating_history;
-DROP TABLE IF EXISTS ops.support_requests;
+DROP TABLE game.rating_history;
+DROP TABLE ops.support_requests;
+DROP TABLE ops.archive_batches;

@@ -122,6 +122,38 @@ describe('migration upgrade paths', () => {
     expect(await inbox`SELECT name FROM public.schema_migrations WHERE name LIKE '0072%'`).toHaveLength(0);
   });
 
+  it('0075 keeps a table that still holds something to look at, and drops all three once nothing does', async () => {
+    const db = await createAt('ka_test_upgrade_retire', '0074');
+    open.push(db);
+    const left = async () =>
+      (
+        await db<{ t: string }[]>`
+          SELECT t FROM unnest(ARRAY['game.rating_history', 'ops.support_requests', 'ops.archive_batches']) AS t
+          WHERE to_regclass(t) IS NOT NULL`
+      ).length;
+    const user = randomUUID();
+    await db`INSERT INTO ops.support_requests (user_id, category, message) VALUES (${user}, 'PAYMENT', 'x')`;
+    await expect(migrate(db)).rejects.toThrow(/still open/);
+    await db`UPDATE ops.support_requests SET status = 'CLOSED'`;
+
+    await db`INSERT INTO game.profiles (user_id, nickname, public_alias) VALUES (${user}, 'old', 'old')`;
+    const [match, season] = [randomUUID(), randomUUID()];
+    await db`INSERT INTO game.matches (match_id, kind, answer_mode, ruleset_hash, status, question_count, ended_at,
+                                       summary_hash, settled_at)
+             VALUES (${match}, 'RANKED', 'MULTIPLE_CHOICE', 'r', 'COMPLETED', 10, now(), 's', now())`;
+    await db`INSERT INTO game.seasons (season_id, name, starts_at, ends_at, status, ruleset_hash)
+             VALUES (${season}, 'old', now() - interval '2 days', now() - interval '1 day', 'FINALIZED', 'r')`;
+    await db`INSERT INTO game.rating_history (match_id, user_id, season_id, answer_mode, before, after, delta, outcome)
+             VALUES (${match}, ${user}, ${season}, 'MULTIPLE_CHOICE', 1000, 1016, 16, 'WIN')`;
+    await expect(migrate(db)).rejects.toThrow(/no equal change on match_players/);
+    expect(await left()).toBe(3);
+    await db`DELETE FROM game.rating_history`;
+
+    expect((await withTestMigrationLock(() => migrate(db))).at(-1)).toBe(LATEST);
+    expect(await left()).toBe(0);
+    expect(failed(await verifyDatabase(db))).toEqual([]);
+  });
+
   for (const start of ['0026', '0030', '0031', '0033', '0034', '0040', '0055', '0070']) {
     it(`from ${start}: data kept, schema equal to fresh, checks pass, API works`, async () => {
       const name = `upgrade_${start}`;

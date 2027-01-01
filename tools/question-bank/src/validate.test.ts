@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jaccard, validateBank } from './validate';
+import { validateBank } from './validate';
 import { csvToAuthoring, parseCsv } from './csv';
 import samples from '../samples/sample-questions.json';
 
@@ -105,7 +105,6 @@ describe('question bank validator', () => {
     expect(r.issues.find((i) => i.key === 'c')?.message).toMatch(/near-duplicate/);
     expect(r.issues.find((i) => i.key === 'd')?.message).toMatch(/UNVERIFIED/);
     expect(r.issues.find((i) => i.key === 'e')?.message).toMatch(/days old/);
-    expect(jaccard('abc', 'abc')).toBe(1);
   });
   it('sample file parses without errors and is entirely UNVERIFIED', () => {
     const r = validateBank(samples as unknown[], opts);

@@ -45,7 +45,7 @@
 - 恢復 Facebook 登入：Meta 商家驗證通過後，在「設定總覽」打開「Facebook 登入」並發布。
 - Cloudflare 速率限制與用量通知（[SECURITY_AUDIT.md](SECURITY_AUDIT.md) §7）。額度和 Songla 共用。
 - 新的保存期限 `flags.retentionV3`：備份與還原（A4）完成後才能開。
-- 刪除舊表 `game.rating_history`、`ops.support_requests`（0036）：依 [OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 13 項。
+- 套用 migration 0074（推播，預設全關）與 0075（移除三張沒用到的空表）到正式資料庫。
 - 付費改名、自訂兌換碼活動：兌換碼已開，但還沒有任何活動（[REDEMPTION.md](REDEMPTION.md)）。
 - 素材測試桶 `quizman-cosmetics-test` 與還原演練（[COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12）。
 - 災難還原後的刪除紀錄：誰保管簽章金鑰、多久匯出一次（[ACCOUNT_DELETION_BOUNDARY.md](ACCOUNT_DELETION_BOUNDARY.md)）。

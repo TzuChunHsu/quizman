@@ -7,7 +7,7 @@ import {
   starThresholds,
   topicFirstRewardBudget,
 } from './topic';
-import { DEFAULT_XP_RULES as X, cappedXp, levelForXp, milestonesCrossed, totalXpForLevel, xpToNext } from './xp';
+import { DEFAULT_XP_RULES as X, levelForXp, milestonesCrossed, totalXpForLevel, xpToNext } from './xp';
 import { randomInt, seededRng } from './rng';
 import { divRoundHalfUp } from './math';
 
@@ -50,9 +50,7 @@ describe('xp (plan §04.1)', () => {
     expect(levelForXp(X, 220)).toMatchObject({ level: 3, intoLevel: 0 });
     expect(levelForXp(X, 10_000_000).level).toBe(100);
   });
-  it('daily cap and milestones every 5 levels', () => {
-    expect(cappedXp(X, 30, 480)).toBe(20);
-    expect(cappedXp(X, 30, 500)).toBe(0);
+  it('milestones every 5 levels', () => {
     expect(milestonesCrossed(X, 3, 11)).toEqual([5, 10]);
   });
 });

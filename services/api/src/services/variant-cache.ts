@@ -43,11 +43,6 @@ export const VARIANT_CACHE_MAX = 5000;
 export const VARIANT_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 const cache = new WeightedCache<VariantContent>(VARIANT_CACHE_MAX, VARIANT_CACHE_MAX_BYTES);
 
-export function clearVariantCache() {
-  cache.clear();
-  runHints.clear();
-}
-
 function remember(v: VariantContent) {
   const { categoryLabel } = v;
   const strings = [

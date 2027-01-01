@@ -222,7 +222,7 @@ Run `BENCH_BACKUP_TARGET=game BENCH_BACKUP_DATABASE_URL=postgres://postgres:post
 | Game restore fixture       |             1,662,026 |                  486,092 |
 | 5,010 synthetic CMS drafts |             1,232,094 |                  219,202 |
 
-These PostgreSQL 17.12 loopback measurements include the snapshot checks and wire protocol. They exclude TLS overhead, destination restore, encryption and R2 transfer. Actual billed origin egress still requires the provider's usage data around a full Windows run. The local encrypted game restore also verified an active release that reuses another release's bank, with equivalent candidate results after restoration. [Raw PostgreSQL wire results](benchmarks/dbopt-v4-backup-wire-local.jsonl)
+These PostgreSQL 17.12 loopback measurements include the snapshot checks and wire protocol. They exclude TLS overhead, destination restore, encryption and R2 transfer. Actual billed origin egress still requires the provider's usage data around a full Windows run. The local encrypted game restore also verified an active release that reuses another release's bank, with equivalent candidate results after restoration. [Raw PostgreSQL wire results](ARCHIVE.md)
 
 ## Cosmetic art backup and restore drill (ASSET-16)
 

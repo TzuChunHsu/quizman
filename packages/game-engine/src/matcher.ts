@@ -257,16 +257,3 @@ export function validateAnswerKey(key: TextAnswerKey, opts: { requireNegatives?:
   if (opts.requireNegatives && key.negatives.length === 0) issues.push({ code: 'NO_NEGATIVES', value: '' });
   return issues;
 }
-
-/** Visible grapheme count of the canonical answer (for approved length hints). */
-export function graphemeCount(s: string): number {
-  const Seg = (
-    Intl as unknown as {
-      Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(x: string): Iterable<unknown> };
-    }
-  ).Segmenter;
-  if (!Seg) return [...s].length;
-  let n = 0;
-  for (const _ of new Seg('zh-TW', { granularity: 'grapheme' }).segment(s)) n++;
-  return n;
-}

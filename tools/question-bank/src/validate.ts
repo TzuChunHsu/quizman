@@ -109,14 +109,6 @@ function bigrams(s: string): Set<string> {
   for (let i = 0; i < n.length - 1; i++) out.add(n.slice(i, i + 2));
   return out;
 }
-export function jaccard(a: string, b: string): number {
-  const A = bigrams(a);
-  const B = bigrams(b);
-  if (!A.size || !B.size) return 0;
-  let inter = 0;
-  for (const x of A) if (B.has(x)) inter++;
-  return inter / (A.size + B.size - inter);
-}
 
 export const isImagePrompt = (q: Pick<AuthoringQuestion, 'promptType'>) =>
   q.promptType === 'IMAGE' || q.promptType === 'IMAGE_TEXT';

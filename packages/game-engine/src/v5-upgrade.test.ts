@@ -7,7 +7,6 @@ import {
   buildCustomCategoryIndex,
   castCsTopicVote,
   castCsVote,
-  countMultiplayerExposure,
   createCsState,
   decodeLocalBits,
   encodeExposureIds,
@@ -243,12 +242,6 @@ describe('Anti-Repetition V2 — Segmented Bitmap & 4-Layer Selection (Part D)',
     const ba = mergeEncodedSegments(dense.get(0)!, sparse.get(0)!);
     expect(decodeLocalBits(ab)).toEqual(decodeLocalBits(ba));
     expect(mergeEncodedSegments(ab, ab).bitCount).toBe(ab.bitCount);
-
-    // Multiplayer familiarity count
-    const counts = countMultiplayerExposure([sparse, dense], [0, 1, 2, 42, 999]);
-    expect(counts.get(42)).toBe(2);
-    expect(counts.get(1)).toBe(1);
-    expect(counts.get(999)).toBeUndefined();
   });
 
   it('enforces 4-layer selection hierarchy and mode-specific strategies (DAILY / WRONG_REVIEW)', () => {

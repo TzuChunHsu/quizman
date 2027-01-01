@@ -1,7 +1,7 @@
 /**
  * Data lifecycle (DBL-02..DBL-07, docs/DATA_RETENTION_POLICY.md) against real PostgreSQL: which solo runs lose their
- * plan and answers and which keep them (settlement, refund, 7-day window, analytics projection, holds, open reports
- * and open support requests of any age), a report filed while the purge decides, the cursor walk, that results,
+ * plan and answers and which keep them (settlement, refund, 7-day window, analytics projection, holds and open
+ * reports of any age), a report filed while the purge decides, the cursor walk, that results,
  * history and analytics stay identical after the purge, that pruning stat_events cannot settle a run twice, match
  * plans, the fixed-end tables, that new plan rows no longer copy values the immutable content version holds,
  * reconnect during a run..
@@ -187,9 +187,6 @@ describe('which runs lose their detail', () => {
     const reported = await endedRun(30);
     const oldReport = await endedRun(400);
     const resolvedReport = await endedRun(30);
-    const support = await endedRun(30);
-    const oldSupport = await endedRun(400);
-    const closedSupport = await endedRun(30);
     await h.admin`INSERT INTO ops.data_holds (subject_type, subject_id, reason, created_by) VALUES
       ('SOLO_RUN', ${runHold.run}, 'refund dispute', 'owner'),
       ('USER', ${userHold.user}, 'security case', 'owner')`;
@@ -201,19 +198,15 @@ describe('which runs lose their detail', () => {
        ${new Date(h.clock.now() - 395 * DAY)})`;
     await h.admin`INSERT INTO game.reports (reporter_id, target_type, target_id, reason, context_id, status) VALUES
       (${resolvedReport.user}, 'QUESTION', 'q', 'WRONG_ANSWER', ${resolvedReport.run}, 'RESOLVED')`;
-    await h.admin`INSERT INTO ops.support_requests (user_id, category, message, context_ids, created_at, status) VALUES
-      (${support.user}, 'BUG', 'score looks wrong', ${[support.run]}, ${new Date(h.clock.now() - DAY)}, 'OPEN'),
-      (${oldSupport.user}, 'BUG', 'still waiting', ${[oldSupport.run]}, ${new Date(h.clock.now() - 395 * DAY)}, 'IN_PROGRESS'),
-      (${closedSupport.user}, 'BUG', 'answered', ${[closedSupport.run]}, ${new Date(h.clock.now() - DAY)}, 'RESOLVED')`;
 
     const r = await purgeSoloRuns(h.api, h.clock.now(), { pageRuns: 1000 });
     expect(r.applied).toBe(true);
-    expect(r.held).toBeGreaterThanOrEqual(6);
-    for (const kept of [runHold, userHold, reported, oldReport, support, oldSupport]) {
+    expect(r.held).toBeGreaterThanOrEqual(4);
+    for (const kept of [runHold, userHold, reported, oldReport]) {
       expect(await planRows(kept.run)).toBe(3);
       expect(await answerRows(kept.run)).toBe(3);
     }
-    for (const gone of [released, resolvedReport, closedSupport]) expect(await answerRows(gone.run)).toBe(0);
+    for (const gone of [released, resolvedReport]) expect(await answerRows(gone.run)).toBe(0);
 
     // releasing a hold lets the next lap delete the plan
     await h.admin`UPDATE ops.data_holds SET released_at = now(), released_by = 'owner' WHERE subject_id = ${runHold.run}`;

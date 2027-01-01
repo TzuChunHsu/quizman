@@ -3,7 +3,6 @@
  * read these lists, so a value added here must also be added to the CHECK constraints of that migration's successor.
  */
 export const ANNOUNCEMENT_CATEGORIES = ['NOTICE', 'EVENT', 'MAINTENANCE', 'UPDATE'] as const;
-export type AnnouncementCategory = (typeof ANNOUNCEMENT_CATEGORIES)[number];
 
 /** ALL includes guests; REGISTERED means linked (SSO) accounts; GUESTS means unlinked guest accounts only. */
 export const ANNOUNCEMENT_AUDIENCES = ['ALL', 'REGISTERED', 'GUESTS'] as const;
@@ -31,9 +30,6 @@ export const ANNOUNCEMENT_ACTIONS = [
   'REDEEM',
   'FRIENDS',
 ] as const;
-export type AnnouncementAction = (typeof ANNOUNCEMENT_ACTIONS)[number];
-/** Screens the database accepts only from migration 0060. */
-export const ANNOUNCEMENT_ACTIONS_0060: readonly AnnouncementAction[] = ['MISSIONS', 'WARDROBE', 'REDEEM', 'FRIENDS'];
 
 /**
  * External hosts a notice may link to (operations-ready §7). Fixed in code, not a CMS setting: a notice can point

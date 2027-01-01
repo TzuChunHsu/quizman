@@ -1279,16 +1279,6 @@ export function leaveCs(prev: CsState, playerId: string, now: number, limits: Cs
   return { state: s, events };
 }
 
-/** Cancel before the game settles (host cancelled in the lobby, or the start failed). */
-export function cancelCs(prev: CsState): CsStep {
-  if (prev.phase === 'SETTLED' || prev.phase === 'CANCELLED') return { state: prev, events: [] };
-  const s = clone(prev);
-  s.rev++;
-  s.phase = 'CANCELLED';
-  s.activeVote = null;
-  return { state: s, events: [{ type: 'cancelled' }] };
-}
-
 /**
  * Full public view for initial join or resync (`SNAPSHOT` / `CS_UPDATE`).
  * Never includes the answer bank, unused answers, other players' rejected text, or individual in-progress vote choices.

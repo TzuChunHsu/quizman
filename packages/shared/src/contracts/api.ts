@@ -10,16 +10,6 @@ export const PromptTypeZ = z.enum(['TEXT', 'IMAGE', 'IMAGE_TEXT']);
 export const SoloModeZ = z.enum(['CLASSIC', 'TOPIC']);
 export const uuid = z.string().uuid();
 
-export const ResponseEnvelope = <T extends z.ZodType>(data: T) =>
-  z.object({
-    data: data.nullable(),
-    error: z
-      .object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() })
-      .nullable(),
-    request_id: z.string(),
-    server_time: z.string(),
-  });
-
 // ---------- public question DTO (discriminated union; never contains answers) ----------
 const MediaZ = z.object({
   url: z.string().url(),
@@ -159,14 +149,6 @@ export const CosmeticArtZ = z.strictObject({
   render: z.record(z.string(), z.unknown()).optional(),
 });
 export type CosmeticArt = z.infer<typeof CosmeticArtZ>;
-/** GET /v1/shop/items/:itemId/art: the detail and equipped variants of one item, with render parameters. */
-export const ShopItemArtResZ = z.strictObject({
-  itemId: ItemIdZ,
-  type: z.string(),
-  cdn: z.string().url().optional(),
-  art: CosmeticArtZ.nullable(),
-});
-export type ShopItemArtRes = z.infer<typeof ShopItemArtResZ>;
 
 // ---------- me ----------
 export const SettingsPatchZ = z.strictObject({
@@ -374,7 +356,6 @@ export const MailCohortZ = z.strictObject({
   joinedTo: z.iso.datetime().nullable().default(null),
   minLevel: z.number().int().min(1).max(MAIL_LIMITS.maxLevel).nullable().default(null),
 });
-export type MailCohort = z.infer<typeof MailCohortZ>;
 
 /** A CMS draft, written through the signed /internal/mail/drafts route. Gems need migration 0053 (V8). */
 /** V7 unified rewards: up to 5 cosmetic item ids from the published shop catalog (validated again on publish). */
@@ -592,7 +573,6 @@ export const OwnerDecisionReqZ = z.strictObject({
   /** set by the CMS after it checked the Owner's TOTP code; the code itself never leaves the CMS */
   reauth: z.strictObject({ method: z.literal('TOTP'), at: z.iso.datetime() }).optional(),
 });
-export type OwnerDecisionReq = z.infer<typeof OwnerDecisionReqZ>;
 
 /** V8 §7: the Owner switches the back-office operating mode (needs migration 0053, a fresh TOTP and a reason). */
 export const OperatingModeSetReqZ = z.strictObject({
@@ -601,7 +581,6 @@ export const OperatingModeSetReqZ = z.strictObject({
   reason: z.string().trim().min(5).max(500),
   reauth: z.strictObject({ method: z.literal('TOTP'), at: z.iso.datetime() }).optional(),
 });
-export type OperatingModeSetReq = z.infer<typeof OperatingModeSetReqZ>;
 
 export const AdminApproveReqZ = z.strictObject({
   approver: uuid,

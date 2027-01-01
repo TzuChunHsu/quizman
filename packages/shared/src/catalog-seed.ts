@@ -8,7 +8,7 @@ import { DEFAULT_XP_RULES } from '@ka/game-engine';
 import { TUG_PETS } from './cosmetics/tug-pets';
 import { PLANNED_ITEMS, THEME_SETS } from './planned-items';
 import { DEFAULT_STORE_PRODUCTS } from './config/schema';
-import { LEGENDARY_ACHIEVEMENT_ITEMS, type AchievementDef } from './achievements';
+import type { AchievementDef } from './achievements';
 import type { MissionDef } from './missions';
 
 export type SeedCurrency = 'coins' | 'gems';
@@ -501,9 +501,6 @@ export const EXTRA_CHANNELS: Record<string, TitleChannel[]> = {
   'answer-effect-boba-bounce': ['REDEEM'],
   'emote-pack-corgi-daily': ['MAIL'],
 };
-
-/** Achievement-only legendary items (§1) and the collector theme. */
-export const UNLOCK_ONLY_ITEMS: readonly string[] = Object.values(LEGENDARY_ACHIEVEMENT_ITEMS);
 
 const R = (coins: number) => ({ coins });
 const credits1 = { credits: 1 };

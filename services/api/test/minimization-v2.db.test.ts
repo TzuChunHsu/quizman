@@ -2,11 +2,10 @@
  * P0 database minimization V2 against real PostgreSQL (docs/DB_MINIMIZATION_AUDIT.md, migration 0031):
  *  - P0-02 a settled match replays from its permanent receipt after its plan is deleted; an unknown match is refused.
  *  - P0-03 the ranked summary (peak, current and best win streak) lives on the rating row and match_players carries
- *    each player's rating change; settlement writes no rating_history row and the Elo result is unchanged.
+ *    each player's rating change; the Elo result is unchanged.
  *  - P0-04 the history API shows each player's newest 20 runs and matches within 30 days, and the purge deletes whole
  *    run and match rows that no player keeps any more; a shared match stays while any participant still keeps it.
- *  - P0-06 in-app support moved to email: the endpoint answers SUPPORT_MOVED and the runtime role can no longer
- *    insert support requests.
+ *  - P0-06 in-app support moved to email: the endpoint answers SUPPORT_MOVED.
  *  - Before 0031 the API keeps the old behaviour, and 0031 backfills the summary from rating_history exactly.
  * The database policies read the database clock, so purge rows are aged against the real time.
  */
@@ -16,7 +15,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { canonicalJson, sha256, STUDIO_CONTACT } from '@ka/shared';
 import {
-  CLOSED_SUPPORT_STATUSES,
   HISTORY_KEEP,
   HISTORY_MAX_DAYS,
   HISTORY_MIN_SETTLED_DAYS,
@@ -140,7 +138,7 @@ describe('settlement without a plan (P0-02)', () => {
 });
 
 describe('ranked summary on the rating row (P0-03)', () => {
-  it('keeps peak and win streaks on the rating row, writes the change to match_players and no rating_history', async () => {
+  it('keeps peak and win streaks on the rating row, writes the change to match_players', async () => {
     const [a, b] = [await player(), await player()];
     const results: [string, number][] = [
       [a.id, 1],
@@ -161,9 +159,6 @@ describe('ranked summary on the rating row (P0-03)', () => {
       expect(s.res.status, JSON.stringify(s.res.body.error)).toBe(200);
       ids.push(s.matchId);
     }
-    expect(
-      await n(h.admin`SELECT count(*)::int AS n FROM game.rating_history WHERE match_id = ANY(${ids}::uuid[])`),
-    ).toBe(0);
     const rows = await h.admin<
       { user_id: string; rating: number; peak_rating: number; current_win_streak: number; best_win_streak: number }[]
     >`SELECT user_id::text, rating, peak_rating, current_win_streak, best_win_streak FROM game.ratings
@@ -301,8 +296,6 @@ describe('history retention (P0-04)', () => {
     // matches: P has 20 matches newer than `mid`; Q has only `mid` and `old`
     const [pp, qq] = [await profile(), await profile()];
     const old = await match([pp, qq], 35);
-    await h.admin`INSERT INTO game.rating_history (match_id, user_id, season_id, answer_mode, before, after, delta, outcome)
-                  VALUES (${old}, ${pp}, ${season}, 'MULTIPLE_CHOICE', 1000, 1016, 16, 'WIN')`;
     const mid = await match([pp, qq], 12);
     for (let i = 0; i < HISTORY_KEEP; i++) await match([pp], 9 + i / 100);
     const reported = await match([pp, qq], 40);
@@ -314,7 +307,7 @@ describe('history retention (P0-04)', () => {
     const young = await match([pp], 3);
 
     // the runtime role cannot delete result rows at all (0032, DBL-10); the cleanup functions refuse young history
-    for (const t of ['game.solo_runs', 'game.match_players', 'game.matches', 'game.rating_history'])
+    for (const t of ['game.solo_runs', 'game.match_players', 'game.matches'])
       await expect(h.api`DELETE FROM ${h.api(t)} WHERE false`).rejects.toThrow(/permission denied/);
     expect((await h.api<{ n: number }[]>`SELECT cleanup.purge_solo_runs(${[recent]}::uuid[]) AS n`)[0]!.n).toBe(0);
     expect(
@@ -335,7 +328,6 @@ describe('history retention (P0-04)', () => {
     const exists = async (id: string) => n(h.admin`SELECT count(*)::int AS n FROM game.matches WHERE match_id = ${id}`);
     expect(await exists(old)).toBe(0);
     expect(await n(h.admin`SELECT count(*)::int AS n FROM game.match_players WHERE match_id = ${old}`)).toBe(0);
-    expect(await n(h.admin`SELECT count(*)::int AS n FROM game.rating_history WHERE match_id = ${old}`)).toBe(0);
     expect(
       await n(h.admin`SELECT count(*)::int AS n FROM ops.projection_outbox
                       WHERE entity = 'match' AND entity_id = ${old} AND op = 'TOMBSTONE'`),
@@ -378,7 +370,6 @@ describe('cleanup role (DBL-10, migration 0032)', () => {
       expect(d).toContain(`interval '${HISTORY_MAX_DAYS} days'`);
       expect(d).toContain(`LIMIT ${HISTORY_KEEP})`);
       expect(d).toContain('SECURITY DEFINER');
-      for (const st of CLOSED_SUPPORT_STATUSES) expect(d).toContain(`'${st}'`);
       for (const st of OPEN_REPORT_STATUSES) expect(d).toContain(`'${st}'`);
     }
     const [role] = await h.admin<{ login: boolean; bypass: boolean; members: number }[]>`
@@ -394,7 +385,7 @@ describe('cleanup role (DBL-10, migration 0032)', () => {
 });
 
 describe('support moved to email (P0-06)', () => {
-  it('answers SUPPORT_MOVED with the studio address, and the runtime role cannot insert support requests', async () => {
+  it('answers SUPPORT_MOVED with the studio address', async () => {
     const p = await player();
     const res = await call(h, 'POST', '/v1/support', {
       token: p.tok,
@@ -403,9 +394,6 @@ describe('support moved to email (P0-06)', () => {
     });
     expect(res.body.error?.code).toBe('MODE_DISABLED');
     expect(res.body.error?.details).toMatchObject({ reason: 'SUPPORT_MOVED', contactEmail: STUDIO_CONTACT.email });
-    await expect(
-      h.api`INSERT INTO ops.support_requests (user_id, category, message) VALUES (${p.id}, 'OTHER', 'x')`,
-    ).rejects.toThrow(/permission denied/);
   });
 });
 

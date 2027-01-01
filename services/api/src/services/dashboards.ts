@@ -10,7 +10,6 @@
 import type { AnySql, Sql } from '@ka/db';
 import { dayKey } from '@ka/shared';
 import { ACCOUNT_RESTORE_DAYS } from './profiles';
-import { supportRequestsPresent } from './schema-caps';
 
 const DAY = 86_400_000;
 const TAIPEI = 'Asia/Taipei';
@@ -624,15 +623,6 @@ async function healthFigures(sql: AnySql, now: number, deployMode: string): Prom
       'EXACT',
       `待審 ${adm!.pending}，等你確認 ${adm!.awaiting}`,
     ),
-  );
-  const [sup] = (await supportRequestsPresent(sql))
-    ? await sql<{ open: number }[]>`
-        SELECT count(*)::int AS open FROM ops.support_requests WHERE status NOT IN ('RESOLVED', 'CLOSED', 'REJECTED')`
-    : [{ open: -1 }];
-  out.push(
-    sup!.open < 0
-      ? kpi('health', 5, 'health.support_open', '未結案的客服單', null, '件', 'NO_DATA', '客服單已移除')
-      : kpi('health', 5, 'health.support_open', '未結案的客服單', sup!.open, '件', 'EXACT', ''),
   );
   {
     const [mode] = await sql<
