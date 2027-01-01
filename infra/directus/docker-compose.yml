@@ -4,7 +4,7 @@
 name: ka-cms
 services:
   cmsdb:
-    image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     environment:
       POSTGRES_USER: directus
       POSTGRES_PASSWORD: ${CMS_DB_PASSWORD:-directus-local-only}
@@ -16,7 +16,7 @@ services:
       retries: 20
   directus:
     # Pinned by tag + digest (docs/DEPENDENCY_REVIEW.md).
-    image: directus/directus:12.7.0@sha256:f197911d949a37d882f781b0381955b851c86625435014cd67bdaf3eabcff2a7
+    image: directus/directus:12.8.0@sha256:6bb943bdbcbce928bde9e58c7c66c93e939f2178b4731eba3e6ca2d1aeae5365
     depends_on:
       cmsdb: { condition: service_healthy }
     ports: ['8055:8055']
