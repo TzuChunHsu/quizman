@@ -7,7 +7,7 @@
 
 1. **打開 Email 登入**。先用新的測試版 App 試過，再到 CMS 左邊的「設定總覽」，在「常用」打開「Email 登入」，按「儲存並發布」
    （[SETTINGS_BOARD.md](SETTINGS_BOARD.md)）。信件範本已貼好，測試信也收到了。Supabase 每小時寄信上限建議 100，請確認。
-2. **Android 手機實測**。2027-01-01 的測試版（版本代碼 103）已建好，在 Expo 的 quizman 專案下載。要測：登入與綁定、排位、
+2. **Android 手機實測**。2027-01-01 的測試版（版本代碼 104，含 Android 鍵盤修正）已建好，在 Expo 的 quizman 專案下載。要測：登入與綁定、排位、
    好友房、斷線重連、語音、音效有沒有跟上，以及刪除帳號 → 收信 → 再登入恢復（[DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md)）。
 3. **確認 `hello@codegi.org` 能收信也能回信**。刪除通知信、商店和官網都用這個地址。
 4. **每日備份，並真的還原一次**（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)、[OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 1、2 項）。
@@ -29,7 +29,7 @@
 2. **邀請連結的正式網域**。現在是 `quizman-invite…workers.dev`。
 3. **廣告**：AdMob 沒過。LevelPlay 已接好（[ADR 0048](adr/0048-levelplay-rewards.md)），要在手機上驗過才把「廣告來源」從「不放廣告」改成 LevelPlay。第一版沒有廣告也能上架。
 4. **repo 要不要改成私人。** `TzuChunHsu/quizman` 目前是公開的（KI-SEC-03）。
-5. **推播要不要在第一版開。** 要開就先套用 migration 0074，再依 [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md) 設定。
+5. **推播要不要在第一版開。** 資料庫已準備好（0074），目前全關。要開就依 [PUSH_NOTIFICATIONS.md](PUSH_NOTIFICATIONS.md) 設定。
 
 ## D. 送審前
 
@@ -45,7 +45,6 @@
 - 恢復 Facebook 登入：Meta 商家驗證通過後，在「設定總覽」打開「Facebook 登入」並發布。
 - Cloudflare 速率限制與用量通知（[SECURITY_AUDIT.md](SECURITY_AUDIT.md) §7）。額度和 Songla 共用。
 - 新的保存期限 `flags.retentionV3`：備份與還原（A4）完成後才能開。
-- 套用 migration 0074（推播，預設全關）與 0075（移除三張沒用到的空表）到正式資料庫。
 - 付費改名、自訂兌換碼活動：兌換碼已開，但還沒有任何活動（[REDEMPTION.md](REDEMPTION.md)）。
 - 素材測試桶 `quizman-cosmetics-test` 與還原演練（[COSMETIC_ASSETS.md](COSMETIC_ASSETS.md) §12）。
 - 災難還原後的刪除紀錄：誰保管簽章金鑰、多久匯出一次（[ACCOUNT_DELETION_BOUNDARY.md](ACCOUNT_DELETION_BOUNDARY.md)）。
@@ -55,7 +54,7 @@
 
 - 2027-01-01 發布新版本：極限攻防全天開放、402 題的新文字、6 則公告都已上線。
 - 驗證碼信件：網域、SMTP、6 位數、600 秒、三個範本，測試信收到且顯示正常。
-- Migration 套用到 0073；程式合併到 main 後四個 Worker 自動部署。
+- Migration 套用到 0075（推播的空表已建立，三張沒用到的舊表已移除）；程式合併到 main 後四個 Worker 自動部署。
 - Cloudflare Workers Paid（Owner 確認）；`mail.codegi.org` 可寄信；兩張信件圖片都在官網。
 - Bundle ID 與 Android 套件名稱 `org.codegi.quizman`；隱私與條款網址；Expo Token 與雲端建置（Android 成功）。
 - 檢舉玩家、暱稱過濾、公告草稿、首儲包頭框 `frame-geo-neon-corgi` 已核准。
