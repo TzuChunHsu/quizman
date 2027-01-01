@@ -7,7 +7,7 @@
 
 1. **打開 Email 登入**。先用新的測試版 App 試過，再到 CMS 左邊的「設定總覽」，在「常用」打開「Email 登入」，按「儲存並發布」
    （[SETTINGS_BOARD.md](SETTINGS_BOARD.md)）。信件範本已貼好，測試信也收到了。Supabase 每小時寄信上限建議 100，請確認。
-2. **Android 手機實測**。需要用最新的 main 重新建一個測試版，12-31 建的那個沒有決勝時刻、推播、Email 登入和恢復帳號。要測：登入與綁定、排位、
+2. **Android 手機實測**。2027-01-01 的測試版（版本代碼 103）已建好，在 Expo 的 quizman 專案下載。要測：登入與綁定、排位、
    好友房、斷線重連、語音、音效有沒有跟上，以及刪除帳號 → 收信 → 再登入恢復（[DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md)）。
 3. **確認 `hello@codegi.org` 能收信也能回信**。刪除通知信、商店和官網都用這個地址。
 4. **每日備份，並真的還原一次**（[DISASTER_RECOVERY.md](DISASTER_RECOVERY.md)、[OWNER_FINAL_CHECKLIST.md](OWNER_FINAL_CHECKLIST.md) 第 1、2 項）。

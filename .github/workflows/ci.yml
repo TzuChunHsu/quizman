@@ -31,7 +31,7 @@ jobs:
       - name: Start PostgreSQL 16.16 on the runner loopback interface
         run: |
           docker run -d --name gamedb --network host -e POSTGRES_PASSWORD=postgres \
-            postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6 \
+            postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 \
             -c port=54329 -c listen_addresses=127.0.0.1
           for attempt in $(seq 1 60); do
             if docker exec gamedb pg_isready -h 127.0.0.1 -p 54329 -U postgres; then exit 0; fi
