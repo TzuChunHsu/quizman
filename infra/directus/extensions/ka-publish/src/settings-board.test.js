@@ -21,6 +21,7 @@ import {
   withCell,
 } from '../../ka-settings/src/core.js';
 import { createClient, messageOf } from '../../ka-settings/src/client.js';
+import { leaveSettingsList } from '../../ka-settings/src/last-list.js';
 import { mountSettings, planSave, saveReason, SETTINGS_ROUTE, settingsList } from './settings-board.js';
 
 const raw = JSON.parse(readFileSync(new URL('../../../schema/config-fields.json', import.meta.url), 'utf8'));
@@ -301,4 +302,18 @@ test('the typed code is sent as typed (upper case), with the one-time password o
     ],
   );
   assert.equal(messageOf({ response: { data: { errors: [{ message: '錯' }] } } }), '錯');
+});
+
+test('內容管理 never gets stuck on the list that leads to the settings page', () => {
+  const after = (last, lists) => {
+    let kept = last;
+    leaveSettingsList(lists, { getItem: () => kept, setItem: (_, v) => (kept = v) });
+    return kept;
+  };
+  assert.equal(after('ka_config_fields'), 'ka_questions');
+  assert.equal(after('ka_config_fields', ['ka_config_fields', 'ka_topics', 'ka_questions']), 'ka_questions');
+  // somebody who may not see the questions gets the first list they do see
+  assert.equal(after('ka_config_fields', ['ka_config_fields', 'ops_players']), 'ops_players');
+  for (const other of ['ka_mail_campaigns', null]) assert.equal(after(other), other);
+  leaveSettingsList(undefined, undefined); // no storage: no error
 });

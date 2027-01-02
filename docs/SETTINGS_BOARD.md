@@ -27,6 +27,9 @@ Open it from the sliders icon in the left bar of https://cms.codegi.org, from �
 | Chinese names and headings                             | `packages/shared/src/config/field-labels.ts`; `pnpm config:coverage` fails without one |
 | Order and grouping of the page, names of table columns | `AREAS` and `COLUMNS` in `core.js`                                                     |
 
+Directus opens 內容管理 on the list that was open last. 遊戲設定 → 設定總覽 is such a list and only leads to this page, so
+`last-list.js` puts the question list in its place; otherwise 內容管理 would lead back here every time.
+
 Nothing new is stored. `ka_config` stays the only store, and a save keeps the rules of the one-by-one editor: it writes with
 the signed-in user's own account, so a role that may not change a high-risk group is refused; locked and unknown settings are
 refused; and the API checks the whole config. That check runs once for all changes together, so two settings that are only

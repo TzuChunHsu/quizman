@@ -1,7 +1,11 @@
-import { defineLayout, defineModule } from '@directus/extensions-sdk';
+import { defineLayout, defineModule, useStores } from '@directus/extensions-sdk';
 import { h, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { leaveSettingsList } from './last-list.js';
 import { SettingsPage } from './page.js';
+
+// a browser that was left with it before this fix is freed on the next load
+leaveSettingsList();
 
 export const modules = [
   defineModule({
@@ -16,7 +20,11 @@ export const modules = [
 const Open = {
   setup() {
     const router = useRouter();
-    onMounted(() => router.replace('/ka-settings'));
+    const collections = useStores().useCollectionsStore();
+    onMounted(async () => {
+      await router.replace('/ka-settings');
+      leaveSettingsList(collections.visibleCollections.filter((c) => c.schema).map((c) => c.collection));
+    });
     return () => h('div');
   },
 };
