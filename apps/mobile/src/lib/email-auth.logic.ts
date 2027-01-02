@@ -1,6 +1,6 @@
 /** Input cleaning and wording of the email code sign-in (ADR 0051). Pure, unit-tested in email-auth.test.ts. */
-export const EMAIL_CODE_LENGTH = 8;
-export const completeCode = (code: string) => /^(?:[0-9]{6}|[0-9]{8})$/.test(code);
+export const EMAIL_CODE_LENGTH = 6;
+export const completeCode = (code: string) => code.length === EMAIL_CODE_LENGTH && /^\d+$/.test(code);
 /** Supabase Auth sends at most one mail a minute to a player. */
 export const RESEND_SECONDS = 60;
 
@@ -15,7 +15,8 @@ export function isEmailShaped(email: string): boolean {
 }
 
 export function normalizeCode(raw: string): string {
-  return raw.normalize('NFKC').replace(/\D/g, '').slice(0, EMAIL_CODE_LENGTH);
+  const digits = raw.normalize('NFKC').replace(/\D/g, '');
+  return digits.length > EMAIL_CODE_LENGTH ? '' : digits;
 }
 
 /** Seconds until the server sends another mail, from its refusal; null when the refusal is about something else. */
@@ -51,9 +52,9 @@ export const EMAIL_FORM = {
   placeholder: '你的 Email',
   send: '寄驗證碼',
   sendIn: (s: number) => `${s} 秒後可以再寄`,
-  codeTitle: '輸入驗證碼',
+  codeTitle: `輸入 ${EMAIL_CODE_LENGTH} 位數驗證碼`,
   sentTo: (email: string) => `已寄到 ${email}`,
-  codeLabel: 'Email 驗證碼',
+  codeLabel: `${EMAIL_CODE_LENGTH} 位數驗證碼`,
   confirm: '確認',
   resend: '重新寄送',
   spam: '沒收到的話，看看垃圾郵件。',
