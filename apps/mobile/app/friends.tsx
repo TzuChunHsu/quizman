@@ -8,7 +8,7 @@ import { CutPanel } from '../src/components/block';
 import { GameSwitch } from '../src/components/game-switch';
 import { Segmented } from '../src/components/game';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
@@ -362,11 +362,14 @@ function Requests({
     queryFn: ({ signal }) => api<{ incoming: Req[]; outgoing: Req[] }>('/v1/friends/requests', { signal }),
     enabled: !guest,
   });
+  const visible = useIsFocused() && !guest && !!userId;
   const invitations = useQuery({
     queryKey: ['friend-invitations', userId],
     queryFn: ({ signal }) => api<{ invitations: Invitation[] }>('/v1/friends/invitations', { signal }),
-    enabled: !guest,
-    refetchInterval: pollInterval(lowData, 30_000),
+    enabled: visible,
+    staleTime: 0,
+    refetchIntervalInBackground: false,
+    refetchInterval: visible ? pollInterval(lowData, 30_000) : false,
   });
   if (guest) return <EmptyView text="綁定帳號後就能收到好友申請。" />;
   if (requests.isLoading) return <SkeletonRows rows={3} />;

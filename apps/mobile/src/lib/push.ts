@@ -8,6 +8,8 @@ import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { api } from './api';
+import * as SecureStore from 'expo-secure-store';
+import { useSession } from '../state/session';
 
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 const supported = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -57,31 +59,86 @@ async function channel() {
     });
 }
 
-let token: string | null = null;
-
-/** Tells the server where this phone can be reached; nothing happens without the permission. */
+// Persist the owner together with the device address so a cold start can still unlink it.
+const bindingKey = 'quizman.push.binding';
+type Binding = { owner: string; token: string };
+const owner = () => useSession.getState().me?.userId;
+let generation = 0;
+let pending: AbortController | undefined;
+let writes: Promise<unknown> = Promise.resolve();
+const serial = <T>(fn: () => Promise<T>) => {
+  const result = writes.then(fn);
+  writes = result.catch(() => undefined);
+  return result;
+};
+async function stored(): Promise<Binding | null> {
+  const value = await SecureStore.getItemAsync(bindingKey);
+  if (!value) return null;
+  const row = JSON.parse(value);
+  return typeof row?.owner === 'string' && typeof row.token === 'string' ? row : null;
+}
+async function unlink(row: Binding) {
+  if (owner() !== row.owner) return false;
+  await api('/v1/me/push/device/remove', { method: 'POST', body: { token: row.token }, replaySafe: true });
+  await SecureStore.deleteItemAsync(bindingKey);
+  return true;
+}
+export function resetDeviceSession() {
+  generation++;
+  pending?.abort();
+}
 export async function reportDevice(): Promise<boolean> {
-  if ((await readPushPermission()) !== 'granted') return false;
+  const user = owner(),
+    epoch = generation;
+  const valid = () => user === owner() && generation === epoch;
+  if (!pushBuilt || !user) return false;
   try {
+    const permission = await readPushPermission();
+    if (!valid()) return false;
+    if (permission !== 'granted') {
+      if (permission === 'denied') await removeDevice();
+      return false;
+    }
     await channel();
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await api('/v1/me/push/device', { method: 'PUT', body: { token, platform: Platform.OS }, replaySafe: true });
-    return true;
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    if (!valid()) return false;
+    return await serial(async () => {
+      const previous = await stored();
+      if (!valid()) return false;
+      if (previous?.owner === user && previous.token !== token) await unlink(previous);
+      if (!valid()) return false;
+      // Save before sending: a lost response must not leave an unremovable registration.
+      await SecureStore.setItemAsync(bindingKey, JSON.stringify({ owner: user, token }));
+      if (!valid()) return false;
+      pending = new AbortController();
+      try {
+        await api('/v1/me/push/device', {
+          method: 'PUT',
+          body: { token, platform: Platform.OS },
+          replaySafe: true,
+          signal: pending.signal,
+        });
+      } finally {
+        pending = undefined;
+      }
+      return valid();
+    });
   } catch {
     return false;
   }
 }
 
-/** Before signing out, so the next player on this phone does not get this one's notifications. Never holds it up. */
 export async function removeDevice(): Promise<void> {
-  if (!token) return;
-  const gone = token;
-  token = null;
-  await Promise.race([
-    api('/v1/me/push/device/remove', { method: 'POST', body: { token: gone } }).catch(() => undefined),
-    new Promise((done) => setTimeout(done, 1500)),
-  ]);
+  resetDeviceSession();
+  const user = owner();
+  if (!user || !supported) return;
+  const work = serial(async () => {
+    const row = await stored();
+    if (row?.owner === user) await unlink(row);
+  }).catch(() => undefined);
+  // Leave the binding in secure storage on a failed request. The next registration reassigns it atomically.
+  await Promise.race([work, new Promise<void>((done) => setTimeout(done, 3500))]);
 }
 
 export const reportOpened = (sendId: string) =>
@@ -91,8 +148,13 @@ export const reportOpened = (sendId: string) =>
 export function onPushTapped(tapped: (id: string, data: Record<string, unknown>) => void): () => void {
   if (!supported) return () => undefined;
   const take = (r: Notifications.NotificationResponse | null) => {
-    if (r)
-      tapped(r.notification.request.identifier, (r.notification.request.content.data ?? {}) as Record<string, unknown>);
+    if (!r) return;
+    tapped(r.notification.request.identifier, (r.notification.request.content.data ?? {}) as Record<string, unknown>);
+    try {
+      Notifications.clearLastNotificationResponse();
+    } catch {
+      /* Not supported by every build. */
+    }
   };
   try {
     take(Notifications.getLastNotificationResponse());

@@ -6,7 +6,7 @@
 import { CutPanel, LeanBar, LeanFace, LeanTabs } from '../src/components/block';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CorgiArt, EmptyView, ErrorView, SectionTitle, SkeletonRows } from '../src/components/campus';
 import { Sheet } from '../src/components/game';
 import { Icon, ResourceIcon } from '../src/components/icons';
@@ -18,7 +18,7 @@ import { cue } from '../src/lib/feedback';
 import { tapFeedback } from '../src/lib/tap';
 import { formatDuration } from '../src/lib/clock.logic';
 import type { Credits } from '../src/lib/types';
-import { pollInterval } from '../src/lib/settings.logic';
+import { useIsFocused } from 'expo-router';
 import { useDisplay } from '../src/state/display';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, usePalette, makeThemedStyles, space } from '../src/theme';
@@ -43,11 +43,14 @@ export default function CreditsScreen() {
   const names = d.resources.displayNames;
   const pc = names.play_credit;
   const me = useSession((x) => x.me);
-  const lowData = useSession((x) => !!x.settings.lowDataMode);
+  const focused = useIsFocused();
   const q = useQuery({
     queryKey: ['credits'],
-    queryFn: () => api<Credits>('/v1/credits'),
-    refetchInterval: pollInterval(lowData, 30_000),
+    queryFn: ({ signal }) => api<Credits>('/v1/credits', { signal }),
+    enabled: focused && !!me,
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: false,
   });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,16 +64,21 @@ export default function CreditsScreen() {
     unsure?: boolean;
   } | null>(null);
   const c = q.data;
-  useTick(!!c?.nextCreditAt);
+  useTick(focused && !!c?.nextCreditAt);
   const { refetch } = q;
   const nextAt = c?.nextCreditAt;
   useEffect(() => {
-    if (!nextAt) return;
+    if (!focused || !me?.userId || !nextAt) return;
     const until = Date.parse(nextAt) - serverClock.now();
     if (!Number.isFinite(until) || until < -1000) return;
-    const timer = setTimeout(() => void refetch(), Math.min(2_147_483_647, Math.max(0, until) + 100));
+    const timer = setTimeout(
+      () => {
+        if (AppState.currentState === 'active') void refetch({ cancelRefetch: false });
+      },
+      Math.min(2_147_483_647, Math.max(0, until) + 100),
+    );
     return () => clearTimeout(timer);
-  }, [nextAt, refetch]);
+  }, [nextAt, refetch, focused, me?.userId]);
 
   const exchange = async () => {
     if (!pick || busy) return;

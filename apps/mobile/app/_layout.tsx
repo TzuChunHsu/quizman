@@ -33,6 +33,7 @@ import type { Me } from '../src/lib/types';
 import { useDisplay } from '../src/state/display';
 import { prepareAdPrivacy } from '../src/lib/rewarded';
 import { useGameAudio } from '../src/lib/feedback';
+import { sweepMatchLogs } from '../src/lib/match-log';
 import { useSession } from '../src/state/session';
 import { RewardClock } from '../src/lib/liveops';
 import { useUpdateGate } from '../src/state/update-gate';
@@ -102,6 +103,7 @@ function PublicConfig() {
     const onState = (state: typeof AppState.currentState) => {
       const focused = state === 'active';
       focusManager.setFocused(focused);
+      if (focused) void sweepMatchLogs();
       setActive(focused);
       if (!focused) void queryClient.cancelQueries({ queryKey: configKey, exact: true });
     };

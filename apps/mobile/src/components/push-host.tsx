@@ -12,6 +12,8 @@ import {
   askPushPermission,
   onPushTapped,
   pushBuilt,
+  resetDeviceSession,
+  removeDevice,
   readPushPermission,
   reportDevice,
   reportOpened,
@@ -38,10 +40,20 @@ export function PushHost() {
   // the server counts "days since the app was opened" from these reports, so a resumed app reports again next day
   const reported = useRef('');
   useEffect(() => {
+    reported.current = '';
     if (!userId || !offered) return;
     const report = () => {
       const key = `${userId}:${today()}`;
-      if (AppState.currentState !== 'active' || reported.current === key) return;
+      if (AppState.currentState !== 'active') return;
+      if (reported.current === key) {
+        void readPushPermission().then((permission) => {
+          if (permission === 'denied' && reported.current === key && useSession.getState().me?.userId === userId) {
+            reported.current = '';
+            void removeDevice();
+          }
+        });
+        return;
+      }
       reported.current = key;
       void reportDevice().then((ok) => {
         if (!ok && reported.current === key) reported.current = '';
@@ -49,7 +61,10 @@ export function PushHost() {
     };
     report();
     const sub = AppState.addEventListener('change', report);
-    return () => sub.remove();
+    return () => {
+      resetDeviceSession();
+      sub.remove();
+    };
   }, [offered, userId]);
 
   const handled = useRef(new Set<string>());
@@ -57,6 +72,7 @@ export function PushHost() {
     () =>
       onPushTapped((id, data) => {
         if (handled.current.has(id)) return;
+        if (handled.current.size >= 64) handled.current.clear();
         handled.current.add(id);
         setTap(data);
       }),

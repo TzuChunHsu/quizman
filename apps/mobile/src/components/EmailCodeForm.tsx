@@ -1,11 +1,12 @@
 /**
- * Email sign-in and binding with a 6-digit code (ADR 0051), in place of the buttons that opened it: the address, then
+ * Email sign-in and binding with an email code (ADR 0051), in place of the buttons that opened it: the address, then
  * the code. The wait before another mail runs across both steps, because the server counts it per player.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   EMAIL_CODE_LENGTH,
+  completeCode,
   EMAIL_FORM,
   emailErrorText,
   isEmailShaped,
@@ -95,7 +96,7 @@ export function EmailCodeForm({
     });
   };
   const check = (value: string) => {
-    if (!ticket || value.length !== EMAIL_CODE_LENGTH) return;
+    if (!ticket || !completeCode(value)) return;
     void run('check', async () => {
       await confirmEmailCode(purpose, ticket, value);
       onDone();
@@ -156,7 +157,7 @@ export function EmailCodeForm({
           const next = normalizeCode(t);
           setCode(next);
           if (next) setErr(null);
-          if (next !== code) check(next);
+          if (next !== code && next.length === EMAIL_CODE_LENGTH) check(next);
         }}
         accessibilityLabel={EMAIL_FORM.codeLabel}
         keyboardType="number-pad"
@@ -168,7 +169,7 @@ export function EmailCodeForm({
       />
       <Button
         label={EMAIL_FORM.confirm}
-        disabled={code.length !== EMAIL_CODE_LENGTH || busy !== null}
+        disabled={!completeCode(code) || busy !== null}
         busy={busy === 'check'}
         onPress={() => check(code)}
       />
@@ -213,7 +214,7 @@ const s = StyleSheet.create({
     textAlign: 'center',
   },
   email: { fontSize: font.lead },
-  code: { fontFamily: DISPLAY_FONT, fontSize: font.hero, letterSpacing: 10, minHeight: 70 },
+  code: { fontFamily: DISPLAY_FONT, fontSize: font.title, letterSpacing: 4, minHeight: 70 },
   hint: { fontFamily: DISPLAY_FONT, fontSize: font.small, color: '#CEDAFF', textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
 });

@@ -196,7 +196,17 @@ export async function fetchPublicConfig(
   previous?: ConditionalValue<{ config: unknown }>,
   signal?: AbortSignal,
 ): Promise<ConditionalValue<{ config: unknown }>> {
-  return fetchConditionalRepresentation('/v1/config', previous, signal);
+  type Doc = { config: unknown; staticHash?: string; partial?: boolean };
+  const old = previous?.data as Doc | undefined;
+  const hash = old?.staticHash;
+  const current = await fetchConditionalRepresentation<Doc>('/v1/config', previous, signal, hash);
+  if (!current.data.partial) return current;
+  if (!hash || current.data.staticHash !== hash || !old?.config || typeof old.config !== 'object')
+    throw new Error('Missing static configuration');
+  const { resources, ui, presentation, copy } = old.config as Record<string, unknown>;
+  const data = { ...current.data, config: { resources, ui, presentation, copy, ...(current.data.config as object) } };
+  delete data.partial;
+  return { ...current, data };
 }
 
 /** The authenticated lobby feed revalidates against the current release and notice schedule. */
@@ -246,6 +256,7 @@ function fetchConditionalRepresentation<T>(
     | `/v1/announcements?${string}`,
   previous?: ConditionalValue<T>,
   signal?: AbortSignal,
+  staticHash?: string,
 ): Promise<ConditionalValue<T>> {
   const headers: Record<string, string> = {
     'X-Client-Version': APP_CONFIG.appVersion,
@@ -253,6 +264,7 @@ function fetchConditionalRepresentation<T>(
     'X-Request-Id': Crypto.randomUUID(),
     ...(APP_CONFIG.platform ? { 'X-Client-Platform': APP_CONFIG.platform } : {}),
   };
+  if (staticHash) headers['X-QuizMan-Static'] = staticHash;
   if (previous?.etag) headers['If-None-Match'] = previous.etag;
   const authenticated = path !== '/v1/config' && path !== '/v1/catalog/themes';
   return withRequestDeadline(

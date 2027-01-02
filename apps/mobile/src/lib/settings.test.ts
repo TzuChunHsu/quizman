@@ -139,9 +139,18 @@ describe('low-data mode polling on player screens', () => {
     expect(home.match(/refetchInterval: pollInterval\(lowData, 5 \* 60_000\)/g) ?? []).toHaveLength(2);
   });
 
+  it('updates credits on focus and refill without periodic network traffic', () => {
+    const page = readFileSync(new URL('../../app/credits.tsx', import.meta.url), 'utf8');
+    expect(page).not.toContain('refetchInterval');
+    expect(page).toContain("refetchOnWindowFocus: 'always'");
+    expect(page).toContain('enabled: focused && !!me');
+    expect(page).toContain('Date.parse(nextAt) - serverClock.now()');
+  });
+
   it('stops room invitations from periodically fetching while low-data mode is on', () => {
     const friends = readFileSync(new URL('../../app/friends.tsx', import.meta.url), 'utf8');
     const invitationOptions = friends.split("queryKey: ['friend-invitations', userId],")[1]?.split('});')[0];
-    expect(invitationOptions).toContain('refetchInterval: pollInterval(lowData, 30_000)');
+    expect(invitationOptions).toContain('enabled: visible');
+    expect(invitationOptions).toContain('refetchInterval: visible ? pollInterval(lowData, 30_000) : false');
   });
 });

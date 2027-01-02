@@ -57,7 +57,9 @@ import { limitPlayer } from '../lib/edge-limit';
 import { networkKey, rateLimit } from '../lib/ratelimit';
 import { redemptionMailPresent } from '../services/schema-caps';
 
-import { loadActiveConfig } from '../services/config-provider';
+import { configKey, loadActiveConfig } from '../services/config-provider';
+import { SharedCache } from '../services/shared-cache';
+
 import { storeProductLive } from '../services/store-settlement';
 import { rulesetId } from '../services/content';
 import {
@@ -223,6 +225,8 @@ const idParam = (c: C, name: 'roomId' | 'userId' | 'mailId' | 'matchId' | 'seaso
   return r.data;
 };
 
+// Only display hints are shared. Admission always reads rankedState independently.
+const rankedHints = new SharedCache<{ MULTIPLE_CHOICE: boolean; TEXT_ENTRY: boolean }>(10000, 4);
 export function playerRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -1590,7 +1594,7 @@ export function playerRoutes() {
     const active = await loadActiveConfig(d.sql, now, { fresh: true });
     const available = async (mode: 'MULTIPLE_CHOICE' | 'TEXT_ENTRY') => {
       try {
-        await rankedState(d.sql, active, mode, now);
+        await rankedState(d.sql, active, mode, now, true);
         return true;
       } catch (err) {
         if (
@@ -1603,7 +1607,12 @@ export function playerRoutes() {
       }
     };
     c.header('Cache-Control', 'private, no-store');
-    return ok(c, { MULTIPLE_CHOICE: await available('MULTIPLE_CHOICE'), TEXT_ENTRY: await available('TEXT_ENTRY') });
+    const key = configKey(active);
+    const hit = rankedHints.peek(key, now);
+    if (hit) return ok(c, hit);
+    const hints = { MULTIPLE_CHOICE: await available('MULTIPLE_CHOICE'), TEXT_ENTRY: await available('TEXT_ENTRY') };
+    rankedHints.set(key, hints, now);
+    return ok(c, hints);
   });
 
   r.post('/rooms', async (c) => {

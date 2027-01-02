@@ -4,6 +4,7 @@ import {
   emailErrorText,
   isEmailShaped,
   normalizeCode,
+  completeCode,
   normalizeEmail,
   RESEND_SECONDS,
   waitSeconds,
@@ -161,6 +162,10 @@ describe('email code sign-in (ADR 0051)', () => {
 describe('email form input and wording', () => {
   it('cleans what a Chinese keyboard, autofill or a paste gives', () => {
     expect(normalizeEmail(' Dana＠Example．com ')).toBe('dana@example.com');
+    expect(completeCode('12345678')).toBe(true);
+    expect(completeCode('123456')).toBe(true);
+    expect(completeCode('1234567')).toBe(false);
+    expect(normalizeCode('１２３ 45678')).toBe('12345678');
     expect(normalizeCode('１２３ 456')).toBe('123456');
     expect(normalizeCode('考考你驗證碼：123456')).toBe('123456');
   });
