@@ -115,3 +115,22 @@ describe('the leaderboard', () => {
     ).toBeUndefined();
   });
 });
+
+it('omits only unchanged static fields and keeps the validator across representations', async () => {
+  const full = await call(h, 'GET', '/v1/config');
+  const hash = full.body.data.staticHash;
+  expect(hash).toBeTruthy();
+  const partial = await call(h, 'GET', '/v1/config', { headers: { 'X-QuizMan-Static': hash } });
+  expect(partial.body.data.partial).toBe(true);
+  expect(partial.body.data.config).not.toHaveProperty('ui');
+  expect(partial.body.data.config.flags).toEqual(full.body.data.config.flags);
+  expect(partial.body.data.config.maintenance).toBe(full.body.data.config.maintenance);
+  const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v));
+  expect(bytes(partial.body.data)).toBeLessThan(bytes(full.body.data));
+  const changed = await call(h, 'GET', '/v1/config', { headers: { 'X-QuizMan-Static': 'stale' } });
+  expect(changed.body.data).toEqual(full.body.data);
+  const notModified = await h.app.request('/v1/config', {
+    headers: { 'X-QuizMan-Static': hash, 'If-None-Match': full.headers.get('etag')! },
+  });
+  expect(notModified.status).toBe(304);
+});

@@ -10,30 +10,65 @@ const storageKey = (userId: string) => `quizman:match-log:${userId}`;
 export const matchLogKey = (userId: string | undefined) => ['match-log', userId] as const;
 
 let writing: Promise<unknown> = Promise.resolve();
-/** Reads, merges and writes one after the other, so two syncs never drop each other's rows. */
-function merge(userId: string, fresh: readonly LoggedMatch[]): Promise<LoggedMatch[]> {
-  const run = writing.then(async () => {
-    const key = storageKey(userId);
-    const prefix = key + ':';
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k === key || k.startsWith(prefix));
-    const values = new Map(await AsyncStorage.multiGet(keys));
-    const kept = [...values.values()].flatMap((raw) => readMatchLog(raw));
-    const rows = mergeMatchLog(kept, fresh, serverClock.now());
-    // One small value per match avoids the Android per-row limit. Write before deleting legacy data.
-    const updates: [string, string][] = [];
-    const remaining = new Set(keys);
-    for (const row of rows) {
-      const k = prefix + row.match_id;
-      remaining.delete(k);
-      const value = JSON.stringify([row]);
-      if (values.get(k) !== value) updates.push([k, value]);
-    }
-    if (updates.length) await AsyncStorage.multiSet(updates);
-    if (remaining.size) await AsyncStorage.multiRemove([...remaining]);
-    return rows;
-  });
+function serial<T>(action: () => Promise<T>): Promise<T> {
+  const run = writing.then(action);
   writing = run.catch(() => undefined);
   return run;
+}
+const swept = 'quizman:last-match-log-sweep';
+const prefix = 'quizman:match-log:';
+const deleting = new Set<string>();
+
+// Scan at most once a day, including accounts no longer signed in. Keep unrelated device data intact.
+export function sweepMatchLogs() {
+  return serial(async () => {
+    const now = serverClock.now();
+    const last = Number(await AsyncStorage.getItem(swept));
+    if (last > 0 && now >= last && now - last < 86400000) return;
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(prefix));
+    for (let i = 0; i < keys.length; i += 100) {
+      const remove: string[] = [];
+      const update: [string, string][] = [];
+      for (const [key, value] of await AsyncStorage.multiGet(keys.slice(i, i + 100))) {
+        const kept = mergeMatchLog(readMatchLog(value), [], now);
+        if (!kept.length) remove.push(key);
+        else if (JSON.stringify(kept) !== value) update.push([key, JSON.stringify(kept)]);
+      }
+      if (update.length) await AsyncStorage.multiSet(update);
+      if (remove.length) await AsyncStorage.multiRemove(remove);
+    }
+    await AsyncStorage.setItem(swept, String(now));
+  }).catch(() => undefined);
+}
+
+export function eraseMatchLogs(userId: string) {
+  deleting.add(userId);
+  return serial(async () => {
+    const root = storageKey(userId);
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k === root || k.startsWith(root + ':'));
+    if (keys.length) await AsyncStorage.multiRemove(keys);
+  }).finally(() => deleting.delete(userId));
+}
+
+// Only an explicit history read or restore needs the whole log.
+function merge(userId: string, fresh: readonly LoggedMatch[]) {
+  return serial(async () => {
+    if (deleting.has(userId) || useSession.getState().me?.userId !== userId) return [];
+    const root = storageKey(userId);
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k === root || k.startsWith(root + ':'));
+    const values = new Map(await AsyncStorage.multiGet(keys));
+    const rows = mergeMatchLog([...values.values()].flatMap(readMatchLog), fresh, serverClock.now());
+    const updates: [string, string][] = [];
+    for (const row of rows) {
+      const key = root + ':' + row.match_id;
+      const value = JSON.stringify([row]);
+      if (values.get(key) !== value) updates.push([key, value]);
+      values.delete(key);
+    }
+    if (updates.length) await AsyncStorage.multiSet(updates);
+    if (values.size) await AsyncStorage.multiRemove([...values.keys()]);
+    return rows;
+  });
 }
 
 export function useMatchLog(enabled = true) {
@@ -64,15 +99,15 @@ export function useMatchLog(enabled = true) {
 
 export function logFinishedMatch(qc: QueryClient, userId: string, match: LoggedMatch) {
   if (useSession.getState().me?.userId !== userId) return;
-  void merge(userId, [match]).then(
-    (rows) => {
-      if (useSession.getState().me?.userId === userId) qc.setQueryData(matchLogKey(userId), rows);
-    },
-    () => {
-      if (useSession.getState().me?.userId === userId)
-        qc.setQueryData<LoggedMatch[]>(matchLogKey(userId), (old) =>
-          mergeMatchLog(old ?? [], [match], serverClock.now()),
-        );
-    },
-  );
+  if (deleting.has(userId)) return;
+  const key = matchLogKey(userId);
+  const refresh = () => {
+    if (useSession.getState().me?.userId === userId && !deleting.has(userId))
+      qc.setQueryData<LoggedMatch[]>(key, (old) => (old ? mergeMatchLog(old, [match], serverClock.now()) : undefined));
+  };
+  void serial(async () => {
+    if (deleting.has(userId)) return;
+    const value = mergeMatchLog([], [match], serverClock.now());
+    if (value.length) await AsyncStorage.setItem(storageKey(userId) + ':' + match.match_id, JSON.stringify(value));
+  }).then(refresh, refresh);
 }

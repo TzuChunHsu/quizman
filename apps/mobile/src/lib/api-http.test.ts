@@ -78,6 +78,16 @@ describe('HTTP transport through the real mobile API entrypoints', () => {
     await check;
   });
 
+  it('keeps the static display fields but replaces live switches on a matching config delta', async () => {
+    const full = { staticHash: 's', config: { ui: { size: 1 }, maintenance: false, flags: { a: true } } };
+    const delta = { partial: true, staticHash: 's', config: { maintenance: true, flags: {} } };
+    f.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ data: delta }), { headers: { ETag: 'new' } }));
+    const merged = await fetchPublicConfig({ data: full, etag: 'old' });
+    expect(merged.data.config).toEqual({ ui: { size: 1 }, maintenance: true, flags: {} });
+    expect(merged.etag).toBe('new');
+    expect(new Headers(f.fetch.mock.calls[0]![1]?.headers).get('X-QuizMan-Static')).toBe('s');
+  });
+
   it('times out public config body, but handles empty 304 without reading it', async () => {
     f.fetch.mockResolvedValueOnce(body(never));
     const check = expect(fetchPublicConfig()).rejects.toMatchObject({ name: 'TimeoutError' });

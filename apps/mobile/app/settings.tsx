@@ -40,6 +40,7 @@ import { returnToSavedGuest, savedGuest, supabase } from '../src/lib/supabase';
 import { TEXT_SCALE_STEPS } from '../src/lib/text-scale.logic';
 import { useSettingPatch } from '../src/lib/use-settings';
 import { useDisplay } from '../src/state/display';
+import { eraseMatchLogs } from '../src/lib/match-log';
 import { useSession } from '../src/state/session';
 import { DISPLAY_FONT, font, makeThemedStyles, space } from '../src/theme';
 
@@ -83,6 +84,7 @@ export default function SettingsScreen() {
   const backToGuest = async () => {
     setReturning(true);
     try {
+      await removeDevice();
       if (await returnToSavedGuest()) {
         qc.clear();
         setGuestSave(null);
@@ -117,6 +119,7 @@ export default function SettingsScreen() {
           kind: 'info',
           text: deletedAccountText({ until: Date.parse(restoreUntil), restorable: true }),
         });
+      if (me?.userId) await eraseMatchLogs(me.userId).catch(() => undefined);
       await supabase.auth.signOut();
     } catch (e) {
       setConfirmDelete(false);

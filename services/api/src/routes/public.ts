@@ -59,7 +59,12 @@ const rankedBoards = new SharedCache<{
   asOf: string;
 }>(30_000, 40);
 const classicBoards = new SharedCache<Awaited<ReturnType<typeof classicPage>>>(30_000, 20);
-const publicDocument = new SharedCache<{ data: Record<string, unknown>; etag: string }>(10 * 60_000, 4);
+const publicDocument = new SharedCache<{
+  data: Record<string, unknown>;
+  delta: Record<string, unknown>;
+  staticHash: string;
+  etag: string;
+}>(10 * 60_000, 4);
 
 export function publicRoutes() {
   const r = new Hono<AppEnv>();
@@ -86,15 +91,22 @@ export function publicRoutes() {
     // Bypass the isolate's snapshot TTL so activation, removal, and expiry are visible on the next read.
     const a = await loadActiveConfig(d.sql, d.now(), { fresh: true });
     // every open app asks again every few minutes: the document and its hash are made once per release and switch
-    const { data, etag } = await publicDocument.get(configKey(a), d.now(), async () => {
+    const { data, delta, staticHash, etag } = await publicDocument.get(configKey(a), d.now(), async () => {
       const doc = { releaseId: a.releaseId, configHash: a.configHash, config: publicConfig(a.config, a.configHash) };
-      return { data: doc, etag: await sha256(canonicalJson(doc)) };
+      const { resources, ui, presentation, copy, ...live } = doc.config;
+      const staticHash = await sha256(canonicalJson({ resources, ui, presentation, copy }));
+      return {
+        data: { ...doc, staticHash },
+        delta: { ...doc, config: live, staticHash, partial: true },
+        staticHash,
+        etag: await sha256(canonicalJson(doc)),
+      };
     });
-    const headers = revalidatedHeaders(etag);
+    const headers = revalidatedHeaders(etag, 'X-QuizMan-Static');
     if (isEtagMatch(c.req.header('If-None-Match'), etag)) {
       return new Response(null, { status: 304, headers });
     }
-    return ok(c, data, 200, headers);
+    return ok(c, c.req.header('X-QuizMan-Static') === staticHash ? delta : data, 200, headers);
   });
 
   r.get('/v1/media/:key', async (c) => {

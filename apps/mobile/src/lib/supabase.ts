@@ -3,7 +3,7 @@
  * Session tokens are kept in SecureStore. Guests use anonymous sign-in and can later link Apple/Google/Facebook or an
  * email address on the SAME user id, so progress is preserved (plan §04.1). Sign-in, link and switch are separate flows
  * and only one runs at a time (docs/AUTH_VERIFICATION.md); Apple is native on iOS (apple-auth.ts), Google and Facebook
- * use PKCE, email uses a 6-digit code (email-auth.ts).
+ * use PKCE, email uses a one-time code (email-auth.ts).
  */
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';

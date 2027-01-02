@@ -45,7 +45,7 @@ import { planMatch } from './plans';
 import { DUEL_TOPIC_TAG, duelLegs, duelTopicOptions, type DuelLeg } from './duel-topics';
 import { DUEL_MIN_PLAN, rankedLiveReady } from './ranked-live-health';
 import { buildSelectionTelemetryDelta, recordSelectionTelemetryPg, type SelectionTelemetryDelta } from './exposure-v2';
-import { currentSeason, ensureRating } from './settlement';
+import { activeSeason, currentSeason, ensureRating } from './settlement';
 import { ticketLooks } from './ticket-looks';
 
 interface TicketUser {
@@ -474,26 +474,35 @@ export async function joinRoom(
 }
 
 /**
- * Whether the release has a playable ranked pool. It is counted over the whole question bank, and the waiting queue, the
- * ranked page and every ticket ask for it, so one count serves everybody for half a minute.
+ * The display can reuse a pool count across requests. Admission and match commitment
+ * check the schedule, current season and playable pool independently of any display hint.
  */
 const poolReady = new SharedCache<{ published: boolean; live: boolean }>(30_000);
 
-export async function rankedState(sql: Sql | TxSql, active: ActiveConfig, answerMode: AnswerMode, now: number) {
+export async function rankedState(
+  sql: Sql | TxSql,
+  active: ActiveConfig,
+  answerMode: AnswerMode,
+  now: number,
+  hint = false,
+) {
   const cfg = active.config;
   assertModeEnabled(cfg, 'RANKED', answerMode);
   if (!isQueueOpen(now, cfg.ranked.schedule[answerMode], cfg.ranked.timezone))
     throw new ApiError('QUEUE_CLOSED', 'ranked queue is closed now', { schedule: cfg.ranked.schedule[answerMode] });
-  const ready = await poolReady.get(`${configKey(active)}|${answerMode}`, now, async () => {
+  const inspectPool = async () => {
     // only this part of the summary: the whole of it is tens of kilobytes
     const [rel] = await sql<{ ready: Record<string, { ok: boolean }> | null }[]>`
       SELECT summary -> 'rankedReady' AS ready FROM content.releases WHERE release_id = ${active.releaseId}`;
     const published = !!rel?.ready?.[answerMode]?.ok;
     return { published, live: published && (await rankedLiveReady(sql, cfg, active.releaseId, answerMode, now)) };
-  });
+  };
+  const ready = hint
+    ? await poolReady.get(`${configKey(active)}|${answerMode}`, now, inspectPool)
+    : await inspectPool();
   if (!ready.published) throw new ApiError('QUEUE_CLOSED', 'ranked pool for this answer mode is not ready');
   if (!ready.live) throw new ApiError('QUEUE_CLOSED', 'current ranked pool for this answer mode is not ready');
-  const season = await currentSeason(sql, now);
+  const season = await (hint ? currentSeason : activeSeason)(sql, now);
   if (!season || season.ends_at.getTime() <= now)
     throw new ApiError('TEMPORARY_UNAVAILABLE', 'no active season', { reason: 'NO_ACTIVE_SEASON' });
   return { seasonId: season.season_id, releaseId: active.releaseId, configHash: active.configHash };

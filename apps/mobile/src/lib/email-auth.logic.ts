@@ -1,5 +1,6 @@
 /** Input cleaning and wording of the email code sign-in (ADR 0051). Pure, unit-tested in email-auth.test.ts. */
-export const EMAIL_CODE_LENGTH = 6;
+export const EMAIL_CODE_LENGTH = 8;
+export const completeCode = (code: string) => /^(?:[0-9]{6}|[0-9]{8})$/.test(code);
 /** Supabase Auth sends at most one mail a minute to a player. */
 export const RESEND_SECONDS = 60;
 
@@ -52,7 +53,7 @@ export const EMAIL_FORM = {
   sendIn: (s: number) => `${s} 秒後可以再寄`,
   codeTitle: '輸入驗證碼',
   sentTo: (email: string) => `已寄到 ${email}`,
-  codeLabel: `${EMAIL_CODE_LENGTH} 位數驗證碼`,
+  codeLabel: 'Email 驗證碼',
   confirm: '確認',
   resend: '重新寄送',
   spam: '沒收到的話，看看垃圾郵件。',
